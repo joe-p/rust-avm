@@ -1,0 +1,61 @@
+# AGENTS.md — Developer & Agent Guidelines for `rust-avm`
+
+This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen backend that compiles `#![no_std]` Rust MIR directly to Algorand AVM TEAL (v11+). See `PLAN.md` for the full architecture and phased roadmap.
+
+## 1. Toolchain, Build & Test Commands
+
+- **Pinned nightly toolchain:** `rust-toolchain.toml` pins `nightly-2026-12-27` (`rustc 1.103.0-nightly`) with `rustc-dev`, `rust-src`, and `llvm-tools`.
+- **Override `RUSTUP_TOOLCHAIN`:** Some shell environments export `RUSTUP_TOOLCHAIN` (e.g. stable), which overrides `rust-toolchain.toml`. Always pass `+nightly-2026-12-27` when invoking `cargo` or `rustc` directly, and keep `cargo-avm` explicitly setting `RUSTUP_TOOLCHAIN`.
+- **Build backend before running tests:** Integration and snapshot tests load `target/debug/librustc_codegen_avm.so` directly. Whenever `rustc_codegen_avm` or `avm-teal-ir` changes, run `build` before `test`:
+  ```bash
+  cargo +nightly-2026-12-27 build
+  cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings
+  cargo +nightly-2026-12-27 test --offline
+  ```
+- **Offline contract builds:** Use `cargo-avm build --offline`, which wires Cargo to `<sysroot>/lib/rustlib/src/rust/library/vendor` so `-Z build-std=core` works with zero network access:
+  ```bash
+  target/debug/cargo-avm build --offline --manifest-path examples/hello_arith/Cargo.toml
+  ```
+- **TEAL snapshot tests (`insta`):** Snapshots live in `tests/snapshots/` and are driven by `crates/cargo-avm/tests/teal_snapshots.rs` using a shared `CARGO_TARGET_DIR` (`target/avm-snapshot-target`) so `core` builds once and new fixtures compile in ~50ms. Update snapshots intentionally with:
+  ```bash
+  INSTA_UPDATE=always cargo +nightly-2026-12-27 test --offline -p cargo-avm --test teal_snapshots
+  ```
+  Always inspect the generated `.snap` diff carefully before accepting.
+- **Workspace separation:** Keep `#![no_std]` target contract crates (e.g. `examples/*`) in `workspace.exclude` with their own `[workspace]` table so host `cargo test` / `clippy` builds only host crates.
+
+## 2. `rustc 1.103.0-nightly` (`rustc_private`) Gotchas
+
+- **Read installed `rustc-src` directly:** Full compiler source is installed under `<sysroot>/lib/rustlib/rustc-src/rust/compiler/` (`rustc +nightly-2026-12-27 --print sysroot`). Check exact trait/struct definitions there instead of guessing unstable APIs.
+- **Never call `tcx.def_path_str` outside diagnostics:** Calling `tcx.def_path_str(def_id)` queries `trimmed_def_paths`, and `rustc` panics at exit if `trimmed_def_paths` was queried without emitting a diagnostic. Use `tcx.def_path_debug_str(def_id)` (or `tcx.crate_name` / `tcx.item_name`) for compiler-internal matching (e.g. `core::panicking::*`, `#[avm::intrinsic]`).
+- **API details specific to `rustc 1.103`:**
+  - `#![feature(box_patterns)]` was removed in 1.100.0; dereference boxed MIR nodes with `&**`.
+  - `Rvalue::Use(op, _)` has 2 fields (`Operand`, `WithRetag`).
+  - `BasicBlockData.terminator` is a field, not a method.
+  - `TerminatorKind::Goto { target, .. }` includes `loop_hint_attrs`.
+  - `ty::EarlyBinder::bind(tcx, value)` takes 2 arguments (`cx`, `value`).
+  - `func_ty.kind()` returns `TyKind` by value; `ty::FnDef(def_id, args)` yields a `Binder` requiring `args.skip_binder()`.
+  - `Operand::RuntimeChecks(checks)` must be handled (`checks.value(tcx.sess)`).
+  - `Scalar::to_bits(size).discard_err()` (`InterpResult.res` is private).
+  - Use `CodegenFnAttrs.symbol_name` (not `export_name`), `EncodedMetadata::full()` / `stub_or_full()` (not `raw_data()`), `rustc_session::output::OutputType`, and `rustc_structures::CrateType` (via `crate_info.crate_types`, not `sess.crate_types()`).
+
+## 3. Codegen Backend & Target Spec Rules
+
+- **`dylib`, not `cdylib`:** `crates/rustc_codegen_avm/Cargo.toml` must stay `crate-type = ["dylib"]` so it links dynamically against `librustc_driver`.
+- **Delegate `.rlib` linking to `rustc_codegen_ssa`:** For `CrateType::Rlib` crates (`core`, `compiler_builtins`, `avm-sdk`), call `rustc_codegen_ssa::back::link::link_binary(..., &ArArchiveBuilderBuilder, ...)` instead of hand-writing `.rlib` archives. `rustc`'s `DefaultMetadataLoader` expects wrapper metadata and `RmetaLink` entries produced by `link_rlib`.
+- **Keep `-Z always-encode-mir` in `RUSTFLAGS`:** Needed so cross-crate MIR from `core` and `avm-sdk` is available to `tcx.instance_mir`.
+- **Cargo artifact notifications & build-dir layout:** Emit `sess.dcx().emit_artifact_notification(&out_path, "link")` in `CodegenBackend::link` when `sess.opts.json_artifact_notifications` is set. Cargo places per-crate outputs in `target/<triple>/<profile>/build/<crate>/<hash>/out/`; `cargo-avm` recursively collects `*.approval.teal` / `*.clear.teal` and respects `CARGO_TARGET_DIR`.
+- **Target spec (`targets/avm-unknown-unknown.json`):**
+  - `target-pointer-width` must be integer `64` (not `"64"`).
+  - `arch: "wasm64"` requires both `"is-like-wasm": true` and `"target-family": ["wasm"]` (otherwise `rustc` rejects the spec or `core_arch` fails to compile `mod wasm64`).
+  - `"dynamic-linking": true` is required for `crate-type = ["cdylib"]` contracts.
+  - Custom JSON targets require `-Z json-target-spec` (Cargo) and `-Z unstable-options` (`rustc`).
+
+## 4. TEAL v11 Conventions & Verification
+
+- **Crate boundary:** Keep `avm-teal-ir` completely free of `rustc_private` dependencies so IR passes (stackification, liveness frame allocation, peephole optimizations, ICF, constant pooling) remain fast to unit-test in isolation.
+- **Entry trampoline & stack frames:**
+  - AVM execution starts at PC 0, where `proto` and `retsub` are illegal. Always emit a top-level trampoline: `callsub <entry>`, optional `pushint 1` if `returns == 0`, then `return`.
+  - `proto A R` places arguments at negative offsets `-A .. -1` relative to the frame pointer.
+  - Local frame slots `0 .. L-1` must be pushed/initialized on the stack before `frame_dig` / `frame_bury` can address them (max 127 live slots).
+  - `retsub` returns the **top `R`** stack values and automatically pops the `A` arguments and local slots.
+- **Verify against `algod`:** Run `tests/localnet/verify_teal.sh <path/to/program.teal>` against AlgoKit LocalNet (`http://localhost:4001`, default) or TestNet (`ALGOD_URL=https://testnet-api.algonode.cloud`) whenever changing emitted opcodes or frame layout.
