@@ -34,11 +34,6 @@ approval:
     box_get
     assert
     dup
-    len
-    pushint 45
-    ==
-    assert
-    dup
     extract 0 32
     frame_dig 0
     ==

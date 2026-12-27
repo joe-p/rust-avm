@@ -234,6 +234,11 @@ impl avm_sdk::Packable for {name_str} {{
         avm_sdk::assert(bytes.len() == Self::ENCODED_LEN);
         avm_sdk::intrinsics::unpack_from_bytes(bytes)
     }}
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: avm_sdk::Bytes) -> Self {{
+        avm_sdk::intrinsics::unpack_from_bytes(bytes)
+    }}
 }}
 
 impl avm_sdk::StateValue for {name_str} {{
@@ -278,6 +283,12 @@ impl avm_sdk::Arc4Codec for {name_str} {{
     #[allow(unused_assignments)]
     fn arc4_decode(bytes: avm_sdk::Bytes) -> Self {{
         <Self as avm_sdk::Packable>::from_bytes(bytes)
+    }}
+
+    #[inline(always)]
+    #[allow(unused_assignments)]
+    fn arc4_decode_unchecked(bytes: avm_sdk::Bytes) -> Self {{
+        avm_sdk::intrinsics::unpack_from_bytes(bytes)
     }}
 
     #[inline(always)]
@@ -426,8 +437,9 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         ));
     }
 
-    // Decode body: static fast path vs dynamic head/tail path.
+    // Decode body: static fast path vs dynamic head/tail path (strict + unchecked variants).
     let mut decode_field_vars = String::new();
+    let mut decode_unchecked_field_vars = String::new();
     let mut decode_struct_fields = String::new();
     let mut default_struct_fields = String::new();
     for (idx, (fname, ty)) in fields.iter().enumerate() {
@@ -459,6 +471,29 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         }} else {{
             let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
             <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at(bytes, __byte_off)
+        }};
+"#
+        ));
+        decode_unchecked_field_vars.push_str(&format!(
+            r#"
+        let __f_{idx}: {ty} = if <{ty} as avm_sdk::Arc4Codec>::IS_BOOL {{
+            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
+            let __bit_off = Self::__AVM_LAYOUT.0[{idx}].1;
+            let __bit = bytes.get_bit(__byte_off * 8 + __bit_off);
+            <{ty} as avm_sdk::Arc4Codec>::arc4_from_bool(__bit)
+        }} else if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+            let __head_off = Self::__AVM_LAYOUT.0[{idx}].0;
+            let __start = bytes.extract_u16(__head_off) as u64;
+            let __next_dyn_head = Self::__AVM_NEXT_DYN[{idx}];
+            let __end = if __next_dyn_head == u64::MAX {{
+                bytes.len()
+            }} else {{
+                bytes.extract_u16(__next_dyn_head) as u64
+            }};
+            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_unchecked(bytes.substring(__start, __end))
+        }} else {{
+            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
+            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at_unchecked(bytes, __byte_off)
         }};
 "#
         ));
@@ -529,6 +564,14 @@ impl avm_sdk::Arc4Codec for {name_str} {{
     }}
 
     #[inline(always)]
+    #[allow(unused_assignments)]
+    fn arc4_decode_unchecked(bytes: avm_sdk::Bytes) -> Self {{
+{decode_unchecked_field_vars}
+        Self {{
+{decode_struct_fields}        }}
+    }}
+
+    #[inline(always)]
     fn arc4_default() -> Self {{
         Self {{
 {default_struct_fields}        }}
@@ -547,19 +590,24 @@ impl avm_sdk::Packable for {name_str} {{
     fn from_bytes(bytes: avm_sdk::Bytes) -> Self {{
         <Self as avm_sdk::Arc4Codec>::arc4_decode(bytes)
     }}
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: avm_sdk::Bytes) -> Self {{
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(bytes)
+    }}
 }}
 
 impl avm_sdk::StateValue for {name_str} {{
     #[inline(always)]
     fn global_get(key: avm_sdk::Bytes) -> Self {{
-        <Self as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::intrinsics::app_global_get_bytes(key))
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(avm_sdk::intrinsics::app_global_get_bytes(key))
     }}
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
         let (raw, exists) = avm_sdk::intrinsics::app_global_get_ex_bytes(app_id, key);
         if exists {{
-            (<Self as avm_sdk::Arc4Codec>::arc4_decode(raw), true)
+            (<Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(raw), true)
         }} else {{
             (<Self as avm_sdk::Arc4Codec>::arc4_default(), false)
         }}
@@ -572,14 +620,14 @@ impl avm_sdk::StateValue for {name_str} {{
 
     #[inline(always)]
     fn local_get(account: avm_sdk::Address, key: avm_sdk::Bytes) -> Self {{
-        <Self as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::intrinsics::app_local_get_bytes(account, key))
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(avm_sdk::intrinsics::app_local_get_bytes(account, key))
     }}
 
     #[inline(always)]
     fn local_get_ex(account: avm_sdk::Address, app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
         let (raw, exists) = avm_sdk::intrinsics::app_local_get_ex_bytes(account, app_id, key);
         if exists {{
-            (<Self as avm_sdk::Arc4Codec>::arc4_decode(raw), true)
+            (<Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(raw), true)
         }} else {{
             (<Self as avm_sdk::Arc4Codec>::arc4_default(), false)
         }}
@@ -658,6 +706,58 @@ fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
     }
 }
 
+/// Rewrites a storage field type like `GlobalState<T>` or `BoxMap<K, V>` to append
+/// a ZST key marker type parameter (`GlobalState<T, __AvmKey_...>` / `BoxMap<K, V, __AvmKey_...>`),
+/// returning `None` if the field already specifies a custom key type argument.
+fn inject_zst_key_param(
+    ty_tokens: &[TokenTree],
+    expected_args: usize,
+    key_ident: &str,
+) -> Option<Vec<TokenTree>> {
+    let open_idx = ty_tokens
+        .iter()
+        .position(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == '<'))?;
+    let mut depth: usize = 0;
+    let mut close_idx = None;
+    for (idx, tt) in ty_tokens.iter().enumerate().skip(open_idx) {
+        match tt {
+            TokenTree::Punct(p) if p.as_char() == '<' => depth += 1,
+            TokenTree::Punct(p) if p.as_char() == '>' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close_idx = Some(idx);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let close_idx = close_idx?;
+    if close_idx + 1 != ty_tokens.len() {
+        return None;
+    }
+    let inner = &ty_tokens[open_idx + 1..close_idx];
+    let arg_count = split_top_level_commas(inner).len();
+    if arg_count != expected_args {
+        return None;
+    }
+
+    let mut out = ty_tokens[..close_idx].to_vec();
+    if let Some(TokenTree::Punct(p)) = out.last_mut()
+        && p.spacing() == Spacing::Joint
+    {
+        *p = Punct::new(p.as_char(), Spacing::Alone);
+    }
+    let has_trailing_comma = matches!(out.last(), Some(TokenTree::Punct(p)) if p.as_char() == ',');
+    if !has_trailing_comma {
+        out.push(TokenTree::Punct(Punct::new(',', Spacing::Alone)));
+    }
+    let key_ts: TokenStream = key_ident.parse().ok()?;
+    out.extend(key_ts);
+    out.push(TokenTree::Punct(Punct::new('>', Spacing::Alone)));
+    Some(out)
+}
+
 fn expand_contract_struct(tokens: &[TokenTree], struct_pos: usize) -> TokenStream {
     let Some(TokenTree::Ident(struct_name)) = tokens.get(struct_pos + 1) else {
         return compile_err("#[avm_macros::contract] expected a struct name");
@@ -688,6 +788,7 @@ fn expand_contract_struct(tokens: &[TokenTree], struct_pos: usize) -> TokenStrea
 
     let mut cleaned_fields = Vec::new();
     let mut specs = Vec::new();
+    let mut zst_key_defs = String::new();
 
     for chunk in field_chunks {
         let mut custom_key: Option<String> = None;
@@ -747,44 +848,94 @@ fn expand_contract_struct(tokens: &[TokenTree], struct_pos: usize) -> TokenStrea
         let ty_tokens = &kept_tokens[j + 2..];
         let key = custom_key.unwrap_or_else(|| field_name.clone());
         let escaped_key = key.replace('\\', "\\\\").replace('"', "\\\"");
+        let kind_opt = classify_storage_type(ty_tokens);
 
-        let spec = match classify_storage_type(ty_tokens) {
-            Some("global") => StorageFieldSpec {
-                field_name: field_name.clone(),
-                kind: "global",
-                ctor_expr: format!("avm_sdk::GlobalState::new(b\"{escaped_key}\")"),
-                key,
-            },
-            Some("local") => StorageFieldSpec {
-                field_name: field_name.clone(),
-                kind: "local",
-                ctor_expr: format!("avm_sdk::LocalState::new(b\"{escaped_key}\")"),
-                key,
-            },
-            Some("box") => StorageFieldSpec {
-                field_name: field_name.clone(),
-                kind: "box",
-                ctor_expr: format!("avm_sdk::StateBox::new(b\"{escaped_key}\")"),
-                key,
-            },
-            Some("box_map") => StorageFieldSpec {
-                field_name: field_name.clone(),
-                kind: "box_map",
-                ctor_expr: format!("avm_sdk::BoxMap::new(b\"{escaped_key}\")"),
-                key,
-            },
-            Some("box_vec") => StorageFieldSpec {
-                field_name: field_name.clone(),
-                kind: "box_vec",
-                ctor_expr: format!("avm_sdk::BoxVec::new(b\"{escaped_key}\")"),
-                key,
-            },
-            _ => StorageFieldSpec {
-                field_name: field_name.clone(),
-                kind: "other",
-                ctor_expr: "core::default::Default::default()".to_string(),
-                key,
-            },
+        let zst_key_ident = format!("__AvmKey_{name_str}_{field_name}");
+        let (ctor_expr, rewritten_ty) = match kind_opt {
+            Some("global") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::GlobalState::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (
+                        format!("avm_sdk::GlobalState::new(b\"{escaped_key}\")"),
+                        None,
+                    )
+                }
+            }
+            Some("local") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::LocalState::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (
+                        format!("avm_sdk::LocalState::new(b\"{escaped_key}\")"),
+                        None,
+                    )
+                }
+            }
+            Some("box") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::StateBox::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (format!("avm_sdk::StateBox::new(b\"{escaped_key}\")"), None)
+                }
+            }
+            Some("box_map") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::BoxMap::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (format!("avm_sdk::BoxMap::new(b\"{escaped_key}\")"), None)
+                }
+            }
+            Some("box_vec") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::BoxVec::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (format!("avm_sdk::BoxVec::new(b\"{escaped_key}\")"), None)
+                }
+            }
+            _ => ("core::default::Default::default()".to_string(), None),
+        };
+
+        if let Some(new_ty) = rewritten_ty {
+            kept_tokens.truncate(j + 2);
+            kept_tokens.extend(new_ty);
+            zst_key_defs.push_str(&format!(
+                r#"
+#[doc(hidden)]
+#[allow(non_camel_case_types)]
+#[derive(Copy, Clone)]
+pub struct {zst_key_ident};
+
+impl avm_sdk::StorageKey for {zst_key_ident} {{
+    #[inline(always)]
+    fn key_bytes(self) -> avm_sdk::Bytes {{
+        avm_sdk::Bytes::from_slice(b"{escaped_key}")
+    }}
+}}
+"#
+            ));
+        }
+
+        let spec = StorageFieldSpec {
+            field_name,
+            kind: kind_opt.unwrap_or("other"),
+            ctor_expr,
+            key,
         };
 
         specs.push(spec);
@@ -804,6 +955,10 @@ fn expand_contract_struct(tokens: &[TokenTree], struct_pos: usize) -> TokenStrea
     }
 
     let mut reconstructed = TokenStream::new();
+    if !zst_key_defs.is_empty() {
+        let key_ts: TokenStream = zst_key_defs.parse().expect("valid ZST storage key defs");
+        reconstructed.extend(key_ts);
+    }
     let alias_ts: TokenStream = alias_attrs.parse().expect("valid contract alias attrs");
     reconstructed.extend(alias_ts);
     reconstructed.extend(tokens[..body_pos].iter().cloned());

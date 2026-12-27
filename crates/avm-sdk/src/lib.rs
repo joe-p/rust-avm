@@ -18,7 +18,8 @@ pub use avm_macros::{
     intrinsic, method, packed, selector,
 };
 pub use storage::{
-    Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, StateBox, StateValue,
+    Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, RuntimeKey, StateBox,
+    StateValue, StorageKey,
 };
 pub use types::{
     Address, AppId, Arc4UInt128, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion,

@@ -30,11 +30,14 @@ fn dyn_body_get(body: Bytes, count: u64, idx: u64) -> Bytes {
     intrinsics::assert(idx < count);
     let start = body.extract_u16(idx * 2) as u64;
     let next_idx = idx + 1;
-    let end = if next_idx < count {
-        body.extract_u16(next_idx * 2) as u64
-    } else {
-        body.len()
-    };
+    // Every dynamic ARC-4 element encodes to >= 2 bytes, so `body.len() >= count * 2 + 2`
+    // whenever `count >= 1` (guaranteed by `idx < count`). Thus `extract_u16(next_idx * 2)`
+    // is always in-bounds even when `next_idx == count`, enabling branchless `select`.
+    let end = intrinsics::select_u64(
+        body.len(),
+        body.extract_u16(next_idx * 2) as u64,
+        next_idx < count,
+    );
     body.substring(start, end)
 }
 
@@ -43,11 +46,11 @@ fn dyn_body_set(body: Bytes, count: u64, idx: u64, new_elem: Bytes) -> Bytes {
     intrinsics::assert(idx < count);
     let start = body.extract_u16(idx * 2) as u64;
     let next_idx = idx + 1;
-    let end = if next_idx < count {
-        body.extract_u16(next_idx * 2) as u64
-    } else {
-        body.len()
-    };
+    let end = intrinsics::select_u64(
+        body.len(),
+        body.extract_u16(next_idx * 2) as u64,
+        next_idx < count,
+    );
     let old_len = end - start;
     let new_len = new_elem.len();
 
@@ -56,53 +59,50 @@ fn dyn_body_set(body: Bytes, count: u64, idx: u64, new_elem: Bytes) -> Bytes {
         .concat(new_elem)
         .concat(body.extract_from(end));
 
-    if new_len != old_len {
-        let mut j = next_idx;
-        while j < count {
-            let off_pos = j * 2;
-            let cur_off = updated.extract_u16(off_pos) as u64;
-            let next_off = if new_len > old_len {
-                cur_off + (new_len - old_len)
-            } else {
-                cur_off - (old_len - new_len)
-            };
-            updated = updated.replace(off_pos, u16_be(next_off));
-            j += 1;
-        }
+    // Branchless offset update: `cur_off >= end >= old_len` and `cur_off + new_len <= 8192`,
+    // so `(cur_off + new_len) - old_len` never overflows or underflows in AVM `uint64`.
+    let head_end = count * 2;
+    let mut off_pos = next_idx * 2;
+    while off_pos < head_end {
+        let cur_off = updated.extract_u16(off_pos) as u64;
+        let next_off = (cur_off + new_len) - old_len;
+        updated = updated.replace(off_pos, u16_be(next_off));
+        off_pos += 2;
     }
     updated
 }
 
 /// Appends one encoded dynamic element to an ARC-4 head+tail byte slice (`cur_count` elements).
 fn dyn_body_push(body: Bytes, cur_count: u64, new_elem: Bytes) -> Bytes {
+    let head_end = cur_count * 2;
     let mut new_head = Bytes::empty();
-    let mut j = 0u64;
-    while j < cur_count {
-        let old_off = body.extract_u16(j * 2) as u64;
+    let mut off_pos = 0u64;
+    while off_pos < head_end {
+        let old_off = body.extract_u16(off_pos) as u64;
         new_head = new_head.concat(u16_be(old_off + 2));
-        j += 1;
+        off_pos += 2;
     }
     let new_tail_off = body.len() + 2;
     new_head = new_head.concat(u16_be(new_tail_off));
-    let old_tail = body.extract_from(cur_count * 2);
+    let old_tail = body.extract_from(head_end);
     new_head.concat(old_tail).concat(new_elem)
 }
 
 /// Pops the last dynamic element from an ARC-4 head+tail byte slice, returning `(new_body, popped)`.
 fn dyn_body_pop(body: Bytes, cur_count: u64) -> (Bytes, Bytes) {
     intrinsics::assert(cur_count > 0);
-    let new_count = cur_count - 1;
-    let last_start = body.extract_u16(new_count * 2) as u64;
+    let new_head_end = (cur_count - 1) * 2;
+    let last_start = body.extract_u16(new_head_end) as u64;
     let popped = body.extract_from(last_start);
-    if new_count == 0 {
+    if new_head_end == 0 {
         return (Bytes::empty(), popped);
     }
     let mut new_head = Bytes::empty();
-    let mut j = 0u64;
-    while j < new_count {
-        let old_off = body.extract_u16(j * 2) as u64;
+    let mut off_pos = 0u64;
+    while off_pos < new_head_end {
+        let old_off = body.extract_u16(off_pos) as u64;
         new_head = new_head.concat(u16_be(old_off - 2));
-        j += 1;
+        off_pos += 2;
     }
     let kept_tail = body.substring(cur_count * 2, last_start);
     (new_head.concat(kept_tail), popped)
@@ -116,23 +116,24 @@ fn dyn_body_concat(body1: Bytes, count1: u64, body2: Bytes, count2: u64) -> Byte
     if count1 == 0 {
         return body2;
     }
-    let shift1 = count2 * 2;
+    let head1_end = count1 * 2;
+    let head2_end = count2 * 2;
     let shift2 = body1.len();
     let mut head = Bytes::empty();
-    let mut j = 0u64;
-    while j < count1 {
-        let o = body1.extract_u16(j * 2) as u64;
-        head = head.concat(u16_be(o + shift1));
-        j += 1;
+    let mut off_pos = 0u64;
+    while off_pos < head1_end {
+        let o = body1.extract_u16(off_pos) as u64;
+        head = head.concat(u16_be(o + head2_end));
+        off_pos += 2;
     }
-    let mut k = 0u64;
-    while k < count2 {
-        let o = body2.extract_u16(k * 2) as u64;
+    off_pos = 0;
+    while off_pos < head2_end {
+        let o = body2.extract_u16(off_pos) as u64;
         head = head.concat(u16_be(o + shift2));
-        k += 1;
+        off_pos += 2;
     }
-    let tail1 = body1.extract_from(count1 * 2);
-    let tail2 = body2.extract_from(count2 * 2);
+    let tail1 = body1.extract_from(head1_end);
+    let tail2 = body2.extract_from(head2_end);
     head.concat(tail1).concat(tail2)
 }
 
@@ -149,40 +150,114 @@ fn dyn_body_validate(body: Bytes, count: u64) {
     intrinsics::assert(first == head_len);
 }
 
-/// Appends one bit to a bit-packed bool payload (`cur_count` bits).
-#[inline(always)]
-fn bool_body_push(body: Bytes, cur_count: u64, val: bool) -> Bytes {
-    let grown = if cur_count % 8 == 0 {
-        body.concat(Bytes::from_slice(&[0u8]))
-    } else {
-        body
-    };
-    grown.set_bit(cur_count, val)
+// ============================================================================
+// Shared non-generic ARC-4 `Array<T>` helpers (prevent per-type duplication)
+// ============================================================================
+
+fn static_array_validate(bytes: Bytes, elem_len: u64) {
+    let count = bytes.extract_u16(0) as u64;
+    intrinsics::assert(count * elem_len + 2 == bytes.len());
 }
 
-/// Pops one bit from a bit-packed bool payload (`cur_count` bits), returning `(new_body, popped)`.
-#[inline(always)]
-fn bool_body_pop(body: Bytes, cur_count: u64) -> (Bytes, bool) {
-    intrinsics::assert(cur_count > 0);
-    let new_count = cur_count - 1;
-    let popped = body.get_bit(new_count);
+fn bool_array_validate(bytes: Bytes) {
+    let count = bytes.extract_u16(0) as u64;
+    intrinsics::assert(bool_packed_len(count) + 2 == bytes.len());
+}
+
+fn dyn_array_validate(bytes: Bytes) {
+    let count = bytes.extract_u16(0) as u64;
+    dyn_body_validate(bytes.extract_from(2), count);
+}
+
+fn static_array_push(data: Bytes, encoded_elem: Bytes) -> Bytes {
+    let new_count = (data.extract_u16(0) as u64) + 1;
+    data.replace(0, u16_be(new_count)).concat(encoded_elem)
+}
+
+fn static_array_pop(data: Bytes, elem_len: u64) -> (Bytes, Bytes) {
+    let count = data.extract_u16(0) as u64;
+    intrinsics::assert(count > 0);
+    let new_count = count - 1;
+    let last_off = 2 + new_count * elem_len;
+    let popped = data.extract(last_off, elem_len);
+    let new_data = data.replace(0, u16_be(new_count)).extract(0, last_off);
+    (new_data, popped)
+}
+
+fn static_array_concat(a: Bytes, b: Bytes) -> Bytes {
+    let new_count = (a.extract_u16(0) as u64) + (b.extract_u16(0) as u64);
+    a.replace(0, u16_be(new_count)).concat(b.extract_from(2))
+}
+
+fn bool_array_push(data: Bytes, val: bool) -> Bytes {
+    let count = data.extract_u16(0) as u64;
+    let grown = if count % 8 == 0 {
+        data.concat(Bytes::from_slice(&[0u8]))
+    } else {
+        data
+    };
+    grown
+        .set_bit(16 + count, val)
+        .replace(0, u16_be(count + 1))
+}
+
+fn bool_array_pop(data: Bytes) -> (Bytes, bool) {
+    let count = data.extract_u16(0) as u64;
+    intrinsics::assert(count > 0);
+    let new_count = count - 1;
+    let popped = data.get_bit(16 + new_count);
     let shrunk = if new_count % 8 == 0 {
-        body.extract(0, body.len() - 1)
+        data.extract(0, data.len() - 1)
     } else {
-        body.set_bit(new_count, false)
+        data.set_bit(16 + new_count, false)
     };
-    (shrunk, popped)
+    (shrunk.replace(0, u16_be(new_count)), popped)
 }
 
-/// Appends `count2` bit-packed booleans from `body2` onto `body1` (`count1` bits).
-fn bool_body_concat(mut body1: Bytes, mut count1: u64, body2: Bytes, count2: u64) -> Bytes {
+fn bool_array_concat(a: Bytes, b: Bytes) -> Bytes {
+    let mut count = a.extract_u16(0) as u64;
+    let c2 = b.extract_u16(0) as u64;
+    let mut out = a;
     let mut i = 0u64;
-    while i < count2 {
-        body1 = bool_body_push(body1, count1, body2.get_bit(i));
-        count1 += 1;
+    while i < c2 {
+        if count % 8 == 0 {
+            out = out.concat(Bytes::from_slice(&[0u8]));
+        }
+        out = out.set_bit(16 + count, b.get_bit(16 + i));
+        count += 1;
         i += 1;
     }
-    body1
+    out.replace(0, u16_be(count))
+}
+
+fn dyn_array_get(data: Bytes, idx: u64) -> Bytes {
+    let count = data.extract_u16(0) as u64;
+    dyn_body_get(data.extract_from(2), count, idx)
+}
+
+fn dyn_array_set(data: Bytes, idx: u64, new_elem: Bytes) -> Bytes {
+    let count = data.extract_u16(0) as u64;
+    let body = dyn_body_set(data.extract_from(2), count, idx, new_elem);
+    u16_be(count).concat(body)
+}
+
+fn dyn_array_push(data: Bytes, new_elem: Bytes) -> Bytes {
+    let count = data.extract_u16(0) as u64;
+    let body = dyn_body_push(data.extract_from(2), count, new_elem);
+    u16_be(count + 1).concat(body)
+}
+
+fn dyn_array_pop(data: Bytes) -> (Bytes, Bytes) {
+    let count = data.extract_u16(0) as u64;
+    let (body, popped) = dyn_body_pop(data.extract_from(2), count);
+    (u16_be(count - 1).concat(body), popped)
+}
+
+fn dyn_array_concat(a: Bytes, b: Bytes) -> Bytes {
+    let c1 = a.extract_u16(0) as u64;
+    let c2 = b.extract_u16(0) as u64;
+    let body = dyn_body_concat(a.extract_from(2), c1, b.extract_from(2), c2);
+    u16_be(c1 + c2).concat(body)
 }
 
 // ============================================================================
@@ -222,7 +297,7 @@ pub type StaticArray<T, const N: usize> = FixedArray<T, N>;
 
 impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     pub const LEN: u64 = N as u64;
-    pub const BYTE_LEN: u64 = if T::IS_DYNAMIC {
+    pub const BYTE_LEN: u64 = if N == 0 || T::IS_DYNAMIC {
         0
     } else if T::IS_BOOL {
         bool_packed_len(N as u64)
@@ -233,7 +308,7 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     /// Creates a zero-initialized `FixedArray<T, N>` (1-op `bzero` for static types).
     #[inline(always)]
     pub fn zeroed() -> Self {
-        if T::IS_DYNAMIC {
+        if N > 0 && T::IS_DYNAMIC {
             Self::full(T::arc4_default())
         } else {
             Self {
@@ -244,10 +319,35 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     }
 
     /// Creates a `FixedArray<T, N>` filled with `N` copies of `val`.
+    /// Unrolled for small `N <= 4` (and single-byte `N <= 8` bool arrays) to avoid runtime
+    /// loop overhead and frame spills.
     #[inline(always)]
     pub fn full(val: T) -> Self {
+        if N == 0 {
+            return Self {
+                data: Bytes::empty(),
+                _marker: PhantomData,
+            };
+        }
         if T::IS_BOOL {
             let b = val.arc4_to_bool();
+            if N <= 8 {
+                let true_byte: u8 = const {
+                    if N >= 8 {
+                        0xffu8
+                    } else {
+                        0xffu8 << (8 - N)
+                    }
+                };
+                return Self {
+                    data: intrinsics::select_bytes(
+                        Bytes::bzero(1),
+                        Bytes::from_slice(&[true_byte]),
+                        b,
+                    ),
+                    _marker: PhantomData,
+                };
+            }
             let mut body = Bytes::bzero(Self::BYTE_LEN);
             if b {
                 let mut i = 0u64;
@@ -262,31 +362,81 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
             }
         } else if T::IS_DYNAMIC {
             let enc = val.arc4_encode();
-            let enc_len = enc.len();
-            let mut head = Bytes::empty();
-            let mut tail = Bytes::empty();
-            let mut off = (N as u64) * 2;
-            let mut i = 0u64;
-            while i < N as u64 {
-                head = head.concat(u16_be(off));
-                tail = tail.concat(enc);
-                off += enc_len;
-                i += 1;
-            }
+            let data = match N {
+                1 => Bytes::from_slice(&[0u8, 2]).concat(enc),
+                2 => {
+                    let l = enc.len();
+                    Bytes::from_slice(&[0u8, 4])
+                        .concat(u16_be(4 + l))
+                        .concat(enc)
+                        .concat(enc)
+                }
+                3 => {
+                    let l = enc.len();
+                    let off1 = 6 + l;
+                    let off2 = off1 + l;
+                    Bytes::from_slice(&[0u8, 6])
+                        .concat(u16_be(off1))
+                        .concat(u16_be(off2))
+                        .concat(enc)
+                        .concat(enc)
+                        .concat(enc)
+                }
+                4 => {
+                    let l = enc.len();
+                    let off1 = 8 + l;
+                    let off2 = off1 + l;
+                    let off3 = off2 + l;
+                    Bytes::from_slice(&[0u8, 8])
+                        .concat(u16_be(off1))
+                        .concat(u16_be(off2))
+                        .concat(u16_be(off3))
+                        .concat(enc)
+                        .concat(enc)
+                        .concat(enc)
+                        .concat(enc)
+                }
+                _ => {
+                    let enc_len = enc.len();
+                    let mut head = Bytes::empty();
+                    let mut tail = Bytes::empty();
+                    let mut off = (N as u64) * 2;
+                    let mut i = 0u64;
+                    while i < N as u64 {
+                        head = head.concat(u16_be(off));
+                        tail = tail.concat(enc);
+                        off += enc_len;
+                        i += 1;
+                    }
+                    head.concat(tail)
+                }
+            };
             Self {
-                data: head.concat(tail),
+                data,
                 _marker: PhantomData,
             }
         } else {
             let enc = val.arc4_encode();
-            let mut out = Bytes::empty();
-            let mut i = 0u64;
-            while i < N as u64 {
-                out = out.concat(enc);
-                i += 1;
-            }
+            let data = match N {
+                1 => enc,
+                2 => enc.concat(enc),
+                3 => enc.concat(enc).concat(enc),
+                4 => {
+                    let pair = enc.concat(enc);
+                    pair.concat(pair)
+                }
+                _ => {
+                    let mut out = Bytes::empty();
+                    let mut i = 0u64;
+                    while i < N as u64 {
+                        out = out.concat(enc);
+                        i += 1;
+                    }
+                    out
+                }
+            };
             Self {
-                data: out,
+                data,
                 _marker: PhantomData,
             }
         }
@@ -294,7 +444,7 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
 
     #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
-        if T::IS_DYNAMIC {
+        if N > 0 && T::IS_DYNAMIC {
             dyn_body_validate(bytes, N as u64);
         } else {
             intrinsics::assert(bytes.len() == Self::BYTE_LEN);
@@ -369,12 +519,13 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
 
     #[inline(always)]
     pub fn get(&self, idx: u64) -> T {
-        intrinsics::assert(idx < N as u64);
         if T::IS_BOOL {
+            intrinsics::assert(idx < N as u64);
             T::arc4_from_bool(self.data.get_bit(idx))
-        } else if T::IS_DYNAMIC {
+        } else if N > 0 && T::IS_DYNAMIC {
             T::arc4_decode(dyn_body_get(self.data, N as u64, idx))
         } else {
+            intrinsics::assert(idx < N as u64);
             let off = idx * T::FIXED_LEN;
             T::arc4_decode_at(self.data, off)
         }
@@ -382,12 +533,13 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
 
     #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
-        intrinsics::assert(idx < N as u64);
         if T::IS_BOOL {
+            intrinsics::assert(idx < N as u64);
             self.data = self.data.set_bit(idx, val.arc4_to_bool());
-        } else if T::IS_DYNAMIC {
+        } else if N > 0 && T::IS_DYNAMIC {
             self.data = dyn_body_set(self.data, N as u64, idx, val.arc4_encode());
         } else {
+            intrinsics::assert(idx < N as u64);
             let off = idx * T::FIXED_LEN;
             self.data = T::arc4_replace_at(self.data, off, val);
         }
@@ -404,13 +556,18 @@ impl<T: Arc4Codec, const N: usize> PartialEq for FixedArray<T, N> {
 impl<T: Arc4Codec, const N: usize> Eq for FixedArray<T, N> {}
 
 impl<T: Arc4Codec, const N: usize> Arc4Codec for FixedArray<T, N> {
-    const IS_DYNAMIC: bool = T::IS_DYNAMIC;
+    const IS_DYNAMIC: bool = N > 0 && T::IS_DYNAMIC;
     const FIXED_LEN: u64 = Self::BYTE_LEN;
     const IS_BOOL: bool = false;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
     }
 
     #[inline(always)]
@@ -436,19 +593,24 @@ impl<T: Arc4Codec, const N: usize> Packable for FixedArray<T, N> {
     fn from_bytes(bytes: Bytes) -> Self {
         Self::from_bytes(bytes)
     }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
 }
 
 impl<T: Arc4Codec, const N: usize> StateValue for FixedArray<T, N> {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_global_get_bytes(key))
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
     }
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::zeroed(), false)
         }
@@ -461,14 +623,14 @@ impl<T: Arc4Codec, const N: usize> StateValue for FixedArray<T, N> {
 
     #[inline(always)]
     fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_local_get_bytes(account, key))
+        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
     }
 
     #[inline(always)]
     fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::zeroed(), false)
         }
@@ -506,6 +668,14 @@ impl<T: Arc4Codec, const N: usize> ImmutableFixedArray<T, N> {
     #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
         FixedArray::<T, N>::from_bytes(bytes).freeze()
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self {
+            data: bytes,
+            _marker: PhantomData,
+        }
     }
 
     #[inline(always)]
@@ -554,13 +724,18 @@ impl<T: Arc4Codec, const N: usize> PartialEq for ImmutableFixedArray<T, N> {
 impl<T: Arc4Codec, const N: usize> Eq for ImmutableFixedArray<T, N> {}
 
 impl<T: Arc4Codec, const N: usize> Arc4Codec for ImmutableFixedArray<T, N> {
-    const IS_DYNAMIC: bool = T::IS_DYNAMIC;
+    const IS_DYNAMIC: bool = N > 0 && T::IS_DYNAMIC;
     const FIXED_LEN: u64 = Self::BYTE_LEN;
     const IS_BOOL: bool = false;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
     }
 
     #[inline(always)]
@@ -586,19 +761,24 @@ impl<T: Arc4Codec, const N: usize> Packable for ImmutableFixedArray<T, N> {
     fn from_bytes(bytes: Bytes) -> Self {
         Self::from_bytes(bytes)
     }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
 }
 
 impl<T: Arc4Codec, const N: usize> StateValue for ImmutableFixedArray<T, N> {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_global_get_bytes(key))
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
     }
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::zeroed(), false)
         }
@@ -611,14 +791,14 @@ impl<T: Arc4Codec, const N: usize> StateValue for ImmutableFixedArray<T, N> {
 
     #[inline(always)]
     fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_local_get_bytes(account, key))
+        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
     }
 
     #[inline(always)]
     fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::zeroed(), false)
         }
@@ -635,100 +815,49 @@ impl<T: Arc4Codec, const N: usize> AvmSize for ImmutableFixedArray<T, N> {
 }
 
 // Tuple constructors for FixedArray / ImmutableFixedArray (1..=4 elements)
-impl<T: Arc4Codec> From<(T,)> for FixedArray<T, 1> {
-    #[inline(always)]
-    fn from(v: (T,)) -> Self {
-        if !T::IS_DYNAMIC && !T::IS_BOOL {
-            Self::from_bytes_unchecked(v.0.arc4_encode())
-        } else {
-            let mut a = Array::<T>::new();
-            a.push(v.0);
-            Self::from_bytes_unchecked(a.data.extract_from(2))
+macro_rules! impl_fixed_array_from_tuple {
+    ( $cnt:literal; $( ($idx:tt, $T:ty) ),+ ) => {
+        impl<T: Arc4Codec> From<($($T,)+)> for FixedArray<T, $cnt> {
+            #[inline(always)]
+            #[allow(unused_assignments)]
+            fn from(v: ($($T,)+)) -> Self {
+                if T::IS_BOOL {
+                    let mut data = Bytes::from_slice(&[0u8]);
+                    $( data = data.set_bit($idx, v.$idx.arc4_to_bool()); )+
+                    Self::from_bytes_unchecked(data)
+                } else if T::IS_DYNAMIC {
+                    let mut head = Bytes::empty();
+                    let mut tail = Bytes::empty();
+                    let mut off: u64 = ($cnt as u64) * 2;
+                    $(
+                        let enc = v.$idx.arc4_encode();
+                        head = head.concat(u16_be(off));
+                        tail = tail.concat(enc);
+                        off += enc.len();
+                    )+
+                    let _ = off;
+                    Self::from_bytes_unchecked(head.concat(tail))
+                } else {
+                    let mut data = Bytes::empty();
+                    $( data = data.concat(v.$idx.arc4_encode()); )+
+                    Self::from_bytes_unchecked(data)
+                }
+            }
         }
-    }
-}
 
-impl<T: Arc4Codec> From<(T, T)> for FixedArray<T, 2> {
-    #[inline(always)]
-    fn from(v: (T, T)) -> Self {
-        if !T::IS_DYNAMIC && !T::IS_BOOL {
-            Self::from_bytes_unchecked(v.0.arc4_encode().concat(v.1.arc4_encode()))
-        } else {
-            let mut a = Array::<T>::new();
-            a.push(v.0);
-            a.push(v.1);
-            Self::from_bytes_unchecked(a.data.extract_from(2))
+        impl<T: Arc4Codec> From<($($T,)+)> for ImmutableFixedArray<T, $cnt> {
+            #[inline(always)]
+            fn from(v: ($($T,)+)) -> Self {
+                FixedArray::<T, $cnt>::from(v).freeze()
+            }
         }
-    }
+    };
 }
 
-impl<T: Arc4Codec> From<(T, T, T)> for FixedArray<T, 3> {
-    #[inline(always)]
-    fn from(v: (T, T, T)) -> Self {
-        if !T::IS_DYNAMIC && !T::IS_BOOL {
-            Self::from_bytes_unchecked(
-                v.0.arc4_encode()
-                    .concat(v.1.arc4_encode())
-                    .concat(v.2.arc4_encode()),
-            )
-        } else {
-            let mut a = Array::<T>::new();
-            a.push(v.0);
-            a.push(v.1);
-            a.push(v.2);
-            Self::from_bytes_unchecked(a.data.extract_from(2))
-        }
-    }
-}
-
-impl<T: Arc4Codec> From<(T, T, T, T)> for FixedArray<T, 4> {
-    #[inline(always)]
-    fn from(v: (T, T, T, T)) -> Self {
-        if !T::IS_DYNAMIC && !T::IS_BOOL {
-            Self::from_bytes_unchecked(
-                v.0.arc4_encode()
-                    .concat(v.1.arc4_encode())
-                    .concat(v.2.arc4_encode())
-                    .concat(v.3.arc4_encode()),
-            )
-        } else {
-            let mut a = Array::<T>::new();
-            a.push(v.0);
-            a.push(v.1);
-            a.push(v.2);
-            a.push(v.3);
-            Self::from_bytes_unchecked(a.data.extract_from(2))
-        }
-    }
-}
-
-impl<T: Arc4Codec> From<(T,)> for ImmutableFixedArray<T, 1> {
-    #[inline(always)]
-    fn from(v: (T,)) -> Self {
-        FixedArray::<T, 1>::from(v).freeze()
-    }
-}
-
-impl<T: Arc4Codec> From<(T, T)> for ImmutableFixedArray<T, 2> {
-    #[inline(always)]
-    fn from(v: (T, T)) -> Self {
-        FixedArray::<T, 2>::from(v).freeze()
-    }
-}
-
-impl<T: Arc4Codec> From<(T, T, T)> for ImmutableFixedArray<T, 3> {
-    #[inline(always)]
-    fn from(v: (T, T, T)) -> Self {
-        FixedArray::<T, 3>::from(v).freeze()
-    }
-}
-
-impl<T: Arc4Codec> From<(T, T, T, T)> for ImmutableFixedArray<T, 4> {
-    #[inline(always)]
-    fn from(v: (T, T, T, T)) -> Self {
-        FixedArray::<T, 4>::from(v).freeze()
-    }
-}
+impl_fixed_array_from_tuple!(1; (0, T));
+impl_fixed_array_from_tuple!(2; (0, T), (1, T));
+impl_fixed_array_from_tuple!(3; (0, T), (1, T), (2, T));
+impl_fixed_array_from_tuple!(4; (0, T), (1, T), (2, T), (3, T));
 
 // Zero-reference value iterator for FixedArray & ImmutableFixedArray
 pub struct FixedArrayIter<T, const N: usize> {
@@ -829,14 +958,21 @@ impl<T: Arc4Codec> Array<T> {
 
     #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
-        let count = bytes.extract_u16(0) as u64;
         if T::IS_BOOL {
-            intrinsics::assert(bool_packed_len(count) + 2 == bytes.len());
+            bool_array_validate(bytes);
         } else if T::IS_DYNAMIC {
-            dyn_body_validate(bytes.extract_from(2), count);
+            dyn_array_validate(bytes);
         } else {
-            intrinsics::assert(count * T::FIXED_LEN + 2 == bytes.len());
+            static_array_validate(bytes, T::FIXED_LEN);
         }
+        Self {
+            data: bytes,
+            _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(bytes: Bytes) -> Self {
         Self {
             data: bytes,
             _marker: PhantomData,
@@ -902,13 +1038,13 @@ impl<T: Arc4Codec> Array<T> {
 
     #[inline(always)]
     pub fn get(&self, idx: u64) -> T {
-        let count = self.len();
-        intrinsics::assert(idx < count);
         if T::IS_BOOL {
+            intrinsics::assert(idx < self.len());
             T::arc4_from_bool(self.data.get_bit(16 + idx))
         } else if T::IS_DYNAMIC {
-            T::arc4_decode(dyn_body_get(self.data.extract_from(2), count, idx))
+            T::arc4_decode(dyn_array_get(self.data, idx))
         } else {
+            intrinsics::assert(idx < self.len());
             let off = 2 + idx * T::FIXED_LEN;
             T::arc4_decode_at(self.data, off)
         }
@@ -923,14 +1059,13 @@ impl<T: Arc4Codec> Array<T> {
 
     #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
-        let count = self.len();
-        intrinsics::assert(idx < count);
         if T::IS_BOOL {
+            intrinsics::assert(idx < self.len());
             self.data = self.data.set_bit(16 + idx, val.arc4_to_bool());
         } else if T::IS_DYNAMIC {
-            let body = dyn_body_set(self.data.extract_from(2), count, idx, val.arc4_encode());
-            self.data = u16_be(count).concat(body);
+            self.data = dyn_array_set(self.data, idx, val.arc4_encode());
         } else {
+            intrinsics::assert(idx < self.len());
             let off = 2 + idx * T::FIXED_LEN;
             self.data = T::arc4_replace_at(self.data, off, val);
         }
@@ -938,19 +1073,12 @@ impl<T: Arc4Codec> Array<T> {
 
     #[inline(always)]
     pub fn push(&mut self, val: T) {
-        let count = self.len();
-        let new_count = count + 1;
         if T::IS_BOOL {
-            let body = bool_body_push(self.data.extract_from(2), count, val.arc4_to_bool());
-            self.data = u16_be(new_count).concat(body);
+            self.data = bool_array_push(self.data, val.arc4_to_bool());
         } else if T::IS_DYNAMIC {
-            let body = dyn_body_push(self.data.extract_from(2), count, val.arc4_encode());
-            self.data = u16_be(new_count).concat(body);
+            self.data = dyn_array_push(self.data, val.arc4_encode());
         } else {
-            self.data = self
-                .data
-                .replace(0, u16_be(new_count))
-                .concat(val.arc4_encode());
+            self.data = static_array_push(self.data, val.arc4_encode());
         }
     }
 
@@ -961,51 +1089,29 @@ impl<T: Arc4Codec> Array<T> {
 
     #[inline(always)]
     pub fn pop(&mut self) -> T {
-        let count = self.len();
-        intrinsics::assert(count > 0);
-        let new_count = count - 1;
         if T::IS_BOOL {
-            let (body, popped) = bool_body_pop(self.data.extract_from(2), count);
-            self.data = u16_be(new_count).concat(body);
+            let (new_data, popped) = bool_array_pop(self.data);
+            self.data = new_data;
             T::arc4_from_bool(popped)
         } else if T::IS_DYNAMIC {
-            let (body, popped) = dyn_body_pop(self.data.extract_from(2), count);
-            self.data = u16_be(new_count).concat(body);
+            let (new_data, popped) = dyn_array_pop(self.data);
+            self.data = new_data;
             T::arc4_decode(popped)
         } else {
-            let last_off = 2 + new_count * T::FIXED_LEN;
-            let popped = T::arc4_decode(self.data.extract(last_off, T::FIXED_LEN));
-            self.data = u16_be(new_count).concat(self.data.substring(2, last_off));
-            popped
+            let (new_data, popped) = static_array_pop(self.data, T::FIXED_LEN);
+            self.data = new_data;
+            T::arc4_decode_unchecked(popped)
         }
     }
 
     #[inline(always)]
     pub fn extend(&mut self, other: Array<T>) {
-        let c1 = self.len();
-        let c2 = other.len();
-        let new_count = c1 + c2;
         if T::IS_BOOL {
-            let body = bool_body_concat(
-                self.data.extract_from(2),
-                c1,
-                other.data.extract_from(2),
-                c2,
-            );
-            self.data = u16_be(new_count).concat(body);
+            self.data = bool_array_concat(self.data, other.data);
         } else if T::IS_DYNAMIC {
-            let body = dyn_body_concat(
-                self.data.extract_from(2),
-                c1,
-                other.data.extract_from(2),
-                c2,
-            );
-            self.data = u16_be(new_count).concat(body);
+            self.data = dyn_array_concat(self.data, other.data);
         } else {
-            self.data = self
-                .data
-                .replace(0, u16_be(new_count))
-                .concat(other.data.extract_from(2));
+            self.data = static_array_concat(self.data, other.data);
         }
     }
 
@@ -1061,6 +1167,11 @@ impl<T: Arc4Codec> Arc4Codec for Array<T> {
     }
 
     #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         self.data
     }
@@ -1074,14 +1185,14 @@ impl<T: Arc4Codec> Arc4Codec for Array<T> {
 impl<T: Arc4Codec> StateValue for Array<T> {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_global_get_bytes(key))
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
     }
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::new(), false)
         }
@@ -1094,14 +1205,14 @@ impl<T: Arc4Codec> StateValue for Array<T> {
 
     #[inline(always)]
     fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_local_get_bytes(account, key))
+        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
     }
 
     #[inline(always)]
     fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::new(), false)
         }
@@ -1129,6 +1240,14 @@ impl<T: Arc4Codec> ImmutableArray<T> {
     #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
         Array::<T>::from_bytes(bytes).freeze()
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self {
+            data: bytes,
+            _marker: PhantomData,
+        }
     }
 
     #[inline(always)]
@@ -1248,6 +1367,11 @@ impl<T: Arc4Codec> Arc4Codec for ImmutableArray<T> {
     }
 
     #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         self.data
     }
@@ -1261,14 +1385,14 @@ impl<T: Arc4Codec> Arc4Codec for ImmutableArray<T> {
 impl<T: Arc4Codec> StateValue for ImmutableArray<T> {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_global_get_bytes(key))
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
     }
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::new(), false)
         }
@@ -1281,14 +1405,14 @@ impl<T: Arc4Codec> StateValue for ImmutableArray<T> {
 
     #[inline(always)]
     fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes(intrinsics::app_local_get_bytes(account, key))
+        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
     }
 
     #[inline(always)]
     fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
         if ok {
-            (Self::from_bytes(raw), true)
+            (Self::from_bytes_unchecked(raw), true)
         } else {
             (Self::new(), false)
         }
@@ -1312,18 +1436,37 @@ macro_rules! impl_dyn_array_from_tuple {
     ( $cnt:literal; $( ($idx:tt, $T:ty) ),+ ) => {
         impl<T: Arc4Codec> From<($($T,)+)> for Array<T> {
             #[inline(always)]
+            #[allow(unused_assignments)]
             fn from(v: ($($T,)+)) -> Self {
-                if !T::IS_DYNAMIC && !T::IS_BOOL {
+                if T::IS_BOOL {
+                    let mut data = Bytes::from_slice(&[0u8, $cnt, 0u8]);
+                    $( data = data.set_bit(16 + $idx, v.$idx.arc4_to_bool()); )+
+                    Self {
+                        data,
+                        _marker: PhantomData,
+                    }
+                } else if T::IS_DYNAMIC {
+                    let mut head = Bytes::from_slice(&[0u8, $cnt]);
+                    let mut tail = Bytes::empty();
+                    let mut off: u64 = ($cnt as u64) * 2;
+                    $(
+                        let enc = v.$idx.arc4_encode();
+                        head = head.concat(u16_be(off));
+                        tail = tail.concat(enc);
+                        off += enc.len();
+                    )+
+                    let _ = off;
+                    Self {
+                        data: head.concat(tail),
+                        _marker: PhantomData,
+                    }
+                } else {
                     let mut data = Bytes::from_slice(&[0u8, $cnt]);
                     $( data = data.concat(v.$idx.arc4_encode()); )+
                     Self {
                         data,
                         _marker: PhantomData,
                     }
-                } else {
-                    let mut arr = Array::<T>::new();
-                    $( arr.push(v.$idx); )+
-                    arr
                 }
             }
         }
@@ -1524,7 +1667,7 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         let count = self.len();
         intrinsics::assert(count > 0);
         let last_off = (count - 1) * T::FIXED_LEN;
-        let popped = T::arc4_decode(self.data.extract(last_off, T::FIXED_LEN));
+        let popped = T::arc4_decode_at_unchecked(self.data, last_off);
         self.data = self.data.extract(0, last_off);
         popped
     }

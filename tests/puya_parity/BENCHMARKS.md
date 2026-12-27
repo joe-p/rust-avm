@@ -9,8 +9,8 @@
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 29780 B | 27577 B | +2203 (+8.0%) |
-| Total Approval TEAL Ops | 13172 | 12383 | +789 (+6.4%) |
+| Total Approval Bytecode | 28736 B | 27577 B | +1159 (+4.2%) |
+| Total Approval TEAL Ops | 12591 | 12383 | +208 (+1.7%) |
 
 ## Per-Contract Comparison
 
@@ -19,7 +19,7 @@
 | `examples_hello_world` | examples | 18 B | 18 B | 0 (0.0%) | 6 | 6 | 0 (0.0%) | OK |
 | `examples_hello_world_arc4` | examples | 81 B | 82 B | -1 (-1.2%) | 43 | 40 | +3 (+7.5%) | OK |
 | `examples_calculator` | examples | 252 B | 247 B | +5 (+2.0%) | 122 | 126 | -4 (-3.2%) | OK |
-| `examples_merkle` | examples | 216 B | 159 B | +57 (+35.8%) | 122 | 90 | +32 (+35.6%) | OK |
+| `examples_merkle` | examples | 199 B | 159 B | +40 (+25.2%) | 112 | 90 | +22 (+24.4%) | OK |
 | `devportal_control_flow_if_else` | devportal | 230 B | — | — | 83 | — | — | OK |
 | `devportal_control_flow_for_loops` | devportal | 150 B | — | — | 85 | — | — | OK |
 | `devportal_control_flow_match` | devportal | 203 B | — | — | 65 | — | — | OK |
@@ -96,23 +96,23 @@
 | `reg_div_identity_fold_uint64` | regression | 34 B | 30 B | +4 (+13.3%) | 19 | 17 | +2 (+11.8%) | OK |
 | `reg_div_identity_fold_biguint` | regression | 34 B | 33 B | +1 (+3.0%) | 20 | 17 | +3 (+17.6%) | OK |
 | `reg_xor_identity_fold_biguint` | regression | 36 B | 33 B | +3 (+9.1%) | 21 | 18 | +3 (+16.7%) | OK |
-| `examples_tictactoe` | examples | 772 B | 557 B | +215 (+38.6%) | 416 | 319 | +97 (+30.4%) | OK |
+| `examples_tictactoe` | examples | 720 B | 557 B | +163 (+29.3%) | 386 | 319 | +67 (+21.0%) | OK |
 | `tuples_support` | tuples | 242 B | 247 B | -5 (-2.0%) | 90 | 91 | -1 (-1.1%) | OK |
 | `tuples_comparisons` | tuples | 28 B | 28 B | 0 (0.0%) | 20 | 20 | 0 (0.0%) | OK |
-| `tuples_nested` | tuples | 1774 B | 1391 B | +383 (+27.5%) | 906 | 766 | +140 (+18.3%) | OK |
-| `tuples_storage` | tuples | 416 B | 420 B | -4 (-1.0%) | 230 | 237 | -7 (-3.0%) | OK |
+| `tuples_nested` | tuples | 1817 B | 1391 B | +426 (+30.6%) | 943 | 766 | +177 (+23.1%) | OK |
+| `tuples_storage` | tuples | 361 B | 420 B | -59 (-14.0%) | 196 | 237 | -41 (-17.3%) | OK |
 | `tuples_named` | tuples | 379 B | 333 B | +46 (+13.8%) | 220 | 181 | +39 (+21.5%) | OK |
 | `tuples_struct_by_name` | tuples | 80 B | 80 B | 0 (0.0%) | 25 | 25 | 0 (0.0%) | OK |
-| `arrays_immutable` | arrays | 5408 B | 4235 B | +1173 (+27.7%) | 3115 | 2598 | +517 (+19.9%) | OK |
+| `arrays_immutable` | arrays | 5025 B | 4235 B | +790 (+18.7%) | 2851 | 2598 | +253 (+9.7%) | OK |
 | `arrays_immutable_init` | arrays | 60 B | 244 B | -184 (-75.4%) | 19 | 157 | -138 (-87.9%) | OK |
-| `arrays_static_size` | arrays | 1857 B | 1206 B | +651 (+54.0%) | 1100 | 794 | +306 (+38.5%) | OK |
-| `arrays_uint64` | arrays | 1203 B | 1619 B | -416 (-25.7%) | 686 | 1070 | -384 (-35.9%) | OK |
-| `arrays_unused_opt_allowed` | arrays | 252 B | 230 B | +22 (+9.6%) | 137 | 129 | +8 (+6.2%) | OK |
-| `mutable_native_case1` | arrays | 980 B | 814 B | +166 (+20.4%) | 564 | 514 | +50 (+9.7%) | OK |
-| `mutable_native_case2` | arrays | 980 B | 742 B | +238 (+32.1%) | 564 | 465 | +99 (+21.3%) | OK |
-| `mutable_native_case3` | arrays | 940 B | 657 B | +283 (+43.1%) | 544 | 420 | +124 (+29.5%) | OK |
-| `mutable_native_contract` | arrays | 1687 B | 1011 B | +676 (+66.9%) | 923 | 602 | +321 (+53.3%) | OK |
-| `mutable_native_fixed_dyn` | arrays | 618 B | 308 B | +310 (+100.6%) | 362 | 192 | +170 (+88.5%) | OK |
+| `arrays_static_size` | arrays | 1771 B | 1206 B | +565 (+46.8%) | 1051 | 794 | +257 (+32.4%) | OK |
+| `arrays_uint64` | arrays | 1189 B | 1619 B | -430 (-26.6%) | 676 | 1070 | -394 (-36.8%) | OK |
+| `arrays_unused_opt_allowed` | arrays | 234 B | 230 B | +4 (+1.7%) | 127 | 129 | -2 (-1.6%) | OK |
+| `mutable_native_case1` | arrays | 932 B | 814 B | +118 (+14.5%) | 551 | 514 | +37 (+7.2%) | OK |
+| `mutable_native_case2` | arrays | 932 B | 742 B | +190 (+25.6%) | 551 | 465 | +86 (+18.5%) | OK |
+| `mutable_native_case3` | arrays | 900 B | 657 B | +243 (+37.0%) | 529 | 420 | +109 (+26.0%) | OK |
+| `mutable_native_contract` | arrays | 1523 B | 1011 B | +512 (+50.6%) | 843 | 602 | +241 (+40.0%) | OK |
+| `mutable_native_fixed_dyn` | arrays | 456 B | 308 B | +148 (+48.1%) | 272 | 192 | +80 (+41.7%) | OK |
 | `awst_native_array` | awst | 90 B | 93 B | -3 (-3.2%) | 23 | 25 | -2 (-8.0%) | OK |
 | `awst_serialized_references` | awst | 152 B | 107 B | +45 (+42.1%) | 90 | 65 | +25 (+38.5%) | OK |
 | `onchain_tuple_element_mutation` | onchain_inline | 4 B | — | — | 2 | — | — | OK |

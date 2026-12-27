@@ -200,9 +200,9 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 - **Target after Wave 1:** +23.2% → **~+10–12%** (~-3,000 B / -1,700 ops), 103/103 `algod` OK. *(Achieved: **+8.0% bytes** / **-4,207 B**, **+6.4% ops** / **-2,735 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 2 — SDK & Proc-Macro Zero-Cost Storage & Tight Array Primitives
-- [ ] Implement ZST `StorageKey` handles with `K = RuntimeKey` default in `avm-sdk/src/storage.rs` and `#[avm::contract]` macro generation in `avm-macros/src/contract.rs`.
-- [ ] Tighten `avm-sdk/src/arrays.rs`: deduplicate bounds checks, branchless `(cur + new_len) - old_len` & `select` in `dyn_body_*`, shared non-generic runtime helpers, unchecked internal `StateValue` reads, small `FixedArray::full` unrolling.
-- **Target after Wave 2:** **~+6–8%** (~-1,000 B / -550 ops), 103/103 `algod` OK.
+- [x] Implement ZST `StorageKey` handles with `K = RuntimeKey` default in `avm-sdk/src/storage.rs` and `#[avm::contract]` macro generation in `avm-macros/src/contract.rs`.
+- [x] Tighten `avm-sdk/src/arrays.rs`: deduplicate bounds checks, branchless `(cur + new_len) - old_len` & `select` in `dyn_body_*`, shared non-generic runtime helpers, unchecked internal `StateValue` reads, small `FixedArray::full` unrolling.
+- **Target after Wave 2:** **~+6–8%** (~-1,000 B / -550 ops), 103/103 `algod` OK. *(Achieved: **+4.2% bytes** / **-1,044 B**, **+1.7% ops** / **-581 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 3 — Post-Opt Intra-Block Stackification & Cross-Block L-Stack Allocation
 - [ ] Expand `stackify.rs` (cost-driven multi-use, deeper `dig`/`uncover`, `cover`/`bury` synthesis, `frame_bury; pop; frame_dig` → `bury 1`), add post-SCCP/post-`select` intra-block frame demotion in `opt.rs`, and forward cheap multi-use constants.

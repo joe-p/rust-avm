@@ -404,8 +404,25 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                     }
                     continue;
                 }
+                TealOp::Switch(lbls) => {
+                    let idx_val = stack.pop().unwrap_or(AbsVal::Unknown);
+                    stack_slot_origin.pop();
+                    if let AbsVal::Int(v) = idx_val {
+                        if let Ok(u) = usize::try_from(v)
+                            && let Some(target) = lbls.get(u)
+                        {
+                            rewrite = Some(Rewrite::ReplaceAndTruncate(
+                                i_idx,
+                                vec![TealOp::Pop, TealOp::Branch(target.clone())],
+                            ));
+                        } else {
+                            rewrite = Some(Rewrite::ReplaceRange(i_idx..=i_idx, vec![TealOp::Pop]));
+                        }
+                    }
+                    break;
+                }
                 TealOp::Branch(_) | TealOp::RetSub | TealOp::Return | TealOp::Err => break,
-                TealOp::Switch(_) | TealOp::Match(_) => break,
+                TealOp::Match(_) => break,
                 _ => {}
             }
 
@@ -2404,11 +2421,24 @@ fn compute_in_slots(
                     }
                 }
                 TealOp::Switch(lbls) => {
-                    stack.pop();
+                    let idx_val = stack.pop().unwrap_or(AbsVal::Unknown);
                     stack_slot_origin.pop();
-                    for lbl in lbls {
-                        if let Some(&t) = label_to_idx.get(lbl) {
-                            edge_targets.push((t, slots.clone()));
+                    if let AbsVal::Int(v) = idx_val {
+                        if let Ok(u) = usize::try_from(v)
+                            && let Some(lbl) = lbls.get(u)
+                        {
+                            if let Some(&t) = label_to_idx.get(lbl) {
+                                edge_targets.push((t, slots.clone()));
+                            }
+                            falls_through = false;
+                            break;
+                        }
+                        // Out-of-bounds index: switch falls through only.
+                    } else {
+                        for lbl in lbls {
+                            if let Some(&t) = label_to_idx.get(lbl) {
+                                edge_targets.push((t, slots.clone()));
+                            }
                         }
                     }
                 }
@@ -3476,5 +3506,58 @@ mod tests {
                 TealOp::RetSub,
             ]
         );
+    }
+
+    #[test]
+    fn folds_constant_switch_in_bounds_and_oob_fallthrough() {
+        let mut bb0 = TealBlock::new("entry");
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::Switch(vec!["arm0".to_string(), "arm1".to_string()]));
+        bb0.push(TealOp::PushInt(99));
+        bb0.push(TealOp::RetSub);
+
+        let mut arm0 = TealBlock::new("arm0");
+        arm0.push(TealOp::PushInt(10));
+        arm0.push(TealOp::RetSub);
+
+        let mut arm1 = TealBlock::new("arm1");
+        arm1.push(TealOp::PushInt(5));
+        arm1.push(TealOp::Switch(vec!["dead0".to_string(), "dead1".to_string()]));
+        arm1.push(TealOp::PushInt(42));
+        arm1.push(TealOp::RetSub);
+
+        let mut dead0 = TealBlock::new("dead0");
+        dead0.push(TealOp::PushInt(100));
+        dead0.push(TealOp::RetSub);
+
+        let mut dead1 = TealBlock::new("dead1");
+        dead1.push(TealOp::PushInt(200));
+        dead1.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0, arm0, arm1, dead0, dead1],
+        };
+
+        optimize_fn(&mut func);
+
+        // First switch jumps straight to arm1; second switch (5 >= 2) falls through to 42;
+        // dead arms are pruned and `entry` + `arm1` merge into a single block returning 42.
+        assert!(
+            !func
+                .blocks
+                .iter()
+                .flat_map(|b| &b.insts)
+                .any(|i| matches!(i.op, TealOp::Switch(_)))
+        );
+        let all_ops: Vec<TealOp> = func
+            .blocks
+            .iter()
+            .flat_map(|b| b.insts.iter().map(|i| i.op.clone()))
+            .collect();
+        assert_eq!(all_ops, vec![TealOp::PushInt(42), TealOp::RetSub]);
     }
 }

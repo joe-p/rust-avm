@@ -14,6 +14,12 @@ pub trait Packable: Sized {
 
     fn to_bytes(self) -> Bytes;
     fn from_bytes(bytes: Bytes) -> Self;
+
+    /// Decodes from trusted contract-owned storage without redundant length/header checks.
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
 }
 
 impl Packable for u64 {
@@ -130,6 +136,11 @@ impl Packable for Address {
     fn from_bytes(bytes: Bytes) -> Self {
         Address::from_bytes(bytes)
     }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_address(bytes)
+    }
 }
 
 impl Packable for Bytes {
@@ -193,6 +204,11 @@ impl<const N: usize> Packable for [u8; N] {
         intrinsics::assert(bytes.len() == N as u64);
         intrinsics::unpack_from_bytes(bytes)
     }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        intrinsics::unpack_from_bytes(bytes)
+    }
 }
 
 impl<const N: usize> Packable for FixedBytes<N> {
@@ -207,6 +223,11 @@ impl<const N: usize> Packable for FixedBytes<N> {
     fn from_bytes(bytes: Bytes) -> Self {
         FixedBytes::from_bytes(bytes)
     }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_fixed(bytes)
+    }
 }
 
 impl Packable for Arc4UInt128 {
@@ -220,6 +241,11 @@ impl Packable for Arc4UInt128 {
     #[inline(always)]
     fn from_bytes(bytes: Bytes) -> Self {
         Arc4UInt128::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_arc4_u128(bytes)
     }
 }
 
@@ -612,24 +638,73 @@ impl StateValue for Arc4UInt128 {
     }
 }
 
-/// Typed handle to an application global state key (`app_global_get` / `app_global_put`).
+/// Key provider for storage handles (`GlobalState`, `LocalState`, `StateBox`, `BoxMap`, `BoxVec`).
+///
+/// Defaults to [`RuntimeKey`] (carrying a runtime `Bytes` slice), while `#[avm_sdk::contract]`
+/// generates zero-sized (`ZST`) marker types implementing `StorageKey` so contract fields occupy
+/// 0 AVM stack slots and materialize their byte key only at the exact storage op site.
+pub trait StorageKey: Copy {
+    fn key_bytes(self) -> Bytes;
+}
+
+/// Default runtime key provider storing an AVM `Bytes` slice.
 #[derive(Copy, Clone)]
-pub struct GlobalState<T> {
-    key: Bytes,
+pub struct RuntimeKey(Bytes);
+
+impl RuntimeKey {
+    #[inline(always)]
+    pub fn from_slice(key: &[u8]) -> Self {
+        Self(Bytes::from_slice(key))
+    }
+
+    #[inline(always)]
+    pub fn from_bytes(key: Bytes) -> Self {
+        Self(key)
+    }
+}
+
+impl StorageKey for RuntimeKey {
+    #[inline(always)]
+    fn key_bytes(self) -> Bytes {
+        self.0
+    }
+}
+
+/// Typed handle to an application global state key (`app_global_get` / `app_global_put`).
+pub struct GlobalState<T, K = RuntimeKey> {
+    key: K,
     _marker: PhantomData<T>,
 }
 
-impl<T> GlobalState<T> {
+impl<T, K: Copy> Copy for GlobalState<T, K> {}
+impl<T, K: Copy> Clone for GlobalState<T, K> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> GlobalState<T, RuntimeKey> {
     #[inline(always)]
     pub fn new(key: &[u8]) -> Self {
         Self {
-            key: Bytes::from_slice(key),
+            key: RuntimeKey::from_slice(key),
             _marker: PhantomData,
         }
     }
 
     #[inline(always)]
     pub fn from_bytes_key(key: Bytes) -> Self {
+        Self {
+            key: RuntimeKey::from_bytes(key),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<T, K: StorageKey> GlobalState<T, K> {
+    #[inline(always)]
+    pub const fn from_key(key: K) -> Self {
         Self {
             key,
             _marker: PhantomData,
@@ -638,62 +713,79 @@ impl<T> GlobalState<T> {
 
     #[inline(always)]
     pub fn key(&self) -> Bytes {
-        self.key
+        self.key.key_bytes()
     }
 
     #[inline(always)]
     pub fn delete(&self) {
-        intrinsics::app_global_del(self.key);
+        intrinsics::app_global_del(self.key.key_bytes());
     }
 }
 
-impl<T: StateValue> GlobalState<T> {
+impl<T: StateValue, K: StorageKey> GlobalState<T, K> {
     #[inline(always)]
     pub fn get(&self) -> T {
-        T::global_get(self.key)
+        T::global_get(self.key.key_bytes())
     }
 
     #[inline(always)]
     pub fn try_get(&self) -> (T, bool) {
-        T::global_get_ex(0, self.key)
+        T::global_get_ex(0, self.key.key_bytes())
     }
 
     #[inline(always)]
     pub fn get_or(&self, default: T) -> T {
-        let (val, ok) = T::global_get_ex(0, self.key);
+        let (val, ok) = T::global_get_ex(0, self.key.key_bytes());
         if ok { val } else { default }
     }
 
     #[inline(always)]
     pub fn exists(&self) -> bool {
-        let (_, ok) = T::global_get_ex(0, self.key);
+        let (_, ok) = T::global_get_ex(0, self.key.key_bytes());
         ok
     }
 
     #[inline(always)]
     pub fn set(&self, val: T) {
-        T::global_put(self.key, val);
+        T::global_put(self.key.key_bytes(), val);
     }
 }
 
 /// Typed handle to an application local state key (`app_local_get` / `app_local_put`).
-#[derive(Copy, Clone)]
-pub struct LocalState<T> {
-    key: Bytes,
+pub struct LocalState<T, K = RuntimeKey> {
+    key: K,
     _marker: PhantomData<T>,
 }
 
-impl<T> LocalState<T> {
+impl<T, K: Copy> Copy for LocalState<T, K> {}
+impl<T, K: Copy> Clone for LocalState<T, K> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> LocalState<T, RuntimeKey> {
     #[inline(always)]
     pub fn new(key: &[u8]) -> Self {
         Self {
-            key: Bytes::from_slice(key),
+            key: RuntimeKey::from_slice(key),
             _marker: PhantomData,
         }
     }
 
     #[inline(always)]
     pub fn from_bytes_key(key: Bytes) -> Self {
+        Self {
+            key: RuntimeKey::from_bytes(key),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<T, K: StorageKey> LocalState<T, K> {
+    #[inline(always)]
+    pub const fn from_key(key: K) -> Self {
         Self {
             key,
             _marker: PhantomData,
@@ -702,58 +794,75 @@ impl<T> LocalState<T> {
 
     #[inline(always)]
     pub fn key(&self) -> Bytes {
-        self.key
+        self.key.key_bytes()
     }
 
     #[inline(always)]
     pub fn delete(&self, account: Address) {
-        intrinsics::app_local_del(account, self.key);
+        intrinsics::app_local_del(account, self.key.key_bytes());
     }
 }
 
-impl<T: StateValue> LocalState<T> {
+impl<T: StateValue, K: StorageKey> LocalState<T, K> {
     #[inline(always)]
     pub fn get(&self, account: Address) -> T {
-        T::local_get(account, self.key)
+        T::local_get(account, self.key.key_bytes())
     }
 
     #[inline(always)]
     pub fn try_get(&self, account: Address) -> (T, bool) {
-        T::local_get_ex(account, 0, self.key)
+        T::local_get_ex(account, 0, self.key.key_bytes())
     }
 
     #[inline(always)]
     pub fn get_or(&self, account: Address, default: T) -> T {
-        let (val, ok) = T::local_get_ex(account, 0, self.key);
+        let (val, ok) = T::local_get_ex(account, 0, self.key.key_bytes());
         if ok { val } else { default }
     }
 
     #[inline(always)]
     pub fn set(&self, account: Address, val: T) {
-        T::local_put(account, self.key, val);
+        T::local_put(account, self.key.key_bytes(), val);
     }
 }
 
 /// Typed handle to a single AVM Box (`box_create` / `box_get` / `box_put` / `box_del` /
 /// `box_extract` / `box_replace`), supporting both ≤4 KB whole-value access and >4 KB
 /// direct field reads/writes via byte offsets.
-#[derive(Copy, Clone)]
-pub struct StateBox<T> {
-    key: Bytes,
+pub struct StateBox<T, K = RuntimeKey> {
+    key: K,
     _marker: PhantomData<T>,
 }
 
-impl<T> StateBox<T> {
+impl<T, K: Copy> Copy for StateBox<T, K> {}
+impl<T, K: Copy> Clone for StateBox<T, K> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> StateBox<T, RuntimeKey> {
     #[inline(always)]
     pub fn new(key: &[u8]) -> Self {
         Self {
-            key: Bytes::from_slice(key),
+            key: RuntimeKey::from_slice(key),
             _marker: PhantomData,
         }
     }
 
     #[inline(always)]
     pub fn from_bytes_key(key: Bytes) -> Self {
+        Self {
+            key: RuntimeKey::from_bytes(key),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<T, K: StorageKey> StateBox<T, K> {
+    #[inline(always)]
+    pub const fn from_key(key: K) -> Self {
         Self {
             key,
             _marker: PhantomData,
@@ -762,75 +871,80 @@ impl<T> StateBox<T> {
 
     #[inline(always)]
     pub fn key(&self) -> Bytes {
-        self.key
+        self.key.key_bytes()
     }
 
     #[inline(always)]
     pub fn create_with_size(&self, size: u64) -> bool {
-        intrinsics::box_create(self.key, size)
+        intrinsics::box_create(self.key.key_bytes(), size)
     }
 
     #[inline(always)]
     pub fn delete(&self) -> bool {
-        intrinsics::box_del(self.key)
+        intrinsics::box_del(self.key.key_bytes())
     }
 
     #[inline(always)]
     pub fn exists(&self) -> bool {
-        let (_, ok) = intrinsics::box_len(self.key);
+        let (_, ok) = intrinsics::box_len(self.key.key_bytes());
         ok
     }
 
     #[inline(always)]
     pub fn length(&self) -> (u64, bool) {
-        intrinsics::box_len(self.key)
+        intrinsics::box_len(self.key.key_bytes())
     }
 
     /// Directly reads a fixed-size field at `byte_offset` inside the box (`box_extract`),
     /// avoiding loading the entire box onto the 4 KB stack.
     #[inline(always)]
     pub fn read_at<F: Arc4Codec>(&self, byte_offset: u64) -> F {
-        F::arc4_decode(intrinsics::box_extract(self.key, byte_offset, F::FIXED_LEN))
+        F::arc4_decode_unchecked(intrinsics::box_extract(
+            self.key.key_bytes(),
+            byte_offset,
+            F::FIXED_LEN,
+        ))
     }
 
     /// Directly overwrites a fixed-size field at `byte_offset` inside the box (`box_replace`).
     #[inline(always)]
     pub fn write_at<F: Arc4Codec>(&self, byte_offset: u64, val: F) {
-        intrinsics::box_replace(self.key, byte_offset, val.arc4_encode());
+        intrinsics::box_replace(self.key.key_bytes(), byte_offset, val.arc4_encode());
     }
 
     /// Directly reads a bit-packed boolean at `(byte_offset, bit_offset)` inside the box.
     #[inline(always)]
     pub fn read_bool_at(&self, byte_offset: u64, bit_offset: u64) -> bool {
-        intrinsics::box_extract(self.key, byte_offset, 1).get_bit(bit_offset)
+        intrinsics::box_extract(self.key.key_bytes(), byte_offset, 1).get_bit(bit_offset)
     }
 
     /// Directly writes a bit-packed boolean at `(byte_offset, bit_offset)` inside the box.
     #[inline(always)]
     pub fn write_bool_at(&self, byte_offset: u64, bit_offset: u64, val: bool) {
-        let byte = intrinsics::box_extract(self.key, byte_offset, 1).set_bit(bit_offset, val);
-        intrinsics::box_replace(self.key, byte_offset, byte);
+        let byte = intrinsics::box_extract(self.key.key_bytes(), byte_offset, 1)
+            .set_bit(bit_offset, val);
+        intrinsics::box_replace(self.key.key_bytes(), byte_offset, byte);
     }
 }
 
-impl<T: Arc4Codec> StateBox<T> {
+impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
     #[inline(always)]
     pub fn create(&self) -> bool {
-        intrinsics::box_create(self.key, T::FIXED_LEN)
+        intrinsics::box_create(self.key.key_bytes(), T::FIXED_LEN)
     }
 
     #[inline(always)]
     pub fn get(&self) -> T {
-        let (raw, exists) = intrinsics::box_get(self.key);
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         intrinsics::assert(exists);
-        T::arc4_decode(raw)
+        T::arc4_decode_unchecked(raw)
     }
 
     #[inline(always)]
     pub fn try_get(&self) -> (T, bool) {
-        let (raw, exists) = intrinsics::box_get(self.key);
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         if exists {
-            (T::arc4_decode(raw), true)
+            (T::arc4_decode_unchecked(raw), true)
         } else {
             (T::arc4_default(), false)
         }
@@ -838,53 +952,74 @@ impl<T: Arc4Codec> StateBox<T> {
 
     #[inline(always)]
     pub fn get_or(&self, default: T) -> T {
-        let (raw, exists) = intrinsics::box_get(self.key);
-        if exists { T::arc4_decode(raw) } else { default }
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
+        if exists {
+            T::arc4_decode_unchecked(raw)
+        } else {
+            default
+        }
     }
 
     #[inline(always)]
     pub fn set(&self, val: T) {
         let encoded = val.arc4_encode();
         if T::IS_DYNAMIC {
-            let _ = intrinsics::box_del(self.key);
+            let _ = intrinsics::box_del(self.key.key_bytes());
         }
-        intrinsics::box_put(self.key, encoded);
+        intrinsics::box_put(self.key.key_bytes(), encoded);
     }
 }
 
 /// Typed prefix-keyed AVM Box map (`box_get` / `box_put` / `box_del` / `box_len`).
-#[derive(Copy, Clone)]
-pub struct BoxMap<K, V> {
-    prefix: Bytes,
+pub struct BoxMap<K, V, P = RuntimeKey> {
+    prefix: P,
     _marker: PhantomData<(K, V)>,
 }
 
-impl<K, V> BoxMap<K, V> {
+impl<K, V, P: Copy> Copy for BoxMap<K, V, P> {}
+impl<K, V, P: Copy> Clone for BoxMap<K, V, P> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K, V> BoxMap<K, V, RuntimeKey> {
     #[inline(always)]
     pub fn new(prefix: &[u8]) -> Self {
         Self {
-            prefix: Bytes::from_slice(prefix),
+            prefix: RuntimeKey::from_slice(prefix),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<K, V, P: StorageKey> BoxMap<K, V, P> {
+    #[inline(always)]
+    pub const fn from_key(prefix: P) -> Self {
+        Self {
+            prefix,
             _marker: PhantomData,
         }
     }
 
     #[inline(always)]
     pub fn prefix(&self) -> Bytes {
-        self.prefix
+        self.prefix.key_bytes()
     }
 }
 
-impl<K: Packable, V: Packable> BoxMap<K, V> {
+impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
     #[inline(always)]
     pub fn box_key(&self, key: K) -> Bytes {
-        self.prefix.concat(key.to_bytes())
+        self.prefix.key_bytes().concat(key.to_bytes())
     }
 
     #[inline(always)]
     pub fn get(&self, key: K) -> V {
         let (raw, exists) = intrinsics::box_get(self.box_key(key));
         intrinsics::assert(exists);
-        V::from_bytes(raw)
+        V::from_bytes_unchecked(raw)
     }
 
     #[inline(always)]
@@ -894,7 +1029,7 @@ impl<K: Packable, V: Packable> BoxMap<K, V> {
     {
         let (raw, exists) = intrinsics::box_get(self.box_key(key));
         if exists {
-            (V::from_bytes(raw), true)
+            (V::from_bytes_unchecked(raw), true)
         } else {
             (V::arc4_default(), false)
         }
@@ -903,12 +1038,20 @@ impl<K: Packable, V: Packable> BoxMap<K, V> {
     #[inline(always)]
     pub fn get_or(&self, key: K, default: V) -> V {
         let (raw, exists) = intrinsics::box_get(self.box_key(key));
-        if exists { V::from_bytes(raw) } else { default }
+        if exists {
+            V::from_bytes_unchecked(raw)
+        } else {
+            default
+        }
     }
 
     #[inline(always)]
     pub fn read_at<F: Arc4Codec>(&self, key: K, byte_offset: u64) -> F {
-        F::arc4_decode(intrinsics::box_extract(self.box_key(key), byte_offset, F::FIXED_LEN))
+        F::arc4_decode_unchecked(intrinsics::box_extract(
+            self.box_key(key),
+            byte_offset,
+            F::FIXED_LEN,
+        ))
     }
 
     #[inline(always)]
@@ -934,36 +1077,53 @@ impl<K: Packable, V: Packable> BoxMap<K, V> {
 }
 
 /// Fixed-element-size growable vector stored inside a single AVM Box (`box_extract` / `box_replace`).
-#[derive(Copy, Clone)]
-pub struct BoxVec<T> {
-    name: Bytes,
+pub struct BoxVec<T, K = RuntimeKey> {
+    name: K,
     _marker: PhantomData<T>,
 }
 
-impl<T> BoxVec<T> {
+impl<T, K: Copy> Copy for BoxVec<T, K> {}
+impl<T, K: Copy> Clone for BoxVec<T, K> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> BoxVec<T, RuntimeKey> {
     #[inline(always)]
     pub fn new(name: &[u8]) -> Self {
         Self {
-            name: Bytes::from_slice(name),
+            name: RuntimeKey::from_slice(name),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<T, K: StorageKey> BoxVec<T, K> {
+    #[inline(always)]
+    pub const fn from_key(name: K) -> Self {
+        Self {
+            name,
             _marker: PhantomData,
         }
     }
 
     #[inline(always)]
     pub fn name(&self) -> Bytes {
-        self.name
+        self.name.key_bytes()
     }
 
     #[inline(always)]
     pub fn delete(&self) -> bool {
-        intrinsics::box_del(self.name)
+        intrinsics::box_del(self.name.key_bytes())
     }
 }
 
-impl<T: Packable> BoxVec<T> {
+impl<T: Packable, K: StorageKey> BoxVec<T, K> {
     #[inline(always)]
     pub fn len(&self) -> u64 {
-        let (byte_len, exists) = intrinsics::box_len(self.name);
+        let (byte_len, exists) = intrinsics::box_len(self.name.key_bytes());
         if exists {
             byte_len / T::ENCODED_LEN
         } else {
@@ -979,24 +1139,24 @@ impl<T: Packable> BoxVec<T> {
     #[inline(always)]
     pub fn get(&self, index: u64) -> T {
         let offset = index * T::ENCODED_LEN;
-        let raw = intrinsics::box_extract(self.name, offset, T::ENCODED_LEN);
-        T::from_bytes(raw)
+        let raw = intrinsics::box_extract(self.name.key_bytes(), offset, T::ENCODED_LEN);
+        T::from_bytes_unchecked(raw)
     }
 
     #[inline(always)]
     pub fn set(&self, index: u64, val: T) {
         let offset = index * T::ENCODED_LEN;
-        intrinsics::box_replace(self.name, offset, val.to_bytes());
+        intrinsics::box_replace(self.name.key_bytes(), offset, val.to_bytes());
     }
 
     #[inline(always)]
     pub fn push(&self, val: T) {
-        let (cur_len, exists) = intrinsics::box_len(self.name);
+        let (cur_len, exists) = intrinsics::box_len(self.name.key_bytes());
         if exists {
-            intrinsics::box_resize(self.name, cur_len + T::ENCODED_LEN);
-            intrinsics::box_replace(self.name, cur_len, val.to_bytes());
+            intrinsics::box_resize(self.name.key_bytes(), cur_len + T::ENCODED_LEN);
+            intrinsics::box_replace(self.name.key_bytes(), cur_len, val.to_bytes());
         } else {
-            intrinsics::box_put(self.name, val.to_bytes());
+            intrinsics::box_put(self.name.key_bytes(), val.to_bytes());
         }
     }
 }

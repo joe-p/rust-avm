@@ -11,7 +11,6 @@ return
 approval:
     proto 0 1
     intc_1
-    intc_1
     txn NumAppArgs
     bz approval_bb1
     txn OnCompletion
@@ -21,7 +20,7 @@ approval:
     assert
     pushbytess 0x289e7621 0x755f9589 0x36612020
     txna ApplicationArgs 0
-    match approval_bb0_m0 approval_bb9 approval_bb14
+    match approval_bb0_m0 approval_bb7 approval_bb11
     err
 approval_bb1:
     txn ApplicationID
@@ -46,13 +45,12 @@ approval_bb0_m0:
     ==
     assert
     btoi
-    frame_bury 0
     bytec_0
     dup
+    frame_bury 0
     app_global_get
-    frame_dig 0
     +
-    swap
+    frame_dig 0
     dig 1
     app_global_put
     itob
@@ -62,7 +60,7 @@ approval_bb0_m0:
     log
     intc_0
     retsub
-approval_bb9:
+approval_bb7:
     bytec_0
     app_global_get
     itob
@@ -72,14 +70,13 @@ approval_bb9:
     log
     intc_0
     retsub
-approval_bb14:
+approval_bb11:
     txna ApplicationArgs 1
     dup
     len
     pushint 32
     ==
     assert
-    frame_bury 0
     txna ApplicationArgs 2
     dup
     len
@@ -87,24 +84,22 @@ approval_bb14:
     ==
     assert
     btoi
-    frame_bury 1
     bytec_2
     app_global_get
     txn Sender
     ==
     assert
-    frame_dig 1
     itob
     global Round
     itob
     concat
-    pushbytes 0x7573657273
-    frame_dig 0
-    dig 2
     frame_bury 0
+    pushbytes 0x7573657273
+    swap
     concat
     frame_dig 0
     box_put
+    frame_dig 0
     bytec_1
     swap
     concat
