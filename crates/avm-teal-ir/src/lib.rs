@@ -12,6 +12,7 @@ pub mod icf;
 pub mod inline;
 pub mod ipa;
 pub mod ir;
+pub mod lstack;
 pub mod opt;
 pub mod sccp;
 pub mod sourcemap;

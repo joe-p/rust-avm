@@ -3,7 +3,6 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 0 1
 approval:
     pushint 10
     callsub sum_to_0
@@ -11,26 +10,20 @@ approval:
 
 sum_to_0:
     proto 1 1
-    intc_0
-    intc_0
-    intc_0
-    frame_bury 0
-    intc_1
-    frame_bury 1
+    pushint 0
+    pushint 1
 sum_to_0_bb1:
-    frame_dig 1
+    dup
     frame_dig -1
     <=
     bz sum_to_0_bb3
-    frame_dig 1
-    frame_dig 0
+    dup
+    uncover 2
     +
-    frame_bury 0
-    frame_dig 1
-    intc_1
+    swap
+    pushint 1
     +
-    frame_bury 1
     b sum_to_0_bb1
 sum_to_0_bb3:
-    frame_dig 0
+    pop
     retsub

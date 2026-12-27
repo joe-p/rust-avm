@@ -178,6 +178,7 @@ pub enum TealOp {
     DupN(u8),
     Swap,
     Dig(u8),
+    Bury(u8),
     Uncover(u8),
     Cover(u8),
 
@@ -468,6 +469,14 @@ impl TealOp {
                 pops: 0,
                 pushes: 1,
             },
+            TealOp::Bury(n) => {
+                let d = usize::from(*n);
+                StackEffect::Normal {
+                    min_depth: d + 1,
+                    pops: d + 1,
+                    pushes: d,
+                }
+            }
             TealOp::Uncover(n) | TealOp::Cover(n) => {
                 let d = usize::from(*n) + 1;
                 StackEffect::Normal {
@@ -788,6 +797,7 @@ impl TealOp {
             TealOp::PopN(_)
             | TealOp::DupN(_)
             | TealOp::Dig(_)
+            | TealOp::Bury(_)
             | TealOp::Uncover(_)
             | TealOp::Cover(_)
             | TealOp::FrameDig(_)

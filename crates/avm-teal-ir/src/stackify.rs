@@ -7,9 +7,9 @@
 //!
 //! Also turns dead stores to write-only virtual locals into `Pop`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::ir::{StackEffect, TealFn, TealOp, TealProgram};
+use crate::ir::{StackEffect, TealBlock, TealFn, TealOp, TealProgram};
 
 /// Runs single-use stackification across every function in `program`.
 pub fn stackify_program(program: &mut TealProgram) {
@@ -158,9 +158,9 @@ pub fn stackify_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>) {
                     continue;
                 }
 
-                // Cap multi-use stackification to <= 3 intra-block uses so we never bloat stack
-                // depth or emit excessive `dig` instructions.
-                if chain_uses.len() > 3 {
+                // Cap multi-use stackification to <= 12 intra-block uses and let exact byte cost
+                // decide profitability.
+                if chain_uses.len() > 12 {
                     continue;
                 }
 
@@ -189,113 +189,367 @@ pub fn stackify_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>) {
                 .then_with(|| a.4.cmp(&b.4))
         });
 
+        // Precompute guaranteed minimum stack depths per block for `Cover(d)` synthesis.
+        let avail_per_block: Vec<Vec<usize>> = func
+            .blocks
+            .iter()
+            .map(|blk| compute_min_avail_depths(blk, callee_sigs))
+            .collect();
+
         let mut stackified_one = false;
-        'tier: for allow_non_lifo in [false, true] {
-            for &(_n_uses, span, b_idx, ref chain_uses, _v) in &candidates {
+        'tier: for tier in 0..3u8 {
+            for &(_n_uses, span, b_idx, ref chain_uses, v) in &candidates {
                 let last_use = *chain_uses.last().unwrap();
                 let def_i = last_use - span;
                 let block = &func.blocks[b_idx];
+                let avail_below = avail_per_block[b_idx][def_i].saturating_sub(1);
+                let eliminates_all = defs.get(&v).is_some_and(|d| d.len() == 1);
 
-                // Walk from `def_i + 1` through `last_use` tracking stack height `h` above `v`.
-                let mut h: usize = 0;
-                let mut ok = true;
-                let mut replacements: Vec<(usize, Option<TealOp>)> =
-                    Vec::with_capacity(chain_uses.len());
-                let mut use_cursor = 0usize;
-
-                for (j, inst) in block
-                    .insts
-                    .iter()
-                    .enumerate()
-                    .take(last_use + 1)
-                    .skip(def_i + 1)
-                {
-                    if use_cursor < chain_uses.len() && j == chain_uses[use_cursor] {
-                        let is_last = use_cursor + 1 == chain_uses.len();
-                        if is_last {
-                            match h {
-                                0 => replacements.push((j, None)),
-                                1 if allow_non_lifo => replacements.push((j, Some(TealOp::Swap))),
-                                2 if allow_non_lifo => {
-                                    replacements.push((j, Some(TealOp::Uncover(2))))
-                                }
-                                _ => {
-                                    ok = false;
-                                    break;
-                                }
-                            }
-                        } else {
-                            // Intermediate use: duplicate `v` from depth `h` without popping `v`.
-                            match h {
-                                0 if allow_non_lifo => {
-                                    replacements.push((j, Some(TealOp::Dup)));
-                                    h += 1;
-                                }
-                                1..=3 if allow_non_lifo => {
-                                    replacements.push((j, Some(TealOp::Dig(h as u8))));
-                                    h += 1;
-                                }
-                                _ => {
-                                    ok = false;
-                                    break;
-                                }
-                            }
-                        }
-                        use_cursor += 1;
-                        continue;
-                    }
-
-                    match inst.op.stack_effect(|name| callee_sigs.get(name).copied()) {
-                        StackEffect::Normal {
-                            min_depth,
-                            pops,
-                            pushes,
-                        } => {
-                            if h < min_depth {
-                                ok = false;
-                                break;
-                            }
-                            h = h - pops + pushes;
-                        }
-                        StackEffect::ControlFlow => {
-                            ok = false;
-                            break;
-                        }
-                    }
+                if let Some(plan) = try_plan_stackify_chain(
+                    block,
+                    def_i,
+                    chain_uses,
+                    avail_below,
+                    tier,
+                    eliminates_all,
+                    false,
+                    callee_sigs,
+                ) {
+                    apply_stackify_plan(&mut func.blocks[b_idx], def_i, plan);
+                    stackified_one = true;
+                    break 'tier;
                 }
-
-                if !ok {
-                    continue;
-                }
-
-                // Ensure byte cost of replacement ops strictly improves on `LocalSet + k * LocalGet`.
-                let replacement_bytes: usize = replacements
-                    .iter()
-                    .filter_map(|(_, op)| op.as_ref().map(TealOp::encoded_len))
-                    .sum();
-                let frame_bytes = (chain_uses.len() + 1) * 2;
-                if replacement_bytes >= frame_bytes {
-                    continue;
-                }
-
-                // Apply replacements from back to front so earlier indices stay valid.
-                let block_mut = &mut func.blocks[b_idx];
-                for (idx, maybe_op) in replacements.into_iter().rev() {
-                    match maybe_op {
-                        Some(new_op) => block_mut.insts[idx].op = new_op,
-                        None => {
-                            block_mut.insts.remove(idx);
-                        }
-                    }
-                }
-                block_mut.insts.remove(def_i);
-                stackified_one = true;
-                break 'tier;
             }
         }
 
         if !stackified_one {
             break;
+        }
+    }
+}
+
+/// Post-allocation intra-block physical frame-slot demotion.
+///
+/// After post-allocation inlining, SCCP, `fold_diamonds_to_select`, and block merging,
+/// many previously cross-block physical frame slots (`FrameBury(s)` .. `FrameDig(s)`,
+/// `s >= 0`) become strictly intra-block with `s` provably dead after its last read.
+/// This pass promotes those def-use chains back onto the AVM evaluation stack using the
+/// same 3-tier cost-driven stackification planner (including `Swap`/`Cover` synthesis).
+pub(crate) fn demote_intra_block_frame_slots(
+    func: &mut TealFn,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+    live_after_per_block: &[Vec<BTreeSet<i8>>],
+) -> bool {
+    if func.blocks.is_empty() || func.locals == 0 {
+        return false;
+    }
+
+    // Count total `FrameBury(s)` occurrences per slot to detect when demoting a chain
+    // frees the slot completely.
+    let mut bury_counts: HashMap<i8, usize> = HashMap::new();
+    for block in &func.blocks {
+        for inst in &block.insts {
+            if let TealOp::FrameBury(s) = inst.op
+                && s >= 0
+            {
+                *bury_counts.entry(s).or_insert(0) += 1;
+            }
+        }
+    }
+
+    let mut candidates: Vec<(usize, usize, usize, Vec<usize>, i8)> = Vec::new();
+    for (b_idx, block) in func.blocks.iter().enumerate() {
+        let live_after = &live_after_per_block[b_idx];
+        for (def_i, inst) in block.insts.iter().enumerate() {
+            let TealOp::FrameBury(s) = inst.op else {
+                continue;
+            };
+            if s < 0 {
+                continue;
+            }
+
+            let mut chain_uses: Vec<usize> = Vec::new();
+            for (j, j_inst) in block.insts.iter().enumerate().skip(def_i + 1) {
+                match j_inst.op {
+                    TealOp::FrameDig(u) if u == s => {
+                        chain_uses.push(j);
+                    }
+                    TealOp::FrameBury(u) if u == s => {
+                        break;
+                    }
+                    TealOp::Branch(_)
+                    | TealOp::BranchZero(_)
+                    | TealOp::BranchNonZero(_)
+                    | TealOp::Switch(_)
+                    | TealOp::Match(_)
+                    | TealOp::RetSub
+                    | TealOp::Return
+                    | TealOp::Err => {
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+
+            if chain_uses.is_empty() || chain_uses.len() > 12 {
+                continue;
+            }
+
+            let last_use = *chain_uses.last().unwrap();
+            if !live_after[last_use].contains(&s) {
+                let span = last_use - def_i;
+                candidates.push((chain_uses.len(), span, b_idx, chain_uses, s));
+            }
+        }
+    }
+
+    if candidates.is_empty() {
+        return false;
+    }
+
+    candidates.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.4.cmp(&b.4))
+    });
+
+    let avail_per_block: Vec<Vec<usize>> = func
+        .blocks
+        .iter()
+        .map(|blk| compute_min_avail_depths(blk, callee_sigs))
+        .collect();
+
+    for tier in 0..3u8 {
+        for &(_n_uses, span, b_idx, ref chain_uses, s) in &candidates {
+            let last_use = *chain_uses.last().unwrap();
+            let def_i = last_use - span;
+            let block = &func.blocks[b_idx];
+            let avail_below = avail_per_block[b_idx][def_i].saturating_sub(1);
+            let eliminates_all = bury_counts.get(&s).copied().unwrap_or(0) == 1;
+
+            if let Some(plan) = try_plan_stackify_chain(
+                block,
+                def_i,
+                chain_uses,
+                avail_below,
+                tier,
+                eliminates_all,
+                true,
+                callee_sigs,
+            ) {
+                apply_stackify_plan(&mut func.blocks[b_idx], def_i, plan);
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+/// Computes a provably sound lower bound on the number of values on the evaluation stack
+/// immediately before each instruction in `block`.
+fn compute_min_avail_depths(
+    block: &TealBlock,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+) -> Vec<usize> {
+    let mut out = Vec::with_capacity(block.insts.len());
+    let mut avail: usize = 0;
+    for inst in &block.insts {
+        out.push(avail);
+        match inst.op.stack_effect(|name| callee_sigs.get(name).copied()) {
+            StackEffect::Normal {
+                min_depth,
+                pops,
+                pushes,
+            } => {
+                if avail < min_depth {
+                    avail = pushes;
+                } else {
+                    avail = avail - pops + pushes;
+                }
+            }
+            StackEffect::ControlFlow => {
+                avail = 0;
+            }
+        }
+    }
+    out
+}
+
+struct StackifyPlan {
+    def_repl: Option<TealOp>,
+    use_repls: Vec<(usize, Option<TealOp>)>,
+}
+
+/// Plans stackification for a single intra-block def-use chain `(def_i, chain_uses)` at
+/// priority `tier`:
+/// - `tier == 0`: exact 0-byte LIFO (`d == 0`, 1 use, `h == 0`)
+/// - `tier == 1`: shallow 1-byte ops (`d <= 1` post-alloc, `h <= 1` on last use, `h == 0` on intermediate)
+/// - `tier == 2`: general cost-driven (`d <= 2` post-alloc / `d == 0` pre-alloc, `h <= 6` post-alloc / `h <= 3` pre-alloc)
+///
+/// Pre-allocation (`allow_cover == false`) intentionally avoids `Cover` and deep `Dig`/`Uncover`
+/// so `alloc.rs` copy coalescing and `sccp` constant folding are not obscured by deep stack shuffles.
+#[allow(clippy::too_many_arguments)]
+fn try_plan_stackify_chain(
+    block: &TealBlock,
+    def_i: usize,
+    chain_uses: &[usize],
+    avail_below: usize,
+    tier: u8,
+    eliminates_all: bool,
+    allow_cover: bool,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+) -> Option<StackifyPlan> {
+    let last_use = *chain_uses.last()?;
+
+    // Pass 1: find the exact minimum tuck depth `d` needed so no intervening instruction
+    // ever reaches down to or below the preserved value.
+    let mut h_signed: isize = 0;
+    let mut max_deficit: isize = 0;
+    let mut use_cursor = 0usize;
+
+    for (j, inst) in block
+        .insts
+        .iter()
+        .enumerate()
+        .take(last_use + 1)
+        .skip(def_i + 1)
+    {
+        if use_cursor < chain_uses.len() && j == chain_uses[use_cursor] {
+            let is_last = use_cursor + 1 == chain_uses.len();
+            if !is_last {
+                h_signed += 1;
+            }
+            use_cursor += 1;
+            continue;
+        }
+        match inst.op.stack_effect(|name| callee_sigs.get(name).copied()) {
+            StackEffect::Normal {
+                min_depth,
+                pops,
+                pushes,
+            } => {
+                let deficit = (min_depth as isize) - h_signed;
+                if deficit > max_deficit {
+                    max_deficit = deficit;
+                }
+                h_signed = h_signed - (pops as isize) + (pushes as isize);
+            }
+            StackEffect::ControlFlow => return None,
+        }
+    }
+
+    let d = max_deficit.max(0) as usize;
+    let max_d = if allow_cover {
+        match tier {
+            0 => 0,
+            1 => 1,
+            _ => 2,
+        }
+    } else {
+        0
+    };
+    if d > max_d || d > avail_below {
+        return None;
+    }
+
+    let def_repl = match d {
+        0 => None,
+        1 => Some(TealOp::Swap),
+        2 => Some(TealOp::Cover(2)),
+        _ => return None,
+    };
+
+    let max_h = if allow_cover { 6 } else { 3 };
+
+    // Pass 2: simulate with initial depth `h = d` and build per-use replacement ops.
+    let mut h: usize = d;
+    let mut replacements: Vec<(usize, Option<TealOp>)> = Vec::with_capacity(chain_uses.len());
+    let mut use_cursor = 0usize;
+
+    for (j, inst) in block
+        .insts
+        .iter()
+        .enumerate()
+        .take(last_use + 1)
+        .skip(def_i + 1)
+    {
+        if use_cursor < chain_uses.len() && j == chain_uses[use_cursor] {
+            let is_last = use_cursor + 1 == chain_uses.len();
+            if is_last {
+                match (tier, h) {
+                    (_, 0) => replacements.push((j, None)),
+                    (1 | 2, 1) => replacements.push((j, Some(TealOp::Swap))),
+                    (2, 2..=6) if h <= max_h => {
+                        replacements.push((j, Some(TealOp::Uncover(h as u8))))
+                    }
+                    _ => return None,
+                }
+            } else {
+                match (tier, h) {
+                    (1 | 2, 0) => {
+                        replacements.push((j, Some(TealOp::Dup)));
+                        h += 1;
+                    }
+                    (2, 1..=6) if h <= max_h => {
+                        replacements.push((j, Some(TealOp::Dig(h as u8))));
+                        h += 1;
+                    }
+                    _ => return None,
+                }
+            }
+            use_cursor += 1;
+            continue;
+        }
+
+        match inst.op.stack_effect(|name| callee_sigs.get(name).copied()) {
+            StackEffect::Normal {
+                min_depth,
+                pops,
+                pushes,
+            } => {
+                if h < min_depth {
+                    return None;
+                }
+                h = h - pops + pushes;
+            }
+            StackEffect::ControlFlow => return None,
+        }
+    }
+
+    let def_bytes = def_repl.as_ref().map_or(0, TealOp::encoded_len);
+    let repl_bytes: usize = replacements
+        .iter()
+        .filter_map(|(_, op)| op.as_ref().map(TealOp::encoded_len))
+        .sum();
+    let total_bytes = def_bytes + repl_bytes;
+    let frame_bytes = (chain_uses.len() + 1) * 2;
+
+    if total_bytes < frame_bytes || (eliminates_all && total_bytes == frame_bytes) {
+        Some(StackifyPlan {
+            def_repl,
+            use_repls: replacements,
+        })
+    } else {
+        None
+    }
+}
+
+fn apply_stackify_plan(block: &mut TealBlock, def_i: usize, plan: StackifyPlan) {
+    // Apply replacements from back to front so earlier indices stay valid.
+    for (idx, maybe_op) in plan.use_repls.into_iter().rev() {
+        match maybe_op {
+            Some(new_op) => block.insts[idx].op = new_op,
+            None => {
+                block.insts.remove(idx);
+            }
+        }
+    }
+    match plan.def_repl {
+        Some(new_op) => block.insts[def_i].op = new_op,
+        None => {
+            block.insts.remove(def_i);
         }
     }
 }
@@ -318,6 +572,7 @@ fn is_pure_non_trapping_between(op: &TealOp) -> bool {
             | TealOp::DupN(_)
             | TealOp::Swap
             | TealOp::Dig(_)
+            | TealOp::Bury(_)
             | TealOp::Cover(_)
             | TealOp::Uncover(_)
             | TealOp::Len

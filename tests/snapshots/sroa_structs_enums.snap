@@ -3,25 +3,19 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 0
-callsub approval
-return
-
 approval:
-    proto 0 1
-    intc_0
     pushints 3 4 10 20
     callsub make_rect_0
     callsub checked_area_1
-    frame_bury 0
+    swap
     switch approval_bb4 approval_bb6
+    pop
     err
 approval_bb4:
-    intc_0
-    retsub
+    pushint 0
+    return
 approval_bb6:
-    frame_dig 0
-    retsub
+    return
 
 make_rect_0:
     proto 4 4
@@ -33,34 +27,30 @@ make_rect_0:
 
 checked_area_1:
     proto 4 2
-    intc_0
-    intc_0
     frame_dig -2
-    frame_bury 0
-    frame_dig -2
-    bz checked_area_1_bb2
+    dup
+    bz checked_area_1_ls0
     frame_dig -1
-    frame_bury 1
-    frame_dig -1
+    dup
     bnz checked_area_1_bb3
-checked_area_1_bb2:
-    intc_0
-    intc_0
-    frame_bury 0
-    frame_bury 1
-    b checked_area_1_bb4
+    pop
+    pop
+    b checked_area_1_bb2
+checked_area_1_ls0:
+    pop
+    b checked_area_1_bb2
 checked_area_1_bb3:
-    frame_dig 0
-    frame_dig 1
     *
     frame_dig -4
     +
     frame_dig -3
     +
     pushint 1
-    frame_bury 1
-    frame_bury 0
+    b checked_area_1_bb4
+checked_area_1_bb2:
+    pushint 0
+    pushint 0
+    swap
 checked_area_1_bb4:
-    frame_dig 1
-    frame_dig 0
+    swap
     retsub

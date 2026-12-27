@@ -102,6 +102,7 @@ fn is_locally_pure_for_ipce(func: &TealFn, fns: &HashMap<&str, &TealFn>) -> bool
                 | TealOp::DupN(_)
                 | TealOp::Swap
                 | TealOp::Dig(_)
+                | TealOp::Bury(_)
                 | TealOp::Uncover(_)
                 | TealOp::Cover(_)
                 | TealOp::Add
@@ -282,6 +283,20 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
     let n = func.blocks.len();
     let mut memo: IpceMemo = HashMap::new();
     let in_slots = compute_in_slots(func, ipce, &mut memo);
+
+    // Precompute per-slot `FrameDig` counts and byte-literal frequencies so we can safely
+    // forward cheap / already-pooled / single-use byte constants out of frame slots.
+    let mut slot_dig_counts: HashMap<i8, usize> = HashMap::new();
+    let mut bytes_counts: HashMap<&[u8], usize> = HashMap::new();
+    for block in &func.blocks {
+        for inst in &block.insts {
+            match &inst.op {
+                TealOp::FrameDig(s) => *slot_dig_counts.entry(*s).or_insert(0) += 1,
+                TealOp::PushBytes(b) => *bytes_counts.entry(b.as_slice()).or_insert(0) += 1,
+                _ => {}
+            }
+        }
+    }
 
     // Rewrite pass using converged `in_slots`.
     for b_idx in 0..n {
@@ -630,6 +645,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                         | TealOp::Dup
                         | TealOp::Swap
                         | TealOp::Dig(_)
+                        | TealOp::Bury(_)
                         | TealOp::Cover(_)
                         | TealOp::Uncover(_)
                         | TealOp::FrameDig(_)
@@ -652,17 +668,27 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                 }
             }
 
-            // 6. Small constant replacement for `FrameDig(s)` when `slots[s]` is a known
-            //    small int (`< 128`, 2 bytes == `frame_dig`) or empty/tiny byte literal (`<= 1` B).
+            // 6. Constant replacement for `FrameDig(s)` when `slots[s]` is a known
+            //    small int (`< 128`, 2 B == `frame_dig`), empty/1-byte literal, single-use
+            //    byte literal, or an already-repeated byte literal (will pool to <= 2 B).
             if let TealOp::FrameDig(s) = op
                 && let Some(val) = slots.get(&s)
             {
+                let digs = slot_dig_counts.get(&s).copied().unwrap_or(0);
                 let repl_op = match val {
                     AbsVal::Int(v) if *v < 128 => Some(TealOp::PushInt(*v)),
                     AbsVal::Bytes {
                         data,
                         origin: CompactOrigin::Literal,
-                    } if data.is_empty() => Some(TealOp::PushBytes(Vec::new())),
+                    } if data.is_empty()
+                        || (data.len() == 1 && digs <= 4)
+                        || (data.len() <= 64
+                            && (digs == 1
+                                || bytes_counts.get(data.as_slice()).copied().unwrap_or(0)
+                                    >= 2)) =>
+                    {
+                        Some(TealOp::PushBytes(data.clone()))
+                    }
                     _ => None,
                 };
                 if let Some(new_op) = repl_op {
@@ -999,6 +1025,24 @@ fn step_op(
             StepOutcome {
                 pops: d + 1,
                 pushes: d + 1,
+                pure_and_non_trapping: true,
+            }
+        }
+        TealOp::Bury(n) => {
+            let d = usize::from(*n);
+            if d >= 1 && stack.len() > d {
+                let v = stack.pop().unwrap();
+                let o = origins.pop().unwrap();
+                let idx = stack.len() - d;
+                stack[idx] = v;
+                origins[idx] = o;
+            } else if d == 0 && !stack.is_empty() {
+                let _ = stack.pop();
+                let _ = origins.pop();
+            }
+            StepOutcome {
+                pops: d + 1,
+                pushes: d,
                 pure_and_non_trapping: true,
             }
         }
@@ -2495,6 +2539,8 @@ fn compute_in_slots(
 
 /// Callsite constant-argument summary produced by SCCP dataflow for IPCP.
 pub(crate) struct CallsiteArgs {
+    pub block_idx: usize,
+    pub inst_idx: usize,
     pub target: String,
     pub args: Vec<Option<ConstVal>>,
 }
@@ -2516,7 +2562,7 @@ pub(crate) fn analyze_callsite_args(func: &TealFn, ipce: &IpceContext<'_>) -> Ve
         let mut stack: Vec<AbsVal> = Vec::new();
         let mut origins: Vec<Option<i8>> = Vec::new();
 
-        for inst in &block.insts {
+        for (inst_idx, inst) in block.insts.iter().enumerate() {
             if matches!(inst.op, TealOp::Comment(_)) {
                 continue;
             }
@@ -2544,6 +2590,8 @@ pub(crate) fn analyze_callsite_args(func: &TealFn, ipce: &IpceContext<'_>) -> Ve
                             }
                         }
                         out.push(CallsiteArgs {
+                            block_idx: b_idx,
+                            inst_idx,
                             target: target.clone(),
                             args: arg_consts,
                         });
@@ -2752,6 +2800,17 @@ fn eval_pure_call(
                 let v = stack.pop()?;
                 let idx = stack.len() - d;
                 stack.insert(idx, v);
+            }
+            TealOp::Bury(n) => {
+                let d = usize::from(*n);
+                if stack.len() <= d {
+                    return None;
+                }
+                let v = stack.pop()?;
+                if d >= 1 {
+                    let idx = stack.len() - d;
+                    stack[idx] = v;
+                }
             }
 
             // Uint64 unary

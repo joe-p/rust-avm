@@ -177,6 +177,22 @@ fn run_dae(program: &mut TealProgram) -> bool {
                 continue;
             }
 
+            // Query SCCP callsite argument constants so dead constant-valued args (e.g.,
+            // after IPCP on stackified `dup2`/`dig` constants) are recognized as profitable
+            // to pop (DPE + peepholes then delete the original pushes & `dup2`).
+            let mut cs_const_args: HashMap<(usize, usize, usize), Vec<Option<ConstVal>>> =
+                HashMap::new();
+            {
+                let ipce = IpceContext::from_program(program);
+                for (ci, func) in program.functions.iter().enumerate() {
+                    for cs in analyze_callsite_args(func, &ipce) {
+                        if cs.target == callee_name {
+                            cs_const_args.insert((ci, cs.block_idx, cs.inst_idx), cs.args);
+                        }
+                    }
+                }
+            }
+
             // Analyze each callsite's isolated pure-push producers for the `num_args` arguments.
             let mut site_producers: Vec<Vec<Option<usize>>> = Vec::with_capacity(callsites.len());
             for &(ci, bi, ii) in &callsites {
@@ -194,12 +210,20 @@ fn run_dae(program: &mut TealProgram) -> bool {
                 let mut direct_savings: usize = 0;
                 let mut fallback_cost: usize = 0;
                 let mut pop_d0_count: usize = 0;
-                for (s_idx, &(ci, bi, _)) in callsites.iter().enumerate() {
+                let mut all_const_or_direct = true;
+                for (s_idx, &(ci, bi, ii)) in callsites.iter().enumerate() {
                     if let Some(prod_idx) = site_producers[s_idx][arg_k] {
                         direct_savings += program.functions[ci].blocks[bi].insts[prod_idx]
                             .op
                             .encoded_len();
                     } else {
+                        let is_const_arg = cs_const_args
+                            .get(&(ci, bi, ii))
+                            .and_then(|v| v.get(arg_k))
+                            .is_some_and(Option::is_some);
+                        if !is_const_arg {
+                            all_const_or_direct = false;
+                        }
                         let depth_from_top = usize::from(num_args) - 1 - arg_k;
                         match depth_from_top {
                             0 => {
@@ -211,7 +235,7 @@ fn run_dae(program: &mut TealProgram) -> bool {
                         }
                     }
                 }
-                if fallback_cost <= direct_savings + pop_d0_count {
+                if all_const_or_direct || fallback_cost <= direct_savings + pop_d0_count {
                     drop_set.insert(arg_k);
                 }
             }
@@ -356,7 +380,10 @@ fn find_callsite_arg_producers(
                     sym_stack.truncate(sym_stack.len() - pops);
                 }
 
-                if inst.op.is_pure_push() {
+                if inst.op.is_pure_push() || matches!(inst.op, TealOp::Dig(_)) {
+                    sym_stack.push(Some(i));
+                } else if matches!(inst.op, TealOp::Dup) {
+                    sym_stack.push(None);
                     sym_stack.push(Some(i));
                 } else {
                     for _ in 0..pushes {

@@ -205,9 +205,9 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 - **Target after Wave 2:** **~+6–8%** (~-1,000 B / -550 ops), 103/103 `algod` OK. *(Achieved: **+4.2% bytes** / **-1,044 B**, **+1.7% ops** / **-581 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 3 — Post-Opt Intra-Block Stackification & Cross-Block L-Stack Allocation
-- [ ] Expand `stackify.rs` (cost-driven multi-use, deeper `dig`/`uncover`, `cover`/`bury` synthesis, `frame_bury; pop; frame_dig` → `bury 1`), add post-SCCP/post-`select` intra-block frame demotion in `opt.rs`, and forward cheap multi-use constants.
-- [ ] Implement `crates/avm-teal-ir/src/lstack.rs` for evaluation-stack base-slot lowering (eliminating `proto 0 1` + entry trampoline in ~40 contracts) followed by CFG loop-carried stack scheduling.
-- **Target after Wave 3:** **~-1% to +2%** (~-2,400 B / -1,200 ops), 103/103 `algod` OK.
+- [x] Expand `stackify.rs` (cost-driven multi-use, deeper `dig`/`uncover`, `cover`/`bury` synthesis, `frame_bury; pop; frame_dig` → `bury 1`), add post-SCCP/post-`select` intra-block frame demotion in `opt.rs`, and forward cheap multi-use constants.
+- [x] Implement `crates/avm-teal-ir/src/lstack.rs` for evaluation-stack base-slot lowering (eliminating `proto 0 1` + entry trampoline in ~40 contracts) followed by CFG loop-carried stack scheduling.
+- **Target after Wave 3:** **~-1% to +2%** (~-2,400 B / -1,200 ops), 103/103 `algod` OK. *(Achieved: **-4.4% bytes** / **-2,372 B**, **-4.9% ops** / **-809 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 4 — Symbolic Byte-Slice Reconstruction (`arc4_decode` → `arc4_encode` Fusion)
 - [ ] Add `SliceOf` / `ExtractUint*` symbolic reconstruction in `sccp.rs` to collapse `decode → encode` passthroughs back to validated input `Bytes`.

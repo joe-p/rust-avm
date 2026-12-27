@@ -3,44 +3,37 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 0 1
-callsub approval
-return
-
+intcblock 1
 approval:
-    proto 0 1
-    intc_0
-    intc_0
-    intc_0
     pushbytes 0x636f756e746572
     pushbytes 0x6465705f
-    frame_bury 0
+    swap
     txn Sender
-    frame_bury 1
+    cover 2
     dup
     app_global_get
-    intc_1
+    intc_0
     +
     dup
-    frame_bury 2
+    cover 3
     app_global_put
-    frame_dig 0
-    frame_dig 1
+    dup
+    dig 3
     concat
     box_get
     assert
     btoi
     txn Amount
     +
-    frame_dig 0
-    frame_dig 1
+    swap
+    dig 3
     dig 2
-    frame_bury 0
+    cover 2
     concat
-    frame_dig 0
+    swap
     itob
     box_put
-    frame_dig 2
+    swap
     itob
     global Round
     itob
@@ -51,17 +44,19 @@ approval:
     log
     pushint 1000
     >
-    bz approval_bb4
-    frame_dig 1
+    bz approval_ls0
     itxn_begin
-    intc_1
+    intc_0
     itxn_field TypeEnum
     itxn_field Receiver
     pushint 100
     itxn_field Amount
-    intc_0
+    pushint 0
     itxn_field Fee
     itxn_submit
-approval_bb4:
-    intc_1
-    retsub
+    intc_0
+    return
+approval_ls0:
+    pop
+    intc_0
+    return

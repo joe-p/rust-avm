@@ -268,6 +268,7 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::DupN(n) => write!(out, "dupn {n}").unwrap(),
         TealOp::Swap => write!(out, "swap").unwrap(),
         TealOp::Dig(n) => write!(out, "dig {n}").unwrap(),
+        TealOp::Bury(n) => write!(out, "bury {n}").unwrap(),
         TealOp::Uncover(n) => write!(out, "uncover {n}").unwrap(),
         TealOp::Cover(n) => write!(out, "cover {n}").unwrap(),
 

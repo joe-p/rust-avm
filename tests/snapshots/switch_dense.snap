@@ -32,6 +32,6 @@ dispatch_op_0_bb3:
     retsub
 dispatch_op_0_bb2:
     frame_dig -1
-    frame_dig -1
+    dup
     *
     retsub
