@@ -28,10 +28,16 @@ fn pool_ints(program: &mut TealProgram) {
 
     let mut counts: BTreeMap<u64, usize> = BTreeMap::new();
 
-    // Count explicit `PushInt` instructions across all functions, plus local zero-inits.
+    // Count explicit `PushInt` instructions across all functions, plus local zero-inits
+    // (accounting for `dupn` compaction when `locals >= 4` / `>= 3`).
     for func in &program.functions {
         if func.locals > 0 {
-            *counts.entry(0).or_insert(0) += usize::from(func.locals);
+            let zero_pushes = if func.locals >= 4 {
+                1
+            } else {
+                usize::from(func.locals)
+            };
+            *counts.entry(0).or_insert(0) += zero_pushes;
         }
         for block in &func.blocks {
             for inst in &block.insts {
@@ -42,15 +48,23 @@ fn pool_ints(program: &mut TealProgram) {
         }
     }
 
-    // Account for the trampoline's implicit `pushint 1` when the entry returns 0 values.
-    let entry_returns = program
-        .functions
-        .iter()
-        .find(|f| f.name == program.entry)
-        .map(|f| f.returns)
-        .unwrap_or(1);
+    // Account for implicit `pushint 1` when the entry returns 0 values.
+    let entry_fn = program.functions.iter().find(|f| f.name == program.entry);
+    let entry_returns = entry_fn.map(|f| f.returns).unwrap_or(1);
     if entry_returns == 0 {
-        *counts.entry(1).or_insert(0) += 1;
+        if program.uses_entry_trampoline() {
+            *counts.entry(1).or_insert(0) += 1;
+        } else if let Some(ef) = entry_fn {
+            let retsubs = ef
+                .blocks
+                .iter()
+                .flat_map(|b| b.insts.iter())
+                .filter(|inst| matches!(inst.op, TealOp::RetSub))
+                .count();
+            if retsubs > 0 {
+                *counts.entry(1).or_insert(0) += retsubs;
+            }
+        }
     }
 
     if counts.is_empty() {

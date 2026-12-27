@@ -281,20 +281,21 @@ mod tests {
             .nth(3)
             .expect("mappings value");
 
-        // Total ';'-delimited entries must equal exact bytecode size:
-        // version(1) + callsub(3) + return(1) + proto(3) + pushint10(2) + pushint32(2) + add(1) + retsub(1) = 14
+        // Total ';'-delimited entries must equal exact bytecode size (direct top-level entry
+        // because `approval` has 0 args and 0 locals):
+        // version(1) + pushint10(2) + pushint32(2) + add(1) + return(1) = 7
         let total = estimate_bytecode_size(&program);
-        assert_eq!(total, 14);
+        assert_eq!(total, 7);
         assert_eq!(mappings.split(';').count(), total);
 
         let decoded = decode_pc_mappings(mappings).expect("decode pc mappings");
         assert_eq!(
             decoded,
             vec![
-                (8, 0, 12, 4),  // pushint 10 at PC 8
-                (10, 0, 12, 9), // pushint 32 at PC 10
-                (12, 0, 12, 7), // + at PC 12
-                (13, 1, 3, 0),  // retsub at PC 13
+                (1, 0, 12, 4), // pushint 10 at PC 1
+                (3, 0, 12, 9), // pushint 32 at PC 3
+                (5, 0, 12, 7), // + at PC 5
+                (6, 1, 3, 0),  // return at PC 6
             ]
         );
     }

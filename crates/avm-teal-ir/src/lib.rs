@@ -9,8 +9,10 @@ pub mod cfg;
 pub mod constpool;
 pub mod emit;
 pub mod icf;
+pub mod inline;
 pub mod ir;
 pub mod opt;
+pub mod sccp;
 pub mod sourcemap;
 pub mod stackify;
 
@@ -18,6 +20,7 @@ pub use alloc::{FrameAllocError, MAX_LOCAL_SLOTS, allocate_fn_frames, allocate_f
 pub use constpool::pool_constants;
 pub use emit::emit_teal;
 pub use icf::fold_identical_functions;
+pub use inline::inline_program;
 pub use ir::{
     SourceSpan, StackEffect, TealBlock, TealFn, TealInst, TealOp, TealProgram,
     estimate_bytecode_size, varuint_len,

@@ -8,7 +8,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 mod subs {
-    #[inline(never)]
     pub fn zero() -> u64 {
         0
     }
@@ -19,7 +18,6 @@ mod pkg_a {
 
     pub mod pkg_1 {
         pub mod subs {
-            #[inline(never)]
             pub fn one() -> u64 {
                 1
             }

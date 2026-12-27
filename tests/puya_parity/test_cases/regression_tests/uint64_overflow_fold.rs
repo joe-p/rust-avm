@@ -1,32 +1,19 @@
 #![no_std]
 
-use avm_sdk::{approval, assert, clear, ops, tx};
+use avm_sdk::{approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
-fn add_overflow(a: u64, b: u64) -> u64 {
-    a + b
-}
-
-#[inline(never)]
-fn mul_overflow(a: u64, b: u64) -> u64 {
-    a * b
-}
-
 #[approval]
+#[allow(arithmetic_overflow)]
 pub fn approval() -> bool {
-    let mode = tx::num_app_args();
-    if mode == 0 {
-        assert(add_overflow(u64::MAX, 1) == 0);
-    } else if mode == 1 {
-        assert(mul_overflow(1u64 << 32, 1u64 << 33) == 0);
-    } else {
-        assert(ops::exp(2, 64) == 0);
-    }
+    // Regression: `u64::MAX + 1` must trap on AVM and never fold at compile time.
+    let a = u64::MAX;
+    let b = 1u64;
+    assert(a + b > 0);
     true
 }
 

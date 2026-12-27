@@ -117,6 +117,11 @@ pub fn bytes_extract3(_b: Bytes, _start: u64, _len: u64) -> Bytes {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("bytes_extract_from")]
+pub fn bytes_extract_from(_b: Bytes, _start: u64) -> Bytes {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("bytes_replace3")]
 pub fn bytes_replace3(_b: Bytes, _start: u64, _replacement: Bytes) -> Bytes {
     unreachable!()

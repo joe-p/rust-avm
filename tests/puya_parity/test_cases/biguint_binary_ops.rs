@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn bitwise_ops(a: UInt512, b: UInt512) {
     let mask = UInt512::from_bytes_unchecked(Bytes::bzero(16) + !Bytes::bzero(16));
     let x = a ^ b;

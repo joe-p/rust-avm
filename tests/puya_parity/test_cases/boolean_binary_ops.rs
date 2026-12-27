@@ -9,7 +9,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn log_and_return(msg: Bytes, val: bool) -> bool {
     log(msg);
     val

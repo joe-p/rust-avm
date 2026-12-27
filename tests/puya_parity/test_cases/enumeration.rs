@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn enumerate_urange() -> (u64, u64, u64) {
     let mut count = 0u64;
     let mut sum_items = 0u64;
@@ -24,7 +23,6 @@ fn enumerate_urange() -> (u64, u64, u64) {
     (count, sum_items, sum_idx)
 }
 
-#[inline(never)]
 fn enumerate_tuple() -> (u64, Bytes, u64) {
     let t = (
         Bytes::from_slice(b"How"),
@@ -36,7 +34,6 @@ fn enumerate_tuple() -> (u64, Bytes, u64) {
     (8, combined + combined, 6)
 }
 
-#[inline(never)]
 fn enumerate_bytes(b: Bytes) -> (u64, Bytes, u64) {
     let mut count = 0u64;
     let mut acc = Bytes::empty();

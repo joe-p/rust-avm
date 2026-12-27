@@ -7,19 +7,16 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn func_a(flag: GlobalState<bool>, res: bool) -> bool {
     flag.set(true);
     res
 }
 
-#[inline(never)]
 fn func_b(flag: GlobalState<bool>, res: bool) -> bool {
     flag.set(true);
     res
 }
 
-#[inline(never)]
 fn assert_and_reset(
     flag_a: GlobalState<bool>,
     flag_b: GlobalState<bool>,

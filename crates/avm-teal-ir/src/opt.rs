@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use crate::cfg;
 use crate::ir::{TealBlock, TealFn, TealInst, TealOp, TealProgram};
 
-const MAX_OPT_ITERS: usize = 32;
+const MAX_OPT_ITERS: usize = 128;
 
 /// Runs pre-allocation CFG cleanup and local peepholes across `program` so MIR-inlined
 /// straight-line chains are exposed to `stackify_program` before frame allocation.
@@ -58,6 +58,104 @@ pub fn optimize_program(program: &mut TealProgram) {
     prune_unreachable_functions(program);
     crate::icf::fold_identical_functions(program);
     crate::constpool::pool_constants(program);
+    pack_bytecode(program);
+}
+
+/// Post-constant-pooling bytecode packing pass: combines 3+ consecutive `PushInt` into
+/// `PushInts`, 3+ consecutive `PushBytes` into `PushBytess`, and 3+ consecutive `Dup`
+/// into `DupN`.
+fn pack_bytecode(program: &mut TealProgram) {
+    for func in &mut program.functions {
+        for block in &mut func.blocks {
+            pack_block(block);
+        }
+    }
+}
+
+fn pack_block(block: &mut TealBlock) {
+    let mut i = 0;
+    while i < block.insts.len() {
+        // Pack 3+ consecutive `PushInt` -> `PushInts` (saves N - 2 bytes).
+        if matches!(block.insts[i].op, TealOp::PushInt(_)) {
+            let mut j = i;
+            let mut vals = Vec::new();
+            while j < block.insts.len() && vals.len() < 255 {
+                if let TealOp::PushInt(v) = block.insts[j].op {
+                    vals.push(v);
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+            if vals.len() >= 3 {
+                let span = block.insts[i].span.clone();
+                block.insts.splice(
+                    i..j,
+                    std::iter::once(TealInst {
+                        op: TealOp::PushInts(vals),
+                        span,
+                        comment: None,
+                    }),
+                );
+                i += 1;
+                continue;
+            }
+        }
+
+        // Pack 3+ consecutive `PushBytes` -> `PushBytess` (saves N - 2 bytes).
+        if matches!(block.insts[i].op, TealOp::PushBytes(_)) {
+            let mut j = i;
+            let mut vals = Vec::new();
+            while j < block.insts.len() && vals.len() < 255 {
+                if let TealOp::PushBytes(ref b) = block.insts[j].op {
+                    vals.push(b.clone());
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+            if vals.len() >= 3 {
+                let span = block.insts[i].span.clone();
+                block.insts.splice(
+                    i..j,
+                    std::iter::once(TealInst {
+                        op: TealOp::PushBytess(vals),
+                        span,
+                        comment: None,
+                    }),
+                );
+                i += 1;
+                continue;
+            }
+        }
+
+        // Pack 3+ consecutive `Dup` -> `DupN` (saves N - 2 bytes).
+        if matches!(block.insts[i].op, TealOp::Dup) {
+            let mut j = i;
+            while j < block.insts.len()
+                && j - i < 255
+                && matches!(block.insts[j].op, TealOp::Dup)
+            {
+                j += 1;
+            }
+            let count = j - i;
+            if count >= 3 {
+                let span = block.insts[i].span.clone();
+                block.insts.splice(
+                    i..j,
+                    std::iter::once(TealInst {
+                        op: TealOp::DupN(count as u8),
+                        span,
+                        comment: None,
+                    }),
+                );
+                i += 1;
+                continue;
+            }
+        }
+
+        i += 1;
+    }
 }
 
 /// Removes `callsub f` whenever `f` (not the entry point) is a pure 1-arg identity
@@ -109,16 +207,23 @@ pub fn eliminate_identity_calls(program: &mut TealProgram) -> bool {
 /// Runs the fixed-point peephole, liveness frame optimization, CFG cleanup, and local
 /// slot compaction loop on a single post-allocation [`TealFn`].
 pub fn optimize_fn(func: &mut TealFn) {
-    for _ in 0..MAX_OPT_ITERS {
-        let mut changed = false;
-        changed |= cfg::truncate_after_terminator(func);
-        changed |= cfg::prune_unreachable_blocks(func);
-        changed |= cfg::thread_jumps(func);
-        changed |= peephole_fn_ops(func);
-        changed |= liveness_frame_opt(func);
-        changed |= peephole_fn_ops(func);
-        changed |= cfg::reorder_and_clean_blocks(func);
-        if !changed {
+    for _ in 0..4 {
+        for _ in 0..MAX_OPT_ITERS {
+            let mut changed = false;
+            changed |= cfg::truncate_after_terminator(func);
+            changed |= cfg::prune_unreachable_blocks(func);
+            changed |= cfg::thread_jumps(func);
+            changed |= peephole_fn_ops(func);
+            changed |= liveness_frame_opt(func);
+            changed |= crate::sccp::sccp_fn(func);
+            changed |= peephole_fn_ops(func);
+            changed |= cfg::fold_diamonds_to_select(func);
+            changed |= cfg::reorder_and_clean_blocks(func);
+            if !changed {
+                break;
+            }
+        }
+        if !cfg::fold_eq_chains_to_match(func) {
             break;
         }
     }
@@ -192,6 +297,28 @@ fn peephole_block(block: &mut TealBlock) -> bool {
         .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
         .map(|(i, _)| i)
         .collect();
+
+    // 4-instruction pattern: `uncover 2; pop; pop; pop` / `cover 2; pop; pop; pop` -> `pop; pop; pop`.
+    for w in real.windows(4) {
+        let (i0, i1, i2, i3) = (w[0], w[1], w[2], w[3]);
+        if matches!(
+            (
+                &block.insts[i0].op,
+                &block.insts[i1].op,
+                &block.insts[i2].op,
+                &block.insts[i3].op
+            ),
+            (
+                TealOp::Uncover(2) | TealOp::Cover(2),
+                TealOp::Pop,
+                TealOp::Pop,
+                TealOp::Pop
+            )
+        ) {
+            block.insts.remove(i0);
+            return true;
+        }
+    }
 
     // 3-instruction patterns first.
     for w in real.windows(3) {
@@ -294,6 +421,137 @@ fn peephole_block(block: &mut TealBlock) -> bool {
         ) {
             block.insts.remove(i1);
             block.insts.remove(i0);
+            return true;
+        }
+
+        // 5b. `dup; (frame_bury S | log | assert); pop` -> `(frame_bury S | log | assert)`.
+        if matches!(
+            (op0, op1, op2),
+            (
+                TealOp::Dup,
+                TealOp::FrameBury(_) | TealOp::Log | TealOp::Assert,
+                TealOp::Pop
+            )
+        ) {
+            block.insts.remove(i2);
+            block.insts.remove(i0);
+            return true;
+        }
+
+        // 5c. `swap; pop; pop` -> `pop; pop` (swapping two values right before discarding both).
+        if matches!(
+            (op0, op1, op2),
+            (TealOp::Swap, TealOp::Pop, TealOp::Pop)
+        ) {
+            block.insts.remove(i0);
+            return true;
+        }
+
+        // 6. Immediate byte-slice / replace selection when operands are small constants:
+        //    - `pushint S; pushint L; extract3` -> `extract S L` (only when L > 0 because
+        //      immediate `extract S 0` extracts to the end, whereas `extract3` with 0 returns `""`).
+        //    - `pushint S; pushint E; substring3` -> `substring S E` (when S, E <= 255).
+        //    - `pushint S; <pure_push>; replace3` -> `<pure_push>; replace2 S` (when S <= 255).
+        match (op0, op1, op2) {
+            (TealOp::PushInt(s), TealOp::PushInt(l), TealOp::Extract3)
+                if *s <= 255 && *l > 0 && *l <= 255 =>
+            {
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = TealInst {
+                    op: TealOp::Extract(*s as u8, *l as u8),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(s), TealOp::PushInt(e), TealOp::Substring3)
+                if *s <= 255 && *e <= 255 =>
+            {
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = TealInst {
+                    op: TealOp::Substring(*s as u8, *e as u8),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(s), TealOp::Uncover(2), TealOp::Replace3) if *s <= 255 => {
+                let start = *s as u8;
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = TealInst {
+                    op: TealOp::Swap,
+                    span: span.clone(),
+                    comment: None,
+                };
+                block.insts[i1] = TealInst {
+                    op: TealOp::Replace2(start),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                return true;
+            }
+            (TealOp::PushInt(s), val_op, TealOp::Replace3)
+                if *s <= 255 && val_op.is_pure_push() =>
+            {
+                let start = *s as u8;
+                let val_inst = block.insts[i1].clone();
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = val_inst;
+                block.insts[i1] = TealInst {
+                    op: TealOp::Replace2(start),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                return true;
+            }
+            _ => {}
+        }
+
+        // 7. Redundant narrowing masks after ops whose output range is already bounded:
+        //    `getbyte` (0..=255), `extract_uint16` (0..=65535), `extract_uint32` (0..=u32::MAX),
+        //    and boolean-producing ops (0..=1).
+        let redundant_mask = matches!(
+            (op0, op1, op2),
+            (TealOp::GetByte, TealOp::PushInt(m), TealOp::BitwiseAnd) if (*m & 0xff) == 0xff
+        ) || matches!(
+            (op0, op1, op2),
+            (TealOp::ExtractUint16, TealOp::PushInt(m), TealOp::BitwiseAnd) if (*m & 0xffff) == 0xffff
+        ) || matches!(
+            (op0, op1, op2),
+            (TealOp::ExtractUint32, TealOp::PushInt(m), TealOp::BitwiseAnd)
+                if (*m & 0xffff_ffff) == 0xffff_ffff
+        ) || matches!(
+            (op0, op1, op2),
+            (
+                TealOp::GetBit
+                    | TealOp::Eq
+                    | TealOp::Ne
+                    | TealOp::Lt
+                    | TealOp::Le
+                    | TealOp::Gt
+                    | TealOp::Ge
+                    | TealOp::BEq
+                    | TealOp::BNe
+                    | TealOp::BLt
+                    | TealOp::BLe
+                    | TealOp::BGt
+                    | TealOp::BGe
+                    | TealOp::LogicalNot
+                    | TealOp::LogicalAnd
+                    | TealOp::LogicalOr,
+                TealOp::PushInt(m),
+                TealOp::BitwiseAnd
+            ) if (*m & 1) == 1
+        );
+        if redundant_mask {
+            block.insts.remove(i2);
+            block.insts.remove(i1);
             return true;
         }
     }
@@ -445,9 +703,92 @@ fn peephole_block(block: &mut TealBlock) -> bool {
                 }
                 return true;
             }
+            // `swap` followed by a commutative op is a no-op; `swap` followed by an ordered
+            // comparison flips the direction (saves 1 byte and 1 op).
+            (
+                TealOp::Swap,
+                TealOp::Add
+                | TealOp::Mul
+                | TealOp::BitwiseAnd
+                | TealOp::BitwiseOr
+                | TealOp::BitwiseXor
+                | TealOp::Eq
+                | TealOp::Ne
+                | TealOp::LogicalAnd
+                | TealOp::LogicalOr
+                | TealOp::BAdd
+                | TealOp::BMul
+                | TealOp::BAnd
+                | TealOp::BOr
+                | TealOp::BXor
+                | TealOp::BEq
+                | TealOp::BNe,
+            ) => {
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::Lt) => {
+                block.insts[i1].op = TealOp::Gt;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::Le) => {
+                block.insts[i1].op = TealOp::Ge;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::Gt) => {
+                block.insts[i1].op = TealOp::Lt;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::Ge) => {
+                block.insts[i1].op = TealOp::Le;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::BLt) => {
+                block.insts[i1].op = TealOp::BGt;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::BLe) => {
+                block.insts[i1].op = TealOp::BGe;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::BGt) => {
+                block.insts[i1].op = TealOp::BLt;
+                block.insts.remove(i0);
+                return true;
+            }
+            (TealOp::Swap, TealOp::BGe) => {
+                block.insts[i1].op = TealOp::BLe;
+                block.insts.remove(i0);
+                return true;
+            }
+            // `dig 1; dig 1` -> `dup2` (4 B -> 1 B!).
+            (TealOp::Dig(1), TealOp::Dig(1)) => {
+                block.insts[i0].op = TealOp::Dup2;
+                block.insts.remove(i1);
+                return true;
+            }
             // Overwriting the same slot immediately: first store is dead (`pop; frame_bury s`).
             (TealOp::FrameBury(s1), TealOp::FrameBury(s2)) if s1 == s2 => {
                 block.insts[i0].op = TealOp::Pop;
+                return true;
+            }
+            // Immediate txn/gtxn selection when index is a constant <= 255.
+            (TealOp::PushInt(k), TealOp::Txnas(field)) if *k <= 255 => {
+                let field = field.clone();
+                block.insts[i0].op = TealOp::Txna(field, *k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gtxns(field)) if *k <= 255 => {
+                let field = field.clone();
+                block.insts[i0].op = TealOp::Gtxn(*k as u8, field);
+                block.insts.remove(i1);
                 return true;
             }
             _ => {}
@@ -567,7 +908,7 @@ fn eval_block_liveness_backwards(
                     live.extend(live_in[t].iter().copied());
                 }
             }
-            TealOp::Switch(lbls) => {
+            TealOp::Switch(lbls) | TealOp::Match(lbls) => {
                 for lbl in lbls {
                     if let Some(&t) = label_to_idx.get(lbl.as_str()) {
                         live.extend(live_in[t].iter().copied());
@@ -754,6 +1095,7 @@ fn propagate_block_frame_copies_and_consts(
                 | TealOp::BranchZero(_)
                 | TealOp::BranchNonZero(_)
                 | TealOp::Switch(_)
+                | TealOp::Match(_)
                 | TealOp::RetSub
                 | TealOp::Return
                 | TealOp::Err => {
@@ -920,9 +1262,10 @@ mod tests {
         assert_eq!(
             ops,
             vec![
-                TealOp::FrameDig(-1),
-                TealOp::BranchNonZero("f_bb1".to_string()),
                 TealOp::PushInt(10),
+                TealOp::PushInt(20),
+                TealOp::FrameDig(-1),
+                TealOp::Select,
                 TealOp::RetSub,
             ]
         );
@@ -1016,11 +1359,12 @@ mod tests {
 
     #[test]
     fn dse_preserves_store_live_across_mid_block_branch() {
-        // Regression test: slot 0 is written BEFORE a mid-block `bz L_exit` where `L_exit`
-        // reads slot 0, and then slot 0 is overwritten AFTER `bz L_exit`.
+        // Regression test: slot 0 is written with an unknown value BEFORE a mid-block
+        // `bz L_exit` where `L_exit` reads slot 0 (with a side-effecting `log` so `select`
+        // cannot collapse the branch), and then slot 0 is overwritten AFTER `bz L_exit`.
         // Exact reverse-instruction liveness must NOT mark the first store dead!
         let mut bb0 = TealBlock::new("f_bb0");
-        bb0.push(TealOp::PushInt(42));
+        bb0.push(TealOp::Txn("Fee".to_string()));
         bb0.push(TealOp::FrameBury(0));
         bb0.push(TealOp::FrameDig(-1));
         bb0.push(TealOp::BranchZero("f_exit".to_string()));
@@ -1031,6 +1375,9 @@ mod tests {
 
         let mut exit = TealBlock::new("f_exit");
         exit.push(TealOp::FrameDig(0));
+        exit.push(TealOp::Itob);
+        exit.push(TealOp::Log);
+        exit.push(TealOp::PushInt(1));
         exit.push(TealOp::RetSub);
 
         let mut func = TealFn {
@@ -1043,7 +1390,7 @@ mod tests {
 
         optimize_fn(&mut func);
 
-        // First `frame_bury 0` must remain (42 is needed if `bz f_exit` is taken),
+        // First `frame_bury 0` must remain (`txn Fee` is needed if `bz f_exit` is taken),
         // while the second `frame_bury 0; frame_dig 0` before `retsub` is elided.
         assert_eq!(func.locals, 1);
         let ops0: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();

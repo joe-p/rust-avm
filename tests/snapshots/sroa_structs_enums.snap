@@ -10,10 +10,7 @@ return
 approval:
     proto 0 1
     intc_0
-    pushint 3
-    pushint 4
-    pushint 10
-    pushint 20
+    pushints 3 4 10 20
     callsub make_rect_0
     callsub checked_area_1
     frame_bury 0

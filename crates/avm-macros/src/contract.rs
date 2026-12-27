@@ -969,11 +969,11 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
     out
 }
 
-fn generate_oc_condition(on_completions: &[String]) -> String {
+fn generate_oc_condition_with_expr(oc_expr: &str, on_completions: &[String]) -> String {
     let mut parts = Vec::new();
     for oc in on_completions {
-        if let Some(expr) = on_completion_const(oc) {
-            parts.push(format!("__avm_oc == {expr}"));
+        if let Some(c) = on_completion_const(oc) {
+            parts.push(format!("{oc_expr} == {c}"));
         }
     }
     if parts.is_empty() {
@@ -981,6 +981,100 @@ fn generate_oc_condition(on_completions: &[String]) -> String {
     } else {
         parts.join(" || ")
     }
+}
+
+fn emit_abi_method_body(
+    code: &mut String,
+    contract_name: &str,
+    m: &AbiMethodSpec,
+    check_oc: bool,
+    indent: &str,
+) {
+    if check_oc {
+        if m.on_completions.len() <= 1 {
+            let cond = generate_oc_condition_with_expr(
+                "avm_sdk::tx::on_completion()",
+                &m.on_completions,
+            );
+            code.push_str(&format!("{indent}avm_sdk::assert({cond});\n"));
+        } else {
+            code.push_str(&format!("{indent}let __avm_oc = avm_sdk::tx::on_completion();\n"));
+            let cond = generate_oc_condition_with_expr("__avm_oc", &m.on_completions);
+            code.push_str(&format!("{indent}avm_sdk::assert({cond});\n"));
+        }
+    }
+    code.push_str(&format!(
+        "{indent}#[allow(unused_mut)]\n{indent}let mut __avm_self = {contract_name}::__avm_init();\n"
+    ));
+    let mut call_args = Vec::with_capacity(m.params.len());
+    for (idx, param) in m.params.iter().enumerate() {
+        let arg_var = format!("__avm_arg_{idx}");
+        let app_arg_idx = idx + 1;
+        code.push_str(&format!(
+            "{indent}let {arg_var} = <{} as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::tx::app_arg({app_arg_idx}));\n",
+            param.ty_str
+        ));
+        call_args.push(arg_var);
+    }
+    let args_joined = call_args.join(", ");
+    if m.ret_is_never {
+        code.push_str(&format!("{indent}__avm_self.{}({args_joined});\n", m.rust_name));
+    } else {
+        if m.ret_is_unit {
+            code.push_str(&format!("{indent}__avm_self.{}({args_joined});\n", m.rust_name));
+        } else {
+            code.push_str(&format!(
+                "{indent}let __avm_res = __avm_self.{}({args_joined});\n",
+                m.rust_name
+            ));
+            code.push_str(&format!("{indent}avm_sdk::arc4::log_return(__avm_res);\n"));
+        }
+        code.push_str(&format!("{indent}return 1;\n"));
+    }
+}
+
+fn emit_abi_dispatch_group(
+    code: &mut String,
+    contract_name: &str,
+    methods: &[&AbiMethodSpec],
+    check_oc: bool,
+    indent: &str,
+) {
+    if methods.is_empty() {
+        code.push_str(&format!("{indent}avm_sdk::abort();\n"));
+        return;
+    }
+    if methods.len() == 1 {
+        let m = methods[0];
+        let [s0, s1, s2, s3] = m.selector;
+        code.push_str(&format!(
+            "{indent}// ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
+            m.abi_sig
+        ));
+        code.push_str(&format!(
+            "{indent}avm_sdk::assert(avm_sdk::tx::app_arg(0) == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]));\n"
+        ));
+        emit_abi_method_body(code, contract_name, m, check_oc, indent);
+        return;
+    }
+
+    code.push_str(&format!(
+        "{indent}let __avm_selector = avm_sdk::tx::app_arg(0);\n"
+    ));
+    let inner_indent = format!("{indent}    ");
+    for m in methods {
+        let [s0, s1, s2, s3] = m.selector;
+        code.push_str(&format!(
+            "{indent}// ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
+            m.abi_sig
+        ));
+        code.push_str(&format!(
+            "{indent}if __avm_selector == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]) {{\n"
+        ));
+        emit_abi_method_body(code, contract_name, m, check_oc, &inner_indent);
+        code.push_str(&format!("{indent}}}\n"));
+    }
+    code.push_str(&format!("{indent}avm_sdk::abort();\n"));
 }
 
 fn generate_router(
@@ -991,98 +1085,134 @@ fn generate_router(
     let mut code = String::new();
 
     // --- Approval program router ---
-    code.push_str(&format!(
+    code.push_str(
         r#"
 #[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {{
-    #[allow(unused_mut)]
-    let mut __avm_self = {contract_name}::__avm_init();
-    let __avm_is_create = avm_sdk::tx::application_id() == 0;
-    let __avm_oc = avm_sdk::tx::on_completion();
-    if avm_sdk::tx::num_app_args() == 0 {{
-"#
-    ));
+pub fn __avm_contract_approval() -> u64 {
+"#,
+    );
 
     let approval_bares: Vec<&BareMethodSpec> = bare_methods.iter().filter(|b| !b.clear).collect();
-    if approval_bares.is_empty() {
-        // Default: allow bare NoOp creation if no explicit create method exists.
-        let has_create_abi = abi_methods.iter().any(|m| m.create);
-        if !has_create_abi {
+    let has_create_abi = abi_methods.iter().any(|m| m.create);
+    let has_default_bare_create = approval_bares.is_empty() && !has_create_abi;
+    let has_any_bare = !approval_bares.is_empty() || has_default_bare_create;
+
+    if has_any_bare {
+        code.push_str("    if avm_sdk::tx::num_app_args() == 0 {\n");
+        if has_default_bare_create {
             code.push_str(
-                "        if __avm_is_create && __avm_oc == avm_sdk::OnCompletion::NoOp as u64 {\n            return 1;\n        }\n",
+                "        return ((avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0)) as u64;\n",
             );
-        }
-    } else {
-        for bare in &approval_bares {
+        } else if approval_bares.len() == 1 {
+            let bare = approval_bares[0];
             let create_cond = if bare.create {
-                "__avm_is_create"
+                "avm_sdk::tx::application_id() == 0"
             } else {
-                "!__avm_is_create"
+                "avm_sdk::tx::application_id() != 0"
             };
-            let oc_cond = generate_oc_condition(&bare.on_completions);
+            let oc_cond = generate_oc_condition_with_expr(
+                "avm_sdk::tx::on_completion()",
+                &bare.on_completions,
+            );
+            code.push_str(&format!("        avm_sdk::assert({create_cond});\n"));
+            code.push_str(&format!("        avm_sdk::assert({oc_cond});\n"));
             code.push_str(&format!(
-                "        if {create_cond} && ({oc_cond}) {{\n            __avm_self.{}();\n            return 1;\n        }}\n",
+                "        #[allow(unused_mut)]\n        let mut __avm_self = {contract_name}::__avm_init();\n        __avm_self.{}();\n        return 1;\n",
                 bare.rust_name
             ));
-        }
-    }
-    code.push_str("        avm_sdk::abort();\n    }\n");
-
-    if !abi_methods.is_empty() {
-        code.push_str("    let __avm_selector = avm_sdk::tx::app_arg(0);\n");
-        for m in abi_methods {
-            let [s0, s1, s2, s3] = m.selector;
-            let create_cond = if m.create {
-                "__avm_is_create"
-            } else {
-                "!__avm_is_create"
-            };
-            let oc_cond = generate_oc_condition(&m.on_completions);
-            code.push_str(&format!(
-                "    // ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
-                m.abi_sig
-            ));
-            code.push_str(&format!(
-                "    if __avm_selector == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]) {{\n"
-            ));
-            code.push_str(&format!(
-                "        avm_sdk::assert({create_cond} && ({oc_cond}));\n"
-            ));
-            let mut call_args = Vec::with_capacity(m.params.len());
-            for (idx, param) in m.params.iter().enumerate() {
-                let arg_var = format!("__avm_arg_{idx}");
-                let app_arg_idx = idx + 1;
-                code.push_str(&format!(
-                    "        let {arg_var} = <{} as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::tx::app_arg({app_arg_idx}));\n",
-                    param.ty_str
-                ));
-                call_args.push(arg_var);
-            }
-            let args_joined = call_args.join(", ");
-            if m.ret_is_never {
-                code.push_str(&format!(
-                    "        __avm_self.{}({args_joined});\n    }}\n",
-                    m.rust_name
-                ));
-            } else {
-                if m.ret_is_unit {
-                    code.push_str(&format!(
-                        "        __avm_self.{}({args_joined});\n",
-                        m.rust_name
-                    ));
+        } else {
+            code.push_str("        let __avm_is_create = avm_sdk::tx::application_id() == 0;\n");
+            code.push_str("        let __avm_oc = avm_sdk::tx::on_completion();\n");
+            for bare in &approval_bares {
+                let create_cond = if bare.create {
+                    "__avm_is_create"
                 } else {
-                    code.push_str(&format!(
-                        "        let __avm_res = __avm_self.{}({args_joined});\n",
-                        m.rust_name
-                    ));
-                    code.push_str("        avm_sdk::arc4::log_return(__avm_res);\n");
-                }
-                code.push_str("        return 1;\n    }\n");
+                    "!__avm_is_create"
+                };
+                let oc_cond = generate_oc_condition_with_expr("__avm_oc", &bare.on_completions);
+                code.push_str(&format!(
+                    "        if {create_cond} && ({oc_cond}) {{\n            #[allow(unused_mut)]\n            let mut __avm_self = {contract_name}::__avm_init();\n            __avm_self.{}();\n            return 1;\n        }}\n",
+                    bare.rust_name
+                ));
             }
+            code.push_str("        avm_sdk::abort();\n");
         }
+        code.push_str("    }\n");
     }
 
-    code.push_str("    avm_sdk::abort()\n}\n");
+    if abi_methods.is_empty() {
+        code.push_str("    avm_sdk::abort()\n}\n");
+    } else {
+        // Hoist a shared `OnCompletion` check once when all ABI methods agree on allowed actions.
+        let common_oc = if abi_methods
+            .iter()
+            .all(|m| m.on_completions == abi_methods[0].on_completions)
+        {
+            Some(&abi_methods[0].on_completions)
+        } else {
+            None
+        };
+
+        if let Some(ocs) = common_oc {
+            if ocs.len() <= 1 {
+                let cond = generate_oc_condition_with_expr("avm_sdk::tx::on_completion()", ocs);
+                code.push_str(&format!("    avm_sdk::assert({cond});\n"));
+            } else {
+                code.push_str("    let __avm_oc = avm_sdk::tx::on_completion();\n");
+                let cond = generate_oc_condition_with_expr("__avm_oc", ocs);
+                code.push_str(&format!("    avm_sdk::assert({cond});\n"));
+            }
+        }
+
+        let check_oc_per_arm = common_oc.is_none();
+        let create_abis: Vec<&AbiMethodSpec> = abi_methods.iter().filter(|m| m.create).collect();
+        let call_abis: Vec<&AbiMethodSpec> = abi_methods.iter().filter(|m| !m.create).collect();
+
+        match (create_abis.is_empty(), call_abis.is_empty()) {
+            (true, false) => {
+                code.push_str("    avm_sdk::assert(avm_sdk::tx::application_id() != 0);\n");
+                emit_abi_dispatch_group(
+                    &mut code,
+                    contract_name,
+                    &call_abis,
+                    check_oc_per_arm,
+                    "    ",
+                );
+            }
+            (false, true) => {
+                code.push_str("    avm_sdk::assert(avm_sdk::tx::application_id() == 0);\n");
+                emit_abi_dispatch_group(
+                    &mut code,
+                    contract_name,
+                    &create_abis,
+                    check_oc_per_arm,
+                    "    ",
+                );
+            }
+            (false, false) => {
+                code.push_str("    if avm_sdk::tx::application_id() == 0 {\n");
+                emit_abi_dispatch_group(
+                    &mut code,
+                    contract_name,
+                    &create_abis,
+                    check_oc_per_arm,
+                    "        ",
+                );
+                code.push_str("    }\n");
+                emit_abi_dispatch_group(
+                    &mut code,
+                    contract_name,
+                    &call_abis,
+                    check_oc_per_arm,
+                    "    ",
+                );
+            }
+            (true, true) => {
+                code.push_str("    avm_sdk::abort()\n");
+            }
+        }
+        code.push_str("}\n");
+    }
 
     // --- Clear-state program ---
     let clear_bare = bare_methods.iter().find(|b| b.clear);

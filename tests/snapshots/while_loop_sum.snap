@@ -4,14 +4,10 @@ expression: teal
 ---
 #pragma version 11
 intcblock 0 1
-callsub approval
-return
-
 approval:
-    proto 0 1
     pushint 10
     callsub sum_to_0
-    retsub
+    return
 
 sum_to_0:
     proto 1 1
@@ -22,12 +18,12 @@ sum_to_0:
     intc_1
     frame_bury 1
 sum_to_0_bb1:
+    frame_dig 1
     frame_dig -1
-    frame_dig 1
-    >=
+    <=
     bz sum_to_0_bb3
-    frame_dig 0
     frame_dig 1
+    frame_dig 0
     +
     frame_bury 0
     frame_dig 1

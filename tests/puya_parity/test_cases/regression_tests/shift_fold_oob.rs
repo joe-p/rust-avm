@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{approval, assert, clear, ops, tx};
+use avm_sdk::{approval, assert, clear, intrinsics};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -9,11 +9,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[approval]
 pub fn approval() -> bool {
-    if tx::num_app_args() == 0 {
-        assert(ops::shl(1, 64) == 0);
-    } else {
-        assert(ops::shr(1, 64) == 0);
-    }
+    // Regression: `shl(1, 64)` traps on AVM (shift > 63) and must not fold.
+    assert(intrinsics::shl(1, 64) == 0);
     true
 }
 

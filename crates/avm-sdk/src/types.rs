@@ -105,6 +105,13 @@ impl Bytes {
         intrinsics::bytes_extract3(self, start, len)
     }
 
+    /// Extracts from `start` to the end of the byte slice (lowers to immediate `extract S 0`
+    /// when `start` is a compile-time constant `<= 255`).
+    #[inline(always)]
+    pub fn extract_from(self, start: u64) -> Self {
+        intrinsics::bytes_extract_from(self, start)
+    }
+
     #[inline(always)]
     pub fn replace(self, start: u64, replacement: Bytes) -> Self {
         intrinsics::bytes_replace3(self, start, replacement)
@@ -219,23 +226,17 @@ impl Bytes {
 
     /// Returns `true` if `needle` occurs as a contiguous subsequence of `self`.
     pub fn contains(self, needle: Bytes) -> bool {
-        let nlen = needle.len();
-        let hlen = self.len();
-        if nlen == 0 {
-            return true;
-        }
-        if nlen > hlen {
-            return false;
-        }
-        let limit = hlen - nlen;
-        let mut i = 0u64;
-        while i <= limit {
-            if self.extract(i, nlen) == needle {
+        let mut idx = 0u64;
+        loop {
+            let end = idx + needle.len();
+            if end > self.len() {
+                return false;
+            }
+            if self.substring(idx, end) == needle {
                 return true;
             }
-            i += 1;
+            idx += 1;
         }
-        false
     }
 
     #[inline(always)]
@@ -989,12 +990,10 @@ impl Arc4UInt128 {
         let raw = v.as_bytes();
         intrinsics::assert(intrinsics::bitlen_bytes(raw) <= 128);
         let len = raw.len();
-        let fixed = if len < 16 {
-            Bytes::bzero(16 - len).concat(raw)
-        } else if len > 16 {
+        let fixed = if len > 16 {
             raw.extract(len - 16, 16)
         } else {
-            raw
+            intrinsics::b_or(Bytes::bzero(16), raw)
         };
         intrinsics::bytes_as_arc4_u128(fixed)
     }

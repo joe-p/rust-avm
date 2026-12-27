@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn check_invert(i: u64) {
     assert(!(u64::MAX - i) == i);
 }

@@ -146,12 +146,20 @@ fn lower_entry_program<'tcx>(
     label_map.insert(entry, entry_label.clone());
 
     let mut functions = Vec::new();
+    let mut no_inline_fns = std::collections::BTreeSet::new();
     let mut next_fn_id: usize = 0;
 
     while let Some(instance) = queue.pop_front() {
         let fn_label = label_map[&instance].clone();
         let body = tcx.instance_mir(instance.def);
         fn_spans.insert(fn_label.clone(), body.span);
+
+        if matches!(
+            tcx.codegen_fn_attrs(instance.def_id()).inline,
+            rustc_attr_ir::InlineAttr::Never
+        ) {
+            no_inline_fns.insert(fn_label.clone());
+        }
 
         let (teal_fn, callees) = lower_instance(
             tcx,
@@ -175,7 +183,10 @@ fn lower_entry_program<'tcx>(
     }
 
     let mut program = TealProgram::new(entry_label, functions);
+    program.no_inline_fns = no_inline_fns;
 
+    avm_teal_ir::optimize_pre_alloc(&mut program);
+    avm_teal_ir::inline_program(&mut program);
     avm_teal_ir::optimize_pre_alloc(&mut program);
     avm_teal_ir::stackify_program(&mut program);
     if let Err(err) = avm_teal_ir::allocate_frames(&mut program) {
@@ -2371,20 +2382,22 @@ fn lower_instance<'tcx>(
                         block.push(TealOp::Err);
                     } else if let Some(intrin_name) = attrs::intrinsic_name(tcx, callee_def_id) {
                         // Lower `#[avm_macros::intrinsic("...")]` directly to TEAL opcodes!
-                        if !intrinsics::intrinsic_skips_arg_push(
-                            tcx,
-                            instance,
-                            &intrin_name,
-                            args,
-                            term.source_info.span,
-                        ) {
-                            for arg in args {
-                                let arg_ty = ctx.subst_ty(arg.node.ty(body, tcx));
-                                if !crate::layout::is_rustc_zst(tcx, arg_ty)
-                                    || crate::layout::is_byte_slice_ref(arg_ty)
-                                {
-                                    ctx.emit_operand(&arg.node, arg.span, &mut block);
-                                }
+                        for (arg_idx, arg) in args.iter().enumerate() {
+                            if intrinsics::intrinsic_skips_arg(
+                                tcx,
+                                instance,
+                                &intrin_name,
+                                args,
+                                arg_idx,
+                                term.source_info.span,
+                            ) {
+                                continue;
+                            }
+                            let arg_ty = ctx.subst_ty(arg.node.ty(body, tcx));
+                            if !crate::layout::is_rustc_zst(tcx, arg_ty)
+                                || crate::layout::is_byte_slice_ref(arg_ty)
+                            {
+                                ctx.emit_operand(&arg.node, arg.span, &mut block);
                             }
                         }
 

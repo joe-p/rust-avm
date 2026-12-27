@@ -3,10 +3,6 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: clear
 ---
 #pragma version 11
-callsub clear
-pushint 1
-return
-
 clear:
-    proto 0 0
-    retsub
+    pushint 1
+    return

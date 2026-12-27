@@ -36,31 +36,48 @@ pub(crate) fn emit_teal_with_pc_spans(
         pc += op.encoded_len();
     }
 
-    // Emit the top-level entry trampoline so every Rust function (including the entry point)
-    // runs inside a proper `callsub` / `proto` stack frame.
-    let entry_fn = program.functions.iter().find(|f| f.name == program.entry);
-    let entry_returns = entry_fn.map(|f| f.returns).unwrap_or(1);
-
-    writeln!(out, "callsub {}", program.entry).unwrap();
-    pc += 3;
-    if entry_returns == 0 {
-        // AVM programs must leave a truthy uint64 on top of the stack to approve.
-        if let Some(idx) = program.fast_intc_index(1) {
-            writeln!(out, "intc_{idx}").unwrap();
-            pc += 1;
-        } else {
-            writeln!(out, "pushint 1").unwrap();
-            pc += 2;
-        }
-    }
-    writeln!(out, "return").unwrap();
-    pc += 1;
-
     let zero_intc = program.fast_intc_index(0);
+    let one_intc = program.fast_intc_index(1);
+    let use_trampoline = program.uses_entry_trampoline();
 
-    for func in &program.functions {
-        writeln!(out).unwrap();
-        emit_fn(&mut out, func, zero_intc, &mut pc, &mut spans);
+    if use_trampoline {
+        // Emit the top-level entry trampoline so functions needing a `proto` frame
+        // run inside a proper `callsub` / `proto` stack frame.
+        let entry_fn = program.functions.iter().find(|f| f.name == program.entry);
+        let entry_returns = entry_fn.map(|f| f.returns).unwrap_or(1);
+
+        writeln!(out, "callsub {}", program.entry).unwrap();
+        pc += 3;
+        if entry_returns == 0 {
+            // AVM programs must leave a truthy uint64 on top of the stack to approve.
+            if let Some(idx) = one_intc {
+                writeln!(out, "intc_{idx}").unwrap();
+                pc += 1;
+            } else {
+                writeln!(out, "pushint 1").unwrap();
+                pc += 2;
+            }
+        }
+        writeln!(out, "return").unwrap();
+        pc += 1;
+
+        for func in &program.functions {
+            writeln!(out).unwrap();
+            emit_fn(&mut out, func, false, zero_intc, one_intc, &mut pc, &mut spans);
+        }
+    } else {
+        // Emit entry directly at top level without `callsub`/`proto` overhead,
+        // followed by any remaining helper subroutines.
+        if let Some(entry_fn) = program.functions.iter().find(|f| f.name == program.entry) {
+            emit_fn(&mut out, entry_fn, true, zero_intc, one_intc, &mut pc, &mut spans);
+        }
+        for func in &program.functions {
+            if func.name == program.entry {
+                continue;
+            }
+            writeln!(out).unwrap();
+            emit_fn(&mut out, func, false, zero_intc, one_intc, &mut pc, &mut spans);
+        }
     }
 
     (out, (pc, spans))
@@ -69,23 +86,46 @@ pub(crate) fn emit_teal_with_pc_spans(
 fn emit_fn(
     out: &mut String,
     func: &TealFn,
+    is_top_level_entry: bool,
     zero_intc: Option<u8>,
+    one_intc: Option<u8>,
     pc: &mut usize,
     spans: &mut Vec<(usize, crate::ir::SourceSpan)>,
 ) {
     writeln!(out, "{}:", func.name).unwrap();
-    writeln!(out, "    proto {} {}", func.args, func.returns).unwrap();
-    *pc += 3;
+    if !is_top_level_entry {
+        writeln!(out, "    proto {} {}", func.args, func.returns).unwrap();
+        *pc += 3;
 
-    // Zero-initialize local frame slots (0..func.locals) so `frame_dig` / `frame_bury`
-    // are always in-bounds relative to the frame pointer.
-    for _ in 0..func.locals {
-        if let Some(idx) = zero_intc {
-            writeln!(out, "    intc_{idx}").unwrap();
-            *pc += 1;
-        } else {
-            writeln!(out, "    pushint 0").unwrap();
-            *pc += 2;
+        // Zero-initialize local frame slots (0..func.locals) so `frame_dig` / `frame_bury`
+        // are always in-bounds relative to the frame pointer. Use `dupn` when compact.
+        if func.locals > 0 {
+            let use_dupn = if zero_intc.is_some() {
+                func.locals >= 4
+            } else {
+                func.locals >= 3
+            };
+            if use_dupn {
+                if let Some(idx) = zero_intc {
+                    writeln!(out, "    intc_{idx}").unwrap();
+                    *pc += 1;
+                } else {
+                    writeln!(out, "    pushint 0").unwrap();
+                    *pc += 2;
+                }
+                writeln!(out, "    dupn {}", func.locals - 1).unwrap();
+                *pc += 2;
+            } else {
+                for _ in 0..func.locals {
+                    if let Some(idx) = zero_intc {
+                        writeln!(out, "    intc_{idx}").unwrap();
+                        *pc += 1;
+                    } else {
+                        writeln!(out, "    pushint 0").unwrap();
+                        *pc += 2;
+                    }
+                }
+            }
         }
     }
 
@@ -97,7 +137,7 @@ fn emit_fn(
                 TealOp::Branch(l) | TealOp::BranchZero(l) | TealOp::BranchNonZero(l) => {
                     referenced_labels.insert(l.as_str());
                 }
-                TealOp::Switch(ls) => {
+                TealOp::Switch(ls) | TealOp::Match(ls) => {
                     for l in ls {
                         referenced_labels.insert(l.as_str());
                     }
@@ -112,6 +152,29 @@ fn emit_fn(
             writeln!(out, "{}:", block.label).unwrap();
         }
         for inst in &block.insts {
+            if is_top_level_entry && matches!(inst.op, TealOp::RetSub) {
+                if func.returns == 0 {
+                    if let Some(idx) = one_intc {
+                        if let Some(span) = &inst.span {
+                            spans.push((*pc, span.clone()));
+                        }
+                        writeln!(out, "    intc_{idx}").unwrap();
+                        *pc += 1;
+                    } else {
+                        if let Some(span) = &inst.span {
+                            spans.push((*pc, span.clone()));
+                        }
+                        writeln!(out, "    pushint 1").unwrap();
+                        *pc += 2;
+                    }
+                }
+                if let Some(span) = &inst.span {
+                    spans.push((*pc, span.clone()));
+                }
+                writeln!(out, "    return").unwrap();
+                *pc += 1;
+                continue;
+            }
             let len = inst.op.encoded_len();
             if len > 0
                 && let Some(span) = &inst.span
@@ -141,6 +204,12 @@ fn emit_inst(out: &mut String, inst: &TealInst) {
 fn emit_op(out: &mut String, op: &TealOp) {
     match op {
         TealOp::PushInt(n) => write!(out, "pushint {n}").unwrap(),
+        TealOp::PushInts(vals) => {
+            write!(out, "pushints").unwrap();
+            for v in vals {
+                write!(out, " {v}").unwrap();
+            }
+        }
         TealOp::PushBytes(bytes) => {
             if bytes.is_empty() {
                 write!(out, "pushbytes \"\"").unwrap();
@@ -148,6 +217,19 @@ fn emit_op(out: &mut String, op: &TealOp) {
                 write!(out, "pushbytes 0x").unwrap();
                 for b in bytes {
                     write!(out, "{b:02x}").unwrap();
+                }
+            }
+        }
+        TealOp::PushBytess(vals) => {
+            write!(out, "pushbytess").unwrap();
+            for bytes in vals {
+                if bytes.is_empty() {
+                    write!(out, " \"\"").unwrap();
+                } else {
+                    write!(out, " 0x").unwrap();
+                    for b in bytes {
+                        write!(out, "{b:02x}").unwrap();
+                    }
                 }
             }
         }
@@ -318,6 +400,12 @@ fn emit_op(out: &mut String, op: &TealOp) {
                 write!(out, " {label}").unwrap();
             }
         }
+        TealOp::Match(labels) => {
+            write!(out, "match").unwrap();
+            for label in labels {
+                write!(out, " {label}").unwrap();
+            }
+        }
         TealOp::CallSub(label) => write!(out, "callsub {label}").unwrap(),
         TealOp::RetSub => write!(out, "retsub").unwrap(),
         TealOp::Return => write!(out, "return").unwrap(),
@@ -366,8 +454,7 @@ return
 approval:
     proto 0 1
     pushint 0
-    pushint 0
-    pushint 0
+    dupn 2
     pushint 10
     frame_bury 1
     pushint 32
@@ -398,7 +485,8 @@ approval:
         let program = TealProgram::new("clear", vec![func]);
         let teal = emit_teal(&program);
 
-        assert!(teal.starts_with("#pragma version 11\ncallsub clear\npushint 1\nreturn\n"));
+        assert_eq!(teal, "#pragma version 11\nclear:\n    pushint 1\n    return\n");
+        assert_eq!(crate::ir::estimate_bytecode_size(&program), 4);
     }
 
     #[test]

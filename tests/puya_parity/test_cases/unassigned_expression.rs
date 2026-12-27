@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn get_a_value() -> u64 {
     42
 }

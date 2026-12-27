@@ -25,7 +25,6 @@ impl MerkleTree {
     }
 }
 
-#[inline(never)]
 fn compute_root_hash(proof: Arc4Vec<FixedBytes<32>>, leaf: Bytes) -> Bytes {
     let mut computed = leaf;
     let len = proof.len();
@@ -37,7 +36,6 @@ fn compute_root_hash(proof: Arc4Vec<FixedBytes<32>>, leaf: Bytes) -> Bytes {
     computed
 }
 
-#[inline(never)]
 fn hash_pair(a: Bytes, b: Bytes) -> Bytes {
     let combined = if UInt512::from_bytes_unchecked(a) < UInt512::from_bytes_unchecked(b) {
         a + b

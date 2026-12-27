@@ -3,11 +3,7 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-callsub approval
-return
-
 approval:
-    proto 0 1
     pushint 100
     pushint 7
     callsub hash_id_0
@@ -15,7 +11,7 @@ approval:
     pushint 11
     callsub hash_id_0
     +
-    retsub
+    return
 
 hash_id_0:
     proto 2 1

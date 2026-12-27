@@ -151,7 +151,7 @@ pub fn allocate_fn_frames(func: &mut TealFn) -> Result<(), FrameAllocError> {
                         add_clique(&mut adj, &live);
                     }
                 }
-                TealOp::Switch(lbls) => {
+                TealOp::Switch(lbls) | TealOp::Match(lbls) => {
                     for lbl in lbls {
                         if let Some(&t) = label_to_idx.get(lbl.as_str()) {
                             live.extend(live_in[t].iter().copied());
@@ -367,7 +367,7 @@ fn eval_vreg_liveness_backwards(
                     live.extend(live_in[t].iter().copied());
                 }
             }
-            TealOp::Switch(lbls) => {
+            TealOp::Switch(lbls) | TealOp::Match(lbls) => {
                 for lbl in lbls {
                     if let Some(&t) = label_to_idx.get(lbl.as_str()) {
                         live.extend(live_in[t].iter().copied());

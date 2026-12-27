@@ -41,7 +41,7 @@ pub fn merge_linear_blocks(func: &mut TealFn) {
                 TealOp::Branch(l) | TealOp::BranchZero(l) | TealOp::BranchNonZero(l) => {
                     targeted.insert(l.clone());
                 }
-                TealOp::Switch(ls) => {
+                TealOp::Switch(ls) | TealOp::Match(ls) => {
                     for l in ls {
                         targeted.insert(l.clone());
                     }
@@ -74,7 +74,7 @@ pub fn merge_linear_blocks(func: &mut TealFn) {
     }
 }
 
-/// Runs single-use stackification on a single [`TealFn`].
+/// Runs single-use and shallow multi-use stackification on a single [`TealFn`].
 pub fn stackify_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>) {
     merge_linear_blocks(func);
 
@@ -106,129 +106,191 @@ pub fn stackify_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>) {
             continue;
         }
 
-        // 2. Collect isolated intra-block `(LocalSet(v), LocalGet(v))` def-use candidates,
-        //    including reused MIR locals where `v` is guaranteed dead immediately after `use_i`
-        //    (no other use in the function, or killed by an unconditional `LocalSet(v)` / exit
-        //    in the same block before any branch or read).
-        let mut candidates: Vec<(usize, usize, usize, u32)> = Vec::new();
+        // 2. Sink single-use pure 0-in 1-out definitions (`PushInt`, `PushBytes`, `Txn`,
+        //    `Global`, unmodified `FrameDig`, and `Txna` across pure ops) straight to their
+        //    use site in the same block — avoids both frame slots AND `swap`!
+        if sink_pure_single_use_defs(func, &defs, &uses) {
+            continue;
+        }
+
+        // 3. Collect isolated intra-block `(LocalSet(v), [LocalGet(v)...])` def-use chains
+        //    where `v` is guaranteed dead immediately after its last use in the chain.
+        let mut candidates: Vec<(usize, usize, usize, Vec<usize>, u32)> = Vec::new();
         for (&v, def_locs) in &defs {
             let Some(use_locs) = uses.get(&v) else {
                 continue;
             };
-            let single_global_use = use_locs.len() == 1 && def_locs.len() == 1;
+            let single_global_def = def_locs.len() == 1;
 
             for &(b_idx, def_i) in def_locs {
                 let block = &func.blocks[b_idx];
-                // Find the first `LocalGet(v)` or `LocalSet(v)` or control flow after `def_i`.
-                let mut found_use: Option<usize> = None;
+                let mut chain_uses: Vec<usize> = Vec::new();
+                let mut hit_control_flow = false;
+                let mut killed_by_set = false;
+                let mut killed_by_exit = false;
+
                 for (j, inst) in block.insts.iter().enumerate().skip(def_i + 1) {
                     match inst.op {
                         TealOp::LocalGet(u) if u == v => {
-                            found_use = Some(j);
-                            break;
+                            chain_uses.push(j);
                         }
                         TealOp::LocalSet(u) if u == v => {
+                            killed_by_set = true;
+                            break;
+                        }
+                        TealOp::RetSub | TealOp::Return | TealOp::Err => {
+                            killed_by_exit = true;
                             break;
                         }
                         TealOp::Branch(_)
                         | TealOp::BranchZero(_)
                         | TealOp::BranchNonZero(_)
                         | TealOp::Switch(_)
-                        | TealOp::RetSub
-                        | TealOp::Return
-                        | TealOp::Err => break,
+                        | TealOp::Match(_) => {
+                            hit_control_flow = true;
+                            break;
+                        }
                         _ => {}
                     }
                 }
 
-                let Some(use_i) = found_use else {
+                if chain_uses.is_empty() {
                     continue;
-                };
+                }
 
-                // Verify `v` is dead immediately after `use_i`.
-                let dead_after_use = if single_global_use {
-                    true
-                } else {
-                    // Check if `v` is unconditionally overwritten or the function exits
-                    // in this same block before any other read of `v` or branch.
-                    let mut killed_locally = false;
-                    for inst in &block.insts[(use_i + 1)..] {
-                        match inst.op {
-                            TealOp::LocalGet(u) if u == v => {
-                                killed_locally = false;
-                                break;
-                            }
-                            TealOp::LocalSet(u) if u == v => {
-                                killed_locally = true;
-                                break;
-                            }
-                            TealOp::RetSub | TealOp::Return | TealOp::Err => {
-                                killed_locally = true;
-                                break;
-                            }
-                            TealOp::Branch(_)
-                            | TealOp::BranchZero(_)
-                            | TealOp::BranchNonZero(_)
-                            | TealOp::Switch(_) => {
-                                killed_locally = false;
-                                break;
-                            }
-                            _ => {}
-                        }
-                    }
-                    // Also safe if `use_i` is the ONLY use of `v` anywhere in the function
-                    // (even if `v` has multiple defs on dead/other paths).
-                    killed_locally
-                        || (use_locs.len() == 1 && use_locs[0] == (b_idx, use_i))
-                };
+                // Cap multi-use stackification to <= 3 intra-block uses so we never bloat stack
+                // depth or emit excessive `dig` instructions.
+                if chain_uses.len() > 3 {
+                    continue;
+                }
 
-                if dead_after_use {
-                    candidates.push((use_i - def_i, b_idx, def_i, v));
+                // Verify `v` is dead immediately after `last_use`.
+                let all_uses_in_chain = use_locs.len() == chain_uses.len()
+                    && chain_uses
+                        .iter()
+                        .all(|&u_i| use_locs.contains(&(b_idx, u_i)));
+                let dead_after_last = (single_global_def && all_uses_in_chain)
+                    || all_uses_in_chain
+                    || (!hit_control_flow && (killed_by_set || killed_by_exit));
+
+                if dead_after_last {
+                    let span = *chain_uses.last().unwrap() - def_i;
+                    candidates.push((chain_uses.len(), span, b_idx, chain_uses, v));
                 }
             }
         }
 
-        // Sort by (span, block_idx, def_idx, var_id) for full determinism.
-        candidates.sort_unstable();
+        // Prefer 1-use LIFO/shallow chains first, then shortest span, for determinism and
+        // minimal stack depth.
+        candidates.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.2.cmp(&b.2))
+                .then_with(|| a.4.cmp(&b.4))
+        });
 
         let mut stackified_one = false;
-        for (span, b_idx, def_i, _v) in candidates {
-            let use_i = def_i + span;
-            let block = &func.blocks[b_idx];
+        'tier: for allow_non_lifo in [false, true] {
+            for &(_n_uses, span, b_idx, ref chain_uses, _v) in &candidates {
+                let last_use = *chain_uses.last().unwrap();
+                let def_i = last_use - span;
+                let block = &func.blocks[b_idx];
 
-            // Verify that keeping `v` on the stack from `def_i` to `use_i` preserves
-            // exact LIFO stack semantics: no control-flow transfer occurs in between,
-            // no intervening instruction reaches down to `v`, and net stack height
-            // returns to 0 right before `use_i`.
-            let mut h: usize = 0;
-            let mut ok = true;
-            for inst in &block.insts[(def_i + 1)..use_i] {
-                match inst.op.stack_effect(|name| callee_sigs.get(name).copied()) {
-                    StackEffect::Normal {
-                        min_depth,
-                        pops,
-                        pushes,
-                    } => {
-                        if h < min_depth {
+                // Walk from `def_i + 1` through `last_use` tracking stack height `h` above `v`.
+                let mut h: usize = 0;
+                let mut ok = true;
+                let mut replacements: Vec<(usize, Option<TealOp>)> =
+                    Vec::with_capacity(chain_uses.len());
+                let mut use_cursor = 0usize;
+
+                for (j, inst) in block
+                    .insts
+                    .iter()
+                    .enumerate()
+                    .take(last_use + 1)
+                    .skip(def_i + 1)
+                {
+                    if use_cursor < chain_uses.len() && j == chain_uses[use_cursor] {
+                        let is_last = use_cursor + 1 == chain_uses.len();
+                        if is_last {
+                            match h {
+                                0 => replacements.push((j, None)),
+                                1 if allow_non_lifo => replacements.push((j, Some(TealOp::Swap))),
+                                2 if allow_non_lifo => {
+                                    replacements.push((j, Some(TealOp::Uncover(2))))
+                                }
+                                _ => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        } else {
+                            // Intermediate use: duplicate `v` from depth `h` without popping `v`.
+                            match h {
+                                0 if allow_non_lifo => {
+                                    replacements.push((j, Some(TealOp::Dup)));
+                                    h += 1;
+                                }
+                                1..=3 if allow_non_lifo => {
+                                    replacements.push((j, Some(TealOp::Dig(h as u8))));
+                                    h += 1;
+                                }
+                                _ => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        use_cursor += 1;
+                        continue;
+                    }
+
+                    match inst.op.stack_effect(|name| callee_sigs.get(name).copied()) {
+                        StackEffect::Normal {
+                            min_depth,
+                            pops,
+                            pushes,
+                        } => {
+                            if h < min_depth {
+                                ok = false;
+                                break;
+                            }
+                            h = h - pops + pushes;
+                        }
+                        StackEffect::ControlFlow => {
                             ok = false;
                             break;
                         }
-                        h = h - pops + pushes;
-                    }
-                    StackEffect::ControlFlow => {
-                        ok = false;
-                        break;
                     }
                 }
-            }
 
-            if ok && h == 0 {
-                // Remove `use_i` first so `def_i` stays valid.
+                if !ok {
+                    continue;
+                }
+
+                // Ensure byte cost of replacement ops strictly improves on `LocalSet + k * LocalGet`.
+                let replacement_bytes: usize = replacements
+                    .iter()
+                    .filter_map(|(_, op)| op.as_ref().map(TealOp::encoded_len))
+                    .sum();
+                let frame_bytes = (chain_uses.len() + 1) * 2;
+                if replacement_bytes >= frame_bytes {
+                    continue;
+                }
+
+                // Apply replacements from back to front so earlier indices stay valid.
                 let block_mut = &mut func.blocks[b_idx];
-                block_mut.insts.remove(use_i);
+                for (idx, maybe_op) in replacements.into_iter().rev() {
+                    match maybe_op {
+                        Some(new_op) => block_mut.insts[idx].op = new_op,
+                        None => {
+                            block_mut.insts.remove(idx);
+                        }
+                    }
+                }
                 block_mut.insts.remove(def_i);
                 stackified_one = true;
-                break;
+                break 'tier;
             }
         }
 
@@ -236,6 +298,117 @@ pub fn stackify_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>) {
             break;
         }
     }
+}
+
+fn is_pure_non_trapping_between(op: &TealOp) -> bool {
+    matches!(
+        op,
+        TealOp::PushInt(_)
+            | TealOp::PushBytes(_)
+            | TealOp::PushInts(_)
+            | TealOp::PushBytess(_)
+            | TealOp::IntC(_)
+            | TealOp::ByteC(_)
+            | TealOp::LocalGet(_)
+            | TealOp::FrameDig(_)
+            | TealOp::Txn(_)
+            | TealOp::Global(_)
+            | TealOp::Dup
+            | TealOp::Dup2
+            | TealOp::DupN(_)
+            | TealOp::Swap
+            | TealOp::Dig(_)
+            | TealOp::Cover(_)
+            | TealOp::Uncover(_)
+            | TealOp::Len
+            | TealOp::BitLen
+            | TealOp::Itob
+            | TealOp::LogicalNot
+            | TealOp::BitwiseNot
+            | TealOp::Comment(_)
+    )
+}
+
+fn sink_pure_single_use_defs(
+    func: &mut TealFn,
+    defs: &HashMap<u32, Vec<(usize, usize)>>,
+    uses: &HashMap<u32, Vec<(usize, usize)>>,
+) -> bool {
+    for (&v, def_locs) in defs {
+        if def_locs.len() != 1 {
+            continue;
+        }
+        let Some(use_locs) = uses.get(&v) else {
+            continue;
+        };
+        if use_locs.len() != 1 {
+            continue;
+        }
+        let (def_b, def_i) = def_locs[0];
+        let (use_b, use_i) = use_locs[0];
+        if def_b != use_b || use_i <= def_i || def_i == 0 {
+            continue;
+        }
+
+        let block = &func.blocks[def_b];
+        // Find the previous non-comment instruction right before `LocalSet(v)`.
+        let Some(prod_i) = block.insts[..def_i]
+            .iter()
+            .rposition(|inst| !matches!(inst.op, TealOp::Comment(_)))
+        else {
+            continue;
+        };
+
+        let prod_op = &block.insts[prod_i].op;
+        let is_always_pure = matches!(
+            prod_op,
+            TealOp::PushInt(_) | TealOp::PushBytes(_) | TealOp::Txn(_) | TealOp::Global(_)
+        );
+        let is_arg_dig = matches!(prod_op, TealOp::FrameDig(s) if *s < 0);
+        let is_txna = matches!(prod_op, TealOp::Txna(_, _));
+
+        if !is_always_pure && !is_arg_dig && !is_txna {
+            continue;
+        }
+
+        // Verify no control-flow transfer (or conflicting arg write / side-effect for `Txna`)
+        // occurs between `def_i` and `use_i`.
+        let mut safe = true;
+        for inst in &block.insts[(def_i + 1)..use_i] {
+            match &inst.op {
+                TealOp::Branch(_)
+                | TealOp::BranchZero(_)
+                | TealOp::BranchNonZero(_)
+                | TealOp::Switch(_)
+                | TealOp::Match(_)
+                | TealOp::RetSub
+                | TealOp::Return
+                | TealOp::Err => {
+                    safe = false;
+                    break;
+                }
+                TealOp::FrameBury(s) if is_arg_dig && matches!(prod_op, TealOp::FrameDig(a) if a == s) =>
+                {
+                    safe = false;
+                    break;
+                }
+                other if is_txna && !is_pure_non_trapping_between(other) => {
+                    safe = false;
+                    break;
+                }
+                _ => {}
+            }
+        }
+
+        if safe {
+            let prod_inst = func.blocks[def_b].insts[prod_i].clone();
+            func.blocks[def_b].insts[use_i] = prod_inst;
+            func.blocks[def_b].insts.remove(def_i);
+            func.blocks[def_b].insts.remove(prod_i);
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -361,18 +534,18 @@ mod tests {
         stackify_fn(&mut func, &HashMap::new());
 
         let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
-        // v2 can stay on the stack, but v1 MUST remain in a local because v2 is consumed before v1.
+        // v2 stays on top via LIFO, and v1 is kept below and brought to top via `swap`,
+        // eliminating both local slots while preserving exact `v2 - v1` operand order.
         assert_eq!(
             ops,
             vec![
                 TealOp::FrameDig(-2),
                 TealOp::PushInt(1),
                 TealOp::Add,
-                TealOp::LocalSet(1),
                 TealOp::FrameDig(-1),
                 TealOp::PushInt(2),
                 TealOp::Add,
-                TealOp::LocalGet(1),
+                TealOp::Swap,
                 TealOp::Sub,
                 TealOp::RetSub,
             ]

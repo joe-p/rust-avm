@@ -7,13 +7,11 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn unary_str() {
     assert(!AvmString::empty().to_bool());
     assert(AvmString::from_str("hello").to_bool());
 }
 
-#[inline(never)]
 fn compare_str() {
     let b = AvmString::from_str("b");
     assert(AvmString::from_str("a") != b);
@@ -21,18 +19,15 @@ fn compare_str() {
     assert(AvmString::from_str("abc").contains(AvmString::from_str("a")));
 }
 
-#[inline(never)]
 fn binary_op_str() {
     assert(AvmString::from_str("a") + AvmString::from_str("b") == AvmString::from_str("ab"));
 }
 
-#[inline(never)]
 fn unary_bytes() {
     assert(!Bytes::empty().to_bool());
     assert(Bytes::from_slice(b"abc").to_bool());
 }
 
-#[inline(never)]
 fn unary_int() {
     const NEG_ONE: i64 = -1;
     const POS_ONE: i64 = -NEG_ONE;
@@ -40,7 +35,6 @@ fn unary_int() {
     assert(!0u64 == u64::MAX);
 }
 
-#[inline(never)]
 fn compare_int() {
     let one = 1u64;
     assert(one > 0);
@@ -49,13 +43,11 @@ fn compare_int() {
     assert(0u64 < one);
 }
 
-#[inline(never)]
 fn unary_bool() {
     assert(!false);
     assert(!!true);
 }
 
-#[inline(never)]
 fn tuples() {
     let t1 = (1u64, 2u64, 3u64);
     assert(t1.0 == 1 && t1.1 == 2 && t1.2 == 3);

@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn echo(a: u64, b: u64) {
     log_val(a);
     log_val(b);

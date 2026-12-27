@@ -21,6 +21,7 @@ enum CanonOp {
     BranchZero(CanonTarget),
     BranchNonZero(CanonTarget),
     Switch(Vec<CanonTarget>),
+    Match(Vec<CanonTarget>),
     SelfCall,
     CallSub(String),
     Op(TealOp),
@@ -60,6 +61,9 @@ fn canonicalize_fn(func: &TealFn) -> CanonFn {
                 TealOp::BranchNonZero(l) => CanonOp::BranchNonZero(map_target(l)),
                 TealOp::Switch(ls) => {
                     CanonOp::Switch(ls.iter().map(|l| map_target(l)).collect())
+                }
+                TealOp::Match(ls) => {
+                    CanonOp::Match(ls.iter().map(|l| map_target(l)).collect())
                 }
                 TealOp::CallSub(target) => {
                     if target == &func.name {

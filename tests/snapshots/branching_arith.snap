@@ -3,15 +3,11 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-callsub approval
-return
-
 approval:
-    proto 0 1
     pushint 12
     pushint 30
     callsub max_or_sum_0
-    retsub
+    return
 
 max_or_sum_0:
     proto 2 1

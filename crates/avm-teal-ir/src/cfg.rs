@@ -40,7 +40,7 @@ pub fn build_cfg_succs(func: &TealFn) -> Vec<Vec<usize>> {
                         succs[b_idx].push(t);
                     }
                 }
-                TealOp::Switch(lbls) => {
+                TealOp::Switch(lbls) | TealOp::Match(lbls) => {
                     for lbl in lbls {
                         if let Some(&t) = label_to_idx.get(lbl.as_str()) {
                             succs[b_idx].push(t);
@@ -150,7 +150,10 @@ pub fn thread_jumps(func: &mut TealFn) -> bool {
         })
         .collect();
 
-    for block in &mut func.blocks {
+    let n_blocks = func.blocks.len();
+    for i in 0..n_blocks {
+        let next_label = (i + 1 < n_blocks).then(|| func.blocks[i + 1].label.clone());
+        let block = &mut func.blocks[i];
         let real_ops: Vec<&TealOp> = block
             .insts
             .iter()
@@ -165,12 +168,28 @@ pub fn thread_jumps(func: &mut TealFn) -> bool {
                     Some((Some(ts), _)) if ts == s
                 )
             }
+            [TealOp::PushInt(0), TealOp::FrameBury(s)] => next_label.as_deref().is_some_and(
+                |target| {
+                    matches!(
+                        block_starts_with_slot_assert.get(target),
+                        Some((Some(ts), _)) if ts == s
+                    )
+                },
+            ),
             [TealOp::PushInt(0), TealOp::LocalSet(v), TealOp::Branch(target)] => {
                 matches!(
                     block_starts_with_slot_assert.get(target.as_str()),
                     Some((_, Some(tv))) if tv == v
                 )
             }
+            [TealOp::PushInt(0), TealOp::LocalSet(v)] => next_label.as_deref().is_some_and(
+                |target| {
+                    matches!(
+                        block_starts_with_slot_assert.get(target),
+                        Some((_, Some(tv))) if tv == v
+                    )
+                },
+            ),
             _ => false,
         };
 
@@ -190,6 +209,7 @@ pub fn thread_jumps(func: &mut TealFn) -> bool {
     let mut redirect: HashMap<String, String> = HashMap::new();
     let mut terminal_seq: HashMap<String, Vec<TealInst>> = HashMap::new();
     let mut canonical_err_label: Option<String> = None;
+    let mut canonical_ret_blocks: HashMap<Vec<TealOp>, String> = HashMap::new();
 
     for (i, block) in func.blocks.iter().enumerate() {
         let real_insts: Vec<&TealInst> = block
@@ -228,6 +248,25 @@ pub fn thread_jumps(func: &mut TealFn) -> bool {
                 );
             }
             _ => {}
+        }
+
+        // Deduplicate identical terminal blocks (ending in `RetSub`/`Return`/`Err`) so
+        // identical switch/match/branch arms share one target block.
+        if i > 0
+            && matches!(
+                real_ops.last(),
+                Some(TealOp::RetSub | TealOp::Return | TealOp::Err)
+            )
+            && !redirect.contains_key(&block.label)
+        {
+            let key: Vec<TealOp> = real_ops.iter().map(|op| (*op).clone()).collect();
+            if let Some(canon) = canonical_ret_blocks.get(&key) {
+                if *canon != block.label {
+                    redirect.insert(block.label.clone(), canon.clone());
+                }
+            } else {
+                canonical_ret_blocks.insert(key, block.label.clone());
+            }
         }
     }
 
@@ -304,7 +343,7 @@ pub fn thread_jumps(func: &mut TealFn) -> bool {
                         changed = true;
                     }
                 }
-                TealOp::Switch(lbls) => {
+                TealOp::Switch(lbls) | TealOp::Match(lbls) => {
                     for lbl in lbls {
                         let target = resolve(lbl);
                         if target != *lbl {
@@ -368,7 +407,7 @@ pub fn reorder_and_clean_blocks(func: &mut TealFn) -> bool {
                             in_degree[t] += 1;
                         }
                     }
-                    TealOp::Switch(ls) => {
+                    TealOp::Switch(ls) | TealOp::Match(ls) => {
                         for l in ls {
                             if let Some(&t) = label_to_idx.get(l) {
                                 in_degree[t] += 1;
@@ -399,7 +438,7 @@ pub fn reorder_and_clean_blocks(func: &mut TealFn) -> bool {
                             worklist.push_back(t);
                         }
                     }
-                    TealOp::Switch(ls) => {
+                    TealOp::Switch(ls) | TealOp::Match(ls) => {
                         for l in ls {
                             if let Some(&t) = label_to_idx.get(l)
                                 && !placed[t]
@@ -430,7 +469,10 @@ pub fn reorder_and_clean_blocks(func: &mut TealFn) -> bool {
                 let has_prior_cond = real_ops.len() >= 2
                     && matches!(
                         real_ops[real_ops.len() - 2],
-                        TealOp::BranchZero(_) | TealOp::BranchNonZero(_) | TealOp::Switch(_)
+                        TealOp::BranchZero(_)
+                            | TealOp::BranchNonZero(_)
+                            | TealOp::Switch(_)
+                            | TealOp::Match(_)
                     );
                 if let Some(&t) = label_to_idx.get(uncond)
                     && !placed[t]
@@ -549,7 +591,7 @@ pub fn merge_linear_blocks(func: &mut TealFn) -> bool {
                 TealOp::Branch(l) | TealOp::BranchZero(l) | TealOp::BranchNonZero(l) => {
                     targeted.insert(l.clone());
                 }
-                TealOp::Switch(ls) => {
+                TealOp::Switch(ls) | TealOp::Match(ls) => {
                     for l in ls {
                         targeted.insert(l.clone());
                     }
@@ -581,4 +623,516 @@ pub fn merge_linear_blocks(func: &mut TealFn) -> bool {
     }
 
     changed
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum MatchConst {
+    Bytes(Vec<u8>),
+    Int(u64),
+}
+
+fn is_match_scrutinee_op(op: &TealOp) -> bool {
+    matches!(
+        op,
+        TealOp::Txn(_)
+            | TealOp::Txna(_, _)
+            | TealOp::Gtxn(_, _)
+            | TealOp::Global(_)
+            | TealOp::FrameDig(_)
+            | TealOp::Itxn(_)
+            | TealOp::Itxna(_, _)
+    )
+}
+
+/// Rewrites multi-arm equality dispatch chains (`if x == C0 { ... } else if x == C1 { ... }`)
+/// into AVM `pushbytess`/`pushints` + `match` tables.
+///
+/// Requires `>= 2` arms with distinct constants of the same kind (`PushBytes` or `PushInt`).
+/// For 1-arm checks, `==; assert` is already 3 bytes smaller than `match; err`.
+pub fn fold_eq_chains_to_match(func: &mut TealFn) -> bool {
+    if func.blocks.len() < 2 {
+        return false;
+    }
+
+    let succs = build_cfg_succs(func);
+    let n = func.blocks.len();
+    let mut in_degree = vec![0usize; n];
+    for s_list in &succs {
+        for &t in s_list {
+            in_degree[t] += 1;
+        }
+    }
+
+    let label_to_idx: HashMap<String, usize> = func
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.label.clone(), i))
+        .collect();
+
+    for head_idx in 0..n {
+        let real: Vec<usize> = func.blocks[head_idx]
+            .insts
+            .iter()
+            .enumerate()
+            .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
+            .map(|(i, _)| i)
+            .collect();
+
+        // Scan for a `BranchZero(next_lbl)` preceded by `<scrutinee> <const> ==`.
+        for rpos in 3..real.len() {
+            let bz_i = real[rpos];
+            let TealOp::BranchZero(first_next_lbl) = &func.blocks[head_idx].insts[bz_i].op else {
+                continue;
+            };
+            if func.blocks[head_idx].insts[real[rpos - 1]].op != TealOp::Eq {
+                continue;
+            }
+            let c0 = match &func.blocks[head_idx].insts[real[rpos - 2]].op {
+                TealOp::PushBytes(b) => MatchConst::Bytes(b.clone()),
+                TealOp::PushInt(v) => MatchConst::Int(*v),
+                _ => continue,
+            };
+
+            // Determine scrutinee form right before `c0`:
+            // Form 1: `<scrutinee_op>; Dup; FrameBury(s)` (stores into `s` for chain reuse)
+            // Form 2: `FrameDig(s)` (already stored in `s`)
+            let (prefix_start_inst, scrutinee_op, slot, emit_dup_bury) = if rpos >= 5
+                && matches!(func.blocks[head_idx].insts[real[rpos - 4]].op, TealOp::Dup)
+                && let TealOp::FrameBury(s) = func.blocks[head_idx].insts[real[rpos - 3]].op
+                && is_match_scrutinee_op(&func.blocks[head_idx].insts[real[rpos - 5]].op)
+            {
+                (
+                    real[rpos - 5],
+                    func.blocks[head_idx].insts[real[rpos - 5]].op.clone(),
+                    s,
+                    true,
+                )
+            } else if let TealOp::FrameDig(s) = func.blocks[head_idx].insts[real[rpos - 3]].op {
+                (real[rpos - 3], TealOp::FrameDig(s), s, false)
+            } else {
+                continue;
+            };
+
+            // Follow single-predecessor chain blocks starting at `first_next_lbl`.
+            let mut consts: Vec<MatchConst> = vec![c0.clone()];
+            let mut seen_consts: HashSet<MatchConst> = HashSet::new();
+            seen_consts.insert(c0);
+            let mut visited_blocks: HashSet<usize> = HashSet::new();
+            visited_blocks.insert(head_idx);
+
+            // Each link: (block_idx, strip_end_inst_exclusive)
+            let mut chain_links: Vec<(usize, usize)> = Vec::new();
+            let mut default_is_err = false;
+            let mut cur_lbl = first_next_lbl.clone();
+
+            while consts.len() < 255 {
+                let Some(&bi) = label_to_idx.get(&cur_lbl) else {
+                    break;
+                };
+                if in_degree[bi] != 1 || !visited_blocks.insert(bi) {
+                    break;
+                }
+
+                let breal: Vec<usize> = func.blocks[bi]
+                    .insts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
+                    .map(|(i, _)| i)
+                    .collect();
+
+                if breal.len() < 4 {
+                    break;
+                }
+
+                let matches_slot = matches!(
+                    func.blocks[bi].insts[breal[0]].op,
+                    TealOp::FrameDig(s) if s == slot
+                );
+                let ci = match (&consts[0], &func.blocks[bi].insts[breal[1]].op) {
+                    (MatchConst::Bytes(_), TealOp::PushBytes(b)) => Some(MatchConst::Bytes(b.clone())),
+                    (MatchConst::Int(_), TealOp::PushInt(v)) => Some(MatchConst::Int(*v)),
+                    _ => None,
+                };
+                let is_eq = func.blocks[bi].insts[breal[2]].op == TealOp::Eq;
+
+                if !matches_slot || !is_eq {
+                    break;
+                }
+                let Some(ci) = ci else {
+                    break;
+                };
+                if !seen_consts.insert(ci.clone()) {
+                    break;
+                }
+
+                match &func.blocks[bi].insts[breal[3]].op {
+                    TealOp::BranchZero(next_lbl) => {
+                        consts.push(ci);
+                        chain_links.push((bi, breal[3] + 1));
+                        cur_lbl = next_lbl.clone();
+                    }
+                    TealOp::Assert => {
+                        consts.push(ci);
+                        chain_links.push((bi, breal[3] + 1));
+                        default_is_err = true;
+                        break;
+                    }
+                    _ => {
+                        break;
+                    }
+                }
+            }
+
+            if chain_links.is_empty() {
+                continue;
+            }
+            let default_op = if default_is_err {
+                TealOp::Err
+            } else {
+                TealOp::Branch(cur_lbl)
+            };
+
+            // Generate a unique label for arm 0 (the fallthrough remainder of `head_idx`).
+            let existing_labels: HashSet<&str> =
+                func.blocks.iter().map(|b| b.label.as_str()).collect();
+            let mut suffix = 0usize;
+            let arm0_label = loop {
+                let cand = format!("{}_m{suffix}", func.blocks[head_idx].label);
+                if !existing_labels.contains(cand.as_str()) {
+                    break cand;
+                }
+                suffix += 1;
+            };
+
+            let mut arm_labels: Vec<String> = Vec::with_capacity(consts.len());
+            arm_labels.push(arm0_label.clone());
+            for &(bi, _) in &chain_links {
+                arm_labels.push(func.blocks[bi].label.clone());
+            }
+
+            // Strip the 4-op dispatch prefix from each chained block `bi`.
+            for &(bi, strip_end) in &chain_links {
+                func.blocks[bi].insts.drain(0..strip_end);
+            }
+
+            // Split arm 0 body out of `head_idx`.
+            let arm0_insts = func.blocks[head_idx].insts.split_off(bz_i + 1);
+            let span = func.blocks[head_idx].insts[prefix_start_inst].span.clone();
+            func.blocks[head_idx].insts.truncate(prefix_start_inst);
+
+            let push_op = match &consts[0] {
+                MatchConst::Bytes(_) => TealOp::PushBytess(
+                    consts
+                        .into_iter()
+                        .map(|c| match c {
+                            MatchConst::Bytes(b) => b,
+                            MatchConst::Int(_) => unreachable!(),
+                        })
+                        .collect(),
+                ),
+                MatchConst::Int(_) => TealOp::PushInts(
+                    consts
+                        .into_iter()
+                        .map(|c| match c {
+                            MatchConst::Int(v) => v,
+                            MatchConst::Bytes(_) => unreachable!(),
+                        })
+                        .collect(),
+                ),
+            };
+
+            func.blocks[head_idx].insts.push(TealInst {
+                op: push_op,
+                span: span.clone(),
+                comment: None,
+            });
+            func.blocks[head_idx].insts.push(TealInst {
+                op: scrutinee_op,
+                span: span.clone(),
+                comment: None,
+            });
+            if emit_dup_bury {
+                func.blocks[head_idx].insts.push(TealInst {
+                    op: TealOp::Dup,
+                    span: span.clone(),
+                    comment: None,
+                });
+                func.blocks[head_idx].insts.push(TealInst {
+                    op: TealOp::FrameBury(slot),
+                    span: span.clone(),
+                    comment: None,
+                });
+            }
+            func.blocks[head_idx].insts.push(TealInst {
+                op: TealOp::Match(arm_labels),
+                span: span.clone(),
+                comment: None,
+            });
+            func.blocks[head_idx].insts.push(TealInst {
+                op: default_op,
+                span,
+                comment: None,
+            });
+
+            func.blocks.insert(
+                head_idx + 1,
+                crate::ir::TealBlock {
+                    label: arm0_label,
+                    insts: arm0_insts,
+                },
+            );
+
+            return true;
+        }
+    }
+
+    false
+}
+
+/// Checks if `ops` is a short (1-2 real instructions), pure, non-trapping 0-in 1-out value
+/// expression suitable for eager evaluation inside `select`.
+fn is_pure_select_value(ops: &[&TealOp]) -> bool {
+    match ops {
+        [op] => matches!(
+            op,
+            TealOp::PushInt(_)
+                | TealOp::PushBytes(_)
+                | TealOp::IntC(_)
+                | TealOp::ByteC(_)
+                | TealOp::FrameDig(_)
+                | TealOp::Txn(_)
+                | TealOp::Global(_)
+        ),
+        [TealOp::PushInt(_), TealOp::Itob] => true,
+        [TealOp::PushInt(n), TealOp::BZero] if *n <= 4096 => true,
+        _ => false,
+    }
+}
+
+/// Checks if `op` is a pure 0-in 1-out condition push that can safely be hoisted after
+/// pure select arm values (eliminating `uncover 2`).
+fn is_movable_cond_op(op: &TealOp) -> bool {
+    matches!(
+        op,
+        TealOp::Txn(_) | TealOp::Global(_) | TealOp::FrameDig(_)
+    )
+}
+
+/// Rewrites pure 2-arm `if/else` diamonds into branchless AVM `select` instructions:
+/// ```text
+///   <cond>; bz L_false; <true_val>; frame_bury S; b L_join
+///   L_false: <false_val>; frame_bury S; b L_join
+/// ```
+/// -> `<false_val>; <true_val>; <cond>/uncover 2; select; frame_bury S; b L_join`.
+///
+/// Only fires when BOTH arms are short, pure, non-trapping expressions so side-effect
+/// ordering and trap semantics are strictly preserved.
+pub fn fold_diamonds_to_select(func: &mut TealFn) -> bool {
+    if func.blocks.len() < 2 {
+        return false;
+    }
+
+    let succs = build_cfg_succs(func);
+    let n = func.blocks.len();
+    let mut in_degree = vec![0usize; n];
+    for s_list in &succs {
+        for &t in s_list {
+            in_degree[t] += 1;
+        }
+    }
+
+    let label_to_idx: HashMap<String, usize> = func
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.label.clone(), i))
+        .collect();
+
+    for head_idx in 0..n {
+        let real: Vec<usize> = func.blocks[head_idx]
+            .insts
+            .iter()
+            .enumerate()
+            .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
+            .map(|(i, _)| i)
+            .collect();
+
+        // Find the LAST conditional branch in `head_idx` (the diamond header).
+        let Some(br_rpos) = real.iter().rposition(|&i| {
+            matches!(
+                func.blocks[head_idx].insts[i].op,
+                TealOp::BranchZero(_) | TealOp::BranchNonZero(_)
+            )
+        }) else {
+            continue;
+        };
+
+        let br_idx = real[br_rpos];
+        let (is_bz, target_lbl) = match &func.blocks[head_idx].insts[br_idx].op {
+            TealOp::BranchZero(l) => (true, l.clone()),
+            TealOp::BranchNonZero(l) => (false, l.clone()),
+            _ => continue,
+        };
+
+        let Some(&alt_idx) = label_to_idx.get(&target_lbl) else {
+            continue;
+        };
+        if alt_idx == head_idx || in_degree[alt_idx] != 1 {
+            continue;
+        }
+
+        // Extract fallthrough arm (remaining real instructions in `head_idx` after `br_idx`).
+        let fall_real: Vec<usize> = real[(br_rpos + 1)..].to_vec();
+        let alt_real: Vec<usize> = func.blocks[alt_idx]
+            .insts
+            .iter()
+            .enumerate()
+            .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
+            .map(|(i, _)| i)
+            .collect();
+
+        // Parse each arm as either:
+        //   (val_insts, Some(slot), join_target_label)  OR
+        //   (val_insts, None, RetSub)
+        let head_fallthrough_lbl = (head_idx + 1 < n).then(|| func.blocks[head_idx + 1].label.clone());
+        let alt_fallthrough_lbl = (alt_idx + 1 < n).then(|| func.blocks[alt_idx + 1].label.clone());
+
+        let parse_arm = |block: &crate::ir::TealBlock,
+                         idxs: &[usize],
+                         fall_lbl: Option<String>|
+         -> Option<(Vec<TealInst>, Option<i8>, Option<String>)> {
+            if idxs.is_empty() {
+                return None;
+            }
+            let last_op = &block.insts[*idxs.last().unwrap()].op;
+            match last_op {
+                TealOp::RetSub => {
+                    let val_idxs = &idxs[..idxs.len() - 1];
+                    let val_ops: Vec<&TealOp> =
+                        val_idxs.iter().map(|&i| &block.insts[i].op).collect();
+                    if !is_pure_select_value(&val_ops) {
+                        return None;
+                    }
+                    let val_insts: Vec<TealInst> =
+                        val_idxs.iter().map(|&i| block.insts[i].clone()).collect();
+                    Some((val_insts, None, None))
+                }
+                TealOp::Branch(join_lbl) => {
+                    if idxs.len() < 2 {
+                        return None;
+                    }
+                    let TealOp::FrameBury(slot) = block.insts[idxs[idxs.len() - 2]].op else {
+                        return None;
+                    };
+                    let val_idxs = &idxs[..idxs.len() - 2];
+                    let val_ops: Vec<&TealOp> =
+                        val_idxs.iter().map(|&i| &block.insts[i].op).collect();
+                    if !is_pure_select_value(&val_ops) {
+                        return None;
+                    }
+                    let val_insts: Vec<TealInst> =
+                        val_idxs.iter().map(|&i| block.insts[i].clone()).collect();
+                    Some((val_insts, Some(slot), Some(join_lbl.clone())))
+                }
+                TealOp::FrameBury(slot) => {
+                    let join_lbl = fall_lbl?;
+                    let val_idxs = &idxs[..idxs.len() - 1];
+                    let val_ops: Vec<&TealOp> =
+                        val_idxs.iter().map(|&i| &block.insts[i].op).collect();
+                    if !is_pure_select_value(&val_ops) {
+                        return None;
+                    }
+                    let val_insts: Vec<TealInst> =
+                        val_idxs.iter().map(|&i| block.insts[i].clone()).collect();
+                    Some((val_insts, Some(*slot), Some(join_lbl)))
+                }
+                _ => None,
+            }
+        };
+
+        let Some((fall_vals, fall_slot, fall_join)) =
+            parse_arm(&func.blocks[head_idx], &fall_real, head_fallthrough_lbl)
+        else {
+            continue;
+        };
+        let Some((alt_vals, alt_slot, alt_join)) =
+            parse_arm(&func.blocks[alt_idx], &alt_real, alt_fallthrough_lbl)
+        else {
+            continue;
+        };
+
+        if fall_slot != alt_slot || fall_join != alt_join {
+            continue;
+        }
+
+        // Determine (false_vals, true_vals) for AVM `select` (`A=false, B=true, C=cond`).
+        // - If `bz alt`: fallthrough is TRUE, alt is FALSE.
+        // - If `bnz alt`: fallthrough is FALSE, alt is TRUE.
+        let (false_vals, true_vals) = if is_bz {
+            (alt_vals, fall_vals)
+        } else {
+            (fall_vals, alt_vals)
+        };
+
+        // Check if the instruction immediately before `br_idx` is a movable 0-in 1-out cond op.
+        let movable_cond = if br_rpos >= 1
+            && is_movable_cond_op(&func.blocks[head_idx].insts[real[br_rpos - 1]].op)
+        {
+            Some(real[br_rpos - 1])
+        } else {
+            None
+        };
+
+        let span = func.blocks[head_idx].insts[br_idx].span.clone();
+        let cond_inst = movable_cond.map(|ci| func.blocks[head_idx].insts[ci].clone());
+
+        if let Some(ci) = movable_cond {
+            func.blocks[head_idx].insts.truncate(ci);
+        } else {
+            func.blocks[head_idx].insts.truncate(br_idx);
+        }
+
+        func.blocks[head_idx].insts.extend(false_vals);
+        func.blocks[head_idx].insts.extend(true_vals);
+        if let Some(c_inst) = cond_inst {
+            func.blocks[head_idx].insts.push(c_inst);
+        } else {
+            func.blocks[head_idx].insts.push(TealInst {
+                op: TealOp::Uncover(2),
+                span: span.clone(),
+                comment: None,
+            });
+        }
+        func.blocks[head_idx].insts.push(TealInst {
+            op: TealOp::Select,
+            span: span.clone(),
+            comment: None,
+        });
+        if let Some(slot) = fall_slot {
+            func.blocks[head_idx].insts.push(TealInst {
+                op: TealOp::FrameBury(slot),
+                span: span.clone(),
+                comment: None,
+            });
+            if let Some(join_lbl) = fall_join {
+                func.blocks[head_idx].insts.push(TealInst {
+                    op: TealOp::Branch(join_lbl),
+                    span,
+                    comment: None,
+                });
+            }
+        } else {
+            func.blocks[head_idx].insts.push(TealInst {
+                op: TealOp::RetSub,
+                span,
+                comment: None,
+            });
+        }
+
+        return true;
+    }
+
+    false
 }

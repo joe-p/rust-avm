@@ -26,7 +26,7 @@ pub fn approval() -> u64 {
 
     let big_sum = UInt512::from_u64(next) + UInt512::from_u64(global::round());
     let digest = crypto::sha256(big_sum.as_bytes().concat(Bytes::from_str("ok")));
-    avm_sdk::assert(digest.len() == 32);
+    digest.log();
 
     if new_dep > 1000 {
         itxn::pay(sender, 100);

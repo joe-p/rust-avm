@@ -9,7 +9,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn match_uint64(x: u64) {
     match x {
         0 | 123 => log(Bytes::from_slice(b"Hello zero or 123")),
@@ -18,14 +17,12 @@ fn match_uint64(x: u64) {
     }
 }
 
-#[inline(never)]
 fn match_biguint(x: UInt512) {
     if x == UInt512::from_u64(10) {
         log(Bytes::from_slice(b"Hello There biguint"));
     }
 }
 
-#[inline(never)]
 fn match_bytes(x: Bytes) {
     if x == Bytes::empty() {
         log(Bytes::from_slice(b"Hello bytes"));
@@ -34,7 +31,6 @@ fn match_bytes(x: Bytes) {
     }
 }
 
-#[inline(never)]
 fn match_address(a: Address) {
     let known = address!("VCMJKWOY5P5P7SKMZFFOCEROPJCZOTIJMNIYNUCKH7LRO45JMJP6UYBIJA");
     if a == Address::zero() {
@@ -44,7 +40,6 @@ fn match_address(a: Address) {
     }
 }
 
-#[inline(never)]
 fn match_attributes(x: u64, case_one: GlobalState<u64>, case_two: GlobalState<u64>) {
     if x == case_one.get() {
         log(Bytes::from_slice(b"Hello one"));
@@ -53,7 +48,6 @@ fn match_attributes(x: u64, case_one: GlobalState<u64>, case_two: GlobalState<u6
     }
 }
 
-#[inline(never)]
 fn match_bools(b: bool) {
     match b {
         true => log(Bytes::from_slice(b"Hello True")),

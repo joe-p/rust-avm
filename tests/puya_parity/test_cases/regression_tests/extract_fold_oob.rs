@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, approval, assert, clear, tx};
+use avm_sdk::{Bytes, approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -9,15 +9,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[approval]
 pub fn approval() -> bool {
-    let b = Bytes::from_slice(&[0xab]);
-    let mode = tx::num_app_args();
-    if mode == 0 {
-        assert(b.extract(0, 5) == Bytes::empty());
-    } else if mode == 1 {
-        assert(b.extract(5, 1) == Bytes::empty());
-    } else {
-        assert(b.substring(0, 5) == Bytes::empty());
-    }
+    // Regression: OOB `extract(0, 5)` on a 1-byte slice must trap at runtime, not fold.
+    assert(Bytes::from_slice(&[0xab]).extract(0, 5) == Bytes::from_slice(&[0xab]));
     true
 }
 

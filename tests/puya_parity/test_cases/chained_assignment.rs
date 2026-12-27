@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn join_log_and_return(left: Bytes, right: Bytes) -> Bytes {
     let joined = left + right;
     log(joined);

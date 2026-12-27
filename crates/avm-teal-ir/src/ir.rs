@@ -1,5 +1,7 @@
 //! Typed intermediate representation for Algorand AVM TEAL (v11+).
 
+use std::collections::BTreeSet;
+
 /// Optional source location metadata attached to an instruction (for source maps / debugging).
 ///
 /// `line` is 1-based and `col` is 0-based (matching `rustc_span::Loc`).
@@ -23,6 +25,8 @@ pub struct TealProgram {
     pub bytec_block: Vec<Vec<u8>>,
     /// Subroutines included in this program (entry point first by convention).
     pub functions: Vec<TealFn>,
+    /// Subroutine labels marked `#[inline(never)]` that the TEAL inliner must preserve.
+    pub no_inline_fns: BTreeSet<String>,
 }
 
 impl TealProgram {
@@ -35,7 +39,38 @@ impl TealProgram {
             intc_block: Vec::new(),
             bytec_block: Vec::new(),
             functions,
+            no_inline_fns: BTreeSet::new(),
         }
+    }
+
+    /// Returns `true` when the program must emit a top-level `callsub <entry>; return`
+    /// trampoline (required whenever `<entry>` uses a `proto` frame for arguments/locals
+    /// or is invoked recursively via `callsub`).
+    ///
+    /// When `false`, `<entry>` executes directly at top level with `retsub` lowered to
+    /// `return`, saving 7 bytes (`callsub` + `return` + `proto`).
+    pub fn uses_entry_trampoline(&self) -> bool {
+        let Some(entry_fn) = self.functions.iter().find(|f| f.name == self.entry) else {
+            return true;
+        };
+        if entry_fn.args != 0 || entry_fn.locals != 0 {
+            return true;
+        }
+        for func in &self.functions {
+            for block in &func.blocks {
+                for inst in &block.insts {
+                    if matches!(&inst.op, TealOp::CallSub(t) if t == &self.entry) {
+                        return true;
+                    }
+                    if func.name == self.entry
+                        && matches!(inst.op, TealOp::FrameDig(_) | TealOp::FrameBury(_))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// Returns the `intcblock` pool index for `value` if it is pooled in the top 4
@@ -127,7 +162,9 @@ impl TealInst {
 pub enum TealOp {
     // --- Constants ---
     PushInt(u64),
+    PushInts(Vec<u64>),
     PushBytes(Vec<u8>),
+    PushBytess(Vec<Vec<u8>>),
     IntC(u8),
     ByteC(u8),
     IntCBlock(Vec<u64>),
@@ -281,6 +318,7 @@ pub enum TealOp {
     BranchZero(String),
     BranchNonZero(String),
     Switch(Vec<String>),
+    Match(Vec<String>),
     CallSub(String),
     RetSub,
     Return,
@@ -334,6 +372,18 @@ impl TealOp {
                 min_depth: 0,
                 pops: 0,
                 pushes: 1,
+            },
+
+            // Multi-constant pushes
+            TealOp::PushInts(vals) => StackEffect::Normal {
+                min_depth: 0,
+                pops: 0,
+                pushes: vals.len(),
+            },
+            TealOp::PushBytess(vals) => StackEffect::Normal {
+                min_depth: 0,
+                pops: 0,
+                pushes: vals.len(),
             },
 
             // Declarations, comments, and 0-pop/0-push inner-txn markers: no stack effect
@@ -557,6 +607,7 @@ impl TealOp {
             | TealOp::BranchZero(_)
             | TealOp::BranchNonZero(_)
             | TealOp::Switch(_)
+            | TealOp::Match(_)
             | TealOp::RetSub
             | TealOp::Return
             | TealOp::Err => StackEffect::ControlFlow,
@@ -592,7 +643,18 @@ impl TealOp {
 
             // Variable-length constants & pools
             TealOp::PushInt(n) => 1 + varuint_len(*n),
+            TealOp::PushInts(vals) => {
+                1 + varuint_len(vals.len() as u64)
+                    + vals.iter().map(|&v| varuint_len(v)).sum::<usize>()
+            }
             TealOp::PushBytes(b) => 1 + varuint_len(b.len() as u64) + b.len(),
+            TealOp::PushBytess(vals) => {
+                1 + varuint_len(vals.len() as u64)
+                    + vals
+                        .iter()
+                        .map(|b| varuint_len(b.len() as u64) + b.len())
+                        .sum::<usize>()
+            }
             TealOp::IntC(i) => {
                 if *i <= 3 {
                     1
@@ -750,8 +812,8 @@ impl TealOp {
             | TealOp::BranchNonZero(_)
             | TealOp::CallSub(_) => 3,
 
-            // Switch: 1-byte op + 1-byte target count + 2-byte relative offset per label
-            TealOp::Switch(labels) => 2 + 2 * labels.len(),
+            // Switch / Match: 1-byte op + 1-byte target count + 2-byte relative offset per label
+            TealOp::Switch(labels) | TealOp::Match(labels) => 2 + 2 * labels.len(),
         }
     }
 }
@@ -774,32 +836,60 @@ pub fn estimate_bytecode_size(program: &TealProgram) -> usize {
         .map(|f| f.returns)
         .unwrap_or(1);
 
-    // Top-level trampoline: `callsub <entry>`, optional `pushint 1`/`intc_i`, `return`.
-    size += 3; // callsub
-    if entry_returns == 0 {
-        size += if program.fast_intc_index(1).is_some() {
-            1
-        } else {
-            2
-        };
-    }
-    size += 1; // return
-
-    let local_init_bytes = if program.fast_intc_index(0).is_some() {
+    let one_bytes = if program.fast_intc_index(1).is_some() {
         1
     } else {
         2
     };
+    let use_trampoline = program.uses_entry_trampoline();
+
+    if use_trampoline {
+        // Top-level trampoline: `callsub <entry>`, optional `pushint 1`/`intc_i`, `return`.
+        size += 3; // callsub
+        if entry_returns == 0 {
+            size += one_bytes;
+        }
+        size += 1; // return
+    }
+
+    let zero_in_fast_pool = program.fast_intc_index(0).is_some();
 
     for func in &program.functions {
-        size += 3; // proto A R
-        size += usize::from(func.locals) * local_init_bytes;
+        let is_top_level_entry = !use_trampoline && func.name == program.entry;
+        if !is_top_level_entry {
+            size += 3; // proto A R
+            size += local_zero_init_bytes(func.locals, zero_in_fast_pool);
+        }
         for block in &func.blocks {
             for inst in &block.insts {
-                size += inst.op.encoded_len();
+                if is_top_level_entry && matches!(inst.op, TealOp::RetSub) {
+                    if func.returns == 0 {
+                        size += one_bytes;
+                    }
+                    size += 1; // return
+                } else {
+                    size += inst.op.encoded_len();
+                }
             }
         }
     }
 
     size
+}
+
+fn local_zero_init_bytes(locals: u8, zero_in_fast_pool: bool) -> usize {
+    if locals == 0 {
+        return 0;
+    }
+    if zero_in_fast_pool {
+        if locals >= 4 {
+            3 // intc_i (1) + dupn (2)
+        } else {
+            usize::from(locals)
+        }
+    } else if locals >= 3 {
+        4 // pushint 0 (2) + dupn (2)
+    } else {
+        usize::from(locals) * 2
+    }
 }

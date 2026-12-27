@@ -3,14 +3,10 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-callsub approval
-return
-
 approval:
-    proto 0 1
     pushint 42
     callsub checked_half_0
-    retsub
+    return
 
 checked_half_0:
     proto 1 1

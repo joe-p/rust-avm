@@ -10,34 +10,26 @@ return
 approval:
     proto 0 1
     intc_0
-    intc_0
     pushint 10
     intc_0
     pushint 5
     callsub add_twice_0
     frame_bury 0
     pop
-    pushbytes 0x000000000000006400000000000000c8
-    frame_bury 1
     frame_dig 0
     +
-    frame_bury 0
-    frame_dig 1
-    intc_0
-    extract_uint64
-    frame_dig 0
+    pushint 100
+    swap
     callsub bump_1
-    frame_bury 0
-    frame_dig 1
+    pushbytes 0x000000000000006400000000000000c8
     intc_0
-    frame_dig 0
+    uncover 2
     itob
     replace3
     dup
-    frame_bury 1
     intc_0
     extract_uint64
-    frame_dig 1
+    swap
     pushint 8
     extract_uint64
     +

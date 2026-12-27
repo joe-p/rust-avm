@@ -41,20 +41,30 @@ pub fn try_const_u64<'tcx>(
 
 /// Emits the TEAL opcode(s) for an AVM intrinsic call.
 ///
-/// The caller is responsible for pushing arguments BEFORE calling this function, EXCEPT
-/// when `skips_arg_push(name, args)` returns `true` (e.g. constant-index `txn_app_arg`
-/// emitting `txna ApplicationArgs K` directly without pushing `K`).
-pub fn intrinsic_skips_arg_push<'tcx>(
+/// Returns `true` if argument `arg_idx` of intrinsic `name` should NOT be pushed onto the
+/// stack because it is encoded as an immediate operand (e.g. `txna ApplicationArgs K` or
+/// `extract S 0`).
+pub fn intrinsic_skips_arg<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
     name: &str,
     args: &[rustc_span::Spanned<Operand<'tcx>>],
+    arg_idx: usize,
     span: Span,
 ) -> bool {
     if matches!(name, "txn_app_arg" | "txn_accounts")
+        && arg_idx == 0
         && let Some(arg0) = args.first()
         && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
         && idx <= u64::from(u8::MAX)
+    {
+        return true;
+    }
+    if name == "bytes_extract_from"
+        && arg_idx == 1
+        && let Some(arg1) = args.get(1)
+        && let Some(start) = try_const_u64(tcx, instance, &arg1.node, span)
+        && start <= u64::from(u8::MAX)
     {
         return true;
     }
@@ -92,6 +102,19 @@ pub fn emit_intrinsic<'tcx>(
         "bytes_len" => block.push(TealOp::Len),
         "bytes_concat" => block.push(TealOp::Concat),
         "bytes_extract3" => block.push(TealOp::Extract3),
+        "bytes_extract_from" => {
+            if let Some(arg1) = args.get(1)
+                && let Some(start) = try_const_u64(tcx, instance, &arg1.node, span)
+                && start <= u64::from(u8::MAX)
+            {
+                block.push(TealOp::Extract(start as u8, 0));
+            } else {
+                // Stack: [b, start] -> [b, start, len(b)] -> substring3
+                block.push(TealOp::Dig(1));
+                block.push(TealOp::Len);
+                block.push(TealOp::Substring3);
+            }
+        }
         "bytes_replace3" => block.push(TealOp::Replace3),
         "bytes_substring3" => block.push(TealOp::Substring3),
         "bytes_getbyte" => block.push(TealOp::GetByte),

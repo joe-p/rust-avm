@@ -282,8 +282,8 @@ fn snapshot_dual_entry_and_sub64_debug() {
         "expected u8 checked add in debug mode to guard <= 255:\n{approval}"
     );
     assert!(
-        clear.starts_with("#pragma version 11\ncallsub clear\npushint 1\nreturn\n"),
-        "expected void clear entry trampoline:\n{clear}"
+        clear.starts_with("#pragma version 11\nclear:\n    pushint 1\n    return\n"),
+        "expected direct void clear entry with implicit approve:\n{clear}"
     );
     assert_teal_snapshot!("dual_entry_sub64_approval", approval);
     assert_teal_snapshot!("dual_entry_sub64_clear", clear);

@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn test_empty_loop(count: u64) {
     let mut result = 0u64;
     let mut i = count;

@@ -7,7 +7,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[inline(never)]
 fn with_variable_condition(condition: bool) {
     let x = if condition { 1u64 } else { 0u64 };
     assert(x < 2);

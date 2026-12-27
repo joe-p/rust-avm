@@ -81,12 +81,8 @@ impl Arc4Codec for bool {
 
     #[inline(always)]
     fn arc4_encode(self) -> Bytes {
-        // ARC-4 standalone bool: 0x80 for true, 0x00 for false.
-        if self {
-            Bytes::from_slice(&[0x80])
-        } else {
-            Bytes::from_slice(&[0x00])
-        }
+        // ARC-4 standalone bool: 0x80 for true, 0x00 for false (branchless via MSB bit 0).
+        Bytes::from_slice(&[0x00]).set_bit(0, self)
     }
 }
 
@@ -130,11 +126,10 @@ impl Arc4Codec for Bytes {
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         // ARC-4 `byte[]`: 2-byte big-endian length prefix followed by raw bytes.
-        let total = bytes.len();
-        intrinsics::assert(total >= 2);
+        // `extract_uint16` traps automatically if `bytes.len() < 2`.
         let declared = bytes.extract_u16(0) as u64;
-        intrinsics::assert(declared + 2 == total);
-        bytes.extract(2, declared)
+        intrinsics::assert(declared + 2 == bytes.len());
+        bytes.extract_from(2)
     }
 
     #[inline(always)]
@@ -160,19 +155,14 @@ impl Arc4Codec for UInt512 {
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         intrinsics::assert(bytes.len() == 64);
-        UInt512::from_bytes(bytes)
+        UInt512::from_bytes_unchecked(bytes)
     }
 
     #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         let raw = self.as_bytes();
-        let len = raw.len();
-        intrinsics::assert(len <= 64);
-        if len < 64 {
-            Bytes::bzero(64 - len).concat(raw)
-        } else {
-            raw
-        }
+        intrinsics::assert(raw.len() <= 64);
+        intrinsics::b_or(Bytes::bzero(64), raw)
     }
 }
 
@@ -216,12 +206,9 @@ impl<const N: usize> Arc4Codec for [u8; N] {
 impl<T: Packable> Arc4Codec for AvmVec<T> {
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        let total = bytes.len();
-        intrinsics::assert(total >= 2);
         let count = bytes.extract_u16(0) as u64;
-        let payload_len = count * T::ENCODED_LEN;
-        intrinsics::assert(payload_len + 2 == total);
-        AvmVec::from_bytes(bytes.extract(2, payload_len))
+        intrinsics::assert(count * T::ENCODED_LEN + 2 == bytes.len());
+        AvmVec::from_bytes(bytes.extract_from(2))
     }
 
     #[inline(always)]
