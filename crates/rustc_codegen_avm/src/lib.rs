@@ -94,7 +94,8 @@ impl CodegenBackend for AvmCodegenBackend {
             .downcast::<OngoingAvmCodegen>()
             .expect("expected OngoingAvmCodegen");
 
-        // Emit `<crate>.approval.teal` and `<crate>.clear.teal` into the output directory.
+        // Emit `<crate>.approval.teal`, `<crate>.clear.teal`, VLQ `.teal.map` source maps,
+        // and optional `<crate>.arc56.json` into the output directory.
         if let Some(approval) = &ongoing.compiled.approval_teal {
             let path = ongoing
                 .out_dir
@@ -105,11 +106,31 @@ impl CodegenBackend for AvmCodegenBackend {
             }
         }
 
+        if let Some(approval_map) = &ongoing.compiled.approval_sourcemap {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.approval.teal.map", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, approval_map) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
         if let Some(clear) = &ongoing.compiled.clear_teal {
             let path = ongoing
                 .out_dir
                 .join(format!("{}.clear.teal", ongoing.crate_name));
             if let Err(err) = fs::write(&path, clear) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
+        if let Some(clear_map) = &ongoing.compiled.clear_sourcemap {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.clear.teal.map", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, clear_map) {
                 sess.dcx()
                     .fatal(format!("failed to write {}: {err}", path.display()));
             }

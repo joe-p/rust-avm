@@ -21,10 +21,9 @@ checked_half_0_bb2:
     frame_dig -1
     pushint 2
     %
-    bnz checked_half_0_bb4
+    !
+    assert
     frame_dig -1
     pushint 2
     /
     retsub
-checked_half_0_bb4:
-    err

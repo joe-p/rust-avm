@@ -106,23 +106,85 @@ pub fn stackify_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>) {
             continue;
         }
 
-        // 2. Collect single-def, single-use intra-block candidates sorted by smallest span
-        //    (innermost temporaries first) for deterministic, maximal stackification.
+        // 2. Collect isolated intra-block `(LocalSet(v), LocalGet(v))` def-use candidates,
+        //    including reused MIR locals where `v` is guaranteed dead immediately after `use_i`
+        //    (no other use in the function, or killed by an unconditional `LocalSet(v)` / exit
+        //    in the same block before any branch or read).
         let mut candidates: Vec<(usize, usize, usize, u32)> = Vec::new();
         for (&v, def_locs) in &defs {
-            if def_locs.len() != 1 {
-                continue;
-            }
             let Some(use_locs) = uses.get(&v) else {
                 continue;
             };
-            if use_locs.len() != 1 {
-                continue;
-            }
-            let (def_b, def_i) = def_locs[0];
-            let (use_b, use_i) = use_locs[0];
-            if def_b == use_b && def_i < use_i {
-                candidates.push((use_i - def_i, def_b, def_i, v));
+            let single_global_use = use_locs.len() == 1 && def_locs.len() == 1;
+
+            for &(b_idx, def_i) in def_locs {
+                let block = &func.blocks[b_idx];
+                // Find the first `LocalGet(v)` or `LocalSet(v)` or control flow after `def_i`.
+                let mut found_use: Option<usize> = None;
+                for (j, inst) in block.insts.iter().enumerate().skip(def_i + 1) {
+                    match inst.op {
+                        TealOp::LocalGet(u) if u == v => {
+                            found_use = Some(j);
+                            break;
+                        }
+                        TealOp::LocalSet(u) if u == v => {
+                            break;
+                        }
+                        TealOp::Branch(_)
+                        | TealOp::BranchZero(_)
+                        | TealOp::BranchNonZero(_)
+                        | TealOp::Switch(_)
+                        | TealOp::RetSub
+                        | TealOp::Return
+                        | TealOp::Err => break,
+                        _ => {}
+                    }
+                }
+
+                let Some(use_i) = found_use else {
+                    continue;
+                };
+
+                // Verify `v` is dead immediately after `use_i`.
+                let dead_after_use = if single_global_use {
+                    true
+                } else {
+                    // Check if `v` is unconditionally overwritten or the function exits
+                    // in this same block before any other read of `v` or branch.
+                    let mut killed_locally = false;
+                    for inst in &block.insts[(use_i + 1)..] {
+                        match inst.op {
+                            TealOp::LocalGet(u) if u == v => {
+                                killed_locally = false;
+                                break;
+                            }
+                            TealOp::LocalSet(u) if u == v => {
+                                killed_locally = true;
+                                break;
+                            }
+                            TealOp::RetSub | TealOp::Return | TealOp::Err => {
+                                killed_locally = true;
+                                break;
+                            }
+                            TealOp::Branch(_)
+                            | TealOp::BranchZero(_)
+                            | TealOp::BranchNonZero(_)
+                            | TealOp::Switch(_) => {
+                                killed_locally = false;
+                                break;
+                            }
+                            _ => {}
+                        }
+                    }
+                    // Also safe if `use_i` is the ONLY use of `v` anywhere in the function
+                    // (even if `v` has multiple defs on dead/other paths).
+                    killed_locally
+                        || (use_locs.len() == 1 && use_locs[0] == (b_idx, use_i))
+                };
+
+                if dead_after_use {
+                    candidates.push((use_i - def_i, b_idx, def_i, v));
+                }
             }
         }
 

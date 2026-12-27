@@ -15,35 +15,27 @@ approval:
 
 dispatch_op_0:
     proto 2 1
-    pushint 0
     frame_dig -2
     switch dispatch_op_0_bb5 dispatch_op_0_bb4 dispatch_op_0_bb3 dispatch_op_0_bb2
     pushint 0
-    frame_bury 0
-    b dispatch_op_0_bb6
-dispatch_op_0_bb2:
-    frame_dig -1
-    frame_dig -1
-    *
-    frame_bury 0
-    b dispatch_op_0_bb6
-dispatch_op_0_bb3:
-    frame_dig -1
-    pushint 10
-    +
-    frame_bury 0
-    b dispatch_op_0_bb6
-dispatch_op_0_bb4:
-    frame_dig -1
-    pushint 2
-    *
-    frame_bury 0
-    b dispatch_op_0_bb6
+    retsub
 dispatch_op_0_bb5:
     frame_dig -1
     pushint 1
     +
-    frame_bury 0
-dispatch_op_0_bb6:
-    frame_dig 0
+    retsub
+dispatch_op_0_bb4:
+    frame_dig -1
+    pushint 2
+    *
+    retsub
+dispatch_op_0_bb3:
+    frame_dig -1
+    pushint 10
+    +
+    retsub
+dispatch_op_0_bb2:
+    frame_dig -1
+    frame_dig -1
+    *
     retsub

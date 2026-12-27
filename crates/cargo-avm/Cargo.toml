@@ -10,4 +10,5 @@ name = "cargo-avm"
 path = "src/main.rs"
 
 [dev-dependencies]
+avm-teal-ir = { path = "../avm-teal-ir" }
 insta = "1.43.1"

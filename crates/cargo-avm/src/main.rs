@@ -409,7 +409,9 @@ fn find_teal_artifacts(dir: &Path, out: &mut Vec<PathBuf>) {
             find_teal_artifacts(&path, out);
         } else if let Some(name) = path.file_name().and_then(|s| s.to_str())
             && (name.ends_with(".approval.teal")
+                || name.ends_with(".approval.teal.map")
                 || name.ends_with(".clear.teal")
+                || name.ends_with(".clear.teal.map")
                 || name.ends_with(".arc56.json"))
         {
             out.push(path);

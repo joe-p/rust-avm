@@ -21,6 +21,7 @@ version = "0.1.0"
 name = "cargo-avm"
 version = "0.1.0"
 dependencies = [
+ "avm-teal-ir",
  "insta",
 ]
 

@@ -1,6 +1,8 @@
 //! Typed intermediate representation for Algorand AVM TEAL (v11+).
 
 /// Optional source location metadata attached to an instruction (for source maps / debugging).
+///
+/// `line` is 1-based and `col` is 0-based (matching `rustc_span::Loc`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SourceSpan {
     pub file: String,
@@ -15,6 +17,10 @@ pub struct TealProgram {
     pub version: u32,
     /// Name of the entry-point subroutine called from top-level PC 0.
     pub entry: String,
+    /// Frequency-sorted `intcblock` constant pool emitted at program start (if non-empty).
+    pub intc_block: Vec<u64>,
+    /// Frequency-sorted `bytecblock` constant pool emitted at program start (if non-empty).
+    pub bytec_block: Vec<Vec<u8>>,
     /// Subroutines included in this program (entry point first by convention).
     pub functions: Vec<TealFn>,
 }
@@ -26,9 +32,31 @@ impl TealProgram {
         Self {
             version: Self::DEFAULT_VERSION,
             entry: entry.into(),
+            intc_block: Vec::new(),
+            bytec_block: Vec::new(),
             functions,
         }
     }
+
+    /// Returns the `intcblock` pool index for `value` if it is pooled in the top 4
+    /// 1-byte `intc_0..3` slots.
+    pub fn fast_intc_index(&self, value: u64) -> Option<u8> {
+        self.intc_block
+            .iter()
+            .take(4)
+            .position(|&v| v == value)
+            .map(|idx| idx as u8)
+    }
+}
+
+/// Returns the number of bytes required to encode `n` as an AVM unsigned varint (LEB128).
+pub fn varuint_len(mut n: u64) -> usize {
+    let mut len = 1;
+    while n >= 0x80 {
+        n >>= 7;
+        len += 1;
+    }
+    len
 }
 
 /// A single TEAL subroutine lowered from a MIR body.
@@ -511,4 +539,233 @@ impl TealOp {
             | TealOp::Err => StackEffect::ControlFlow,
         }
     }
+
+    /// Returns true if this instruction unconditionally terminates execution of the
+    /// current basic block without falling through.
+    pub fn is_unconditional_terminator(&self) -> bool {
+        matches!(
+            self,
+            TealOp::Branch(_) | TealOp::RetSub | TealOp::Return | TealOp::Err
+        )
+    }
+
+    /// Returns true if this instruction pushes exactly 1 value with zero side effects
+    /// and can never trap on AVM.
+    pub fn is_pure_push(&self) -> bool {
+        matches!(
+            self,
+            TealOp::PushInt(_)
+                | TealOp::PushBytes(_)
+                | TealOp::IntC(_)
+                | TealOp::ByteC(_)
+                | TealOp::FrameDig(_)
+        )
+    }
+
+    /// Returns the exact AVM TEAL v11 assembled bytecode size in bytes for this instruction.
+    pub fn encoded_len(&self) -> usize {
+        match self {
+            TealOp::Comment(_) => 0,
+
+            // Variable-length constants & pools
+            TealOp::PushInt(n) => 1 + varuint_len(*n),
+            TealOp::PushBytes(b) => 1 + varuint_len(b.len() as u64) + b.len(),
+            TealOp::IntC(i) => {
+                if *i <= 3 {
+                    1
+                } else {
+                    2
+                }
+            }
+            TealOp::ByteC(i) => {
+                if *i <= 3 {
+                    1
+                } else {
+                    2
+                }
+            }
+            TealOp::IntCBlock(vals) => {
+                1 + varuint_len(vals.len() as u64)
+                    + vals.iter().map(|&v| varuint_len(v)).sum::<usize>()
+            }
+            TealOp::ByteCBlock(vals) => {
+                1 + varuint_len(vals.len() as u64)
+                    + vals
+                        .iter()
+                        .map(|b| varuint_len(b.len() as u64) + b.len())
+                        .sum::<usize>()
+            }
+
+            // 1-byte opcodes (no immediates)
+            TealOp::Pop
+            | TealOp::Dup
+            | TealOp::Dup2
+            | TealOp::Swap
+            | TealOp::Add
+            | TealOp::Sub
+            | TealOp::Mul
+            | TealOp::Div
+            | TealOp::Mod
+            | TealOp::BitwiseAnd
+            | TealOp::BitwiseOr
+            | TealOp::BitwiseXor
+            | TealOp::BitwiseNot
+            | TealOp::Shl
+            | TealOp::Shr
+            | TealOp::Eq
+            | TealOp::Ne
+            | TealOp::Lt
+            | TealOp::Le
+            | TealOp::Gt
+            | TealOp::Ge
+            | TealOp::LogicalAnd
+            | TealOp::LogicalOr
+            | TealOp::LogicalNot
+            | TealOp::Extract3
+            | TealOp::ExtractUint16
+            | TealOp::ExtractUint32
+            | TealOp::ExtractUint64
+            | TealOp::Replace3
+            | TealOp::Substring3
+            | TealOp::GetByte
+            | TealOp::SetByte
+            | TealOp::Concat
+            | TealOp::Len
+            | TealOp::BitLen
+            | TealOp::BZero
+            | TealOp::Itob
+            | TealOp::Btoi
+            | TealOp::BAdd
+            | TealOp::BSub
+            | TealOp::BMul
+            | TealOp::BDiv
+            | TealOp::BMod
+            | TealOp::BLt
+            | TealOp::BLe
+            | TealOp::BGt
+            | TealOp::BGe
+            | TealOp::BEq
+            | TealOp::BNe
+            | TealOp::BAnd
+            | TealOp::BOr
+            | TealOp::BXor
+            | TealOp::BNot
+            | TealOp::Log
+            | TealOp::AppGlobalGet
+            | TealOp::AppGlobalGetEx
+            | TealOp::AppGlobalPut
+            | TealOp::AppGlobalDel
+            | TealOp::AppLocalGet
+            | TealOp::AppLocalGetEx
+            | TealOp::AppLocalPut
+            | TealOp::AppLocalDel
+            | TealOp::AppOptedIn
+            | TealOp::BoxCreate
+            | TealOp::BoxExtract
+            | TealOp::BoxReplace
+            | TealOp::BoxDel
+            | TealOp::BoxLen
+            | TealOp::BoxGet
+            | TealOp::BoxPut
+            | TealOp::BoxResize
+            | TealOp::BoxSplice
+            | TealOp::ItxnBegin
+            | TealOp::ItxnNext
+            | TealOp::ItxnSubmit
+            | TealOp::Sha256
+            | TealOp::Sha512_256
+            | TealOp::Keccak256
+            | TealOp::Ed25519VerifyBare
+            | TealOp::Balance
+            | TealOp::MinBalance
+            | TealOp::RetSub
+            | TealOp::Return
+            | TealOp::Assert
+            | TealOp::Err => 1,
+
+            // 2-byte opcodes (1-byte op + 1-byte immediate)
+            TealOp::DupN(_)
+            | TealOp::Dig(_)
+            | TealOp::Uncover(_)
+            | TealOp::Cover(_)
+            | TealOp::FrameDig(_)
+            | TealOp::FrameBury(_)
+            | TealOp::LocalGet(_)
+            | TealOp::LocalSet(_)
+            | TealOp::Txn(_)
+            | TealOp::Txnas(_)
+            | TealOp::Gtxns(_)
+            | TealOp::Gtxnsas(_)
+            | TealOp::Global(_)
+            | TealOp::ItxnField(_)
+            | TealOp::Itxn(_)
+            | TealOp::AcctParamsGet(_)
+            | TealOp::AssetHoldingGet(_)
+            | TealOp::AssetParamsGet(_)
+            | TealOp::AppParamsGet(_) => 2,
+
+            // 3-byte opcodes (1-byte op + 2-byte immediate or int16 relative target)
+            TealOp::Proto(_, _)
+            | TealOp::Extract(_, _)
+            | TealOp::Txna(_, _)
+            | TealOp::Gtxn(_, _)
+            | TealOp::Gtxnsa(_, _)
+            | TealOp::Itxna(_, _)
+            | TealOp::Branch(_)
+            | TealOp::BranchZero(_)
+            | TealOp::BranchNonZero(_)
+            | TealOp::CallSub(_) => 3,
+
+            // Switch: 1-byte op + 1-byte target count + 2-byte relative offset per label
+            TealOp::Switch(labels) => 2 + 2 * labels.len(),
+        }
+    }
+}
+
+/// Computes the exact assembled AVM bytecode size in bytes for `program`.
+pub fn estimate_bytecode_size(program: &TealProgram) -> usize {
+    let mut size = varuint_len(u64::from(program.version));
+
+    if !program.intc_block.is_empty() {
+        size += TealOp::IntCBlock(program.intc_block.clone()).encoded_len();
+    }
+    if !program.bytec_block.is_empty() {
+        size += TealOp::ByteCBlock(program.bytec_block.clone()).encoded_len();
+    }
+
+    let entry_returns = program
+        .functions
+        .iter()
+        .find(|f| f.name == program.entry)
+        .map(|f| f.returns)
+        .unwrap_or(1);
+
+    // Top-level trampoline: `callsub <entry>`, optional `pushint 1`/`intc_i`, `return`.
+    size += 3; // callsub
+    if entry_returns == 0 {
+        size += if program.fast_intc_index(1).is_some() {
+            1
+        } else {
+            2
+        };
+    }
+    size += 1; // return
+
+    let local_init_bytes = if program.fast_intc_index(0).is_some() {
+        1
+    } else {
+        2
+    };
+
+    for func in &program.functions {
+        size += 3; // proto A R
+        size += usize::from(func.locals) * local_init_bytes;
+        for block in &func.blocks {
+            for inst in &block.insts {
+                size += inst.op.encoded_len();
+            }
+        }
+    }
+
+    size
 }

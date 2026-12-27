@@ -46,7 +46,7 @@ rust-avm/
   - Invokes `cargo build --target targets/avm-unknown-unknown.json -Z build-std=core -Z json-target-spec` with `RUSTUP_TOOLCHAIN` pinned to the configured nightly.
   - Sets `RUSTFLAGS="-Z codegen-backend=<path/to/librustc_codegen_avm.so> -Z always-encode-mir -Z unstable-options"` (plus `-Z inline-mir=yes` in release builds, since `opt-level = "z"` disables MIR inlining by default).
   - Enforces release size profile: `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"` (or `--debug` for dev profile).
-  - Supports `--offline` (automatically wiring `rust-src`'s vendored std dependencies) and `--out-dir` for collecting emitted `.approval.teal`, `.clear.teal`, and `.arc56.json` files.
+  - Supports `--offline` (automatically wiring `rust-src`'s vendored std dependencies) and `--out-dir` for collecting emitted `.approval.teal`, `.clear.teal`, `.teal.map`, and `.arc56.json` files.
 
 ### 3.2 `no_std` SDK & Proc-Macros (`avm-sdk`, `avm-macros`)
 - **AVM-Native Types:**
@@ -96,13 +96,14 @@ Keep this crate completely independent of `rustc_private` for fast unit testing.
   - Emit `proto A R` and zero-initializers for used local slots; map return place `_0` to top-of-stack before `retsub`.
   - Fail cleanly (`FrameAllocError` -> `span_err`) if simultaneously live locals exceed 127.
 - **Peephole & Size Optimization Passes (Fixed-Point Loop):**
-  1. **Store-Load Forwarding:** `frame_bury N; frame_dig N` → `dup; frame_bury N` (or elide entirely if dead afterward).
-  2. **Dead Store Elimination:** `frame_bury N` (never read) → `pop`.
-  3. **Constant Folding & Identity Elimination:** Fold constant arithmetic; strip `pushint 0; +`, `pushint 1; *`, and `dup; pop`.
-  4. **Branch Inversion:** `!; bz L` → `bnz L`.
-  5. **CFG Block Reordering, Jump Threading & Fallthrough Elimination:** Collapse trampoline blocks (`b L2`), thread jumps through empty blocks, lay out MIR-inlined blocks sequentially, and remove `b L` when `L` is the immediately following block.
-  6. **Identical Code Folding (ICF):** Hash lowered subroutines and merge identical monomorphized copies (e.g., `AssetId` vs. `AppId` helpers).
-  7. **Constant Pooling:** Sort integer and byte constants by usage frequency into `intcblock` and `bytecblock` so the top 4 use 1-byte `intc_0..3` / `bytec_0..3` opcodes.
+  0. **Pre-Allocation CFG Cleanup (`cfg.rs`):** Prune unreachable blocks, thread trampolines, reorder MIR-inlined chains, and merge linear blocks *before* stackification so straight-line temporaries stay on the evaluation stack.
+  1. **Store-Load Forwarding & Intra-Block Copy/Constant Propagation:** Forward `frame_dig src; frame_bury dst` copies (eliminating dead slots) and rewrite `frame_bury N; frame_dig N` → `dup; frame_bury N` (or elide entirely if dead afterward).
+  2. **Dead Store Elimination & Slot Compaction:** Exact reverse-instruction CFG liveness turns dead `frame_bury N` into `pop` (dropping `pure_push; pop`) and compacts surviving local slots down to `0..new_locals`.
+  3. **Constant Folding & Identity Elimination:** Fold non-trapping constant arithmetic/bytes; strip `pushint 0; +`, `pushint 1; *`, `dup; pop`, `swap; swap`, and `pushint 0; ==` → `!`.
+  4. **Branch Inversion & Error Folding:** `!; bz L` → `bnz L`, negated comparisons, branch-over-branch inversion, and `bz/bnz <err>` → `assert` / `!; assert`.
+  5. **CFG Block Reordering, Jump Threading, Tail-Folding & Fallthrough Elimination:** Collapse trampoline/empty blocks, tail-fold small `retsub`/`err` epilogues (≤ 3 B), lay out blocks via greedy trace scheduling, and remove redundant `b next_block`.
+  6. **Pure 1-Arg Identity Call Elimination & Identical Code Folding (ICF):** Strip no-op `proto 1 1; frame_dig -1; retsub` wrappers and iteratively hash/merge identical monomorphized subroutines (e.g., `AssetId` vs. `AppId` helpers).
+  7. **Byte-Exact Constant Pooling (`constpool.rs`):** Sort integer and byte constants by exact AVM v11 bytecode savings into `intcblock` and `bytecblock` so the top 4 use 1-byte `intc_0..3` / `bytec_0..3` opcodes, omitting pools unless savings strictly exceed header cost.
 
 ### 3.5 Artifact Emission
 In `CodegenBackend::link` (or `join_codegen`):
@@ -140,6 +141,10 @@ In `CodegenBackend::link` (or `join_codegen`):
 - [x] Implement `avm-macros` (`#[avm::contract]`, `#[avm::method]`, ARC-4 router) and ARC-56 JSON emission.
 
 ### Phase 4: Optimizer & Production Polish
-- [ ] Implement full peephole optimization loop (store-load forwarding, dead stores, constant folding, branch inversion, CFG block reordering/jump threading, fallthrough removal).
-- [ ] Implement Identical Code Folding (ICF) and frequency-sorted `intcblock`/`bytecblock` constant pooling.
-- [ ] Add VLQ source map emission and benchmark bytecode size against equivalent PuyaPy/PuyaTS contracts.
+- [x] Implement full peephole optimization loop (store-load forwarding, dead stores, constant folding, branch inversion, CFG block reordering/jump threading, fallthrough removal).
+- [x] Implement Identical Code Folding (ICF) and frequency-sorted `intcblock`/`bytecblock` constant pooling.
+- [x] Add PC-indexed Source Map v3 (Base64-VLQ) `.teal.map` emission and automated AVM bytecode size benchmarks (`crates/cargo-avm/tests/bytecode_benchmarks.rs`; `counter_arc4` approval compiles to 377 B).
+
+### Next Steps / Future Polish
+- [ ] Run live apples-to-apples `algod` compile & execution benchmarks comparing `rust-avm` against real `puyapy`/`puyats` outputs on LocalNet/TestNet.
+- [ ] Const-inline `GlobalState` / `LocalState` / `BoxMap` storage keys (zero-cost keys instead of passing through frame slots) and inline tiny 1–2 op helper subroutines (`arc4_encode`, `log_return`) to push `counter_arc4` below ~300 B.

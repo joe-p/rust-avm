@@ -5,9 +5,10 @@
 //! live ranges across branches and loops, coalescing non-interfering copies, and failing
 //! cleanly if simultaneously live locals exceed [`MAX_LOCAL_SLOTS`] (127).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
+use crate::cfg;
 use crate::ir::{TealFn, TealOp, TealProgram};
 
 /// Maximum number of local frame slots (`0..127`) addressable via AVM `frame_dig`/`frame_bury`.
@@ -50,7 +51,7 @@ pub fn allocate_fn_frames(func: &mut TealFn) -> Result<(), FrameAllocError> {
 
     // 1. Prune basic blocks unreachable from block 0 so dead blocks never consume slots
     //    or leave unlowered virtual locals behind.
-    prune_unreachable_blocks(func);
+    cfg::prune_unreachable_blocks(func);
 
     // 2. Collect all virtual locals in deterministic first-appearance order.
     let mut appearance_order: Vec<u32> = Vec::new();
@@ -73,51 +74,23 @@ pub fn allocate_fn_frames(func: &mut TealFn) -> Result<(), FrameAllocError> {
         return Ok(());
     }
 
-    // 3. Build CFG successor lists.
-    let succs = build_cfg_succs(func);
+    // 3. Exact backward dataflow fixed-point liveness analysis (handles loops/back-edges
+    //    and mid-block conditional branches accurately).
     let n_blocks = func.blocks.len();
+    let label_to_idx: HashMap<&str, usize> = func
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.label.as_str(), i))
+        .collect();
 
-    // 4. Compute per-block use/def sets.
-    let mut use_sets: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n_blocks];
-    let mut def_sets: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n_blocks];
-
-    for (b_idx, block) in func.blocks.iter().enumerate() {
-        for inst in &block.insts {
-            match inst.op {
-                TealOp::LocalGet(v) => {
-                    if !def_sets[b_idx].contains(&v) {
-                        use_sets[b_idx].insert(v);
-                    }
-                }
-                TealOp::LocalSet(v) => {
-                    def_sets[b_idx].insert(v);
-                }
-                _ => {}
-            }
-        }
-    }
-
-    // 5. Backward dataflow fixed-point liveness analysis (handles loops/back-edges).
     let mut live_in: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n_blocks];
-    let mut live_out: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); n_blocks];
 
     loop {
         let mut changed = false;
         for b in (0..n_blocks).rev() {
-            let mut new_out = BTreeSet::new();
-            for &s in &succs[b] {
-                new_out.extend(live_in[s].iter().copied());
-            }
-
-            let mut new_in = use_sets[b].clone();
-            for &v in &new_out {
-                if !def_sets[b].contains(&v) {
-                    new_in.insert(v);
-                }
-            }
-
-            if new_out != live_out[b] || new_in != live_in[b] {
-                live_out[b] = new_out;
+            let new_in = eval_vreg_liveness_backwards(func, b, &label_to_idx, &live_in);
+            if new_in != live_in[b] {
                 live_in[b] = new_in;
                 changed = true;
             }
@@ -127,7 +100,7 @@ pub fn allocate_fn_frames(func: &mut TealFn) -> Result<(), FrameAllocError> {
         }
     }
 
-    // 6. Build exact instruction-level interference graph and collect move-coalesce hints.
+    // 4. Build exact instruction-level interference graph and collect move-coalesce hints.
     let mut adj: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
     for &v in &appearance_order {
         adj.insert(v, BTreeSet::new());
@@ -145,30 +118,66 @@ pub fn allocate_fn_frames(func: &mut TealFn) -> Result<(), FrameAllocError> {
             }
         }
 
-        let mut live = live_out[b_idx].clone();
+        let last_real = block
+            .insts
+            .iter()
+            .rev()
+            .find(|inst| !matches!(inst.op, TealOp::Comment(_)))
+            .map(|inst| &inst.op);
+        let falls_through = !matches!(last_real, Some(op) if op.is_unconditional_terminator());
+
+        let mut live = if falls_through && b_idx + 1 < n_blocks {
+            live_in[b_idx + 1].clone()
+        } else {
+            BTreeSet::new()
+        };
         add_clique(&mut adj, &live);
 
         for inst in block.insts.iter().rev() {
-            match inst.op {
+            match &inst.op {
+                TealOp::Branch(lbl) => {
+                    live = label_to_idx
+                        .get(lbl.as_str())
+                        .map(|&t| live_in[t].clone())
+                        .unwrap_or_default();
+                    add_clique(&mut adj, &live);
+                }
+                TealOp::RetSub | TealOp::Return | TealOp::Err => {
+                    live.clear();
+                }
+                TealOp::BranchZero(lbl) | TealOp::BranchNonZero(lbl) => {
+                    if let Some(&t) = label_to_idx.get(lbl.as_str()) {
+                        live.extend(live_in[t].iter().copied());
+                        add_clique(&mut adj, &live);
+                    }
+                }
+                TealOp::Switch(lbls) => {
+                    for lbl in lbls {
+                        if let Some(&t) = label_to_idx.get(lbl.as_str()) {
+                            live.extend(live_in[t].iter().copied());
+                        }
+                    }
+                    add_clique(&mut adj, &live);
+                }
                 TealOp::LocalSet(d) => {
                     // `d` overwrites its slot, so it interferes with every other live variable
                     // at this point (even if `d` is never read afterwards).
                     for &u in &live {
-                        if u != d {
-                            adj.get_mut(&d).unwrap().insert(u);
-                            adj.get_mut(&u).unwrap().insert(d);
+                        if u != *d {
+                            adj.get_mut(d).unwrap().insert(u);
+                            adj.get_mut(&u).unwrap().insert(*d);
                         }
                     }
-                    live.remove(&d);
+                    live.remove(d);
                 }
                 TealOp::LocalGet(u) => {
                     for &w in &live {
-                        if w != u {
-                            adj.get_mut(&u).unwrap().insert(w);
-                            adj.get_mut(&w).unwrap().insert(u);
+                        if w != *u {
+                            adj.get_mut(u).unwrap().insert(w);
+                            adj.get_mut(&w).unwrap().insert(*u);
                         }
                     }
-                    live.insert(u);
+                    live.insert(*u);
                 }
                 _ => {}
             }
@@ -321,82 +330,61 @@ fn try_color(
     Ok(colors)
 }
 
-fn build_cfg_succs(func: &TealFn) -> Vec<Vec<usize>> {
-    let label_to_idx: HashMap<&str, usize> = func
-        .blocks
+fn eval_vreg_liveness_backwards(
+    func: &TealFn,
+    b: usize,
+    label_to_idx: &HashMap<&str, usize>,
+    live_in: &[BTreeSet<u32>],
+) -> BTreeSet<u32> {
+    let block = &func.blocks[b];
+    let last_real = block
+        .insts
         .iter()
-        .enumerate()
-        .map(|(i, b)| (b.label.as_str(), i))
-        .collect();
+        .rev()
+        .find(|inst| !matches!(inst.op, TealOp::Comment(_)))
+        .map(|inst| &inst.op);
+    let falls_through = !matches!(last_real, Some(op) if op.is_unconditional_terminator());
 
-    let n = func.blocks.len();
-    let mut succs = vec![Vec::new(); n];
+    let mut live: BTreeSet<u32> = if falls_through && b + 1 < func.blocks.len() {
+        live_in[b + 1].clone()
+    } else {
+        BTreeSet::new()
+    };
 
-    for (b_idx, block) in func.blocks.iter().enumerate() {
-        let mut falls_through = true;
-        for inst in &block.insts {
-            match &inst.op {
-                TealOp::Branch(lbl) => {
-                    if let Some(&t) = label_to_idx.get(lbl.as_str()) {
-                        succs[b_idx].push(t);
-                    }
-                    falls_through = false;
-                    break;
-                }
-                TealOp::BranchZero(lbl) | TealOp::BranchNonZero(lbl) => {
-                    if let Some(&t) = label_to_idx.get(lbl.as_str()) {
-                        succs[b_idx].push(t);
-                    }
-                }
-                TealOp::Switch(lbls) => {
-                    for lbl in lbls {
-                        if let Some(&t) = label_to_idx.get(lbl.as_str()) {
-                            succs[b_idx].push(t);
-                        }
-                    }
-                }
-                TealOp::RetSub | TealOp::Return | TealOp::Err => {
-                    falls_through = false;
-                    break;
-                }
-                _ => {}
+    for inst in block.insts.iter().rev() {
+        match &inst.op {
+            TealOp::Branch(lbl) => {
+                live = label_to_idx
+                    .get(lbl.as_str())
+                    .map(|&t| live_in[t].clone())
+                    .unwrap_or_default();
             }
-        }
-        if falls_through && b_idx + 1 < n {
-            succs[b_idx].push(b_idx + 1);
-        }
-    }
-
-    succs
-}
-
-fn prune_unreachable_blocks(func: &mut TealFn) {
-    let succs = build_cfg_succs(func);
-    let n = func.blocks.len();
-    let mut reachable = vec![false; n];
-    let mut queue = VecDeque::new();
-    reachable[0] = true;
-    queue.push_back(0);
-
-    while let Some(b) = queue.pop_front() {
-        for &s in &succs[b] {
-            if !reachable[s] {
-                reachable[s] = true;
-                queue.push_back(s);
+            TealOp::RetSub | TealOp::Return | TealOp::Err => {
+                live.clear();
             }
+            TealOp::BranchZero(lbl) | TealOp::BranchNonZero(lbl) => {
+                if let Some(&t) = label_to_idx.get(lbl.as_str()) {
+                    live.extend(live_in[t].iter().copied());
+                }
+            }
+            TealOp::Switch(lbls) => {
+                for lbl in lbls {
+                    if let Some(&t) = label_to_idx.get(lbl.as_str()) {
+                        live.extend(live_in[t].iter().copied());
+                    }
+                }
+            }
+            TealOp::LocalSet(d) => {
+                live.remove(d);
+            }
+            TealOp::LocalGet(u) => {
+                live.insert(*u);
+            }
+            _ => {}
         }
     }
 
-    if reachable.iter().all(|&r| r) {
-        return;
-    }
-
-    let mut idx = 0;
-    func.blocks.retain(|_| {
-        let keep = reachable[idx];
-        idx += 1;
-        keep
-    });
+    live
 }
 
 #[cfg(test)]

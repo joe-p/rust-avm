@@ -47,6 +47,7 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
   - `Operand::RuntimeChecks(checks)` must be handled (`checks.value(tcx.sess)`).
   - `Scalar::to_bits(size).discard_err()` (`InterpResult.res` is private).
   - `core::convert::From` for integer widenings (e.g. `u64::from(u8)`) emits `debug_assert!` comparisons with `u128`/`i128` casts when `debug_assertions` is enabled; use `as u64` in debug-mode contracts/fixtures until `u128` or constant-folded `debug_assert!` support is added.
+  - `rustc_span::SourceMap::lookup_char_pos(span.lo())` yields `Loc` with 1-based `line`, 0-based `col.0`, and `loc.file.name.prefer_remapped_unconditionally()` (not `prefer_remapped`).
   - Use `CodegenFnAttrs.symbol_name` (not `export_name`), `EncodedMetadata::full()` / `stub_or_full()` (not `raw_data()`), `rustc_session::output::OutputType`, and `rustc_structures::CrateType` (via `crate_info.crate_types`, not `sess.crate_types()`).
 
 ## 3. Codegen Backend & Target Spec Rules
@@ -54,7 +55,7 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
 - **`dylib`, not `cdylib`:** `crates/rustc_codegen_avm/Cargo.toml` must stay `crate-type = ["dylib"]` so it links dynamically against `librustc_driver`.
 - **Delegate `.rlib` linking to `rustc_codegen_ssa`:** For `CrateType::Rlib` crates (`core`, `compiler_builtins`, `avm-sdk`), call `rustc_codegen_ssa::back::link::link_binary(..., &ArArchiveBuilderBuilder, ...)` instead of hand-writing `.rlib` archives. `rustc`'s `DefaultMetadataLoader` expects wrapper metadata and `RmetaLink` entries produced by `link_rlib`.
 - **Keep `-Z always-encode-mir` and release `-Z inline-mir=yes` in `RUSTFLAGS`:** `-Z always-encode-mir` makes cross-crate MIR from `core` and `avm-sdk` available to `tcx.instance_mir`. Because `opt-level = "z"` (`OptLevel::SizeMin`) disables `rustc`'s MIR `Inline` pass by default (assuming LLVM will inline later), `cargo-avm` passes `-Z inline-mir=yes` for release builds, and thin `avm-sdk` wrappers should use `#[inline(always)]` so they inline before lowering (enabling `txna ApplicationArgs K` constant-index folding and eliminating 1-op wrapper `callsub`s).
-- **Cargo artifact notifications & build-dir layout:** Emit `sess.dcx().emit_artifact_notification(&out_path, "link")` in `CodegenBackend::link` when `sess.opts.json_artifact_notifications` is set. Cargo places per-crate outputs in `target/<triple>/<profile>/build/<crate>/<hash>/out/`; `cargo-avm` recursively collects `*.approval.teal`, `*.clear.teal`, and `*.arc56.json` and respects `CARGO_TARGET_DIR`.
+- **Cargo artifact notifications & build-dir layout:** Emit `sess.dcx().emit_artifact_notification(&out_path, "link")` in `CodegenBackend::link` when `sess.opts.json_artifact_notifications` is set. Cargo places per-crate outputs in `target/<triple>/<profile>/build/<crate>/<hash>/out/`; `cargo-avm` recursively collects `*.approval.teal`, `*.approval.teal.map`, `*.clear.teal`, `*.clear.teal.map`, and `*.arc56.json` and respects `CARGO_TARGET_DIR`.
 - **Target spec (`targets/avm-unknown-unknown.json`):**
   - `target-pointer-width` must be integer `64` (not `"64"`).
   - `arch: "wasm64"` requires both `"is-like-wasm": true` and `"target-family": ["wasm"]` (otherwise `rustc` rejects the spec or `core_arch` fails to compile `mod wasm64`).
@@ -65,9 +66,15 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
 
 - **Crate boundary:** Keep `avm-teal-ir` completely free of `rustc_private` dependencies so IR passes (stackification, liveness frame allocation, peephole optimizations, ICF, constant pooling) remain fast to unit-test in isolation.
 - **Entry trampoline & stack frames:**
-  - AVM execution starts at PC 0, where `proto` and `retsub` are illegal. Always emit a top-level trampoline: `callsub <entry>`, optional `pushint 1` if `returns == 0`, then `return`.
+  - AVM execution starts at PC 0, where `proto` and `retsub` are illegal. Always emit a top-level trampoline: optional `intcblock` / `bytecblock`, `callsub <entry>`, optional `pushint 1` (or `intc_i`) if `returns == 0`, then `return`.
   - `proto A R` places arguments at negative offsets `-A .. -1` relative to the frame pointer.
   - Local frame slots `0 .. L-1` must be pushed/initialized on the stack before `frame_dig` / `frame_bury` can address them (max 127 live slots).
   - `retsub` returns the **top `R`** stack values and automatically pops the `A` arguments and local slots.
   - Empty byte literals must emit `pushbytes ""` (and `""` in `bytecblock`), not `0x`.
+- **Optimizer, liveness, constant pooling & source map invariants:**
+  - **Mid-block branch liveness:** TEAL basic blocks can contain mid-block conditional branches (`bz`, `bnz`, `switch`). Liveness analyses (`alloc.rs`, `opt.rs`) must walk instructions backward and union `live_in[target]` at each mid-block branch so stores live across an early branch are never falsely eliminated when overwritten later in the same block.
+  - **Pass ordering:** Run `optimize_pre_alloc` before `stackify_program` so MIR-inlined block chains merge prior to stackification. Inside `liveness_frame_opt`, run intra-block copy propagation (`frame_dig src; frame_bury dst`) **before** store-load forwarding (`frame_bury s; frame_dig s` → `dup; frame_bury s`), or forwarding will obscure the copy pair and prevent eliminating the local slot.
+  - **Safe folding & no bloat:** Never constant-fold trapping AVM ops (`u64` overflow, div/mod by 0, shift `> 63`), standalone `pushint x; itob` (3 B → 10 B), or `bzero` into `pushbytes`. Never place small ints (`< 128`) in `intcblock` slots `>= 4` (`intc i` + pool byte > `pushint`).
+  - **Preserve `#[inline(never)]` functions:** Only eliminate pure 1-arg identity stubs (`proto 1 1; frame_dig -1; retsub`) and let ICF fold duplicates; snapshot/e2e tests rely on `#[inline(never)]` helpers remaining separate subroutines.
+  - **Keep `TealOp::encoded_len` exact:** Whenever adding or changing TEAL opcodes, update `TealOp::encoded_len` in `avm-teal-ir/src/ir.rs` and `emit_teal_with_pc_spans` in `emit.rs` together—both PC-indexed Source Map v3 (`*.teal.map`) and `estimate_bytecode_size` rely on exact AVM v11 byte widths.
 - **Verify against `algod`:** Run `tests/localnet/verify_teal.sh <path/to/program.teal>` against AlgoKit LocalNet (`http://localhost:4001`, default) or TestNet (`ALGOD_URL=https://testnet-api.algonode.cloud`) whenever changing emitted opcodes or frame layout.

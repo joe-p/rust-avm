@@ -367,13 +367,13 @@ fn snapshot_counter_arc4_and_arc56() {
     let clear = clear.expect("expected counter_arc4.clear.teal");
     let arc56 = arc56.expect("expected counter_arc4.arc56.json");
 
-    // Verify ARC-4 router opcodes and 0x151f7c75 return log prefix.
+    // Verify ARC-4 router opcodes and 0x151f7c75 return log prefix (pooled in bytecblock or pushbytes).
     assert!(
         approval.contains("    txna ApplicationArgs 0\n"),
         "expected ARC-4 selector read via txna ApplicationArgs 0:\n{approval}"
     );
     assert!(
-        approval.contains("    pushbytes 0x151f7c75\n"),
+        approval.contains("0x151f7c75"),
         "expected ARC-4 ABI log return prefix 0x151f7c75:\n{approval}"
     );
     assert!(approval.contains("    log\n"), "expected log opcode:\n{approval}");
@@ -389,4 +389,63 @@ fn snapshot_counter_arc4_and_arc56() {
     assert_teal_snapshot!("counter_arc4_approval", approval);
     assert_teal_snapshot!("counter_arc4_clear", clear);
     assert_teal_snapshot!("counter_arc4_arc56", arc56);
+
+    // Verify VLQ source map emission for counter_arc4 approval & clear programs.
+    let root = workspace_root();
+    let out_dir = root.join("target/test-out/snapshots/counter_arc4_release");
+    let shared_target_dir = root.join("target/avm-snapshot-target");
+    let approval_map = read_artifact(
+        &out_dir,
+        &shared_target_dir,
+        "release",
+        "counter_arc4.approval.teal.map",
+    )
+    .expect("expected counter_arc4.approval.teal.map");
+    assert!(approval_map.contains("\"version\": 3"), "map:\n{approval_map}");
+    assert!(
+        approval_map.contains("\"file\": \"counter_arc4.approval.teal\""),
+        "map:\n{approval_map}"
+    );
+    assert!(
+        approval_map.contains("\"src/lib.rs\""),
+        "expected Rust source file in approval source map:\n{approval_map}"
+    );
+    let mappings = approval_map
+        .lines()
+        .find(|l| l.trim_start().starts_with("\"mappings\":"))
+        .and_then(|l| l.split('"').nth(3))
+        .expect("mappings string");
+    let decoded = avm_teal_ir::decode_pc_mappings(mappings).expect("valid VLQ mappings");
+    assert!(
+        !decoded.is_empty(),
+        "expected non-empty PC-to-Rust source map entries"
+    );
+    // Verify at least one PC maps to Counter's method lines in examples/counter_arc4/src/lib.rs.
+    assert!(
+        decoded.iter().any(|&(_, _, line, _)| (25..=56).contains(&line)),
+        "expected PC mappings pointing to Counter methods (lines 25..=56), got: {decoded:?}"
+    );
+}
+
+#[test]
+fn snapshot_icf_monomorph_folds_appid_and_assetid() {
+    let (teal, _) = compile_fixture("icf_monomorph", "icf_monomorph", false);
+    // Both `hash_id::<AppId>` and `hash_id::<AssetId>` must fold into a single `hash_id_0:` subroutine.
+    let hash_id_defs = teal
+        .lines()
+        .filter(|l| l.starts_with("hash_id_") && l.ends_with(':'))
+        .count();
+    assert_eq!(
+        hash_id_defs, 1,
+        "expected ICF to fold hash_id::<AppId> and hash_id::<AssetId> into 1 subroutine:\n{teal}"
+    );
+    let call_count = teal
+        .lines()
+        .filter(|l| l.trim() == "callsub hash_id_0")
+        .count();
+    assert_eq!(
+        call_count, 2,
+        "expected both calls to target canonical hash_id_0:\n{teal}"
+    );
+    assert_teal_snapshot!("icf_monomorph", teal);
 }

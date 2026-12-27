@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use avm_teal_ir::{TealBlock, TealFn, TealOp, TealProgram};
+use avm_teal_ir::{SourceSpan, TealBlock, TealFn, TealOp, TealProgram};
 use rustc_abi::VariantIdx;
 use rustc_hir::def_id::DefId;
 use rustc_middle::mir::interpret::{GlobalAlloc, Scalar};
@@ -22,11 +22,14 @@ use crate::intrinsics;
 use crate::layout::{AvmLayout, PackedFieldKind, compute_layout};
 use crate::validate::validate_body;
 
-/// Compiled outputs produced for a crate (approval TEAL, optional clear TEAL, optional ARC-56 JSON).
+/// Compiled outputs produced for a crate (approval TEAL + source map, optional clear TEAL
+/// + source map, optional ARC-56 JSON).
 #[derive(Clone, Debug, Default)]
 pub struct CompiledAvmCrate {
     pub approval_teal: Option<String>,
+    pub approval_sourcemap: Option<String>,
     pub clear_teal: Option<String>,
+    pub clear_sourcemap: Option<String>,
     pub arc56_json: Option<String>,
 }
 
@@ -71,18 +74,29 @@ pub fn codegen_avm_crate<'tcx>(tcx: TyCtxt<'tcx>) -> CompiledAvmCrate {
         }
     }
 
+    let crate_name = tcx.crate_name(rustc_hir::def_id::LOCAL_CRATE).to_string();
     let mut out = CompiledAvmCrate::default();
 
     if let Some((entry_instance, entry_label)) = approval_entry
         && let Some(program) = lower_entry_program(tcx, entry_instance, entry_label)
     {
-        out.approval_teal = Some(avm_teal_ir::emit_teal(&program));
+        let (teal, map) = avm_teal_ir::emit_teal_with_sourcemap(
+            &program,
+            Some(&format!("{crate_name}.approval.teal")),
+        );
+        out.approval_teal = Some(teal);
+        out.approval_sourcemap = Some(map);
     }
 
     if let Some((entry_instance, entry_label)) = clear_entry
         && let Some(program) = lower_entry_program(tcx, entry_instance, entry_label)
     {
-        out.clear_teal = Some(avm_teal_ir::emit_teal(&program));
+        let (teal, map) = avm_teal_ir::emit_teal_with_sourcemap(
+            &program,
+            Some(&format!("{crate_name}.clear.teal")),
+        );
+        out.clear_teal = Some(teal);
+        out.clear_sourcemap = Some(map);
     }
 
     if tcx.dcx().has_errors().is_none() {
@@ -162,6 +176,7 @@ fn lower_entry_program<'tcx>(
 
     let mut program = TealProgram::new(entry_label, functions);
 
+    avm_teal_ir::optimize_pre_alloc(&mut program);
     avm_teal_ir::stackify_program(&mut program);
     if let Err(err) = avm_teal_ir::allocate_frames(&mut program) {
         let span = fn_spans
@@ -171,8 +186,33 @@ fn lower_entry_program<'tcx>(
         tcx.dcx().span_err(span, err.to_string());
         return None;
     }
+    avm_teal_ir::optimize_program(&mut program);
 
     Some(program)
+}
+
+fn span_to_source_span(tcx: TyCtxt<'_>, span: Span) -> Option<SourceSpan> {
+    if span.is_dummy() {
+        return None;
+    }
+    let sm = tcx.sess.source_map();
+    let loc = sm.lookup_char_pos(span.lo());
+    let file = loc.file.name.prefer_remapped_unconditionally().to_string();
+    Some(SourceSpan {
+        file,
+        line: loc.line as u32,
+        col: loc.col.0 as u32,
+    })
+}
+
+fn attach_span(block: &mut TealBlock, start_idx: usize, span: Option<SourceSpan>) {
+    if let Some(sp) = span {
+        for inst in &mut block.insts[start_idx..] {
+            if inst.span.is_none() {
+                inst.span = Some(sp.clone());
+            }
+        }
+    }
 }
 
 fn sanitize_label(name: &str, id: usize) -> String {
@@ -2072,12 +2112,19 @@ fn lower_instance<'tcx>(
         let mut block = TealBlock::new(bb_label(bb));
 
         if panic_blocks.contains(&bb) {
+            let start_idx = block.insts.len();
             block.push(TealOp::Err);
+            attach_span(
+                &mut block,
+                start_idx,
+                span_to_source_span(tcx, bb_data.terminator.source_info.span),
+            );
             teal_blocks.push(block);
             continue;
         }
 
         for stmt in &bb_data.statements {
+            let start_idx = block.insts.len();
             match &stmt.kind {
                 StatementKind::Assign(assign) => {
                     let (place, rvalue) = &**assign;
@@ -2118,9 +2165,17 @@ fn lower_instance<'tcx>(
                 | StatementKind::BackwardIncompatibleDropHint { .. }
                 | StatementKind::Nop => {}
             }
+            if block.insts.len() > start_idx {
+                attach_span(
+                    &mut block,
+                    start_idx,
+                    span_to_source_span(tcx, stmt.source_info.span),
+                );
+            }
         }
 
         let term = &bb_data.terminator;
+        let term_start_idx = block.insts.len();
         let next_bb = BasicBlock::from_usize(bb.as_usize() + 1);
         let has_next_bb = bb.as_usize() + 1 < body.basic_blocks.len();
 
@@ -2339,6 +2394,14 @@ fn lower_instance<'tcx>(
                     format!("unsupported MIR terminator in AVM backend: {other:?}"),
                 );
             }
+        }
+
+        if block.insts.len() > term_start_idx {
+            attach_span(
+                &mut block,
+                term_start_idx,
+                span_to_source_span(tcx, term.source_info.span),
+            );
         }
 
         teal_blocks.push(block);

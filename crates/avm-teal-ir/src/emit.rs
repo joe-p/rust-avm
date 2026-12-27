@@ -7,9 +7,34 @@ use crate::ir::{TealFn, TealInst, TealOp, TealProgram};
 
 /// Render a [`TealProgram`] as TEAL assembly text.
 pub fn emit_teal(program: &TealProgram) -> String {
+    let (teal, _) = emit_teal_with_pc_spans(program);
+    teal
+}
+
+/// Renders `program` as TEAL assembly text while also recording `(pc, SourceSpan)` pairs
+/// for every spanned instruction and the total assembled bytecode length.
+pub(crate) fn emit_teal_with_pc_spans(
+    program: &TealProgram,
+) -> (String, (usize, Vec<(usize, crate::ir::SourceSpan)>)) {
     let mut out = String::new();
+    let mut pc: usize = crate::ir::varuint_len(u64::from(program.version));
+    let mut spans: Vec<(usize, crate::ir::SourceSpan)> = Vec::new();
 
     writeln!(out, "#pragma version {}", program.version).unwrap();
+
+    if !program.intc_block.is_empty() {
+        let op = TealOp::IntCBlock(program.intc_block.clone());
+        emit_op(&mut out, &op);
+        writeln!(out).unwrap();
+        pc += op.encoded_len();
+    }
+
+    if !program.bytec_block.is_empty() {
+        let op = TealOp::ByteCBlock(program.bytec_block.clone());
+        emit_op(&mut out, &op);
+        writeln!(out).unwrap();
+        pc += op.encoded_len();
+    }
 
     // Emit the top-level entry trampoline so every Rust function (including the entry point)
     // runs inside a proper `callsub` / `proto` stack frame.
@@ -17,28 +42,51 @@ pub fn emit_teal(program: &TealProgram) -> String {
     let entry_returns = entry_fn.map(|f| f.returns).unwrap_or(1);
 
     writeln!(out, "callsub {}", program.entry).unwrap();
+    pc += 3;
     if entry_returns == 0 {
         // AVM programs must leave a truthy uint64 on top of the stack to approve.
-        writeln!(out, "pushint 1").unwrap();
+        if let Some(idx) = program.fast_intc_index(1) {
+            writeln!(out, "intc_{idx}").unwrap();
+            pc += 1;
+        } else {
+            writeln!(out, "pushint 1").unwrap();
+            pc += 2;
+        }
     }
     writeln!(out, "return").unwrap();
+    pc += 1;
+
+    let zero_intc = program.fast_intc_index(0);
 
     for func in &program.functions {
         writeln!(out).unwrap();
-        emit_fn(&mut out, func);
+        emit_fn(&mut out, func, zero_intc, &mut pc, &mut spans);
     }
 
-    out
+    (out, (pc, spans))
 }
 
-fn emit_fn(out: &mut String, func: &TealFn) {
+fn emit_fn(
+    out: &mut String,
+    func: &TealFn,
+    zero_intc: Option<u8>,
+    pc: &mut usize,
+    spans: &mut Vec<(usize, crate::ir::SourceSpan)>,
+) {
     writeln!(out, "{}:", func.name).unwrap();
     writeln!(out, "    proto {} {}", func.args, func.returns).unwrap();
+    *pc += 3;
 
     // Zero-initialize local frame slots (0..func.locals) so `frame_dig` / `frame_bury`
     // are always in-bounds relative to the frame pointer.
     for _ in 0..func.locals {
-        writeln!(out, "    pushint 0").unwrap();
+        if let Some(idx) = zero_intc {
+            writeln!(out, "    intc_{idx}").unwrap();
+            *pc += 1;
+        } else {
+            writeln!(out, "    pushint 0").unwrap();
+            *pc += 2;
+        }
     }
 
     // Only emit basic-block labels that are actually targeted by a branch/switch.
@@ -64,7 +112,14 @@ fn emit_fn(out: &mut String, func: &TealFn) {
             writeln!(out, "{}:", block.label).unwrap();
         }
         for inst in &block.insts {
+            let len = inst.op.encoded_len();
+            if len > 0
+                && let Some(span) = &inst.span
+            {
+                spans.push((*pc, span.clone()));
+            }
             emit_inst(out, inst);
+            *pc += len;
         }
     }
 }
