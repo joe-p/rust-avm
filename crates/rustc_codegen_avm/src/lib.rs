@@ -11,6 +11,7 @@ extern crate rustc_span;
 extern crate rustc_structures;
 
 mod lower;
+mod validate;
 
 use std::any::Any;
 use std::fs;

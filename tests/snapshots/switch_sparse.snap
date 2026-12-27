@@ -1,0 +1,66 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: teal
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 1000
+    callsub sparse_match_0
+    pushint 2
+    callsub match_one_only_1
+    +
+    retsub
+
+sparse_match_0:
+    proto 1 1
+    pushint 0
+    frame_dig -1
+    pushint 10
+    ==
+    bnz sparse_match_0_bb4
+    frame_dig -1
+    pushint 1000
+    ==
+    bnz sparse_match_0_bb3
+    frame_dig -1
+    pushint 99999
+    ==
+    bnz sparse_match_0_bb2
+    pushint 0
+    frame_bury 0
+    b sparse_match_0_bb5
+sparse_match_0_bb2:
+    pushint 3
+    frame_bury 0
+    b sparse_match_0_bb5
+sparse_match_0_bb3:
+    pushint 2
+    frame_bury 0
+    b sparse_match_0_bb5
+sparse_match_0_bb4:
+    pushint 1
+    frame_bury 0
+sparse_match_0_bb5:
+    frame_dig 0
+    retsub
+
+match_one_only_1:
+    proto 1 1
+    pushint 0
+    frame_dig -1
+    pushint 1
+    ==
+    bnz match_one_only_1_bb2
+    pushint 7
+    frame_bury 0
+    b match_one_only_1_bb3
+match_one_only_1_bb2:
+    pushint 42
+    frame_bury 0
+match_one_only_1_bb3:
+    frame_dig 0
+    retsub

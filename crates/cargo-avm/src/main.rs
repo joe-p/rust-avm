@@ -357,8 +357,18 @@ fn collect_teal_outputs(args: &BuildArgs, target_spec: &Path) -> Result<(), Stri
     let profile_dir = if args.debug { "debug" } else { "release" };
     let target_profile_dir = target_root.join(target_stem).join(profile_dir);
 
+    // Search Cargo's nested `build/` and `deps/` directories first so we never
+    // overwrite a freshly compiled artifact with an older top-level copy.
     let mut found = Vec::new();
-    find_teal_artifacts(&target_profile_dir, &mut found);
+    for subdir in ["build", "deps"] {
+        let sub = target_profile_dir.join(subdir);
+        if sub.is_dir() {
+            find_teal_artifacts(&sub, &mut found);
+        }
+    }
+    if found.is_empty() {
+        find_teal_artifacts(&target_profile_dir, &mut found);
+    }
 
     if let Some(out_dir) = &args.out_dir {
         fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;

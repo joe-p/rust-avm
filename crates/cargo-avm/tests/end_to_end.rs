@@ -35,6 +35,24 @@ fn compiles_hello_arith_release_and_debug_to_valid_teal() {
         backend.display()
     );
 
+    // Invalidate `hello_arith` build fingerprints (keeping `core` cached) so the test
+    // always compiles against the freshly built `rustc_codegen_avm` dylib.
+    let example_target = root.join("examples/hello_arith/target/avm-unknown-unknown");
+    for mode in ["release", "debug"] {
+        let profile = example_target.join(mode);
+        let _ = fs::remove_dir_all(profile.join("build/hello_arith"));
+        let _ = fs::remove_file(profile.join("hello_arith.approval.teal"));
+        if let Ok(entries) = fs::read_dir(profile.join(".fingerprint")) {
+            for entry in entries.flatten() {
+                if let Some(name) = entry.file_name().to_str()
+                    && name.starts_with("hello_arith-")
+                {
+                    let _ = fs::remove_dir_all(entry.path());
+                }
+            }
+        }
+    }
+
     // 1. Release size-optimized build
     let release_out = root.join("target/test-out/hello_arith_release");
     let _ = fs::remove_dir_all(&release_out);

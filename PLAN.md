@@ -127,10 +127,10 @@ In `CodegenBackend::link` (or `join_codegen`):
 - [x] Add `insta` TEAL output snapshot tests in `tests/snapshots/` (`hello_arith_release`, `hello_arith_debug`, `branching_arith`).
 
 ### Phase 2: Control Flow, Locals & Size Basics
-- [ ] Lower `SwitchInt` (`bz`/`bnz`/`switch`), loops, and internal `callsub`/`proto` subroutines.
-- [ ] Implement panic-to-`err` collapsing and `u64` overflow fusing (`CheckedAdd`/`Sub`/`Mul`).
-- [ ] Implement single-use stackification and CFG liveness-based frame allocation.
-- [ ] Add MIR validation pass rejecting unsupported Rust features with span errors.
+- [x] Lower `SwitchInt` (`bz`/`bnz`/`switch`), loops, and internal `callsub`/`proto` subroutines.
+- [x] Implement panic-to-`err` collapsing and `u64` overflow fusing (`CheckedAdd`/`Sub`/`Mul`).
+- [x] Implement single-use stackification and CFG liveness-based frame allocation.
+- [x] Add MIR validation pass rejecting unsupported Rust features with span errors.
 
 ### Phase 3: AVM SDK, Structs & ARC-4/56
 - [ ] Implement `avm-sdk` opaque types (`Bytes`, `Address`, `GlobalState`, `BoxMap`) and `#[avm::intrinsic]` lowering.

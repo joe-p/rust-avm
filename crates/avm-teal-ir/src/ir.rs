@@ -120,6 +120,10 @@ pub enum TealOp {
     FrameDig(i8),
     FrameBury(i8),
 
+    // --- Virtual locals (pre-allocation IR; lowered by `alloc::allocate_frames`) ---
+    LocalGet(u32),
+    LocalSet(u32),
+
     // --- Uint64 arithmetic & bitwise ---
     Add,
     Sub,
@@ -165,4 +169,162 @@ pub enum TealOp {
 
     // --- Non-emitting comment line ---
     Comment(String),
+}
+
+/// Static stack discipline of a [`TealOp`], used by stackification and stack analyses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StackEffect {
+    /// Instruction with statically known stack behavior (does not transfer control).
+    Normal {
+        /// Minimum number of elements that must exist on the evaluation stack above any
+        /// preserved value below (e.g., `Dig(n)` reads `n + 1` deep without popping).
+        min_depth: usize,
+        /// Number of elements popped from the stack.
+        pops: usize,
+        /// Number of elements pushed onto the stack.
+        pushes: usize,
+    },
+    /// Control-flow instruction or unknown call boundary across which stack values
+    /// cannot safely remain live.
+    ControlFlow,
+}
+
+impl TealOp {
+    /// Returns the static stack effect of this instruction.
+    ///
+    /// `callee_sig` resolves a `CallSub` target label to `(args, returns)`.
+    pub fn stack_effect<F>(&self, callee_sig: F) -> StackEffect
+    where
+        F: Fn(&str) -> Option<(u8, u8)>,
+    {
+        match self {
+            // Constants & frame/local loads: push 1
+            TealOp::PushInt(_)
+            | TealOp::PushBytes(_)
+            | TealOp::IntC(_)
+            | TealOp::ByteC(_)
+            | TealOp::FrameDig(_)
+            | TealOp::LocalGet(_) => StackEffect::Normal {
+                min_depth: 0,
+                pops: 0,
+                pushes: 1,
+            },
+
+            // Declarations & comments: no stack effect
+            TealOp::IntCBlock(_)
+            | TealOp::ByteCBlock(_)
+            | TealOp::Proto(_, _)
+            | TealOp::Comment(_) => StackEffect::Normal {
+                min_depth: 0,
+                pops: 0,
+                pushes: 0,
+            },
+
+            // Pop / store / assert: pop 1
+            TealOp::Pop | TealOp::FrameBury(_) | TealOp::LocalSet(_) | TealOp::Assert => {
+                StackEffect::Normal {
+                    min_depth: 1,
+                    pops: 1,
+                    pushes: 0,
+                }
+            }
+
+            // Stack manipulation
+            TealOp::Dup => StackEffect::Normal {
+                min_depth: 1,
+                pops: 1,
+                pushes: 2,
+            },
+            TealOp::Dup2 => StackEffect::Normal {
+                min_depth: 2,
+                pops: 2,
+                pushes: 4,
+            },
+            TealOp::DupN(n) => StackEffect::Normal {
+                min_depth: 1,
+                pops: 1,
+                pushes: 1 + usize::from(*n),
+            },
+            TealOp::Swap => StackEffect::Normal {
+                min_depth: 2,
+                pops: 2,
+                pushes: 2,
+            },
+            TealOp::Dig(n) => StackEffect::Normal {
+                min_depth: usize::from(*n) + 1,
+                pops: 0,
+                pushes: 1,
+            },
+            TealOp::Uncover(n) | TealOp::Cover(n) => {
+                let d = usize::from(*n) + 1;
+                StackEffect::Normal {
+                    min_depth: d,
+                    pops: d,
+                    pushes: d,
+                }
+            }
+
+            // Binary ops: pop 2, push 1
+            TealOp::Add
+            | TealOp::Sub
+            | TealOp::Mul
+            | TealOp::Div
+            | TealOp::Mod
+            | TealOp::BitwiseAnd
+            | TealOp::BitwiseOr
+            | TealOp::BitwiseXor
+            | TealOp::Shl
+            | TealOp::Shr
+            | TealOp::Eq
+            | TealOp::Ne
+            | TealOp::Lt
+            | TealOp::Le
+            | TealOp::Gt
+            | TealOp::Ge
+            | TealOp::LogicalAnd
+            | TealOp::LogicalOr
+            | TealOp::Concat => StackEffect::Normal {
+                min_depth: 2,
+                pops: 2,
+                pushes: 1,
+            },
+
+            // Unary ops: pop 1, push 1
+            TealOp::BitwiseNot
+            | TealOp::LogicalNot
+            | TealOp::Len
+            | TealOp::Itob
+            | TealOp::Btoi => StackEffect::Normal {
+                min_depth: 1,
+                pops: 1,
+                pushes: 1,
+            },
+
+            // Ternary byte ops: pop 3, push 1
+            TealOp::Extract3 | TealOp::Replace3 => StackEffect::Normal {
+                min_depth: 3,
+                pops: 3,
+                pushes: 1,
+            },
+
+            // Subroutine call
+            TealOp::CallSub(label) => match callee_sig(label) {
+                Some((args, returns)) => StackEffect::Normal {
+                    min_depth: usize::from(args),
+                    pops: usize::from(args),
+                    pushes: usize::from(returns),
+                },
+                None => StackEffect::ControlFlow,
+            },
+
+            // Control-flow transfers
+            TealOp::Branch(_)
+            | TealOp::BranchZero(_)
+            | TealOp::BranchNonZero(_)
+            | TealOp::Switch(_)
+            | TealOp::RetSub
+            | TealOp::Return
+            | TealOp::Err => StackEffect::ControlFlow,
+        }
+    }
 }

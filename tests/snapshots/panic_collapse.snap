@@ -1,0 +1,30 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: teal
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 42
+    callsub checked_half_0
+    retsub
+
+checked_half_0:
+    proto 1 1
+    frame_dig -1
+    bnz checked_half_0_bb4
+    err
+checked_half_0_bb4:
+    frame_dig -1
+    pushint 2
+    %
+    bnz checked_half_0_bb6
+    frame_dig -1
+    pushint 2
+    /
+    retsub
+checked_half_0_bb6:
+    err

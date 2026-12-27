@@ -1,16 +1,19 @@
-//! MIR -> `avm-teal-ir` lowering (Phase 1: scalar `u64` arithmetic, control flow,
-//! reachability-only mono-item collection, and subroutine calls).
+//! MIR -> `avm-teal-ir` lowering (Phase 2: `SwitchInt` (`bz`/`bnz`/`switch`), loops,
+//! internal `callsub`/`proto` subroutines, panic-to-`err` collapsing, `u64` overflow fusing,
+//! MIR validation, single-use stackification, and CFG liveness-based frame allocation).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use avm_teal_ir::{TealBlock, TealFn, TealOp, TealProgram};
 use rustc_hir::def_id::DefId;
 use rustc_middle::mir::{
-    self, BasicBlock, BinOp, Body, CastKind, Const, ConstValue, Local, Operand, Place, PlaceElem,
-    Rvalue, StatementKind, TerminatorKind, UnOp,
+    self, BasicBlock, BinOp, Body, CastKind, Const, ConstValue, Local, NonDivergingIntrinsic,
+    Operand, Place, PlaceElem, Rvalue, StatementKind, TerminatorKind, UnOp,
 };
-use rustc_middle::ty::{self, Instance, Ty, TyCtxt, TypingEnv};
+use rustc_middle::ty::{self, Instance, Ty, TyCtxt, TypingEnv, UintTy};
 use rustc_span::Span;
+
+use crate::validate::validate_body;
 
 /// Compiled TEAL programs produced for a crate (approval and optional clear-state).
 #[derive(Clone, Debug, Default)]
@@ -62,13 +65,15 @@ pub fn codegen_avm_crate<'tcx>(tcx: TyCtxt<'tcx>) -> CompiledAvmCrate {
 
     let mut out = CompiledAvmCrate::default();
 
-    if let Some((entry_instance, entry_label)) = approval_entry {
-        let program = lower_entry_program(tcx, entry_instance, entry_label);
+    if let Some((entry_instance, entry_label)) = approval_entry
+        && let Some(program) = lower_entry_program(tcx, entry_instance, entry_label)
+    {
         out.approval_teal = Some(avm_teal_ir::emit_teal(&program));
     }
 
-    if let Some((entry_instance, entry_label)) = clear_entry {
-        let program = lower_entry_program(tcx, entry_instance, entry_label);
+    if let Some((entry_instance, entry_label)) = clear_entry
+        && let Some(program) = lower_entry_program(tcx, entry_instance, entry_label)
+    {
         out.clear_teal = Some(avm_teal_ir::emit_teal(&program));
     }
 
@@ -100,16 +105,18 @@ fn classify_entry_point<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Option<EntryK
     None
 }
 
-/// Walks the call graph starting ONLY from `entry` (reachability-only collection)
-/// and lowers every reachable function into a [`TealProgram`].
+/// Walks the call graph starting ONLY from `entry` (reachability-only collection),
+/// validates and lowers every reachable function, then runs stackification and
+/// CFG liveness-based frame allocation.
 fn lower_entry_program<'tcx>(
     tcx: TyCtxt<'tcx>,
     entry: Instance<'tcx>,
     entry_label: String,
-) -> TealProgram {
+) -> Option<TealProgram> {
     let mut visited: HashSet<Instance<'tcx>> = HashSet::new();
     let mut queue: VecDeque<Instance<'tcx>> = VecDeque::new();
     let mut label_map: HashMap<Instance<'tcx>, String> = HashMap::new();
+    let mut fn_spans: HashMap<String, Span> = HashMap::new();
 
     visited.insert(entry);
     queue.push_back(entry);
@@ -120,9 +127,13 @@ fn lower_entry_program<'tcx>(
 
     while let Some(instance) = queue.pop_front() {
         let fn_label = label_map[&instance].clone();
+        let body = tcx.instance_mir(instance.def);
+        fn_spans.insert(fn_label.clone(), body.span);
+
         let (teal_fn, callees) = lower_instance(
             tcx,
             instance,
+            body,
             &fn_label,
             &mut label_map,
             &mut next_fn_id,
@@ -136,7 +147,25 @@ fn lower_entry_program<'tcx>(
         }
     }
 
-    TealProgram::new(entry_label, functions)
+    // If validation or lowering emitted compile-time diagnostics, do not emit broken TEAL.
+    if tcx.dcx().has_errors().is_some() {
+        return None;
+    }
+
+    let mut program = TealProgram::new(entry_label, functions);
+
+    // Phase 2 IR passes: single-use stackification followed by CFG liveness frame allocation.
+    avm_teal_ir::stackify_program(&mut program);
+    if let Err(err) = avm_teal_ir::allocate_frames(&mut program) {
+        let span = fn_spans
+            .get(&err.fn_name)
+            .copied()
+            .unwrap_or(rustc_span::DUMMY_SP);
+        tcx.dcx().span_err(span, err.to_string());
+        return None;
+    }
+
+    Some(program)
 }
 
 fn sanitize_label(name: &str, id: usize) -> String {
@@ -163,38 +192,40 @@ fn is_zst<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
         .unwrap_or(false)
 }
 
-/// Checks if a local holds a `(uint, bool)` tuple produced by a checked arithmetic op.
-fn is_checked_int_tuple<'tcx>(ty: Ty<'tcx>) -> bool {
-    if let ty::Tuple(fields) = ty.kind() {
-        fields.len() == 2 && fields[0].is_integral() && fields[1].is_bool()
-    } else {
-        false
-    }
+/// Returns a stable `crate::module::item` path without a crate disambiguator hash
+/// and without querying `trimmed_def_paths`.
+pub(crate) fn canonical_def_path(tcx: TyCtxt<'_>, def_id: DefId) -> String {
+    let crate_name = tcx.crate_name(def_id.krate);
+    let rest = tcx.def_path(def_id).to_string_no_crate_verbose();
+    format!("{crate_name}{rest}")
 }
 
-/// Frame slot assignment for a MIR local.
-#[derive(Clone, Copy, Debug)]
-enum LocalSlot {
-    /// Zero-sized type: uses no frame slot and emits no stack operations.
-    Zst,
-    /// Single AVM uint64 stack slot (`frame_dig`/`frame_bury` offset: negative for args, >=0 for locals).
-    Slot(i8),
-    /// Result of `AddWithOverflow`/`SubWithOverflow`/`MulWithOverflow`:
-    /// field `.0` lives in `Slot(i)`, field `.1` (overflow bool) is statically `0` because
-    /// AVM `+`/`-`/`*` traps natively on overflow.
-    CheckedTuple(i8),
+fn is_panicking_call(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    let def_path = canonical_def_path(tcx, def_id);
+    def_path.starts_with("core::panicking::")
+        || def_path.starts_with("core::panic::")
+        || def_path.starts_with("std::panicking::")
+        || def_path.starts_with("std::rt::begin_panic")
 }
 
-fn lower_instance<'tcx>(
+fn is_fmt_helper_call(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    let def_path = canonical_def_path(tcx, def_id);
+    def_path.starts_with("core::fmt::")
+}
+
+/// Computes the set of basic blocks that unconditionally lead to a panic (`err`),
+/// including multi-block `core::fmt::*` argument-building sequences leading into
+/// `core::panicking::panic_fmt`.
+///
+/// On Algorand AVM, `err` aborts and rolls back the entire transaction atomically, so
+/// any block that inevitably reaches a panic can be collapsed directly to a single `err`
+/// instruction and its `core::fmt` / `core::panicking` callees dead-stripped completely.
+fn find_panic_blocks<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
-    fn_label: &str,
-    label_map: &mut HashMap<Instance<'tcx>, String>,
-    next_fn_id: &mut usize,
-) -> (TealFn, Vec<Instance<'tcx>>) {
-    let body: &Body<'tcx> = tcx.instance_mir(instance.def);
+    body: &Body<'tcx>,
+) -> HashSet<BasicBlock> {
     let typing_env = TypingEnv::fully_monomorphized();
-
     let subst_ty = |ty: Ty<'tcx>| -> Ty<'tcx> {
         instance.instantiate_mir_and_normalize_erasing_regions(
             tcx,
@@ -203,9 +234,409 @@ fn lower_instance<'tcx>(
         )
     };
 
-    // Map MIR locals to TEAL frame offsets:
-    // - Arguments (1..=body.arg_count) live at negative offsets `-num_args .. -1`.
-    // - Return place `_0` and local temporaries/vars live at non-negative offsets `0 .. num_locals-1`.
+    let mut panic_blocks: HashSet<BasicBlock> = HashSet::new();
+
+    // Base pass: blocks whose terminator directly calls `core::panicking::*` / `core::panic::*`.
+    for (bb, bb_data) in body.basic_blocks.iter_enumerated() {
+        if let TerminatorKind::Call { func, .. } = &bb_data.terminator.kind {
+            let func_ty = subst_ty(func.ty(body, tcx));
+            if let ty::FnDef(callee_def_id, _) = func_ty.kind()
+                && is_panicking_call(tcx, callee_def_id)
+            {
+                panic_blocks.insert(bb);
+            }
+        }
+    }
+
+    // Backward fixed point: propagate through `Goto`, `Drop`, `Assert`, `core::fmt::*` calls,
+    // and `SwitchInt` where every outgoing branch is panic-doomed.
+    loop {
+        let mut changed = false;
+        for (bb, bb_data) in body.basic_blocks.iter_enumerated() {
+            if panic_blocks.contains(&bb) {
+                continue;
+            }
+            let doomed = match &bb_data.terminator.kind {
+                TerminatorKind::Goto { target, .. }
+                | TerminatorKind::Drop { target, .. }
+                | TerminatorKind::Assert { target, .. } => panic_blocks.contains(target),
+                TerminatorKind::Call {
+                    func,
+                    target: Some(target),
+                    ..
+                } => {
+                    let func_ty = subst_ty(func.ty(body, tcx));
+                    if let ty::FnDef(callee_def_id, _) = func_ty.kind() {
+                        is_fmt_helper_call(tcx, callee_def_id) && panic_blocks.contains(target)
+                    } else {
+                        false
+                    }
+                }
+                TerminatorKind::SwitchInt { targets, .. } => {
+                    panic_blocks.contains(&targets.otherwise())
+                        && targets.iter().all(|(_, t)| panic_blocks.contains(&t))
+                }
+                _ => false,
+            };
+            if doomed {
+                panic_blocks.insert(bb);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    panic_blocks
+}
+
+/// Information about fused checked-arithmetic tuples `(Uint, bool)` whose `.1` overflow flag
+/// is consumed exclusively by `Assert { expected: false }`.
+#[derive(Default)]
+struct CheckedArithInfo {
+    /// Checked tuple locals `(uint, bool)` eligible for native overflow fusing, mapped to their
+    /// unsigned integer width.
+    fused_tuples: HashMap<Local, UintTy>,
+    /// 1-hop boolean locals assigned `flag = move/copy (tuple.1)` whose only use is an elided
+    /// `Assert { expected: false }`.
+    elided_flags: HashSet<Local>,
+    /// Basic blocks whose `Assert` terminator is completely subsumed by native AVM trapping
+    /// (or inline sub-64-bit bound check at the arithmetic site) and should lower to a fallthrough/`Goto`.
+    elided_asserts: HashSet<BasicBlock>,
+}
+
+/// Analyzes non-panic blocks to identify `(Uint, bool)` checked arithmetic locals
+/// (`AddWithOverflow`, `SubWithOverflow`, `MulWithOverflow`) that can be fused directly
+/// with their subsequent `Assert { expected: false }` terminators.
+fn analyze_checked_arith<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    instance: Instance<'tcx>,
+    body: &Body<'tcx>,
+    panic_blocks: &HashSet<BasicBlock>,
+) -> CheckedArithInfo {
+    let typing_env = TypingEnv::fully_monomorphized();
+    let subst_ty = |ty: Ty<'tcx>| -> Ty<'tcx> {
+        instance.instantiate_mir_and_normalize_erasing_regions(
+            tcx,
+            typing_env,
+            ty::EarlyBinder::bind(tcx, ty),
+        )
+    };
+
+    // 1. Find candidate `(Uint, bool)` locals.
+    let mut candidate_tuples: HashMap<Local, UintTy> = HashMap::new();
+    for (local, decl) in body.local_decls.iter_enumerated() {
+        let ty = subst_ty(decl.ty);
+        if let ty::Tuple(fields) = ty.kind()
+            && fields.len() == 2
+            && fields[1].is_bool()
+            && let ty::Uint(uint_ty) = fields[0].kind()
+            && !matches!(uint_ty, UintTy::U128)
+        {
+            candidate_tuples.insert(local, uint_ty);
+        }
+    }
+
+    if candidate_tuples.is_empty() {
+        return CheckedArithInfo::default();
+    }
+
+    // Track single-def bool locals `flag = Use(Copy/Move(tuple.1))` for 1-hop asserts.
+    let mut flag_def_count: HashMap<Local, usize> = HashMap::new();
+    let mut flag_source_tuple: HashMap<Local, Local> = HashMap::new();
+    let mut flag_non_assert_uses: HashSet<Local> = HashSet::new();
+    let mut flag_assert_blocks: HashMap<Local, Vec<BasicBlock>> = HashMap::new();
+
+    // Track per-candidate validity and assert blocks.
+    let mut tuple_has_checked_def: HashSet<Local> = HashSet::new();
+    let mut tuple_disqualified: HashSet<Local> = HashSet::new();
+    let mut tuple_assert_blocks: HashMap<Local, Vec<BasicBlock>> = HashMap::new();
+
+    for (bb, bb_data) in body.basic_blocks.iter_enumerated() {
+        if panic_blocks.contains(&bb) {
+            continue;
+        }
+
+        for stmt in &bb_data.statements {
+            if let StatementKind::Assign(assign) = &stmt.kind {
+                let (place, rvalue) = &**assign;
+
+                // Check writes to candidate tuples.
+                if candidate_tuples.contains_key(&place.local) {
+                    if place.projection.is_empty()
+                        && matches!(
+                            rvalue,
+                            Rvalue::BinaryOp(
+                                BinOp::AddWithOverflow
+                                    | BinOp::SubWithOverflow
+                                    | BinOp::MulWithOverflow,
+                                _
+                            )
+                        )
+                    {
+                        tuple_has_checked_def.insert(place.local);
+                    } else {
+                        tuple_disqualified.insert(place.local);
+                    }
+                }
+
+                // Check 1-hop flag copy: `_flag = Use(Copy/Move(_tuple.1))`.
+                if place.projection.is_empty()
+                    && subst_ty(body.local_decls[place.local].ty).is_bool()
+                {
+                    *flag_def_count.entry(place.local).or_insert(0) += 1;
+                    if let Rvalue::Use(Operand::Copy(src) | Operand::Move(src), _) = rvalue
+                        && candidate_tuples.contains_key(&src.local)
+                        && matches!(
+                            src.projection.as_slice(),
+                            [PlaceElem::Field(f, _)] if f.as_usize() == 1
+                        )
+                    {
+                        flag_source_tuple.insert(place.local, src.local);
+                        continue;
+                    }
+                }
+
+                // Inspect operands read by this rvalue.
+                visit_rvalue_operands(rvalue, |op| {
+                    if let Operand::Copy(p) | Operand::Move(p) = op {
+                        if candidate_tuples.contains_key(&p.local) {
+                            // Only `.0` reads are allowed in general rvalues; any other read
+                            // (including `.1` or whole tuple) disqualifies fusing.
+                            let is_val_field = matches!(
+                                p.projection.as_slice(),
+                                [PlaceElem::Field(f, _)] if f.as_usize() == 0
+                            );
+                            if !is_val_field {
+                                tuple_disqualified.insert(p.local);
+                            }
+                        }
+                        flag_non_assert_uses.insert(p.local);
+                    }
+                });
+            }
+        }
+
+        // Inspect terminator operands.
+        match &bb_data.terminator.kind {
+            TerminatorKind::Assert {
+                cond: Operand::Copy(p) | Operand::Move(p),
+                expected,
+                ..
+            } => {
+                if candidate_tuples.contains_key(&p.local) {
+                    let is_overflow_field = matches!(
+                        p.projection.as_slice(),
+                        [PlaceElem::Field(f, _)] if f.as_usize() == 1
+                    );
+                    if is_overflow_field && !*expected {
+                        tuple_assert_blocks.entry(p.local).or_default().push(bb);
+                    } else {
+                        tuple_disqualified.insert(p.local);
+                    }
+                } else if p.projection.is_empty() && !*expected {
+                    flag_assert_blocks.entry(p.local).or_default().push(bb);
+                } else {
+                    flag_non_assert_uses.insert(p.local);
+                }
+            }
+            TerminatorKind::SwitchInt { discr, .. } => {
+                check_non_assert_operand(
+                    discr,
+                    &candidate_tuples,
+                    &mut tuple_disqualified,
+                    &mut flag_non_assert_uses,
+                );
+            }
+            TerminatorKind::Call {
+                func,
+                args,
+                destination,
+                ..
+            } => {
+                if candidate_tuples.contains_key(&destination.local) {
+                    tuple_disqualified.insert(destination.local);
+                }
+                check_non_assert_operand(
+                    func,
+                    &candidate_tuples,
+                    &mut tuple_disqualified,
+                    &mut flag_non_assert_uses,
+                );
+                for arg in args {
+                    check_non_assert_operand(
+                        &arg.node,
+                        &candidate_tuples,
+                        &mut tuple_disqualified,
+                        &mut flag_non_assert_uses,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Disqualify any tuple whose 1-hop flag was reassigned or used outside `Assert { expected: false }`.
+    let mut valid_flags: HashMap<Local, Local> = HashMap::new();
+    for (&flag, &tuple) in &flag_source_tuple {
+        if flag_def_count.get(&flag).copied() == Some(1)
+            && !flag_non_assert_uses.contains(&flag)
+            && flag_assert_blocks.contains_key(&flag)
+        {
+            valid_flags.insert(flag, tuple);
+        } else {
+            tuple_disqualified.insert(tuple);
+        }
+    }
+
+    let mut info = CheckedArithInfo::default();
+    for (&local, &uint_ty) in &candidate_tuples {
+        if tuple_has_checked_def.contains(&local) && !tuple_disqualified.contains(&local) {
+            info.fused_tuples.insert(local, uint_ty);
+            if let Some(bbs) = tuple_assert_blocks.get(&local) {
+                info.elided_asserts.extend(bbs.iter().copied());
+            }
+        }
+    }
+
+    for (flag, tuple) in valid_flags {
+        if info.fused_tuples.contains_key(&tuple) {
+            info.elided_flags.insert(flag);
+            if let Some(bbs) = flag_assert_blocks.get(&flag) {
+                info.elided_asserts.extend(bbs.iter().copied());
+            }
+        }
+    }
+
+    info
+}
+
+fn check_non_assert_operand<'tcx>(
+    op: &Operand<'tcx>,
+    candidate_tuples: &HashMap<Local, UintTy>,
+    tuple_disqualified: &mut HashSet<Local>,
+    flag_non_assert_uses: &mut HashSet<Local>,
+) {
+    if let Operand::Copy(p) | Operand::Move(p) = op {
+        if candidate_tuples.contains_key(&p.local) {
+            let is_val_field = matches!(
+                p.projection.as_slice(),
+                [PlaceElem::Field(f, _)] if f.as_usize() == 0
+            );
+            if !is_val_field {
+                tuple_disqualified.insert(p.local);
+            }
+        }
+        flag_non_assert_uses.insert(p.local);
+    }
+}
+
+fn visit_rvalue_operands<'tcx>(rvalue: &Rvalue<'tcx>, mut f: impl FnMut(&Operand<'tcx>)) {
+    match rvalue {
+        Rvalue::Use(op, _)
+        | Rvalue::Repeat(op, _)
+        | Rvalue::Cast(_, op, _)
+        | Rvalue::UnaryOp(_, op)
+        | Rvalue::WrapUnsafeBinder(op, _) => f(op),
+        Rvalue::BinaryOp(_, ops) => {
+            f(&ops.0);
+            f(&ops.1);
+        }
+        Rvalue::Aggregate(_, ops) => {
+            for op in ops {
+                f(op);
+            }
+        }
+        Rvalue::Ref(_, _, _)
+        | Rvalue::Reborrow(_, _, _)
+        | Rvalue::RawPtr(_, _)
+        | Rvalue::ThreadLocalRef(_)
+        | Rvalue::Discriminant(_)
+        | Rvalue::CopyForDeref(_) => {}
+    }
+}
+
+/// Storage mapping for a MIR local before stackification and frame allocation.
+#[derive(Clone, Copy, Debug)]
+enum LocalSlot {
+    /// Zero-sized type: uses no slot and emits no stack operations.
+    Zst,
+    /// Elided overflow boolean flag (subsumed by native AVM trapping).
+    Elided,
+    /// Function argument at a fixed negative frame offset (`-A .. -1`).
+    Arg(i8),
+    /// Non-argument scalar local lowered to a virtual local (`LocalGet`/`LocalSet`),
+    /// later stackified or allocated to a physical slot (`0..127`) by `avm-teal-ir`.
+    Virtual(u32),
+    /// Fused checked-arithmetic tuple `(Uint, bool)`: field `.0` lives in `vreg`,
+    /// and overflow traps natively at the arithmetic instruction.
+    CheckedFused { vreg: u32, uint_ty: UintTy },
+}
+
+impl LocalSlot {
+    fn emit_get(self, block: &mut TealBlock) {
+        match self {
+            LocalSlot::Zst | LocalSlot::Elided => {}
+            LocalSlot::Arg(offset) => block.push(TealOp::FrameDig(offset)),
+            LocalSlot::Virtual(vreg) | LocalSlot::CheckedFused { vreg, .. } => {
+                block.push(TealOp::LocalGet(vreg));
+            }
+        }
+    }
+
+    fn emit_set(self, block: &mut TealBlock) {
+        match self {
+            LocalSlot::Zst | LocalSlot::Elided => {}
+            LocalSlot::Arg(offset) => block.push(TealOp::FrameBury(offset)),
+            LocalSlot::Virtual(vreg) | LocalSlot::CheckedFused { vreg, .. } => {
+                block.push(TealOp::LocalSet(vreg));
+            }
+        }
+    }
+}
+
+fn lower_instance<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    instance: Instance<'tcx>,
+    body: &Body<'tcx>,
+    fn_label: &str,
+    label_map: &mut HashMap<Instance<'tcx>, String>,
+    next_fn_id: &mut usize,
+) -> (TealFn, Vec<Instance<'tcx>>) {
+    let typing_env = TypingEnv::fully_monomorphized();
+    let subst_ty = |ty: Ty<'tcx>| -> Ty<'tcx> {
+        instance.instantiate_mir_and_normalize_erasing_regions(
+            tcx,
+            typing_env,
+            ty::EarlyBinder::bind(tcx, ty),
+        )
+    };
+
+    // 1. Identify panic-doomed blocks before validation/lowering so panic-formatting blocks
+    //    collapse cleanly to `err` and dead-strip `core::fmt` / `core::panicking`.
+    let panic_blocks = find_panic_blocks(tcx, instance, body);
+
+    // 2. Run the MIR validation pass on non-panic blocks & active locals.
+    if !validate_body(tcx, instance, body, &panic_blocks) {
+        return (
+            TealFn {
+                name: fn_label.to_string(),
+                args: 0,
+                returns: 0,
+                locals: 0,
+                blocks: Vec::new(),
+            },
+            Vec::new(),
+        );
+    }
+
+    // 3. Analyze checked arithmetic tuples eligible for native AVM overflow fusing.
+    let checked_info = analyze_checked_arith(tcx, instance, body, &panic_blocks);
+
+    // 4. Assign MIR locals:
+    //    - Non-ZST arguments -> fixed negative frame offsets `-num_args .. -1`.
+    //    - Non-ZST return place & locals -> virtual locals `0..N` (stackified / allocated later).
     let mut non_zst_args: Vec<Local> = Vec::new();
     for i in 1..=body.arg_count {
         let local = Local::from_usize(i);
@@ -219,40 +650,35 @@ fn lower_instance<'tcx>(
         tcx.dcx()
             .span_fatal(body.span, "AVM function exceeds maximum argument count (127)")
     });
+    if num_args > 127 {
+        tcx.dcx()
+            .span_err(body.span, "AVM function exceeds maximum argument count (127)");
+    }
 
     let mut slots: HashMap<Local, LocalSlot> = HashMap::new();
     for (idx, &arg_local) in non_zst_args.iter().enumerate() {
         let offset = -((num_args as i16) - (idx as i16));
-        slots.insert(arg_local, LocalSlot::Slot(offset as i8));
+        slots.insert(arg_local, LocalSlot::Arg(offset as i8));
     }
-
-    // Mark any ZST args explicitly.
     for i in 1..=body.arg_count {
         let local = Local::from_usize(i);
         slots.entry(local).or_insert(LocalSlot::Zst);
     }
 
-    let mut next_local_slot: i16 = 0;
-    let alloc_slot = |next_local_slot: &mut i16, span: Span| -> i8 {
-        if *next_local_slot >= 127 {
-            tcx.dcx().span_fatal(
-                span,
-                "AVM function exceeds maximum of 127 local frame slots",
-            );
-        }
-        let s = *next_local_slot as i8;
-        *next_local_slot += 1;
-        s
+    let mut next_vreg: u32 = 0;
+    let mut alloc_vreg = || -> u32 {
+        let v = next_vreg;
+        next_vreg += 1;
+        v
     };
 
-    // Allocate return place `_0` and all non-arg locals.
     let ret_ty = subst_ty(body.local_decls[mir::RETURN_PLACE].ty);
     let num_returns: u8 = if is_zst(tcx, ret_ty) {
         slots.insert(mir::RETURN_PLACE, LocalSlot::Zst);
         0
     } else {
-        let s = alloc_slot(&mut next_local_slot, body.span);
-        slots.insert(mir::RETURN_PLACE, LocalSlot::Slot(s));
+        let v = alloc_vreg();
+        slots.insert(mir::RETURN_PLACE, LocalSlot::Virtual(v));
         1
     };
 
@@ -263,23 +689,31 @@ fn lower_instance<'tcx>(
         let ty = subst_ty(decl.ty);
         if is_zst(tcx, ty) {
             slots.insert(local, LocalSlot::Zst);
-        } else if is_checked_int_tuple(ty) {
-            let s = alloc_slot(&mut next_local_slot, decl.source_info.span);
-            slots.insert(local, LocalSlot::CheckedTuple(s));
+        } else if checked_info.elided_flags.contains(&local) {
+            slots.insert(local, LocalSlot::Elided);
+        } else if let Some(&uint_ty) = checked_info.fused_tuples.get(&local) {
+            let v = alloc_vreg();
+            slots.insert(local, LocalSlot::CheckedFused { vreg: v, uint_ty });
         } else {
-            let s = alloc_slot(&mut next_local_slot, decl.source_info.span);
-            slots.insert(local, LocalSlot::Slot(s));
+            let v = alloc_vreg();
+            slots.insert(local, LocalSlot::Virtual(v));
         }
     }
 
-    let num_locals = next_local_slot as u8;
+    // 5. Lower each basic block to virtual-local TEAL IR.
     let mut callees = Vec::new();
     let mut teal_blocks = Vec::with_capacity(body.basic_blocks.len());
-
     let bb_label = |bb: BasicBlock| -> String { format!("{fn_label}_bb{}", bb.as_usize()) };
 
     for (bb, bb_data) in body.basic_blocks.iter_enumerated() {
         let mut block = TealBlock::new(bb_label(bb));
+
+        // Collapse panic-doomed blocks directly to a single `err` opcode.
+        if panic_blocks.contains(&bb) {
+            block.push(TealOp::Err);
+            teal_blocks.push(block);
+            continue;
+        }
 
         for stmt in &bb_data.statements {
             match &stmt.kind {
@@ -296,13 +730,25 @@ fn lower_instance<'tcx>(
                         &mut block,
                     );
                 }
+                StatementKind::Intrinsic(intrinsic) => {
+                    if matches!(&**intrinsic, NonDivergingIntrinsic::Assume(_)) {
+                        // `assume` is an optimizer hint; no runtime opcode needed.
+                    } else {
+                        tcx.dcx().span_err(
+                            stmt.source_info.span,
+                            format!("unsupported MIR intrinsic in AVM backend: {intrinsic:?}"),
+                        );
+                    }
+                }
                 StatementKind::StorageLive(_)
                 | StatementKind::StorageDead(_)
+                | StatementKind::StorageAlloc(_)
                 | StatementKind::FakeRead(_)
                 | StatementKind::PlaceMention(_)
                 | StatementKind::AscribeUserType(_, _)
                 | StatementKind::Coverage(_)
                 | StatementKind::ConstEvalCounter
+                | StatementKind::BackwardIncompatibleDropHint { .. }
                 | StatementKind::Nop => {}
                 other => {
                     tcx.dcx().span_err(
@@ -324,12 +770,7 @@ fn lower_instance<'tcx>(
                 }
             }
             TerminatorKind::Return => {
-                match slots[&mir::RETURN_PLACE] {
-                    LocalSlot::Zst => {}
-                    LocalSlot::Slot(s) | LocalSlot::CheckedTuple(s) => {
-                        block.push(TealOp::FrameDig(s));
-                    }
-                }
+                slots[&mir::RETURN_PLACE].emit_get(&mut block);
                 block.push(TealOp::RetSub);
             }
             TerminatorKind::Unreachable => {
@@ -341,82 +782,52 @@ fn lower_instance<'tcx>(
                 target,
                 ..
             } => {
-                emit_operand(
+                if checked_info.elided_asserts.contains(&bb) {
+                    // Subsumed by native AVM `+`/`-`/`*` trap (or inline sub-64-bit bound check).
+                    if !has_next_bb || *target != next_bb {
+                        block.push(TealOp::Branch(bb_label(*target)));
+                    }
+                } else if let Some(const_bool) = eval_const_bool(tcx, instance, cond, term.source_info.span) {
+                    if const_bool == *expected {
+                        if !has_next_bb || *target != next_bb {
+                            block.push(TealOp::Branch(bb_label(*target)));
+                        }
+                    } else {
+                        block.push(TealOp::Err);
+                    }
+                } else {
+                    emit_operand(
+                        tcx,
+                        instance,
+                        body,
+                        &slots,
+                        cond,
+                        term.source_info.span,
+                        &mut block,
+                    );
+                    if !*expected {
+                        block.push(TealOp::LogicalNot);
+                    }
+                    block.push(TealOp::Assert);
+                    if !has_next_bb || *target != next_bb {
+                        block.push(TealOp::Branch(bb_label(*target)));
+                    }
+                }
+            }
+            TerminatorKind::SwitchInt { discr, targets } => {
+                lower_switch_int(
                     tcx,
                     instance,
                     body,
                     &slots,
-                    cond,
+                    discr,
+                    targets,
+                    &bb_label,
+                    next_bb,
+                    has_next_bb,
                     term.source_info.span,
                     &mut block,
                 );
-                if !*expected {
-                    block.push(TealOp::LogicalNot);
-                }
-                block.push(TealOp::Assert);
-                if !has_next_bb || *target != next_bb {
-                    block.push(TealOp::Branch(bb_label(*target)));
-                }
-            }
-            TerminatorKind::SwitchInt { discr, targets } => {
-                let branches: Vec<(u128, BasicBlock)> = targets.iter().collect();
-                let otherwise = targets.otherwise();
-
-                if branches.len() == 1 && branches[0].0 == 0 {
-                    // `if x == 0 { zero_bb } else { otherwise_bb }`
-                    emit_operand(
-                        tcx,
-                        instance,
-                        body,
-                        &slots,
-                        discr,
-                        term.source_info.span,
-                        &mut block,
-                    );
-                    block.push(TealOp::BranchZero(bb_label(branches[0].1)));
-                    if !has_next_bb || otherwise != next_bb {
-                        block.push(TealOp::Branch(bb_label(otherwise)));
-                    }
-                } else if branches.len() == 1 && branches[0].0 == 1 {
-                    // `if x == 1 { one_bb } else { otherwise_bb }`
-                    emit_operand(
-                        tcx,
-                        instance,
-                        body,
-                        &slots,
-                        discr,
-                        term.source_info.span,
-                        &mut block,
-                    );
-                    block.push(TealOp::BranchNonZero(bb_label(branches[0].1)));
-                    if !has_next_bb || otherwise != next_bb {
-                        block.push(TealOp::Branch(bb_label(otherwise)));
-                    }
-                } else {
-                    for (val, target_bb) in branches {
-                        let val_u64 = u64::try_from(val).unwrap_or_else(|_| {
-                            tcx.dcx().span_fatal(
-                                term.source_info.span,
-                                "SwitchInt value exceeds u64 range in AVM backend",
-                            )
-                        });
-                        emit_operand(
-                            tcx,
-                            instance,
-                            body,
-                            &slots,
-                            discr,
-                            term.source_info.span,
-                            &mut block,
-                        );
-                        block.push(TealOp::PushInt(val_u64));
-                        block.push(TealOp::Eq);
-                        block.push(TealOp::BranchNonZero(bb_label(target_bb)));
-                    }
-                    if !has_next_bb || otherwise != next_bb {
-                        block.push(TealOp::Branch(bb_label(otherwise)));
-                    }
-                }
             }
             TerminatorKind::Call {
                 func,
@@ -427,11 +838,7 @@ fn lower_instance<'tcx>(
             } => {
                 let func_ty = subst_ty(func.ty(body, tcx));
                 if let ty::FnDef(callee_def_id, callee_args) = func_ty.kind() {
-                    let def_path = tcx.def_path_debug_str(callee_def_id);
-                    // Collapse all panicking calls directly to `err`.
-                    if def_path.starts_with("core::panicking::")
-                        || def_path.starts_with("core::panic::")
-                    {
+                    if is_panicking_call(tcx, callee_def_id) {
                         block.push(TealOp::Err);
                     } else if let Ok(Some(callee_inst)) = Instance::try_resolve(
                         tcx,
@@ -468,12 +875,7 @@ fn lower_instance<'tcx>(
                         block.push(TealOp::CallSub(callee_label));
 
                         // Store return value if destination is non-ZST.
-                        match slots[&destination.local] {
-                            LocalSlot::Zst => {}
-                            LocalSlot::Slot(s) | LocalSlot::CheckedTuple(s) => {
-                                block.push(TealOp::FrameBury(s));
-                            }
-                        }
+                        slots[&destination.local].emit_set(&mut block);
 
                         if let Some(target_bb) = target {
                             if !has_next_bb || *target_bb != next_bb {
@@ -483,6 +885,7 @@ fn lower_instance<'tcx>(
                             block.push(TealOp::Err);
                         }
                     } else {
+                        let def_path = tcx.def_path_debug_str(callee_def_id);
                         tcx.dcx().span_err(
                             term.source_info.span,
                             format!("failed to resolve call target `{def_path}` in AVM backend"),
@@ -515,11 +918,173 @@ fn lower_instance<'tcx>(
         name: fn_label.to_string(),
         args: num_args,
         returns: num_returns,
-        locals: num_locals,
+        locals: 0, // Populated by `avm_teal_ir::allocate_frames`.
         blocks: teal_blocks,
     };
 
     (teal_fn, callees)
+}
+
+/// Lowers a MIR `SwitchInt` terminator using `bz`, `bnz`, AVM `switch` jump tables
+/// (for dense multi-arm switches), or compare-and-branch chains (for sparse switches).
+#[allow(clippy::too_many_arguments)]
+fn lower_switch_int<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    instance: Instance<'tcx>,
+    body: &Body<'tcx>,
+    slots: &HashMap<Local, LocalSlot>,
+    discr: &Operand<'tcx>,
+    targets: &mir::SwitchTargets,
+    bb_label: &impl Fn(BasicBlock) -> String,
+    next_bb: BasicBlock,
+    has_next_bb: bool,
+    span: Span,
+    block: &mut TealBlock,
+) {
+    let typing_env = TypingEnv::fully_monomorphized();
+    let discr_ty = instance.instantiate_mir_and_normalize_erasing_regions(
+        tcx,
+        typing_env,
+        ty::EarlyBinder::bind(tcx, discr.ty(body, tcx)),
+    );
+
+    let branches: Vec<(u128, BasicBlock)> = targets.iter().collect();
+    let otherwise = targets.otherwise();
+
+    if branches.is_empty() {
+        if !has_next_bb || otherwise != next_bb {
+            block.push(TealOp::Branch(bb_label(otherwise)));
+        }
+        return;
+    }
+
+    // 1-arm switch: emit compact `bz` / `bnz` (taking advantage of fallthrough to `next_bb`).
+    if branches.len() == 1 {
+        let (val, target_bb) = branches[0];
+        if val == 0 {
+            emit_operand(tcx, instance, body, slots, discr, span, block);
+            if has_next_bb && target_bb == next_bb {
+                block.push(TealOp::BranchNonZero(bb_label(otherwise)));
+            } else {
+                block.push(TealOp::BranchZero(bb_label(target_bb)));
+                if !has_next_bb || otherwise != next_bb {
+                    block.push(TealOp::Branch(bb_label(otherwise)));
+                }
+            }
+            return;
+        }
+        if val == 1 && discr_ty.is_bool() {
+            // `bnz` is sound for `val == 1` ONLY when `discr` is a `bool` (domain {0, 1}).
+            emit_operand(tcx, instance, body, slots, discr, span, block);
+            if has_next_bb && target_bb == next_bb {
+                block.push(TealOp::BranchZero(bb_label(otherwise)));
+            } else {
+                block.push(TealOp::BranchNonZero(bb_label(target_bb)));
+                if !has_next_bb || otherwise != next_bb {
+                    block.push(TealOp::Branch(bb_label(otherwise)));
+                }
+            }
+            return;
+        }
+        // Single non-zero integer arm (`match x { k => ..., _ => ... }`).
+        let val_u64 = u64::try_from(val).unwrap_or_else(|_| {
+            tcx.dcx()
+                .span_fatal(span, "SwitchInt value exceeds u64 range in AVM backend")
+        });
+        emit_operand(tcx, instance, body, slots, discr, span, block);
+        block.push(TealOp::PushInt(val_u64));
+        block.push(TealOp::Eq);
+        if has_next_bb && target_bb == next_bb {
+            block.push(TealOp::BranchZero(bb_label(otherwise)));
+        } else {
+            block.push(TealOp::BranchNonZero(bb_label(target_bb)));
+            if !has_next_bb || otherwise != next_bb {
+                block.push(TealOp::Branch(bb_label(otherwise)));
+            }
+        }
+        return;
+    }
+
+    // Multi-arm switch: validate u64 range.
+    let mut u64_branches: Vec<(u64, BasicBlock)> = Vec::with_capacity(branches.len());
+    let mut max_val: u64 = 0;
+    for (val, target_bb) in branches {
+        let v = u64::try_from(val).unwrap_or_else(|_| {
+            tcx.dcx()
+                .span_fatal(span, "SwitchInt value exceeds u64 range in AVM backend")
+        });
+        max_val = max_val.max(v);
+        u64_branches.push((v, target_bb));
+    }
+
+    // Use native AVM `switch` jump table when values are dense and fit within AVM's 255-label limit.
+    // A `switch` with M targets costs `2 + 2M` bytes vs ~8N bytes for an N-arm compare chain.
+    let table_len = (max_val as usize).saturating_add(1);
+    if max_val < 255 && table_len <= u64_branches.len().saturating_mul(3) {
+        let otherwise_label = bb_label(otherwise);
+        let mut table = vec![otherwise_label.clone(); table_len];
+        for (v, target_bb) in u64_branches {
+            table[v as usize] = bb_label(target_bb);
+        }
+        emit_operand(tcx, instance, body, slots, discr, span, block);
+        block.push(TealOp::Switch(table));
+        if !has_next_bb || otherwise != next_bb {
+            block.push(TealOp::Branch(otherwise_label));
+        }
+        return;
+    }
+
+    // Sparse multi-arm fallback: compare-and-branch chain.
+    for (v, target_bb) in u64_branches {
+        emit_operand(tcx, instance, body, slots, discr, span, block);
+        block.push(TealOp::PushInt(v));
+        block.push(TealOp::Eq);
+        block.push(TealOp::BranchNonZero(bb_label(target_bb)));
+    }
+    if !has_next_bb || otherwise != next_bb {
+        block.push(TealOp::Branch(bb_label(otherwise)));
+    }
+}
+
+fn eval_const_bool<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    instance: Instance<'tcx>,
+    operand: &Operand<'tcx>,
+    span: Span,
+) -> Option<bool> {
+    match operand {
+        Operand::RuntimeChecks(checks) => Some(checks.value(tcx.sess)),
+        Operand::Constant(constant) => {
+            let typing_env = TypingEnv::fully_monomorphized();
+            let c = instance.instantiate_mir_and_normalize_erasing_regions(
+                tcx,
+                typing_env,
+                ty::EarlyBinder::bind(tcx, constant.const_),
+            );
+            let val = match c {
+                Const::Val(cv, _) => cv,
+                Const::Unevaluated(uv, _) => tcx.const_eval_resolve(typing_env, uv, span).ok()?,
+                Const::Ty(_, _) => return None,
+            };
+            if let ConstValue::Scalar(scalar) = val
+                && let Some(bits) = scalar.to_bits(scalar.size()).discard_err()
+            {
+                return Some(bits != 0);
+            }
+            None
+        }
+        Operand::Copy(_) | Operand::Move(_) => None,
+    }
+}
+
+fn uint_max_value(uint_ty: UintTy) -> Option<u64> {
+    match uint_ty {
+        UintTy::U8 => Some(u64::from(u8::MAX)),
+        UintTy::U16 => Some(u64::from(u16::MAX)),
+        UintTy::U32 => Some(u64::from(u32::MAX)),
+        UintTy::U64 | UintTy::Usize => None, // Native AVM u64 traps automatically.
+        UintTy::U128 => None,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -533,25 +1098,25 @@ fn lower_assign<'tcx>(
     span: Span,
     block: &mut TealBlock,
 ) {
-    let dest_slot = match slots[&place.local] {
-        LocalSlot::Zst => return,
-        LocalSlot::Slot(s) => {
+    let dest_slot = slots[&place.local];
+    match dest_slot {
+        LocalSlot::Zst | LocalSlot::Elided => return,
+        LocalSlot::Arg(_) | LocalSlot::Virtual(_) => {
             if !place.projection.is_empty() {
                 tcx.dcx().span_err(
                     span,
-                    format!("unsupported place projection in Phase 1: {place:?}"),
+                    format!("unsupported place projection in AVM backend: {place:?}"),
                 );
                 return;
             }
-            s
         }
-        LocalSlot::CheckedTuple(s) => s,
-    };
+        LocalSlot::CheckedFused { .. } => {}
+    }
 
     match rvalue {
         Rvalue::Use(op, _) => {
             emit_operand(tcx, instance, body, slots, op, span, block);
-            block.push(TealOp::FrameBury(dest_slot));
+            dest_slot.emit_set(block);
         }
         Rvalue::BinaryOp(binop, ops) => {
             let (lhs, rhs) = &**ops;
@@ -585,7 +1150,35 @@ fn lower_assign<'tcx>(
             };
 
             block.push(teal_op);
-            block.push(TealOp::FrameBury(dest_slot));
+
+            // For sub-64-bit fused checked add/mul (u8/u16/u32), trap if the uint64 result
+            // exceeds the narrower integer type's maximum. (`SubWithOverflow` underflow traps
+            // natively on AVM `-`, and `u64`/`usize` add/sub/mul all trap natively on AVM.)
+            if let LocalSlot::CheckedFused { uint_ty, .. } = dest_slot
+                && matches!(binop, BinOp::AddWithOverflow | BinOp::MulWithOverflow)
+                && let Some(max_val) = uint_max_value(uint_ty)
+            {
+                block.push(TealOp::Dup);
+                block.push(TealOp::PushInt(max_val));
+                block.push(TealOp::Le);
+                block.push(TealOp::Assert);
+            }
+
+            // If this is a non-fused `*WithOverflow` (i.e. `.1` was read outside `Assert`),
+            // emit a clear error rather than silently fabricating a `0` overflow flag.
+            if matches!(
+                binop,
+                BinOp::AddWithOverflow | BinOp::SubWithOverflow | BinOp::MulWithOverflow
+            ) && !matches!(dest_slot, LocalSlot::CheckedFused { .. })
+            {
+                tcx.dcx().span_err(
+                    span,
+                    "explicit overflowing arithmetic tuple result is not yet supported outside overflow assertions",
+                );
+                return;
+            }
+
+            dest_slot.emit_set(block);
         }
         Rvalue::UnaryOp(unop, op) => {
             emit_operand(tcx, instance, body, slots, op, span, block);
@@ -601,6 +1194,13 @@ fn lower_assign<'tcx>(
                         block.push(TealOp::LogicalNot);
                     } else {
                         block.push(TealOp::BitwiseNot);
+                        // Mask bitwise-not on sub-64-bit unsigned ints so upper bits stay 0.
+                        if let ty::Uint(uint_ty) = op_ty.kind()
+                            && let Some(mask) = uint_max_value(uint_ty)
+                        {
+                            block.push(TealOp::PushInt(mask));
+                            block.push(TealOp::BitwiseAnd);
+                        }
                     }
                 }
                 other => {
@@ -611,7 +1211,7 @@ fn lower_assign<'tcx>(
                     return;
                 }
             }
-            block.push(TealOp::FrameBury(dest_slot));
+            dest_slot.emit_set(block);
         }
         Rvalue::Cast(CastKind::IntToInt, op, target_ty) => {
             emit_operand(tcx, instance, body, slots, op, span, block);
@@ -624,31 +1224,35 @@ fn lower_assign<'tcx>(
             // Mask when narrowing to sub-64-bit unsigned integers.
             if let ty::Uint(uint_ty) = target_ty.kind() {
                 match uint_ty {
-                    ty::UintTy::U8 => {
+                    UintTy::U8 => {
                         block.push(TealOp::PushInt(0xff));
                         block.push(TealOp::BitwiseAnd);
                     }
-                    ty::UintTy::U16 => {
+                    UintTy::U16 => {
                         block.push(TealOp::PushInt(0xffff));
                         block.push(TealOp::BitwiseAnd);
                     }
-                    ty::UintTy::U32 => {
+                    UintTy::U32 => {
                         block.push(TealOp::PushInt(0xffff_ffff));
                         block.push(TealOp::BitwiseAnd);
                     }
-                    ty::UintTy::U64 | ty::UintTy::Usize => {}
-                    ty::UintTy::U128 => {
+                    UintTy::U64 | UintTy::Usize => {}
+                    UintTy::U128 => {
                         tcx.dcx()
-                            .span_err(span, "u128 is not supported in Phase 1 AVM backend");
+                            .span_err(span, "u128 is not supported in AVM backend");
                     }
                 }
             }
-            block.push(TealOp::FrameBury(dest_slot));
+            dest_slot.emit_set(block);
+        }
+        Rvalue::Cast(CastKind::Subtype, op, _) => {
+            emit_operand(tcx, instance, body, slots, op, span, block);
+            dest_slot.emit_set(block);
         }
         other => {
             tcx.dcx().span_err(
                 span,
-                format!("unsupported MIR rvalue in Phase 1 AVM backend: {other:?}"),
+                format!("unsupported MIR rvalue in AVM backend: {other:?}"),
             );
         }
     }
@@ -665,23 +1269,35 @@ fn emit_operand<'tcx>(
 ) {
     match operand {
         Operand::Copy(place) | Operand::Move(place) => match slots[&place.local] {
-            LocalSlot::Zst => {}
-            LocalSlot::Slot(s) => {
+            LocalSlot::Zst | LocalSlot::Elided => {}
+            LocalSlot::Arg(offset) => {
                 if !place.projection.is_empty() {
                     tcx.dcx().span_err(
                         span,
-                        format!("unsupported operand projection in Phase 1: {place:?}"),
+                        format!("unsupported operand projection in AVM backend: {place:?}"),
                     );
                     return;
                 }
-                block.push(TealOp::FrameDig(s));
+                block.push(TealOp::FrameDig(offset));
             }
-            LocalSlot::CheckedTuple(s) => {
+            LocalSlot::Virtual(vreg) => {
+                if !place.projection.is_empty() {
+                    tcx.dcx().span_err(
+                        span,
+                        format!("unsupported operand projection in AVM backend: {place:?}"),
+                    );
+                    return;
+                }
+                block.push(TealOp::LocalGet(vreg));
+            }
+            LocalSlot::CheckedFused { vreg, .. } => {
                 if let [PlaceElem::Field(field_idx, _)] = place.projection.as_slice() {
                     match field_idx.as_usize() {
-                        0 => block.push(TealOp::FrameDig(s)),
-                        // AVM `+`/`-`/`*` traps natively on overflow, so overflow flag is always 0.
-                        1 => block.push(TealOp::PushInt(0)),
+                        0 => block.push(TealOp::LocalGet(vreg)),
+                        1 => {
+                            // Unreachable for properly fused tuples (their `.1` assert was elided).
+                            block.push(TealOp::PushInt(0));
+                        }
                         _ => unreachable!("checked tuple only has 2 fields"),
                     }
                 } else {
@@ -734,7 +1350,7 @@ fn emit_operand<'tcx>(
                 other => {
                     tcx.dcx().span_err(
                         span,
-                        format!("unsupported constant value in Phase 1 AVM backend: {other:?}"),
+                        format!("unsupported constant value in AVM backend: {other:?}"),
                     );
                 }
             }

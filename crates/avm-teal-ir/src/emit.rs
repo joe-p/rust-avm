@@ -1,5 +1,6 @@
 //! TEAL text emitter: renders a [`TealProgram`] into valid TEAL v11+ assembly text.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use crate::ir::{TealFn, TealInst, TealOp, TealProgram};
@@ -40,10 +41,26 @@ fn emit_fn(out: &mut String, func: &TealFn) {
         writeln!(out, "    pushint 0").unwrap();
     }
 
-    // Collect labels actually targeted by branches so we only emit needed block labels
-    // (or emit all non-entry block labels for clarity).
-    for (idx, block) in func.blocks.iter().enumerate() {
-        if idx > 0 || block.label != func.name {
+    // Only emit basic-block labels that are actually targeted by a branch/switch.
+    let mut referenced_labels: HashSet<&str> = HashSet::new();
+    for block in &func.blocks {
+        for inst in &block.insts {
+            match &inst.op {
+                TealOp::Branch(l) | TealOp::BranchZero(l) | TealOp::BranchNonZero(l) => {
+                    referenced_labels.insert(l.as_str());
+                }
+                TealOp::Switch(ls) => {
+                    for l in ls {
+                        referenced_labels.insert(l.as_str());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    for block in &func.blocks {
+        if referenced_labels.contains(block.label.as_str()) {
             writeln!(out, "{}:", block.label).unwrap();
         }
         for inst in &block.insts {
@@ -111,6 +128,9 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::Proto(a, r) => write!(out, "proto {a} {r}").unwrap(),
         TealOp::FrameDig(i) => write!(out, "frame_dig {i}").unwrap(),
         TealOp::FrameBury(i) => write!(out, "frame_bury {i}").unwrap(),
+        TealOp::LocalGet(v) | TealOp::LocalSet(v) => {
+            panic!("virtual local {v} must be lowered by allocate_frames before emit_teal")
+        }
 
         TealOp::Add => write!(out, "+").unwrap(),
         TealOp::Sub => write!(out, "-").unwrap(),
@@ -200,7 +220,6 @@ approval:
     pushint 0
     pushint 0
     pushint 0
-approval_bb0:
     pushint 10
     frame_bury 1
     pushint 32

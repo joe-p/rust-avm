@@ -1,0 +1,25 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: approval
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 20
+    pushint 22
+    callsub add_u8_0
+    retsub
+
+add_u8_0:
+    proto 2 1
+    frame_dig -2
+    frame_dig -1
+    +
+    dup
+    pushint 255
+    <=
+    assert
+    retsub
