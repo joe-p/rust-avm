@@ -16,26 +16,31 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
   ```bash
   target/debug/cargo-avm build --offline --manifest-path examples/hello_arith/Cargo.toml
   ```
-- **TEAL snapshot tests (`insta`):** Snapshots live in `tests/snapshots/` and are driven by `crates/cargo-avm/tests/teal_snapshots.rs` using a shared `CARGO_TARGET_DIR` (`target/avm-snapshot-target`) so `core` builds once and new fixtures compile in ~50ms. Update snapshots intentionally with:
+- **TEAL snapshot tests (`insta`):** Snapshot fixture sources live as standalone `.rs` files in `tests/fixtures/` and their `.snap` outputs live in `tests/snapshots/`, driven by `crates/cargo-avm/tests/teal_snapshots.rs` using a shared `CARGO_TARGET_DIR` (`target/avm-snapshot-target`) so `core` builds once and fixtures compile in ~50ms. Update snapshots intentionally with:
   ```bash
   INSTA_UPDATE=always cargo +nightly-2026-12-27 test --offline -p cargo-avm --test teal_snapshots
   ```
   Always inspect the generated `.snap` diff carefully before accepting.
+- **Cargo fingerprint cache vs. backend edits:** Cargo does not track `librustc_codegen_avm.so`'s mtime in its crate fingerprints. Integration and snapshot tests automatically invalidate `.fingerprint/<crate>-*` and `build/<crate>` (leaving `core` cached); when running `cargo-avm` manually on an example after modifying the backend, touch `src/lib.rs` or clean the contract crate so Cargo actually re-invokes the updated backend.
 - **Workspace separation:** Keep `#![no_std]` target contract crates (e.g. `examples/*`) in `workspace.exclude` with their own `[workspace]` table so host `cargo test` / `clippy` builds only host crates.
 
 ## 2. `rustc 1.103.0-nightly` (`rustc_private`) Gotchas
 
 - **Read installed `rustc-src` directly:** Full compiler source is installed under `<sysroot>/lib/rustlib/rustc-src/rust/compiler/` (`rustc +nightly-2026-12-27 --print sysroot`). Check exact trait/struct definitions there instead of guessing unstable APIs.
-- **Never call `tcx.def_path_str` outside diagnostics:** Calling `tcx.def_path_str(def_id)` queries `trimmed_def_paths`, and `rustc` panics at exit if `trimmed_def_paths` was queried without emitting a diagnostic. Use `tcx.def_path_debug_str(def_id)` (or `tcx.crate_name` / `tcx.item_name`) for compiler-internal matching (e.g. `core::panicking::*`, `#[avm::intrinsic]`).
+- **Never call `tcx.def_path_str` outside diagnostics, and don't match prefixes against `def_path_debug_str`:** Calling `tcx.def_path_str(def_id)` queries `trimmed_def_paths`, causing `rustc` to panic at exit if no diagnostic was emitted. Meanwhile, `tcx.def_path_debug_str(def_id)` embeds a 4-hex-digit crate hash (`core[xxxx]::panicking::...`), so `starts_with("core::panicking::")` will silently fail to match. Use `lower::canonical_def_path(tcx, def_id)` (`format!("{}{}", tcx.crate_name(def_id.krate), tcx.def_path(def_id).to_string_no_crate_verbose())`) for all compiler-internal path matching (e.g. `core::panicking::*`, `core::fmt::*`, `core::alloc::*`, `#[avm::intrinsic]`).
 - **API details specific to `rustc 1.103`:**
   - `#![feature(box_patterns)]` was removed in 1.100.0; dereference boxed MIR nodes with `&**`.
-  - `Rvalue::Use(op, _)` has 2 fields (`Operand`, `WithRetag`).
+  - `Rvalue::Use(op, _)` has 2 fields (`Operand`, `WithRetag`), and `Rvalue::Reborrow(Ty, Mutability, Place)` must be handled in exhaustive matches.
+  - `StatementKind::Retag` does not exist; `StatementKind::StorageAlloc(Local)` and `StatementKind::BackwardIncompatibleDropHint { .. }` exist.
   - `BasicBlockData.terminator` is a field, not a method.
   - `TerminatorKind::Goto { target, .. }` includes `loop_hint_attrs`.
   - `ty::EarlyBinder::bind(tcx, value)` takes 2 arguments (`cx`, `value`).
+  - `FieldDef::ty(tcx, args)` returns `Unnormalized<TyCtxt, Ty>`; call `.skip_normalization()` before normalizing with `instantiate_mir_and_normalize_erasing_regions`.
+  - `TyKind::View(AdtDef, GenericArgs, Ty)` must be handled in exhaustive `TyKind` matches; use `adt_def.is_phantom_data()` to skip `PhantomData` when walking ADT fields.
   - `func_ty.kind()` returns `TyKind` by value; `ty::FnDef(def_id, args)` yields a `Binder` requiring `args.skip_binder()`.
   - `Operand::RuntimeChecks(checks)` must be handled (`checks.value(tcx.sess)`).
   - `Scalar::to_bits(size).discard_err()` (`InterpResult.res` is private).
+  - `core::convert::From` for integer widenings (e.g. `u64::from(u8)`) emits `debug_assert!` comparisons with `u128`/`i128` casts when `debug_assertions` is enabled; use `as u64` in debug-mode contracts/fixtures until `u128` or constant-folded `debug_assert!` support is added.
   - Use `CodegenFnAttrs.symbol_name` (not `export_name`), `EncodedMetadata::full()` / `stub_or_full()` (not `raw_data()`), `rustc_session::output::OutputType`, and `rustc_structures::CrateType` (via `crate_info.crate_types`, not `sess.crate_types()`).
 
 ## 3. Codegen Backend & Target Spec Rules

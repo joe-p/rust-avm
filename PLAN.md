@@ -27,6 +27,7 @@ rust-avm/
 ├── examples/
 │   └── hello_arith/             # Sample Phase 1 no_std contract
 └── tests/
+    ├── fixtures/                # Standalone #![no_std] .rs snapshot test fixtures
     ├── snapshots/               # insta TEAL output snapshot tests
     └── localnet/                # End-to-end algod compile & dryrun/execution tests
 ```
@@ -87,12 +88,12 @@ Keep this crate completely independent of `rustc_private` for fast unit testing.
 - **IR Structures:**
   - `TealProgram` → `Vec<TealFn>` → `Vec<TealBlock>` → `Vec<TealOp>` (with optional `Span` metadata).
 - **Stackification (Pre-Allocation):**
-  - Identify single-use MIR temporaries assigned and immediately consumed in the same basic block with no intervening side effects; keep them on the AVM evaluation stack instead of allocating frame slots.
+  - Merge untargeted fallthrough blocks (exposed by MIR `Call` / fused `Assert` terminators), convert dead write-only virtual locals to `Pop`, and identify single-use MIR temporaries assigned and consumed in LIFO order within the same basic block; keep them on the AVM evaluation stack instead of allocating frame slots.
 - **Liveness-Based Frame Allocator:**
-  - Compute live ranges across the CFG for remaining locals.
-  - Run linear-scan coalescing to reuse frame slots (`0..127`) for non-overlapping locals.
+  - Prune unreachable blocks and compute exact backward dataflow liveness across the CFG (including loop back-edges) for remaining virtual locals (`LocalGet`/`LocalSet`).
+  - Build an instruction-level interference graph with conservative copy coalescing and greedy coloring to reuse frame slots (`0..127`) for non-overlapping locals (and eliminate self-copies).
   - Emit `proto A R` and zero-initializers for used local slots; map return place `_0` to top-of-stack before `retsub`.
-  - Fail cleanly if simultaneously live locals exceed 127.
+  - Fail cleanly (`FrameAllocError` -> `span_err`) if simultaneously live locals exceed 127.
 - **Peephole & Size Optimization Passes (Fixed-Point Loop):**
   1. **Store-Load Forwarding:** `frame_bury N; frame_dig N` → `dup; frame_bury N` (or elide entirely if dead afterward).
   2. **Dead Store Elimination:** `frame_bury N` (never read) → `pop`.
