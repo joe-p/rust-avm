@@ -87,9 +87,13 @@ fn emit_op(out: &mut String, op: &TealOp) {
     match op {
         TealOp::PushInt(n) => write!(out, "pushint {n}").unwrap(),
         TealOp::PushBytes(bytes) => {
-            write!(out, "pushbytes 0x").unwrap();
-            for b in bytes {
-                write!(out, "{b:02x}").unwrap();
+            if bytes.is_empty() {
+                write!(out, "pushbytes \"\"").unwrap();
+            } else {
+                write!(out, "pushbytes 0x").unwrap();
+                for b in bytes {
+                    write!(out, "{b:02x}").unwrap();
+                }
             }
         }
         TealOp::IntC(i) => match i {
@@ -109,9 +113,13 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::ByteCBlock(vals) => {
             write!(out, "bytecblock").unwrap();
             for bytes in vals {
-                write!(out, " 0x").unwrap();
-                for b in bytes {
-                    write!(out, "{b:02x}").unwrap();
+                if bytes.is_empty() {
+                    write!(out, " \"\"").unwrap();
+                } else {
+                    write!(out, " 0x").unwrap();
+                    for b in bytes {
+                        write!(out, "{b:02x}").unwrap();
+                    }
                 }
             }
         }
@@ -154,12 +162,86 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::LogicalOr => write!(out, "||").unwrap(),
         TealOp::LogicalNot => write!(out, "!").unwrap(),
 
+        TealOp::Extract(start, len) => write!(out, "extract {start} {len}").unwrap(),
         TealOp::Extract3 => write!(out, "extract3").unwrap(),
+        TealOp::ExtractUint16 => write!(out, "extract_uint16").unwrap(),
+        TealOp::ExtractUint32 => write!(out, "extract_uint32").unwrap(),
+        TealOp::ExtractUint64 => write!(out, "extract_uint64").unwrap(),
         TealOp::Replace3 => write!(out, "replace3").unwrap(),
+        TealOp::Substring3 => write!(out, "substring3").unwrap(),
+        TealOp::GetByte => write!(out, "getbyte").unwrap(),
+        TealOp::SetByte => write!(out, "setbyte").unwrap(),
         TealOp::Concat => write!(out, "concat").unwrap(),
         TealOp::Len => write!(out, "len").unwrap(),
+        TealOp::BitLen => write!(out, "bitlen").unwrap(),
+        TealOp::BZero => write!(out, "bzero").unwrap(),
         TealOp::Itob => write!(out, "itob").unwrap(),
         TealOp::Btoi => write!(out, "btoi").unwrap(),
+
+        TealOp::BAdd => write!(out, "b+").unwrap(),
+        TealOp::BSub => write!(out, "b-").unwrap(),
+        TealOp::BMul => write!(out, "b*").unwrap(),
+        TealOp::BDiv => write!(out, "b/").unwrap(),
+        TealOp::BMod => write!(out, "b%").unwrap(),
+        TealOp::BLt => write!(out, "b<").unwrap(),
+        TealOp::BLe => write!(out, "b<=").unwrap(),
+        TealOp::BGt => write!(out, "b>").unwrap(),
+        TealOp::BGe => write!(out, "b>=").unwrap(),
+        TealOp::BEq => write!(out, "b==").unwrap(),
+        TealOp::BNe => write!(out, "b!=").unwrap(),
+        TealOp::BAnd => write!(out, "b&").unwrap(),
+        TealOp::BOr => write!(out, "b|").unwrap(),
+        TealOp::BXor => write!(out, "b^").unwrap(),
+        TealOp::BNot => write!(out, "b~").unwrap(),
+
+        TealOp::Log => write!(out, "log").unwrap(),
+
+        TealOp::AppGlobalGet => write!(out, "app_global_get").unwrap(),
+        TealOp::AppGlobalGetEx => write!(out, "app_global_get_ex").unwrap(),
+        TealOp::AppGlobalPut => write!(out, "app_global_put").unwrap(),
+        TealOp::AppGlobalDel => write!(out, "app_global_del").unwrap(),
+        TealOp::AppLocalGet => write!(out, "app_local_get").unwrap(),
+        TealOp::AppLocalGetEx => write!(out, "app_local_get_ex").unwrap(),
+        TealOp::AppLocalPut => write!(out, "app_local_put").unwrap(),
+        TealOp::AppLocalDel => write!(out, "app_local_del").unwrap(),
+        TealOp::AppOptedIn => write!(out, "app_opted_in").unwrap(),
+
+        TealOp::BoxCreate => write!(out, "box_create").unwrap(),
+        TealOp::BoxExtract => write!(out, "box_extract").unwrap(),
+        TealOp::BoxReplace => write!(out, "box_replace").unwrap(),
+        TealOp::BoxDel => write!(out, "box_del").unwrap(),
+        TealOp::BoxLen => write!(out, "box_len").unwrap(),
+        TealOp::BoxGet => write!(out, "box_get").unwrap(),
+        TealOp::BoxPut => write!(out, "box_put").unwrap(),
+        TealOp::BoxResize => write!(out, "box_resize").unwrap(),
+        TealOp::BoxSplice => write!(out, "box_splice").unwrap(),
+
+        TealOp::Txn(field) => write!(out, "txn {field}").unwrap(),
+        TealOp::Txna(field, idx) => write!(out, "txna {field} {idx}").unwrap(),
+        TealOp::Txnas(field) => write!(out, "txnas {field}").unwrap(),
+        TealOp::Gtxn(idx, field) => write!(out, "gtxn {idx} {field}").unwrap(),
+        TealOp::Gtxns(field) => write!(out, "gtxns {field}").unwrap(),
+        TealOp::Gtxnsa(field, idx) => write!(out, "gtxnsa {field} {idx}").unwrap(),
+        TealOp::Gtxnsas(field) => write!(out, "gtxnsas {field}").unwrap(),
+        TealOp::Global(field) => write!(out, "global {field}").unwrap(),
+
+        TealOp::ItxnBegin => write!(out, "itxn_begin").unwrap(),
+        TealOp::ItxnField(field) => write!(out, "itxn_field {field}").unwrap(),
+        TealOp::ItxnNext => write!(out, "itxn_next").unwrap(),
+        TealOp::ItxnSubmit => write!(out, "itxn_submit").unwrap(),
+        TealOp::Itxn(field) => write!(out, "itxn {field}").unwrap(),
+        TealOp::Itxna(field, idx) => write!(out, "itxna {field} {idx}").unwrap(),
+
+        TealOp::Sha256 => write!(out, "sha256").unwrap(),
+        TealOp::Sha512_256 => write!(out, "sha512_256").unwrap(),
+        TealOp::Keccak256 => write!(out, "keccak256").unwrap(),
+        TealOp::Ed25519VerifyBare => write!(out, "ed25519verify_bare").unwrap(),
+        TealOp::Balance => write!(out, "balance").unwrap(),
+        TealOp::MinBalance => write!(out, "min_balance").unwrap(),
+        TealOp::AcctParamsGet(field) => write!(out, "acct_params_get {field}").unwrap(),
+        TealOp::AssetHoldingGet(field) => write!(out, "asset_holding_get {field}").unwrap(),
+        TealOp::AssetParamsGet(field) => write!(out, "asset_params_get {field}").unwrap(),
+        TealOp::AppParamsGet(field) => write!(out, "app_params_get {field}").unwrap(),
 
         TealOp::Branch(label) => write!(out, "b {label}").unwrap(),
         TealOp::BranchZero(label) => write!(out, "bz {label}").unwrap(),
@@ -271,5 +353,43 @@ approval:
         let teal = emit_teal(&TealProgram::new("approval", vec![func]));
         assert!(teal.contains("    pushbytes 0xdeadbeef\n"));
         assert!(teal.contains("    len\n"));
+    }
+
+    #[test]
+    fn emits_phase3_state_box_txn_and_empty_bytes_ops() {
+        let mut bb0 = TealBlock::new("approval");
+        bb0.push(TealOp::PushBytes(vec![]));
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::Txn("Sender".to_string()));
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 0));
+        bb0.push(TealOp::Global("Round".to_string()));
+        bb0.push(TealOp::Itob);
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::BoxPut);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::ItxnBegin);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::ItxnField("TypeEnum".to_string()));
+        bb0.push(TealOp::ItxnSubmit);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        let teal = emit_teal(&TealProgram::new("approval", vec![func]));
+        assert!(teal.contains("    pushbytes \"\"\n"));
+        assert!(teal.contains("    txn Sender\n"));
+        assert!(teal.contains("    txna ApplicationArgs 0\n"));
+        assert!(teal.contains("    global Round\n"));
+        assert!(teal.contains("    box_put\n"));
+        assert!(teal.contains("    itxn_begin\n"));
+        assert!(teal.contains("    itxn_field TypeEnum\n"));
+        assert!(teal.contains("    itxn_submit\n"));
     }
 }

@@ -1,0 +1,410 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: approval
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 0
+    pushint 0
+    pushint 0
+    pushint 0
+    pushint 0
+    pushint 0
+    pushint 0
+    callsub __avm_init_0
+    frame_bury 0
+    frame_bury 1
+    frame_bury 2
+    txn ApplicationID
+    frame_bury 3
+    b approval_bb31
+approval_bb2:
+    frame_dig 3
+    bz approval_bb6
+    frame_dig 4
+    bnz approval_bb6
+    frame_dig 2
+    frame_dig 1
+    frame_dig 0
+    callsub create_1
+    pushint 1
+    frame_bury 0
+    b approval_bb30
+approval_bb6:
+    err
+approval_bb7:
+    txna ApplicationArgs 0
+    frame_bury 5
+    b approval_bb34
+approval_bb8:
+    frame_dig 3
+    bnz approval_bb10
+    frame_dig 4
+    pushint 0
+    ==
+    frame_bury 3
+    b approval_bb11
+approval_bb10:
+    pushint 0
+    frame_bury 3
+approval_bb11:
+    frame_dig 3
+    assert
+    b approval_bb37
+approval_bb12:
+    frame_dig 0
+    callsub log_return_2
+    pushint 1
+    frame_bury 0
+    b approval_bb29
+approval_bb14:
+    pushbytes 0x755f9589
+    frame_bury 6
+    b approval_bb42
+approval_bb15:
+    frame_dig 3
+    bnz approval_bb17
+    frame_dig 4
+    pushint 0
+    ==
+    frame_bury 3
+    b approval_bb18
+approval_bb17:
+    pushint 0
+    frame_bury 3
+approval_bb18:
+    frame_dig 3
+    assert
+    b approval_bb44
+approval_bb19:
+    frame_dig 0
+    callsub log_return_2
+    pushint 1
+    frame_bury 0
+    b approval_bb29
+approval_bb21:
+    pushbytes 0x36612020
+    frame_bury 6
+    b approval_bb45
+approval_bb22:
+    frame_dig 3
+    bnz approval_bb24
+    frame_dig 4
+    pushint 0
+    ==
+    frame_bury 3
+    b approval_bb25
+approval_bb24:
+    pushint 0
+    frame_bury 3
+approval_bb25:
+    frame_dig 3
+    assert
+    b approval_bb47
+approval_bb26:
+    frame_dig 0
+    callsub log_return_3
+    pushint 1
+    frame_bury 0
+    b approval_bb29
+approval_bb28:
+    err
+approval_bb29:
+approval_bb30:
+    frame_dig 0
+    retsub
+approval_bb31:
+    frame_dig 3
+    pushint 0
+    ==
+    frame_bury 3
+    txn OnCompletion
+    frame_bury 4
+    txn NumAppArgs
+    bz approval_bb2
+    b approval_bb7
+approval_bb34:
+    pushbytes 0x289e7621
+    frame_bury 6
+    frame_dig 5
+    frame_dig 6
+    ==
+    bz approval_bb14
+    b approval_bb8
+approval_bb37:
+    txna ApplicationArgs 1
+    frame_bury 3
+    frame_dig 3
+    len
+    frame_bury 4
+    b approval_bb41
+approval_bb39:
+    frame_dig 2
+    frame_dig 1
+    frame_dig 0
+    frame_dig 3
+    callsub increment_4
+    frame_bury 0
+    b approval_bb12
+approval_bb40:
+    frame_dig 3
+    btoi
+    frame_bury 3
+    b approval_bb39
+approval_bb41:
+    frame_dig 4
+    pushint 8
+    ==
+    assert
+    b approval_bb40
+approval_bb42:
+    frame_dig 5
+    frame_dig 6
+    ==
+    bz approval_bb21
+    b approval_bb15
+approval_bb44:
+    frame_dig 2
+    frame_dig 1
+    frame_dig 0
+    callsub get_count_5
+    frame_bury 0
+    b approval_bb19
+approval_bb45:
+    frame_dig 5
+    frame_dig 6
+    ==
+    bz approval_bb28
+    b approval_bb22
+approval_bb47:
+    txna ApplicationArgs 1
+    frame_bury 3
+    frame_dig 3
+    len
+    frame_bury 4
+    b approval_bb51
+approval_bb49:
+    txna ApplicationArgs 2
+    frame_bury 4
+    b approval_bb52
+approval_bb50:
+    b approval_bb49
+approval_bb51:
+    frame_dig 4
+    pushint 32
+    ==
+    assert
+    b approval_bb50
+approval_bb52:
+    frame_dig 4
+    len
+    frame_bury 5
+    b approval_bb55
+approval_bb53:
+    frame_dig 2
+    frame_dig 1
+    frame_dig 0
+    frame_dig 3
+    frame_dig 4
+    callsub set_user_6
+    frame_bury 0
+    b approval_bb26
+approval_bb54:
+    frame_dig 4
+    btoi
+    frame_bury 4
+    b approval_bb53
+approval_bb55:
+    frame_dig 5
+    pushint 8
+    ==
+    assert
+    b approval_bb54
+
+__avm_init_0:
+    proto 0 3
+    pushbytes 0x636f756e74
+    pushbytes 0x6f776e6572
+    pushbytes 0x7573657273
+    retsub
+
+create_1:
+    proto 3 0
+    pushint 0
+    pushint 0
+    frame_dig -3
+    pushint 0
+    app_global_put
+    txn Sender
+    frame_dig -2
+    frame_bury 0
+    frame_bury 1
+    b create_1_bb4
+create_1_bb3:
+    retsub
+create_1_bb4:
+    frame_dig 0
+    frame_dig 1
+    app_global_put
+    b create_1_bb3
+
+log_return_2:
+    proto 1 0
+    pushint 0
+    pushint 0
+    pushbytes 0x151f7c75
+    frame_bury 0
+    b log_return_2_bb2
+log_return_2_bb1:
+    frame_dig 0
+    frame_dig 1
+    concat
+    frame_bury 0
+    b log_return_2_bb3
+log_return_2_bb2:
+    frame_dig -1
+    callsub arc4_encode_7
+    frame_bury 1
+    b log_return_2_bb1
+log_return_2_bb3:
+    frame_dig 0
+    log
+    retsub
+
+log_return_3:
+    proto 1 0
+    pushint 0
+    pushint 0
+    pushbytes 0x151f7c75
+    frame_bury 0
+    b log_return_3_bb2
+log_return_3_bb1:
+    frame_dig 0
+    frame_dig 1
+    concat
+    frame_bury 0
+    b log_return_3_bb3
+log_return_3_bb2:
+    frame_dig -1
+    callsub arc4_encode_8
+    frame_bury 1
+    b log_return_3_bb1
+log_return_3_bb3:
+    frame_dig 0
+    log
+    retsub
+
+increment_4:
+    proto 4 1
+    pushint 0
+    pushint 0
+    frame_dig -4
+    frame_bury 0
+    frame_dig 0
+    app_global_get
+    frame_bury 1
+    frame_dig -1
+    frame_dig 1
+    +
+    frame_bury 1
+    frame_dig 0
+    frame_dig 1
+    app_global_put
+    frame_dig 1
+    retsub
+
+get_count_5:
+    proto 3 1
+    frame_dig -3
+    app_global_get
+    retsub
+
+set_user_6:
+    proto 5 1
+    pushint 0
+    pushint 0
+    txn Sender
+    frame_bury 0
+    b set_user_6_bb2
+set_user_6_bb1:
+    frame_dig 0
+    retsub
+set_user_6_bb2:
+    frame_dig -4
+    app_global_get
+    frame_bury 1
+    b set_user_6_bb6
+set_user_6_bb5:
+    frame_dig 0
+    assert
+    b set_user_6_bb8
+set_user_6_bb6:
+    frame_dig 0
+    frame_dig 1
+    ==
+    frame_bury 0
+    b set_user_6_bb5
+set_user_6_bb8:
+    global Round
+    frame_bury 0
+    frame_dig -1
+    itob
+    frame_dig 0
+    itob
+    concat
+    frame_bury 0
+    frame_dig -3
+    frame_dig -2
+    frame_dig 0
+    callsub set_9
+    b set_user_6_bb1
+
+arc4_encode_7:
+    proto 1 1
+    frame_dig -1
+    itob
+    retsub
+
+arc4_encode_8:
+    proto 1 1
+    frame_dig -1
+    retsub
+
+set_9:
+    proto 3 0
+    pushint 0
+    pushint 0
+    frame_dig -3
+    frame_bury 0
+    frame_dig -2
+    callsub to_bytes_10
+    frame_bury 1
+    b set_9_bb3
+set_9_bb1:
+    frame_dig 0
+    frame_dig 1
+    box_put
+    retsub
+set_9_bb3:
+    frame_dig 0
+    frame_dig 1
+    concat
+    frame_bury 0
+    frame_dig -1
+    callsub to_bytes_11
+    frame_bury 1
+    b set_9_bb1
+
+to_bytes_10:
+    proto 1 1
+    frame_dig -1
+    retsub
+
+to_bytes_11:
+    proto 1 1
+    frame_dig -1
+    retsub

@@ -150,17 +150,22 @@ impl<'a, 'tcx> MirValidator<'a, 'tcx> {
                     let func_ty = self.subst_ty(func.ty(self.body, self.tcx));
                     match func_ty.kind() {
                         ty::FnDef(callee_def_id, _) => {
-                            let krate_name = self.tcx.crate_name(callee_def_id.krate);
-                            let def_path = crate::lower::canonical_def_path(self.tcx, callee_def_id);
-                            if krate_name.as_str() == "alloc"
-                                || def_path.starts_with("core::alloc::")
-                            {
-                                self.err(
-                                    span,
-                                    format!(
-                                        "heap allocation (`{def_path}`) is not supported on AVM"
-                                    ),
-                                );
+                            if crate::attrs::intrinsic_name(self.tcx, callee_def_id).is_some() {
+                                // AVM intrinsic stub: lowered directly to TEAL opcodes.
+                            } else {
+                                let krate_name = self.tcx.crate_name(callee_def_id.krate);
+                                let def_path =
+                                    crate::lower::canonical_def_path(self.tcx, callee_def_id);
+                                if krate_name.as_str() == "alloc"
+                                    || def_path.starts_with("core::alloc::")
+                                {
+                                    self.err(
+                                        span,
+                                        format!(
+                                            "heap allocation (`{def_path}`) is not supported on AVM"
+                                        ),
+                                    );
+                                }
                             }
                         }
                         ty::FnPtr(..) => {
@@ -415,7 +420,8 @@ impl<'a, 'tcx> MirValidator<'a, 'tcx> {
                 }
             }
             ty::Adt(adt_def, args) => {
-                if adt_def.is_phantom_data() {
+                if adt_def.is_phantom_data() || crate::attrs::is_opaque_bytes(self.tcx, adt_def.did())
+                {
                     return;
                 }
                 let krate_name = self.tcx.crate_name(adt_def.did().krate);

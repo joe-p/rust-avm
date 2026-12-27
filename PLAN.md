@@ -25,7 +25,8 @@ rust-avm/
 │   ├── avm-teal-ir/             # Pure-Rust typed TEAL IR, frame allocator, peephole optimizer
 │   └── rustc_codegen_avm/       # dylib implementing rustc CodegenBackend (MIR -> avm-teal-ir)
 ├── examples/
-│   └── hello_arith/             # Sample Phase 1 no_std contract
+│   ├── hello_arith/             # Sample Phase 1 no_std arithmetic contract
+│   └── counter_arc4/            # Sample Phase 3 ARC-4/56 contract (GlobalState, BoxMap, packed struct)
 └── tests/
     ├── fixtures/                # Standalone #![no_std] .rs snapshot test fixtures
     ├── snapshots/               # insta TEAL output snapshot tests
@@ -43,9 +44,9 @@ rust-avm/
 - **Toolchain:** Pinned to `nightly-2026-12-27` (`rustc 1.103.0-nightly`) in `rust-toolchain.toml` (`components = ["rustc-dev", "rust-src", "llvm-tools", "rustfmt", "clippy"]`) since `rustc_private` APIs are unstable.
 - **Driver (`cargo-avm build`):**
   - Invokes `cargo build --target targets/avm-unknown-unknown.json -Z build-std=core -Z json-target-spec` with `RUSTUP_TOOLCHAIN` pinned to the configured nightly.
-  - Sets `RUSTFLAGS="-Z codegen-backend=<path/to/librustc_codegen_avm.so> -Z always-encode-mir -Z unstable-options"`.
+  - Sets `RUSTFLAGS="-Z codegen-backend=<path/to/librustc_codegen_avm.so> -Z always-encode-mir -Z unstable-options"` (plus `-Z inline-mir=yes` in release builds, since `opt-level = "z"` disables MIR inlining by default).
   - Enforces release size profile: `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"` (or `--debug` for dev profile).
-  - Supports `--offline` (automatically wiring `rust-src`'s vendored std dependencies) and `--out-dir` for collecting emitted `.approval.teal` / `.clear.teal` files.
+  - Supports `--offline` (automatically wiring `rust-src`'s vendored std dependencies) and `--out-dir` for collecting emitted `.approval.teal`, `.clear.teal`, and `.arc56.json` files.
 
 ### 3.2 `no_std` SDK & Proc-Macros (`avm-sdk`, `avm-macros`)
 - **AVM-Native Types:**
@@ -99,7 +100,7 @@ Keep this crate completely independent of `rustc_private` for fast unit testing.
   2. **Dead Store Elimination:** `frame_bury N` (never read) → `pop`.
   3. **Constant Folding & Identity Elimination:** Fold constant arithmetic; strip `pushint 0; +`, `pushint 1; *`, and `dup; pop`.
   4. **Branch Inversion:** `!; bz L` → `bnz L`.
-  5. **Fallthrough Elimination:** Remove `b L` when `L` is the immediately following block.
+  5. **CFG Block Reordering, Jump Threading & Fallthrough Elimination:** Collapse trampoline blocks (`b L2`), thread jumps through empty blocks, lay out MIR-inlined blocks sequentially, and remove `b L` when `L` is the immediately following block.
   6. **Identical Code Folding (ICF):** Hash lowered subroutines and merge identical monomorphized copies (e.g., `AssetId` vs. `AppId` helpers).
   7. **Constant Pooling:** Sort integer and byte constants by usage frequency into `intcblock` and `bytecblock` so the top 4 use 1-byte `intc_0..3` / `bytec_0..3` opcodes.
 
@@ -134,11 +135,11 @@ In `CodegenBackend::link` (or `join_codegen`):
 - [x] Add MIR validation pass rejecting unsupported Rust features with span errors.
 
 ### Phase 3: AVM SDK, Structs & ARC-4/56
-- [ ] Implement `avm-sdk` opaque types (`Bytes`, `Address`, `GlobalState`, `BoxMap`) and `#[avm::intrinsic]` lowering.
-- [ ] Implement SROA for local structs, packed-bytes lowering for storage/ABI structs, and copy-in/copy-out `&mut` lowering.
-- [ ] Implement `avm-macros` (`#[avm::contract]`, `#[avm::method]`, ARC-4 router) and ARC-56 JSON emission.
+- [x] Implement `avm-sdk` opaque types (`Bytes`, `Address`, `GlobalState`, `BoxMap`) and `#[avm::intrinsic]` lowering.
+- [x] Implement SROA for local structs, packed-bytes lowering for storage/ABI structs, and copy-in/copy-out `&mut` lowering.
+- [x] Implement `avm-macros` (`#[avm::contract]`, `#[avm::method]`, ARC-4 router) and ARC-56 JSON emission.
 
 ### Phase 4: Optimizer & Production Polish
-- [ ] Implement full peephole optimization loop (store-load forwarding, dead stores, constant folding, branch inversion, fallthrough removal).
+- [ ] Implement full peephole optimization loop (store-load forwarding, dead stores, constant folding, branch inversion, CFG block reordering/jump threading, fallthrough removal).
 - [ ] Implement Identical Code Folding (ICF) and frequency-sorted `intcblock`/`bytecblock` constant pooling.
 - [ ] Add VLQ source map emission and benchmark bytecode size against equivalent PuyaPy/PuyaTS contracts.

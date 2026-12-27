@@ -1,0 +1,70 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: teal
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 0
+    pushint 3
+    pushint 4
+    pushint 10
+    pushint 20
+    callsub make_rect_0
+    callsub checked_area_1
+    frame_bury 0
+    switch approval_bb4 approval_bb5
+    err
+approval_bb4:
+    pushint 0
+    frame_bury 0
+    b approval_bb6
+approval_bb5:
+approval_bb6:
+    frame_dig 0
+    retsub
+
+make_rect_0:
+    proto 4 4
+    frame_dig -4
+    frame_dig -3
+    frame_dig -2
+    frame_dig -1
+    retsub
+
+checked_area_1:
+    proto 4 2
+    pushint 0
+    pushint 0
+    frame_dig -2
+    frame_bury 0
+    frame_dig 0
+    bz checked_area_1_bb2
+    frame_dig -1
+    frame_bury 1
+    frame_dig 1
+    bnz checked_area_1_bb3
+checked_area_1_bb2:
+    pushint 0
+    pushint 0
+    frame_bury 0
+    frame_bury 1
+    b checked_area_1_bb4
+checked_area_1_bb3:
+    frame_dig 0
+    frame_dig 1
+    *
+    frame_dig -4
+    +
+    frame_dig -3
+    +
+    pushint 1
+    frame_bury 1
+    frame_bury 0
+checked_area_1_bb4:
+    frame_dig 1
+    frame_dig 0
+    retsub

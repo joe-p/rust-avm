@@ -1,15 +1,22 @@
 #![feature(rustc_private)]
 
+extern crate rustc_abi;
+extern crate rustc_attr_ir;
 extern crate rustc_codegen_ssa;
 extern crate rustc_data_structures;
 extern crate rustc_driver;
 extern crate rustc_hir;
+extern crate rustc_index;
 extern crate rustc_metadata;
 extern crate rustc_middle;
 extern crate rustc_session;
 extern crate rustc_span;
 extern crate rustc_structures;
 
+mod arc56;
+mod attrs;
+mod intrinsics;
+mod layout;
 mod lower;
 mod validate;
 
@@ -103,6 +110,16 @@ impl CodegenBackend for AvmCodegenBackend {
                 .out_dir
                 .join(format!("{}.clear.teal", ongoing.crate_name));
             if let Err(err) = fs::write(&path, clear) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
+        if let Some(arc56) = &ongoing.compiled.arc56_json {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.arc56.json", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, arc56) {
                 sess.dcx()
                     .fatal(format!("failed to write {}: {err}", path.display()));
             }

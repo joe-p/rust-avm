@@ -1,0 +1,538 @@
+//! ARC-56 application specification JSON emission directly from `tcx` type metadata.
+//!
+//! Discovers `#[avm_macros::contract]` structs, storage fields (`GlobalState`, `LocalState`,
+//! `BoxMap`, `BoxVec`), `#[avm_macros::method]` ABI methods, `#[avm_macros::bare]` actions,
+//! and referenced `#[avm_macros::packed]` structs, then renders a deterministic,
+//! AlgoKit-compatible `<crate>.arc56.json` manifest with zero external dependencies.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use rustc_hir::def::DefKind;
+use rustc_hir::def_id::DefId;
+use rustc_middle::ty::{self, Ty, TyCtxt, TypingEnv, UintTy};
+
+use crate::attrs;
+
+#[derive(Clone, Debug)]
+struct StructFieldMeta {
+    name: String,
+    arc56_ty: String,
+}
+
+#[derive(Clone, Debug)]
+struct MethodArgMeta {
+    name: String,
+    arc56_ty: String,
+}
+
+#[derive(Clone, Debug)]
+struct MethodMeta {
+    name: String,
+    args: Vec<MethodArgMeta>,
+    return_ty: String,
+    create_actions: Vec<String>,
+    call_actions: Vec<String>,
+    readonly: bool,
+}
+
+#[derive(Clone, Debug)]
+struct StorageKeyMeta {
+    name: String,
+    key_b64: String,
+    value_ty: String,
+}
+
+#[derive(Clone, Debug)]
+struct StorageMapMeta {
+    name: String,
+    prefix_b64: String,
+    key_ty: String,
+    value_ty: String,
+}
+
+/// Emits an ARC-56 JSON string if the local crate defines a `#[avm_macros::contract]`.
+pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
+    let mut contract_def_id: Option<DefId> = None;
+    let mut contract_name_opt: Option<String> = None;
+    let mut abi_method_defs: Vec<(DefId, attrs::AbiMethodAttr)> = Vec::new();
+    let mut bare_action_defs: Vec<(DefId, attrs::BareActionAttr)> = Vec::new();
+
+    for local_def_id in tcx.hir_crate_items(()).definitions() {
+        let def_id = local_def_id.to_def_id();
+        match tcx.def_kind(def_id) {
+            DefKind::Struct => {
+                if let Some(cname) = attrs::contract_name(tcx, def_id) {
+                    contract_def_id = Some(def_id);
+                    contract_name_opt = Some(cname);
+                }
+            }
+            DefKind::Fn | DefKind::AssocFn => {
+                if let Some(m) = attrs::abi_method_attr(tcx, def_id) {
+                    abi_method_defs.push((def_id, m));
+                }
+                if let Some(b) = attrs::bare_action_attr(tcx, def_id) {
+                    bare_action_defs.push((def_id, b));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let contract_name = contract_name_opt.or_else(|| {
+        abi_method_defs
+            .first()
+            .map(|(_, m)| m.contract_name.clone())
+            .or_else(|| bare_action_defs.first().map(|(_, b)| b.contract_name.clone()))
+    })?;
+
+    let mut structs: BTreeMap<String, Vec<StructFieldMeta>> = BTreeMap::new();
+    let mut methods: Vec<MethodMeta> = Vec::new();
+
+    // 1. Extract ABI methods using `tcx.fn_sig` and `tcx.fn_arg_idents`.
+    for (def_id, attr) in &abi_method_defs {
+        if attr.contract_name != contract_name {
+            continue;
+        }
+        let fn_sig = tcx.fn_sig(*def_id).instantiate_identity().skip_binder();
+        let arg_idents = tcx.fn_arg_idents(*def_id);
+
+        let mut args = Vec::new();
+        for (idx, &param_ty) in fn_sig.inputs().iter().enumerate() {
+            let ident_name = arg_idents
+                .get(idx)
+                .and_then(|opt| *opt)
+                .map(|id| id.name.as_str().to_string())
+                .unwrap_or_else(|| format!("arg_{idx}"));
+            // Skip `self` receiver.
+            if idx == 0 && ident_name == "self" {
+                continue;
+            }
+            let arc56_ty = ty_to_arc56(tcx, param_ty, &mut structs);
+            args.push(MethodArgMeta {
+                name: ident_name,
+                arc56_ty,
+            });
+        }
+
+        let return_ty = ty_to_arc56(tcx, fn_sig.output(), &mut structs);
+        let (create_actions, call_actions) = if attr.create {
+            (attr.on_completions.clone(), Vec::new())
+        } else {
+            (Vec::new(), attr.on_completions.clone())
+        };
+
+        methods.push(MethodMeta {
+            name: attr.abi_name.clone(),
+            args,
+            return_ty,
+            create_actions,
+            call_actions,
+            readonly: attr.readonly,
+        });
+    }
+
+    // 2. Extract bare actions.
+    let mut bare_create: Vec<String> = Vec::new();
+    let mut bare_call: Vec<String> = Vec::new();
+    for (_, attr) in &bare_action_defs {
+        if attr.contract_name != contract_name || attr.clear {
+            continue;
+        }
+        if attr.create {
+            bare_create.extend(attr.on_completions.iter().cloned());
+        } else {
+            bare_call.extend(attr.on_completions.iter().cloned());
+        }
+    }
+    if bare_create.is_empty() && !methods.iter().any(|m| !m.create_actions.is_empty()) {
+        bare_create.push("NoOp".to_string());
+    }
+
+    // 3. Extract state schema, keys, and maps from the contract struct's fields.
+    let mut global_ints: u64 = 0;
+    let mut global_bytes: u64 = 0;
+    let mut local_ints: u64 = 0;
+    let mut local_bytes: u64 = 0;
+    let mut global_keys: Vec<StorageKeyMeta> = Vec::new();
+    let mut local_keys: Vec<StorageKeyMeta> = Vec::new();
+    let mut box_keys: Vec<StorageKeyMeta> = Vec::new();
+    let mut box_maps: Vec<StorageMapMeta> = Vec::new();
+
+    if let Some(struct_did) = contract_def_id {
+        let storage_attrs = attrs::storage_attrs(tcx, struct_did);
+        let adt_def = tcx.adt_def(struct_did);
+        let variant = adt_def.non_enum_variant();
+        let typing_env = TypingEnv::fully_monomorphized();
+
+        for s_attr in &storage_attrs {
+            let Some(field) = variant
+                .fields
+                .iter()
+                .find(|f| f.name.as_str() == s_attr.field_name)
+            else {
+                continue;
+            };
+            let field_ty = tcx.normalize_erasing_regions(
+                typing_env,
+                tcx.type_of(field.did).instantiate_identity(),
+            );
+            let ty::Adt(_, gen_args) = field_ty.kind() else {
+                continue;
+            };
+
+            match s_attr.kind.as_str() {
+                "global" => {
+                    if let Some(val_ty) = gen_args.types().next() {
+                        if is_avm_uint_storage(tcx, val_ty) {
+                            global_ints += 1;
+                        } else {
+                            global_bytes += 1;
+                        }
+                        let arc56_val = ty_to_arc56(tcx, val_ty, &mut structs);
+                        global_keys.push(StorageKeyMeta {
+                            name: s_attr.field_name.clone(),
+                            key_b64: base64_encode(s_attr.key.as_bytes()),
+                            value_ty: arc56_val,
+                        });
+                    }
+                }
+                "local" => {
+                    if let Some(val_ty) = gen_args.types().next() {
+                        if is_avm_uint_storage(tcx, val_ty) {
+                            local_ints += 1;
+                        } else {
+                            local_bytes += 1;
+                        }
+                        let arc56_val = ty_to_arc56(tcx, val_ty, &mut structs);
+                        local_keys.push(StorageKeyMeta {
+                            name: s_attr.field_name.clone(),
+                            key_b64: base64_encode(s_attr.key.as_bytes()),
+                            value_ty: arc56_val,
+                        });
+                    }
+                }
+                "box_map" => {
+                    let mut types = gen_args.types();
+                    if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
+                        let key_ty = ty_to_arc56(tcx, k_ty, &mut structs);
+                        let value_ty = ty_to_arc56(tcx, v_ty, &mut structs);
+                        box_maps.push(StorageMapMeta {
+                            name: s_attr.field_name.clone(),
+                            prefix_b64: base64_encode(s_attr.key.as_bytes()),
+                            key_ty,
+                            value_ty,
+                        });
+                    }
+                }
+                "box_vec" => {
+                    if let Some(elem_ty) = gen_args.types().next() {
+                        let elem_arc = ty_to_arc56(tcx, elem_ty, &mut structs);
+                        box_keys.push(StorageKeyMeta {
+                            name: s_attr.field_name.clone(),
+                            key_b64: base64_encode(s_attr.key.as_bytes()),
+                            value_ty: format!("{elem_arc}[]"),
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // 4. Render deterministic, pretty-printed ARC-56 JSON.
+    let mut out = String::new();
+    writeln!(out, "{{").unwrap();
+    writeln!(out, "  \"arcs\": [4, 22, 28, 56],").unwrap();
+    writeln!(out, "  \"name\": \"{}\",", json_escape(&contract_name)).unwrap();
+    writeln!(out, "  \"desc\": \"\",").unwrap();
+
+    // methods
+    writeln!(out, "  \"methods\": [").unwrap();
+    for (i, m) in methods.iter().enumerate() {
+        writeln!(out, "    {{").unwrap();
+        writeln!(out, "      \"name\": \"{}\",", json_escape(&m.name)).unwrap();
+        writeln!(out, "      \"desc\": \"\",").unwrap();
+        write!(out, "      \"args\": [").unwrap();
+        if !m.args.is_empty() {
+            writeln!(out).unwrap();
+            for (j, a) in m.args.iter().enumerate() {
+                let comma = if j + 1 < m.args.len() { "," } else { "" };
+                writeln!(
+                    out,
+                    "        {{ \"type\": \"{}\", \"name\": \"{}\", \"desc\": \"\" }}{comma}",
+                    json_escape(&a.arc56_ty),
+                    json_escape(&a.name)
+                )
+                .unwrap();
+            }
+            writeln!(out, "      ],").unwrap();
+        } else {
+            writeln!(out, "],").unwrap();
+        }
+        writeln!(
+            out,
+            "      \"returns\": {{ \"type\": \"{}\", \"desc\": \"\" }},",
+            json_escape(&m.return_ty)
+        )
+        .unwrap();
+        writeln!(
+            out,
+            "      \"actions\": {{ \"create\": {}, \"call\": {} }},",
+            json_string_array(&m.create_actions),
+            json_string_array(&m.call_actions)
+        )
+        .unwrap();
+        writeln!(out, "      \"readonly\": {}", m.readonly).unwrap();
+        let comma = if i + 1 < methods.len() { "," } else { "" };
+        writeln!(out, "    }}{comma}").unwrap();
+    }
+    writeln!(out, "  ],").unwrap();
+
+    // structs
+    writeln!(out, "  \"structs\": {{").unwrap();
+    let struct_count = structs.len();
+    for (i, (sname, fields)) in structs.iter().enumerate() {
+        writeln!(out, "    \"{}\": [", json_escape(sname)).unwrap();
+        for (j, f) in fields.iter().enumerate() {
+            let comma = if j + 1 < fields.len() { "," } else { "" };
+            writeln!(
+                out,
+                "      {{ \"name\": \"{}\", \"type\": \"{}\" }}{comma}",
+                json_escape(&f.name),
+                json_escape(&f.arc56_ty)
+            )
+            .unwrap();
+        }
+        let comma = if i + 1 < struct_count { "," } else { "" };
+        writeln!(out, "    ]{comma}").unwrap();
+    }
+    writeln!(out, "  }},").unwrap();
+
+    // state
+    writeln!(out, "  \"state\": {{").unwrap();
+    writeln!(out, "    \"schema\": {{").unwrap();
+    writeln!(
+        out,
+        "      \"global\": {{ \"ints\": {global_ints}, \"bytes\": {global_bytes} }},"
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "      \"local\": {{ \"ints\": {local_ints}, \"bytes\": {local_bytes} }}"
+    )
+    .unwrap();
+    writeln!(out, "    }},").unwrap();
+    writeln!(out, "    \"keys\": {{").unwrap();
+    write_storage_keys(&mut out, "global", &global_keys, true);
+    write_storage_keys(&mut out, "local", &local_keys, true);
+    write_storage_keys(&mut out, "box", &box_keys, false);
+    writeln!(out, "    }},").unwrap();
+    writeln!(out, "    \"maps\": {{").unwrap();
+    writeln!(out, "      \"global\": {{}},").unwrap();
+    writeln!(out, "      \"local\": {{}},").unwrap();
+    write_storage_maps(&mut out, "box", &box_maps, false);
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "  }},").unwrap();
+
+    // bareActions
+    writeln!(
+        out,
+        "  \"bareActions\": {{ \"create\": {}, \"call\": {} }}",
+        json_string_array(&bare_create),
+        json_string_array(&bare_call)
+    )
+    .unwrap();
+    writeln!(out, "}}").unwrap();
+
+    Some(out)
+}
+
+fn write_storage_keys(out: &mut String, section: &str, keys: &[StorageKeyMeta], trailing_comma: bool) {
+    let comma = if trailing_comma { "," } else { "" };
+    if keys.is_empty() {
+        writeln!(out, "      \"{section}\": {{}}{comma}").unwrap();
+        return;
+    }
+    writeln!(out, "      \"{section}\": {{").unwrap();
+    for (i, k) in keys.iter().enumerate() {
+        let item_comma = if i + 1 < keys.len() { "," } else { "" };
+        writeln!(
+            out,
+            "        \"{}\": {{ \"key\": \"{}\", \"keyType\": \"AVMString\", \"valueType\": \"{}\" }}{item_comma}",
+            json_escape(&k.name),
+            json_escape(&k.key_b64),
+            json_escape(&k.value_ty)
+        )
+        .unwrap();
+    }
+    writeln!(out, "      }}{comma}").unwrap();
+}
+
+fn write_storage_maps(out: &mut String, section: &str, maps: &[StorageMapMeta], trailing_comma: bool) {
+    let comma = if trailing_comma { "," } else { "" };
+    if maps.is_empty() {
+        writeln!(out, "      \"{section}\": {{}}{comma}").unwrap();
+        return;
+    }
+    writeln!(out, "      \"{section}\": {{").unwrap();
+    for (i, m) in maps.iter().enumerate() {
+        let item_comma = if i + 1 < maps.len() { "," } else { "" };
+        writeln!(
+            out,
+            "        \"{}\": {{ \"prefix\": \"{}\", \"keyType\": \"{}\", \"valueType\": \"{}\" }}{item_comma}",
+            json_escape(&m.name),
+            json_escape(&m.prefix_b64),
+            json_escape(&m.key_ty),
+            json_escape(&m.value_ty)
+        )
+        .unwrap();
+    }
+    writeln!(out, "      }}{comma}").unwrap();
+}
+
+fn is_avm_uint_storage<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
+    match ty.kind() {
+        ty::Bool | ty::Uint(_) | ty::Int(_) => true,
+        ty::Adt(adt_def, _) => {
+            let path = crate::lower::canonical_def_path(tcx, adt_def.did());
+            path.ends_with("::AppId") || path.ends_with("::AssetId")
+        }
+        _ => false,
+    }
+}
+
+fn ty_to_arc56<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    ty: Ty<'tcx>,
+    structs: &mut BTreeMap<String, Vec<StructFieldMeta>>,
+) -> String {
+    match ty.kind() {
+        ty::Tuple(elems) if elems.is_empty() => "void".to_string(),
+        ty::Tuple(elems) => {
+            let parts: Vec<String> = elems
+                .iter()
+                .map(|e| ty_to_arc56(tcx, e, structs))
+                .collect();
+            format!("({})", parts.join(","))
+        }
+        ty::Bool => "bool".to_string(),
+        ty::Uint(UintTy::U8) => "uint8".to_string(),
+        ty::Uint(UintTy::U16) => "uint16".to_string(),
+        ty::Uint(UintTy::U32) => "uint32".to_string(),
+        ty::Uint(UintTy::U64 | UintTy::Usize) => "uint64".to_string(),
+        ty::Array(elem, len_const) => {
+            let len = len_const.try_to_target_usize(tcx).unwrap_or(0);
+            if matches!(elem.kind(), ty::Uint(UintTy::U8)) {
+                format!("byte[{len}]")
+            } else {
+                format!("{}[{len}]", ty_to_arc56(tcx, elem, structs))
+            }
+        }
+        ty::Adt(adt_def, args) => {
+            let path = crate::lower::canonical_def_path(tcx, adt_def.did());
+            if attrs::is_opaque_bytes(tcx, adt_def.did()) {
+                if path.ends_with("::Address") {
+                    return "address".to_string();
+                }
+                if path.ends_with("::String") {
+                    return "string".to_string();
+                }
+                if path.ends_with("::UInt512") {
+                    return "uint512".to_string();
+                }
+                return "byte[]".to_string();
+            }
+            if path.ends_with("::AppId") || path.ends_with("::AssetId") {
+                return "uint64".to_string();
+            }
+            if attrs::is_packed_struct(tcx, adt_def.did()) {
+                let name = tcx.item_name(adt_def.did()).as_str().to_string();
+                if !structs.contains_key(&name) {
+                    // Insert placeholder first to break any hypothetical cycles.
+                    structs.insert(name.clone(), Vec::new());
+                    let typing_env = TypingEnv::fully_monomorphized();
+                    let variant = adt_def.non_enum_variant();
+                    let mut fields_meta = Vec::new();
+                    for f in &variant.fields {
+                        let f_ty = tcx.normalize_erasing_regions(typing_env, f.ty(tcx, args));
+                        let arc56_ty = ty_to_arc56(tcx, f_ty, structs);
+                        fields_meta.push(StructFieldMeta {
+                            name: f.name.as_str().to_string(),
+                            arc56_ty,
+                        });
+                    }
+                    structs.insert(name.clone(), fields_meta);
+                }
+                return name;
+            }
+            tcx.item_name(adt_def.did()).as_str().to_string()
+        }
+        _ => "AVMBytes".to_string(),
+    }
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn json_string_array(items: &[String]) -> String {
+    if items.is_empty() {
+        return "[]".to_string();
+    }
+    let quoted: Vec<String> = items
+        .iter()
+        .map(|s| format!("\"{}\"", json_escape(s)))
+        .collect();
+    format!("[{}]", quoted.join(", "))
+}
+
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    let mut i = 0;
+    while i < input.len() {
+        let b0 = input[i];
+        let b1 = if i + 1 < input.len() { input[i + 1] } else { 0 };
+        let b2 = if i + 2 < input.len() { input[i + 2] } else { 0 };
+
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        if i + 1 < input.len() {
+            out.push(TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if i + 2 < input.len() {
+            out.push(TABLE[(b2 & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        i += 3;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encodes_base64_rfc4648_vectors() {
+        assert_eq!(base64_encode(b""), "");
+        assert_eq!(base64_encode(b"count"), "Y291bnQ=");
+        assert_eq!(base64_encode(b"owner"), "b3duZXI=");
+        assert_eq!(base64_encode(b"users"), "dXNlcnM=");
+    }
+}

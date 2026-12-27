@@ -9,6 +9,7 @@ members = [
 ]
 exclude = [
     "examples/hello_arith",
+    "examples/counter_arc4",
 ]
 
 [workspace.package]

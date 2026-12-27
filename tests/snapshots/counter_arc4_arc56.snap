@@ -1,0 +1,68 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: arc56
+---
+{
+  "arcs": [4, 22, 28, 56],
+  "name": "Counter",
+  "desc": "",
+  "methods": [
+    {
+      "name": "increment",
+      "desc": "",
+      "args": [
+        { "type": "uint64", "name": "amount", "desc": "" }
+      ],
+      "returns": { "type": "uint64", "desc": "" },
+      "actions": { "create": [], "call": ["NoOp"] },
+      "readonly": false
+    },
+    {
+      "name": "get_count",
+      "desc": "",
+      "args": [],
+      "returns": { "type": "uint64", "desc": "" },
+      "actions": { "create": [], "call": ["NoOp"] },
+      "readonly": true
+    },
+    {
+      "name": "set_user",
+      "desc": "",
+      "args": [
+        { "type": "address", "name": "user", "desc": "" },
+        { "type": "uint64", "name": "balance", "desc": "" }
+      ],
+      "returns": { "type": "UserInfo", "desc": "" },
+      "actions": { "create": [], "call": ["NoOp"] },
+      "readonly": false
+    }
+  ],
+  "structs": {
+    "UserInfo": [
+      { "name": "balance", "type": "uint64" },
+      { "name": "last_round", "type": "uint64" }
+    ]
+  },
+  "state": {
+    "schema": {
+      "global": { "ints": 1, "bytes": 1 },
+      "local": { "ints": 0, "bytes": 0 }
+    },
+    "keys": {
+      "global": {
+        "count": { "key": "Y291bnQ=", "keyType": "AVMString", "valueType": "uint64" },
+        "owner": { "key": "b3duZXI=", "keyType": "AVMString", "valueType": "address" }
+      },
+      "local": {},
+      "box": {}
+    },
+    "maps": {
+      "global": {},
+      "local": {},
+      "box": {
+        "users": { "prefix": "dXNlcnM=", "keyType": "address", "valueType": "UserInfo" }
+      }
+    }
+  },
+  "bareActions": { "create": ["NoOp"], "call": [] }
+}

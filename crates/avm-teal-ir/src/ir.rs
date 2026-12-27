@@ -149,12 +149,93 @@ pub enum TealOp {
     LogicalNot,
 
     // --- Byte operations ---
+    Extract(u8, u8),
     Extract3,
+    ExtractUint16,
+    ExtractUint32,
+    ExtractUint64,
     Replace3,
+    Substring3,
+    GetByte,
+    SetByte,
     Concat,
     Len,
+    BitLen,
+    BZero,
     Itob,
     Btoi,
+
+    // --- Arbitrary-precision byte arithmetic & bitwise (UInt512 / big-int) ---
+    BAdd,
+    BSub,
+    BMul,
+    BDiv,
+    BMod,
+    BLt,
+    BLe,
+    BGt,
+    BGe,
+    BEq,
+    BNe,
+    BAnd,
+    BOr,
+    BXor,
+    BNot,
+
+    // --- Logging ---
+    Log,
+
+    // --- Global & Local state ---
+    AppGlobalGet,
+    AppGlobalGetEx,
+    AppGlobalPut,
+    AppGlobalDel,
+    AppLocalGet,
+    AppLocalGetEx,
+    AppLocalPut,
+    AppLocalDel,
+    AppOptedIn,
+
+    // --- Box storage (AVM v8+) ---
+    BoxCreate,
+    BoxExtract,
+    BoxReplace,
+    BoxDel,
+    BoxLen,
+    BoxGet,
+    BoxPut,
+    BoxResize,
+    BoxSplice,
+
+    // --- Transaction & Global fields ---
+    Txn(String),
+    Txna(String, u8),
+    Txnas(String),
+    Gtxn(u8, String),
+    Gtxns(String),
+    Gtxnsa(String, u8),
+    Gtxnsas(String),
+    Global(String),
+
+    // --- Inner transactions ---
+    ItxnBegin,
+    ItxnField(String),
+    ItxnNext,
+    ItxnSubmit,
+    Itxn(String),
+    Itxna(String, u8),
+
+    // --- Crypto & Account/Asset/App params ---
+    Sha256,
+    Sha512_256,
+    Keccak256,
+    Ed25519VerifyBare,
+    Balance,
+    MinBalance,
+    AcctParamsGet(String),
+    AssetHoldingGet(String),
+    AssetParamsGet(String),
+    AppParamsGet(String),
 
     // --- Control flow ---
     Branch(String),
@@ -198,36 +279,73 @@ impl TealOp {
         F: Fn(&str) -> Option<(u8, u8)>,
     {
         match self {
-            // Constants & frame/local loads: push 1
+            // Constants, frame/local loads, and 0-arg field reads: push 1
             TealOp::PushInt(_)
             | TealOp::PushBytes(_)
             | TealOp::IntC(_)
             | TealOp::ByteC(_)
             | TealOp::FrameDig(_)
-            | TealOp::LocalGet(_) => StackEffect::Normal {
+            | TealOp::LocalGet(_)
+            | TealOp::Txn(_)
+            | TealOp::Txna(_, _)
+            | TealOp::Gtxn(_, _)
+            | TealOp::Global(_)
+            | TealOp::Itxn(_)
+            | TealOp::Itxna(_, _) => StackEffect::Normal {
                 min_depth: 0,
                 pops: 0,
                 pushes: 1,
             },
 
-            // Declarations & comments: no stack effect
+            // Declarations, comments, and 0-pop/0-push inner-txn markers: no stack effect
             TealOp::IntCBlock(_)
             | TealOp::ByteCBlock(_)
             | TealOp::Proto(_, _)
-            | TealOp::Comment(_) => StackEffect::Normal {
+            | TealOp::Comment(_)
+            | TealOp::ItxnBegin
+            | TealOp::ItxnNext
+            | TealOp::ItxnSubmit => StackEffect::Normal {
                 min_depth: 0,
                 pops: 0,
                 pushes: 0,
             },
 
-            // Pop / store / assert: pop 1
-            TealOp::Pop | TealOp::FrameBury(_) | TealOp::LocalSet(_) | TealOp::Assert => {
-                StackEffect::Normal {
-                    min_depth: 1,
-                    pops: 1,
-                    pushes: 0,
-                }
-            }
+            // Pop / store / assert / 1-arg sinks: pop 1, push 0
+            TealOp::Pop
+            | TealOp::FrameBury(_)
+            | TealOp::LocalSet(_)
+            | TealOp::Assert
+            | TealOp::Log
+            | TealOp::AppGlobalDel
+            | TealOp::ItxnField(_) => StackEffect::Normal {
+                min_depth: 1,
+                pops: 1,
+                pushes: 0,
+            },
+
+            // 2-arg sinks: pop 2, push 0
+            TealOp::AppGlobalPut
+            | TealOp::AppLocalDel
+            | TealOp::BoxPut
+            | TealOp::BoxResize => StackEffect::Normal {
+                min_depth: 2,
+                pops: 2,
+                pushes: 0,
+            },
+
+            // 3-arg sinks: pop 3, push 0
+            TealOp::AppLocalPut | TealOp::BoxReplace => StackEffect::Normal {
+                min_depth: 3,
+                pops: 3,
+                pushes: 0,
+            },
+
+            // 4-arg sinks: pop 4, push 0
+            TealOp::BoxSplice => StackEffect::Normal {
+                min_depth: 4,
+                pops: 4,
+                pushes: 0,
+            },
 
             // Stack manipulation
             TealOp::Dup => StackEffect::Normal {
@@ -283,7 +401,29 @@ impl TealOp {
             | TealOp::Ge
             | TealOp::LogicalAnd
             | TealOp::LogicalOr
-            | TealOp::Concat => StackEffect::Normal {
+            | TealOp::Concat
+            | TealOp::ExtractUint16
+            | TealOp::ExtractUint32
+            | TealOp::ExtractUint64
+            | TealOp::GetByte
+            | TealOp::BAdd
+            | TealOp::BSub
+            | TealOp::BMul
+            | TealOp::BDiv
+            | TealOp::BMod
+            | TealOp::BLt
+            | TealOp::BLe
+            | TealOp::BGt
+            | TealOp::BGe
+            | TealOp::BEq
+            | TealOp::BNe
+            | TealOp::BAnd
+            | TealOp::BOr
+            | TealOp::BXor
+            | TealOp::AppLocalGet
+            | TealOp::AppOptedIn
+            | TealOp::BoxCreate
+            | TealOp::Gtxnsas(_) => StackEffect::Normal {
                 min_depth: 2,
                 pops: 2,
                 pushes: 1,
@@ -292,16 +432,60 @@ impl TealOp {
             // Unary ops: pop 1, push 1
             TealOp::BitwiseNot
             | TealOp::LogicalNot
+            | TealOp::Extract(_, _)
             | TealOp::Len
+            | TealOp::BitLen
+            | TealOp::BZero
             | TealOp::Itob
-            | TealOp::Btoi => StackEffect::Normal {
+            | TealOp::Btoi
+            | TealOp::BNot
+            | TealOp::AppGlobalGet
+            | TealOp::BoxDel
+            | TealOp::Txnas(_)
+            | TealOp::Gtxns(_)
+            | TealOp::Gtxnsa(_, _)
+            | TealOp::Sha256
+            | TealOp::Sha512_256
+            | TealOp::Keccak256
+            | TealOp::Balance
+            | TealOp::MinBalance => StackEffect::Normal {
                 min_depth: 1,
                 pops: 1,
                 pushes: 1,
             },
 
-            // Ternary byte ops: pop 3, push 1
-            TealOp::Extract3 | TealOp::Replace3 => StackEffect::Normal {
+            // 1-in, 2-out ops: pop 1, push 2
+            TealOp::BoxLen
+            | TealOp::BoxGet
+            | TealOp::AcctParamsGet(_)
+            | TealOp::AssetParamsGet(_)
+            | TealOp::AppParamsGet(_) => StackEffect::Normal {
+                min_depth: 1,
+                pops: 1,
+                pushes: 2,
+            },
+
+            // 2-in, 2-out ops: pop 2, push 2
+            TealOp::AppGlobalGetEx | TealOp::AssetHoldingGet(_) => StackEffect::Normal {
+                min_depth: 2,
+                pops: 2,
+                pushes: 2,
+            },
+
+            // 3-in, 2-out ops: pop 3, push 2
+            TealOp::AppLocalGetEx => StackEffect::Normal {
+                min_depth: 3,
+                pops: 3,
+                pushes: 2,
+            },
+
+            // Ternary ops: pop 3, push 1
+            TealOp::Extract3
+            | TealOp::Replace3
+            | TealOp::Substring3
+            | TealOp::SetByte
+            | TealOp::BoxExtract
+            | TealOp::Ed25519VerifyBare => StackEffect::Normal {
                 min_depth: 3,
                 pops: 3,
                 pushes: 1,

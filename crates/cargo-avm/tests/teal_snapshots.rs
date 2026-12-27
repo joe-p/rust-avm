@@ -40,6 +40,7 @@ fn invalidate_crate_cache(target_dir: &Path, mode: &str, crate_name: &str) {
     let _ = fs::remove_dir_all(profile_dir.join("build").join(crate_name));
     let _ = fs::remove_file(profile_dir.join(format!("{crate_name}.approval.teal")));
     let _ = fs::remove_file(profile_dir.join(format!("{crate_name}.clear.teal")));
+    let _ = fs::remove_file(profile_dir.join(format!("{crate_name}.arc56.json")));
 
     let fp_dir = profile_dir.join(".fingerprint");
     let prefix = format!("{crate_name}-");
@@ -56,12 +57,12 @@ fn invalidate_crate_cache(target_dir: &Path, mode: &str, crate_name: &str) {
 
 /// Compiles a contract crate at `manifest_path` using `cargo-avm` (sharing a common
 /// `CARGO_TARGET_DIR` so `core` and `compiler_builtins` are only built once) and returns
-/// `(approval_teal, optional_clear_teal)`.
-fn compile_manifest_to_teal(
+/// `(approval_teal, optional_clear_teal, optional_arc56_json)`.
+fn compile_manifest_full(
     manifest_path: &Path,
     crate_name: &str,
     debug: bool,
-) -> (String, Option<String>) {
+) -> (String, Option<String>, Option<String>) {
     let root = workspace_root();
     let cargo_avm = env!("CARGO_BIN_EXE_cargo-avm");
     let backend = backend_path();
@@ -96,10 +97,21 @@ fn compile_manifest_to_teal(
 
     let approval_name = format!("{crate_name}.approval.teal");
     let clear_name = format!("{crate_name}.clear.teal");
+    let arc56_name = format!("{crate_name}.arc56.json");
 
     let approval = read_artifact(&out_dir, &shared_target_dir, mode, &approval_name)
         .unwrap_or_else(|| panic!("missing {approval_name}"));
     let clear = read_artifact(&out_dir, &shared_target_dir, mode, &clear_name);
+    let arc56 = read_artifact(&out_dir, &shared_target_dir, mode, &arc56_name);
+    (approval, clear, arc56)
+}
+
+fn compile_manifest_to_teal(
+    manifest_path: &Path,
+    crate_name: &str,
+    debug: bool,
+) -> (String, Option<String>) {
+    let (approval, clear, _) = compile_manifest_full(manifest_path, crate_name, debug);
     (approval, clear)
 }
 
@@ -147,6 +159,7 @@ fn compile_fixture(fixture: &str, crate_name: &str, debug: bool) -> (String, Opt
     fs::create_dir_all(&src_dir).expect("create fixture src dir");
 
     let macros_path = root.join("crates/avm-macros");
+    let sdk_path = root.join("crates/avm-sdk");
     let cargo_toml = format!(
         r#"[package]
 name = "{crate_name}"
@@ -158,10 +171,12 @@ crate-type = ["cdylib"]
 
 [dependencies]
 avm-macros = {{ path = "{}" }}
+avm-sdk = {{ path = "{}" }}
 
 [workspace]
 "#,
-        macros_path.display()
+        macros_path.display(),
+        sdk_path.display(),
     );
     fs::write(fixture_dir.join("Cargo.toml"), cargo_toml).expect("write fixture Cargo.toml");
     fs::write(src_dir.join("lib.rs"), lib_rs).expect("write fixture src/lib.rs");
@@ -272,4 +287,106 @@ fn snapshot_dual_entry_and_sub64_debug() {
     );
     assert_teal_snapshot!("dual_entry_sub64_approval", approval);
     assert_teal_snapshot!("dual_entry_sub64_clear", clear);
+}
+
+#[test]
+fn snapshot_sdk_storage_intrinsics() {
+    let (teal, _) = compile_fixture("sdk_storage_intrinsics", "sdk_storage_intrinsics", false);
+    assert!(teal.contains("    txn Sender\n"), "missing txn Sender:\n{teal}");
+    assert!(teal.contains("    app_global_get\n"), "missing app_global_get:\n{teal}");
+    assert!(teal.contains("    app_global_put\n"), "missing app_global_put:\n{teal}");
+    assert!(teal.contains("    box_get\n"), "missing box_get:\n{teal}");
+    assert!(teal.contains("    box_put\n"), "missing box_put:\n{teal}");
+    assert!(teal.contains("    b+\n"), "missing UInt512 b+:\n{teal}");
+    assert!(teal.contains("    sha256\n"), "missing sha256:\n{teal}");
+    assert!(teal.contains("    itxn_submit\n"), "missing itxn_submit:\n{teal}");
+    assert_teal_snapshot!("sdk_storage_intrinsics", teal);
+}
+
+#[test]
+fn snapshot_sroa_structs_enums() {
+    let (teal, _) = compile_fixture("sroa_structs_enums", "sroa_structs_enums", false);
+    assert!(
+        teal.contains("    proto 4 4\n"),
+        "expected SROA 4-arg 4-return make_rect:\n{teal}"
+    );
+    assert!(
+        teal.contains("    proto 4 2\n"),
+        "expected SROA 4-arg 2-return Option<u64> checked_area:\n{teal}"
+    );
+    assert_teal_snapshot!("sroa_structs_enums", teal);
+}
+
+#[test]
+fn snapshot_packed_struct() {
+    let (teal, _) = compile_fixture("packed_struct", "packed_struct", false);
+    assert!(
+        teal.contains("    extract_uint64\n"),
+        "expected packed u64 extract_uint64:\n{teal}"
+    );
+    assert!(
+        teal.contains("    extract_uint32\n"),
+        "expected packed u32 extract_uint32:\n{teal}"
+    );
+    assert!(
+        teal.contains("    replace3\n"),
+        "expected packed field mutation replace3:\n{teal}"
+    );
+    assert!(
+        teal.contains("    setbyte\n"),
+        "expected packed bool mutation setbyte:\n{teal}"
+    );
+    assert_teal_snapshot!("packed_struct", teal);
+}
+
+#[test]
+fn snapshot_mut_ref_copy_in_out() {
+    let (teal, _) = compile_fixture("mut_ref_copy_in_out", "mut_ref_copy_in_out", false);
+    // `add_one(&mut self, delta: u64)` -> proto 3 2 (2 slots for &mut Accumulator + 1 delta, returns 2 mutated slots).
+    assert!(
+        teal.contains("    proto 3 2\n"),
+        "expected copy-in/copy-out proto 3 2 for add_one:\n{teal}"
+    );
+    // `add_twice(&mut self, delta: u64) -> u64` -> proto 3 3 (returns u64 + 2 mutated slots).
+    assert!(
+        teal.contains("    proto 3 3\n"),
+        "expected copy-in/copy-out proto 3 3 for add_twice:\n{teal}"
+    );
+    // `bump(x: &mut u64, inc: u64)` -> proto 2 1 (returns mutated u64).
+    assert!(
+        teal.contains("    proto 2 1\n"),
+        "expected copy-in/copy-out proto 2 1 for bump:\n{teal}"
+    );
+    assert_teal_snapshot!("mut_ref_copy_in_out", teal);
+}
+
+#[test]
+fn snapshot_counter_arc4_and_arc56() {
+    let manifest = workspace_root().join("examples/counter_arc4/Cargo.toml");
+    let (approval, clear, arc56) = compile_manifest_full(&manifest, "counter_arc4", false);
+    let clear = clear.expect("expected counter_arc4.clear.teal");
+    let arc56 = arc56.expect("expected counter_arc4.arc56.json");
+
+    // Verify ARC-4 router opcodes and 0x151f7c75 return log prefix.
+    assert!(
+        approval.contains("    txna ApplicationArgs 0\n"),
+        "expected ARC-4 selector read via txna ApplicationArgs 0:\n{approval}"
+    );
+    assert!(
+        approval.contains("    pushbytes 0x151f7c75\n"),
+        "expected ARC-4 ABI log return prefix 0x151f7c75:\n{approval}"
+    );
+    assert!(approval.contains("    log\n"), "expected log opcode:\n{approval}");
+
+    // Verify ARC-56 JSON metadata fields.
+    assert!(arc56.contains("\"name\": \"Counter\""), "arc56:\n{arc56}");
+    assert!(arc56.contains("\"name\": \"increment\""), "arc56:\n{arc56}");
+    assert!(arc56.contains("\"name\": \"get_count\""), "arc56:\n{arc56}");
+    assert!(arc56.contains("\"name\": \"set_user\""), "arc56:\n{arc56}");
+    assert!(arc56.contains("\"UserInfo\""), "arc56:\n{arc56}");
+    assert!(arc56.contains("\"global\": { \"ints\": 1, \"bytes\": 1 }"), "arc56:\n{arc56}");
+
+    assert_teal_snapshot!("counter_arc4_approval", approval);
+    assert_teal_snapshot!("counter_arc4_clear", clear);
+    assert_teal_snapshot!("counter_arc4_arc56", arc56);
 }

@@ -212,3 +212,53 @@ pub fn approval() -> u64 {
         "stored inside a struct/enum",
     );
 }
+
+#[test]
+fn rejects_returning_mut_ref() {
+    assert_compile_fail(
+        "reject_ret_mut_ref",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { loop {} }
+
+#[inline(never)]
+fn bad(x: &mut u64) -> &mut u64 {
+    x
+}
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    let mut v = 1u64;
+    *bad(&mut v) = 2;
+    v
+}
+"#,
+        "returning `&mut T`",
+    );
+}
+
+#[test]
+fn rejects_dynamic_mut_ref_target() {
+    assert_compile_fail(
+        "reject_dyn_mut_ref",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { loop {} }
+
+#[inline(never)]
+fn bad(cond: bool, mut a: u64, mut b: u64) -> u64 {
+    let r: &mut u64 = if cond { &mut a } else { &mut b };
+    *r = 99;
+    a + b
+}
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    bad(true, 1, 2)
+}
+"#,
+        "multiple dynamic targets",
+    );
+}

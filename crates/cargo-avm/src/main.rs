@@ -269,6 +269,12 @@ fn run_build(args: BuildArgs) -> ExitCode {
         "-Z codegen-backend={} -Z always-encode-mir -Z unstable-options",
         backend.display()
     );
+    if !args.debug {
+        // `opt-level="z"` sets `OptLevel::SizeMin`, which disables rustc's MIR inliner
+        // by default (assuming LLVM will inline later). Since `rustc_codegen_avm` lowers
+        // directly from MIR, explicitly enable MIR inlining in release builds.
+        rustflags.push_str(" -Z inline-mir=yes");
+    }
     if let Ok(existing) = env::var("RUSTFLAGS")
         && !existing.trim().is_empty()
     {
@@ -402,7 +408,9 @@ fn find_teal_artifacts(dir: &Path, out: &mut Vec<PathBuf>) {
         if path.is_dir() {
             find_teal_artifacts(&path, out);
         } else if let Some(name) = path.file_name().and_then(|s| s.to_str())
-            && (name.ends_with(".approval.teal") || name.ends_with(".clear.teal"))
+            && (name.ends_with(".approval.teal")
+                || name.ends_with(".clear.teal")
+                || name.ends_with(".arc56.json"))
         {
             out.push(path);
         }

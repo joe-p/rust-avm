@@ -1,0 +1,193 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: teal
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 0
+    pushint 0
+    pushint 0
+    pushbytes 0x753a
+    frame_bury 0
+    b approval_bb4
+approval_bb1:
+    frame_dig 0
+    frame_dig 1
+    frame_dig 2
+    callsub set_0
+    frame_dig 0
+    frame_dig 1
+    callsub get_1
+    frame_bury 0
+    frame_dig 0
+    extract 0 32
+    frame_bury 2
+    b approval_bb7
+approval_bb4:
+    txn Sender
+    frame_bury 1
+    frame_dig 1
+    pushint 500
+    itob
+    concat
+    pushint 1
+    itob
+    extract 4 4
+    concat
+    pushint 1
+    itob
+    extract 7 1
+    concat
+    pushint 250
+    callsub update_record_2
+    frame_bury 2
+    b approval_bb1
+approval_bb6:
+    frame_dig 1
+    assert
+    b approval_bb9
+approval_bb7:
+    frame_dig 2
+    frame_dig 1
+    ==
+    frame_bury 1
+    b approval_bb6
+approval_bb9:
+    frame_dig 0
+    pushint 32
+    extract_uint64
+    frame_dig 0
+    pushint 40
+    extract_uint32
+    +
+    retsub
+
+set_0:
+    proto 3 0
+    pushint 0
+    pushint 0
+    frame_dig -3
+    frame_bury 0
+    frame_dig -2
+    callsub to_bytes_3
+    frame_bury 1
+    b set_0_bb3
+set_0_bb1:
+    frame_dig 0
+    frame_dig 1
+    box_put
+    retsub
+set_0_bb3:
+    frame_dig 0
+    frame_dig 1
+    concat
+    frame_bury 0
+    frame_dig -1
+    callsub to_bytes_4
+    frame_bury 1
+    b set_0_bb1
+
+get_1:
+    proto 2 1
+    pushint 0
+    pushint 0
+    frame_dig -2
+    frame_bury 0
+    frame_dig -1
+    callsub to_bytes_3
+    frame_bury 1
+    b get_1_bb4
+get_1_bb1:
+    frame_dig 0
+    frame_dig 1
+    assert
+    callsub from_bytes_5
+    retsub
+get_1_bb4:
+    frame_dig 0
+    frame_dig 1
+    concat
+    box_get
+    frame_bury 1
+    frame_bury 0
+    b get_1_bb1
+
+update_record_2:
+    proto 2 1
+    pushint 0
+    frame_dig -2
+    pushint 44
+    getbyte
+    pushint 0
+    !=
+    bz update_record_2_bb2
+    frame_dig -2
+    pushint 32
+    extract_uint64
+    frame_dig -1
+    +
+    frame_bury 0
+    frame_dig -2
+    pushint 32
+    frame_dig 0
+    itob
+    replace3
+    frame_bury -2
+    frame_dig -2
+    pushint 40
+    extract_uint32
+    pushint 1
+    +
+    frame_bury 0
+    frame_dig -2
+    pushint 40
+    frame_dig 0
+    itob
+    extract 4 4
+    replace3
+    frame_bury -2
+    b update_record_2_bb3
+update_record_2_bb2:
+    pushint 1
+    frame_bury 0
+    frame_dig -2
+    pushint 44
+    frame_dig 0
+    setbyte
+    frame_bury -2
+update_record_2_bb3:
+    frame_dig -2
+    retsub
+
+to_bytes_3:
+    proto 1 1
+    frame_dig -1
+    retsub
+
+to_bytes_4:
+    proto 1 1
+    frame_dig -1
+    retsub
+
+from_bytes_5:
+    proto 1 1
+    pushint 0
+    frame_dig -1
+    len
+    frame_bury 0
+    b from_bytes_5_bb2
+from_bytes_5_bb1:
+    frame_dig 0
+    retsub
+from_bytes_5_bb2:
+    frame_dig 0
+    pushint 45
+    ==
+    assert
+    frame_dig -1
+    frame_bury 0
+    b from_bytes_5_bb1

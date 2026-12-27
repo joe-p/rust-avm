@@ -12,10 +12,11 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
   cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings
   cargo +nightly-2026-12-27 test --offline
   ```
-- **Offline contract builds:** Use `cargo-avm build --offline`, which wires Cargo to `<sysroot>/lib/rustlib/src/rust/library/vendor` so `-Z build-std=core` works with zero network access:
+- **Offline contract builds & zero external deps in SDK/macros:** Use `cargo-avm build --offline`, which wires Cargo to `<sysroot>/lib/rustlib/src/rust/library/vendor` so `-Z build-std=core` works with zero network access:
   ```bash
-  target/debug/cargo-avm build --offline --manifest-path examples/hello_arith/Cargo.toml
+  target/debug/cargo-avm build --offline --manifest-path examples/counter_arc4/Cargo.toml
   ```
+  Keep `avm-sdk` and `avm-macros` completely free of external `crates.io` dependencies (pure `core`/`std`/`proc_macro`) so `--offline` contract builds never fail looking for non-std crates in `library/vendor`.
 - **TEAL snapshot tests (`insta`):** Snapshot fixture sources live as standalone `.rs` files in `tests/fixtures/` and their `.snap` outputs live in `tests/snapshots/`, driven by `crates/cargo-avm/tests/teal_snapshots.rs` using a shared `CARGO_TARGET_DIR` (`target/avm-snapshot-target`) so `core` builds once and fixtures compile in ~50ms. Update snapshots intentionally with:
   ```bash
   INSTA_UPDATE=always cargo +nightly-2026-12-27 test --offline -p cargo-avm --test teal_snapshots
@@ -27,7 +28,10 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
 ## 2. `rustc 1.103.0-nightly` (`rustc_private`) Gotchas
 
 - **Read installed `rustc-src` directly:** Full compiler source is installed under `<sysroot>/lib/rustlib/rustc-src/rust/compiler/` (`rustc +nightly-2026-12-27 --print sysroot`). Check exact trait/struct definitions there instead of guessing unstable APIs.
-- **Never call `tcx.def_path_str` outside diagnostics, and don't match prefixes against `def_path_debug_str`:** Calling `tcx.def_path_str(def_id)` queries `trimmed_def_paths`, causing `rustc` to panic at exit if no diagnostic was emitted. Meanwhile, `tcx.def_path_debug_str(def_id)` embeds a 4-hex-digit crate hash (`core[xxxx]::panicking::...`), so `starts_with("core::panicking::")` will silently fail to match. Use `lower::canonical_def_path(tcx, def_id)` (`format!("{}{}", tcx.crate_name(def_id.krate), tcx.def_path(def_id).to_string_no_crate_verbose())`) for all compiler-internal path matching (e.g. `core::panicking::*`, `core::fmt::*`, `core::alloc::*`, `#[avm::intrinsic]`).
+- **Never call `tcx.def_path_str` or `Display`-format `Ty<'tcx>` outside diagnostics, and don't match prefixes against `def_path_debug_str`:** Calling `tcx.def_path_str(def_id)` or formatting `Ty<'tcx>` via `{ty}` queries `trimmed_def_paths`, causing `rustc` to panic at exit if no diagnostic was emitted (for example, inside fallible/speculative helpers like `compute_layout` whose `Err` is ignored for dead panic-formatting locals). Meanwhile, `tcx.def_path_debug_str(def_id)` embeds a 4-hex-digit crate hash (`core[xxxx]::panicking::...`), so `starts_with("core::panicking::")` will silently fail to match. Use `lower::canonical_def_path(tcx, def_id)` (`format!("{}{}", tcx.crate_name(def_id.krate), tcx.def_path(def_id).to_string_no_crate_verbose())`) for all compiler-internal path matching (e.g. `core::panicking::*`, `core::fmt::*`, `core::alloc::*`).
+- **Cross-crate compiler markers & opaque types:**
+  - Encode cross-crate markers (`#[intrinsic]`, `#[packed]`, opaque `bytes` types, `#[contract]`, `#[method]`, `#[bare]`, storage fields) as `#[doc(alias = "__avm_...")]` attributes and read them via `rustc_attr_ir::find_attr!(tcx, def_id, Doc(doc) => &doc.aliases)` (works across crates and on generic items without `unsafe` or nightly features in user contracts, and avoids deprecated `tcx.get_all_attrs`).
+  - Opaque AVM `bytes` handles (`Bytes`, `Address`, `String`, `UInt512`) must wrap a non-ZST field (e.g., private `u64` with `#[repr(transparent)]`) so `rustc` MIR optimizations do not eliminate them as ZSTs before codegen.
 - **API details specific to `rustc 1.103`:**
   - `#![feature(box_patterns)]` was removed in 1.100.0; dereference boxed MIR nodes with `&**`.
   - `Rvalue::Use(op, _)` has 2 fields (`Operand`, `WithRetag`), and `Rvalue::Reborrow(Ty, Mutability, Place)` must be handled in exhaustive matches.
@@ -35,7 +39,9 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
   - `BasicBlockData.terminator` is a field, not a method.
   - `TerminatorKind::Goto { target, .. }` includes `loop_hint_attrs`.
   - `ty::EarlyBinder::bind(tcx, value)` takes 2 arguments (`cx`, `value`).
-  - `FieldDef::ty(tcx, args)` returns `Unnormalized<TyCtxt, Ty>`; call `.skip_normalization()` before normalizing with `instantiate_mir_and_normalize_erasing_regions`.
+  - `ty::GenericArgs<'tcx>` (not `ty::GenericArgsRef<'tcx>`), and `rustc_span::Spanned` (not `rustc_span::source_map::Spanned`).
+  - `FieldDef::ty(tcx, args)` returns `Unnormalized<TyCtxt, Ty>`; pass it directly to `tcx.normalize_erasing_regions(typing_env, ...)`, or call `.skip_normalization()` before `instantiate_mir_and_normalize_erasing_regions`.
+  - `TagEncoding::Niche.niche_variants` is `std::range::RangeInclusive` with fields `.start` / `.last` (not `.start()`/`.end()`), and `TyAndLayout::for_variant` requires `&LayoutCx::new(tcx, typing_env)` (not `&tcx`).
   - `TyKind::View(AdtDef, GenericArgs, Ty)` must be handled in exhaustive `TyKind` matches; use `adt_def.is_phantom_data()` to skip `PhantomData` when walking ADT fields.
   - `func_ty.kind()` returns `TyKind` by value; `ty::FnDef(def_id, args)` yields a `Binder` requiring `args.skip_binder()`.
   - `Operand::RuntimeChecks(checks)` must be handled (`checks.value(tcx.sess)`).
@@ -47,8 +53,8 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
 
 - **`dylib`, not `cdylib`:** `crates/rustc_codegen_avm/Cargo.toml` must stay `crate-type = ["dylib"]` so it links dynamically against `librustc_driver`.
 - **Delegate `.rlib` linking to `rustc_codegen_ssa`:** For `CrateType::Rlib` crates (`core`, `compiler_builtins`, `avm-sdk`), call `rustc_codegen_ssa::back::link::link_binary(..., &ArArchiveBuilderBuilder, ...)` instead of hand-writing `.rlib` archives. `rustc`'s `DefaultMetadataLoader` expects wrapper metadata and `RmetaLink` entries produced by `link_rlib`.
-- **Keep `-Z always-encode-mir` in `RUSTFLAGS`:** Needed so cross-crate MIR from `core` and `avm-sdk` is available to `tcx.instance_mir`.
-- **Cargo artifact notifications & build-dir layout:** Emit `sess.dcx().emit_artifact_notification(&out_path, "link")` in `CodegenBackend::link` when `sess.opts.json_artifact_notifications` is set. Cargo places per-crate outputs in `target/<triple>/<profile>/build/<crate>/<hash>/out/`; `cargo-avm` recursively collects `*.approval.teal` / `*.clear.teal` and respects `CARGO_TARGET_DIR`.
+- **Keep `-Z always-encode-mir` and release `-Z inline-mir=yes` in `RUSTFLAGS`:** `-Z always-encode-mir` makes cross-crate MIR from `core` and `avm-sdk` available to `tcx.instance_mir`. Because `opt-level = "z"` (`OptLevel::SizeMin`) disables `rustc`'s MIR `Inline` pass by default (assuming LLVM will inline later), `cargo-avm` passes `-Z inline-mir=yes` for release builds, and thin `avm-sdk` wrappers should use `#[inline(always)]` so they inline before lowering (enabling `txna ApplicationArgs K` constant-index folding and eliminating 1-op wrapper `callsub`s).
+- **Cargo artifact notifications & build-dir layout:** Emit `sess.dcx().emit_artifact_notification(&out_path, "link")` in `CodegenBackend::link` when `sess.opts.json_artifact_notifications` is set. Cargo places per-crate outputs in `target/<triple>/<profile>/build/<crate>/<hash>/out/`; `cargo-avm` recursively collects `*.approval.teal`, `*.clear.teal`, and `*.arc56.json` and respects `CARGO_TARGET_DIR`.
 - **Target spec (`targets/avm-unknown-unknown.json`):**
   - `target-pointer-width` must be integer `64` (not `"64"`).
   - `arch: "wasm64"` requires both `"is-like-wasm": true` and `"target-family": ["wasm"]` (otherwise `rustc` rejects the spec or `core_arch` fails to compile `mod wasm64`).
@@ -63,4 +69,5 @@ This repository implements `rustc_codegen_avm`, an out-of-tree `rustc` codegen b
   - `proto A R` places arguments at negative offsets `-A .. -1` relative to the frame pointer.
   - Local frame slots `0 .. L-1` must be pushed/initialized on the stack before `frame_dig` / `frame_bury` can address them (max 127 live slots).
   - `retsub` returns the **top `R`** stack values and automatically pops the `A` arguments and local slots.
+  - Empty byte literals must emit `pushbytes ""` (and `""` in `bytecblock`), not `0x`.
 - **Verify against `algod`:** Run `tests/localnet/verify_teal.sh <path/to/program.teal>` against AlgoKit LocalNet (`http://localhost:4001`, default) or TestNet (`ALGOD_URL=https://testnet-api.algonode.cloud`) whenever changing emitted opcodes or frame layout.
