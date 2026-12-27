@@ -210,9 +210,9 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 - **Target after Wave 3:** **~-1% to +2%** (~-2,400 B / -1,200 ops), 103/103 `algod` OK. *(Achieved: **-4.4% bytes** / **-2,372 B**, **-4.9% ops** / **-809 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 4 — Symbolic Byte-Slice Reconstruction (`arc4_decode` → `arc4_encode` Fusion)
-- [ ] Add `SliceOf` / `ExtractUint*` symbolic reconstruction in `sccp.rs` to collapse `decode → encode` passthroughs back to validated input `Bytes`.
-- [ ] Re-run full `compare.py` against `algod` and update `tests/puya_parity/BENCHMARKS.md`.
-- **Target after Wave 4:** **~-2% to -5% vs. Puya `O2`** across the full Phase A+B suite.
+- [x] Add `SliceOf` / `ExtractUint*` symbolic reconstruction in `sccp.rs` to collapse `decode → encode` passthroughs back to validated input `Bytes`.
+- [x] Re-run full `compare.py` against `algod` and update `tests/puya_parity/BENCHMARKS.md`.
+- **Target after Wave 4:** **~-2% to -5% vs. Puya `O2`** across the full Phase A+B suite. *(Achieved: **-6.0% bytes** / **-437 B** in Wave 4, **-1,650 B** vs. Puya `O2`; **-7.4% ops** / **-313 ops** in Wave 4, **-914 ops** vs. Puya `O2`; **103/103 `algod` OK**.)*
 
 ---
 

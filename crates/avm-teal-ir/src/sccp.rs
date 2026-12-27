@@ -9,7 +9,7 @@
 //! div-by-zero, shift > 63, >64-byte BigUInt, >4096-byte concat/bzero, OOB byte/bit
 //! indexing) so trapping operations are NEVER folded away.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use crate::ir::{StackEffect, TealFn, TealInst, TealOp, TealProgram};
 
@@ -194,6 +194,146 @@ enum CompactOrigin {
     BZero(usize),
 }
 
+/// Identifies a runtime `Bytes` value created at a specific program point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum BaseRef {
+    /// Function argument slot (`s < 0`).
+    ArgSlot(i8),
+    /// Frame slot value on entry to `block` (after CFG merge).
+    BlockEntrySlot { block: usize, slot: i8 },
+    /// Value produced by instruction `(block, inst)` in the current function.
+    Inst { block: usize, inst: usize },
+    /// Deterministic interned sub-slice anchor (used when passing a proper sub-slice
+    /// into a pure callee); lifts back to its parent slice via [`SliceInterner`].
+    Synthetic(u32),
+}
+
+/// Symbolic byte position within a [`BaseRef`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum SymPos {
+    /// Exact constant byte offset from start of `base`.
+    Const(usize),
+    /// Exact length of `base` (`len(base)`).
+    BaseLen,
+    /// Dynamic 16-bit big-endian offset read from `extract_uint16(base, off)`.
+    DynOff16(usize),
+}
+
+/// Symbolic boolean condition that, when asserted true, proves a [`SymFacts`] entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum SymCond {
+    /// Proves `len(base) == len`.
+    LenEq { base: BaseRef, len: usize },
+    /// Proves `bitlen(base) <= max_bits`.
+    BitLenLe { base: BaseRef, max_bits: u64 },
+    /// Proves `extract_uint16(base, off) == val` (`base[off..off+2] == val.to_be_bytes()`).
+    ConstU16At { base: BaseRef, off: usize, val: u16 },
+    /// Proves `extract_uint16(base, 0) + 2 == len(base)` (ARC-4 `byte[]`/`string` header).
+    Arc4ByteArray { base: BaseRef },
+}
+
+/// Deterministic append-only interner mapping `(parent_base, start, end)` to `BaseRef::Synthetic(id)`.
+#[derive(Default)]
+struct SliceInterner {
+    to_id: HashMap<(BaseRef, SymPos, SymPos), u32>,
+    entries: Vec<(BaseRef, SymPos, SymPos)>,
+}
+
+impl SliceInterner {
+    fn intern(&mut self, base: BaseRef, start: SymPos, end: SymPos) -> BaseRef {
+        if let Some(&id) = self.to_id.get(&(base, start, end)) {
+            return BaseRef::Synthetic(id);
+        }
+        let id = self.entries.len() as u32;
+        self.entries.push((base, start, end));
+        self.to_id.insert((base, start, end), id);
+        BaseRef::Synthetic(id)
+    }
+
+    fn parent_of(&self, id: u32) -> Option<(BaseRef, SymPos, SymPos)> {
+        self.entries.get(id as usize).copied()
+    }
+}
+
+/// Path-sensitive symbolic facts proven by `assert`s along all incoming paths.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SymFacts {
+    known_len: BTreeMap<BaseRef, usize>,
+    max_bitlen: BTreeMap<BaseRef, u64>,
+    const_u16: BTreeMap<(BaseRef, usize), u16>,
+    arc4_byte_arrays: BTreeSet<BaseRef>,
+}
+
+impl SymFacts {
+    fn meet(&mut self, other: &Self) -> bool {
+        let mut changed = false;
+
+        let before_kl = self.known_len.len();
+        self.known_len
+            .retain(|k, v| other.known_len.get(k) == Some(v));
+        if self.known_len.len() != before_kl {
+            changed = true;
+        }
+
+        let mut new_mb = BTreeMap::new();
+        for (&k, &v1) in &self.max_bitlen {
+            if let Some(&v2) = other.max_bitlen.get(&k) {
+                let m = v1.max(v2);
+                new_mb.insert(k, m);
+                if m != v1 {
+                    changed = true;
+                }
+            } else {
+                changed = true;
+            }
+        }
+        if new_mb.len() != self.max_bitlen.len() {
+            changed = true;
+        }
+        self.max_bitlen = new_mb;
+
+        let before_u16 = self.const_u16.len();
+        self.const_u16
+            .retain(|k, v| other.const_u16.get(k) == Some(v));
+        if self.const_u16.len() != before_u16 {
+            changed = true;
+        }
+
+        let before_arr = self.arc4_byte_arrays.len();
+        self.arc4_byte_arrays
+            .retain(|k| other.arc4_byte_arrays.contains(k));
+        if self.arc4_byte_arrays.len() != before_arr {
+            changed = true;
+        }
+
+        changed
+    }
+
+    fn merge_from_callee(&mut self, callee_facts: &Self) {
+        for (&k, &v) in &callee_facts.known_len {
+            self.known_len.entry(k).or_insert(v);
+        }
+        for (&k, &v) in &callee_facts.max_bitlen {
+            self.max_bitlen
+                .entry(k)
+                .and_modify(|old| *old = (*old).min(v))
+                .or_insert(v);
+        }
+        for (&k, &v) in &callee_facts.const_u16 {
+            self.const_u16.entry(k).or_insert(v);
+        }
+        for &k in &callee_facts.arc4_byte_arrays {
+            self.arc4_byte_arrays.insert(k);
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BlockState {
+    slots: BTreeMap<i8, AbsVal>,
+    facts: SymFacts,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum AbsVal {
     Int(u64),
@@ -208,11 +348,52 @@ enum AbsVal {
     ZeroPadded {
         prefix: usize,
         payload_len: usize,
+        payload_slice: Option<(BaseRef, usize)>,
     },
     /// Unknown uint64 guaranteed to be `<= max` (covers booleans `MaxVal(1)`,
     /// `getbyte` `MaxVal(255)`, `extract_uint16` `MaxVal(65535)`, `extract_uint32`
     /// `MaxVal(u32::MAX)`, `bitlen` of `MaxVal(m)` -> `MaxVal(bitlen(m))`, etc.).
     MaxVal(u64),
+    /// Contiguous byte slice `base[start..end]` of runtime `Bytes` value `base`.
+    Slice {
+        base: BaseRef,
+        start: SymPos,
+        end: SymPos,
+        known_len: Option<usize>,
+    },
+    /// Big-endian integer extracted from `base[off..off+width]` (`width` in `1..=8`).
+    ExtractInt {
+        base: BaseRef,
+        off: usize,
+        width: u8,
+    },
+    /// 8-byte `itob(ExtractInt { base, off, width })` (`width` in `1..=7`):
+    /// `8 - width` leading zero bytes followed by `base[off..off+width]`.
+    ZeroPaddedExtract {
+        base: BaseRef,
+        off: usize,
+        width: u8,
+    },
+    /// `ExtractInt { base, off, width } + add` (used to detect `extract_uint16(b, 0) + 2 == len(b)`).
+    ExtractIntPlus {
+        base: BaseRef,
+        off: usize,
+        width: u8,
+        add: usize,
+    },
+    /// Symbolic byte length `end - start` of `Slice { base, start, end }`.
+    SliceLen {
+        base: BaseRef,
+        start: SymPos,
+        end: SymPos,
+    },
+    /// `bitlen(base)` with optional static upper bound `max_val`.
+    BitLenOf {
+        base: BaseRef,
+        max_val: Option<u64>,
+    },
+    /// Boolean condition proving a [`SymCond`] fact when asserted true.
+    CondFact(SymCond),
     Unknown,
 }
 
@@ -224,6 +405,15 @@ impl AbsVal {
         }
     }
 
+    fn full_base(base: BaseRef, known_len: Option<usize>) -> Self {
+        Self::Slice {
+            base,
+            start: SymPos::Const(0),
+            end: SymPos::BaseLen,
+            known_len,
+        }
+    }
+
     fn known_len(&self) -> Option<usize> {
         match self {
             Self::Bytes { data, .. } => Some(data.len()),
@@ -231,7 +421,10 @@ impl AbsVal {
             Self::ZeroPadded {
                 prefix,
                 payload_len,
+                ..
             } => Some(prefix + payload_len),
+            Self::Slice { known_len, .. } => *known_len,
+            Self::ZeroPaddedExtract { .. } => Some(8),
             _ => None,
         }
     }
@@ -247,6 +440,52 @@ impl AbsVal {
         match self {
             Self::Int(v) => Some(*v),
             Self::MaxVal(m) => Some(*m),
+            Self::ExtractInt { width, .. } => Some(width_max(*width)),
+            Self::ExtractIntPlus { width, add, .. } => {
+                width_max(*width).checked_add(*add as u64)
+            }
+            Self::SliceLen { .. } => Some(4096),
+            Self::BitLenOf { max_val, .. } => *max_val,
+            Self::CondFact(_) => Some(1),
+            _ => None,
+        }
+    }
+
+    fn known_max_with_facts(&self, facts: &SymFacts) -> Option<u64> {
+        if let Self::ExtractInt {
+            base,
+            off: 0,
+            width,
+        } = *self
+            && facts.known_len.get(&base) == Some(&(usize::from(width)))
+            && let Some(&mb) = facts.max_bitlen.get(&base)
+        {
+            let bit_bound = if mb == 0 {
+                0
+            } else if mb >= 64 {
+                u64::MAX
+            } else {
+                (1u64 << mb) - 1
+            };
+            return Some(width_max(width).min(bit_bound));
+        }
+        self.known_max()
+    }
+
+    fn is_full_base(&self, facts: &SymFacts) -> Option<BaseRef> {
+        match *self {
+            Self::Slice {
+                base,
+                start: SymPos::Const(0),
+                end: SymPos::BaseLen,
+                ..
+            } => Some(base),
+            Self::Slice {
+                base,
+                start: SymPos::Const(0),
+                end: SymPos::Const(e),
+                ..
+            } if facts.known_len.get(&base) == Some(&e) => Some(base),
             _ => None,
         }
     }
@@ -267,14 +506,163 @@ impl AbsVal {
     }
 }
 
+fn width_max(width: u8) -> u64 {
+    match width {
+        0 => 0,
+        1..=7 => (1u64 << (width * 8)) - 1,
+        _ => u64::MAX,
+    }
+}
+
+fn compute_slice_len(
+    base: BaseRef,
+    start: SymPos,
+    end: SymPos,
+    facts: &SymFacts,
+) -> Option<usize> {
+    match (start, end) {
+        (SymPos::Const(s), SymPos::Const(e)) => e.checked_sub(s),
+        (SymPos::Const(s), SymPos::BaseLen) => {
+            facts.known_len.get(&base).and_then(|&n| n.checked_sub(s))
+        }
+        _ => None,
+    }
+}
+
+fn try_lift_slice(mut val: AbsVal, facts: &SymFacts, interner: &SliceInterner) -> AbsVal {
+    for _ in 0..8 {
+        if let Some(BaseRef::Synthetic(id)) = val.is_full_base(facts)
+            && let Some((parent_base, ps, pe)) = interner.parent_of(id)
+        {
+            let kl = compute_slice_len(parent_base, ps, pe, facts);
+            val = AbsVal::Slice {
+                base: parent_base,
+                start: ps,
+                end: pe,
+                known_len: kl,
+            };
+        } else {
+            break;
+        }
+    }
+    val
+}
+
+fn resolve_sym_pos(val: &AbsVal, base: BaseRef, facts: &SymFacts) -> Option<SymPos> {
+    match val {
+        AbsVal::Int(v) => usize::try_from(*v).ok().map(SymPos::Const),
+        AbsVal::SliceLen {
+            base: b,
+            start: SymPos::Const(0),
+            end: SymPos::BaseLen,
+        } if *b == base => Some(SymPos::BaseLen),
+        AbsVal::ExtractInt {
+            base: b,
+            off,
+            width: 2,
+        } if *b == base => {
+            if let Some(&c) = facts.const_u16.get(&(*b, *off)) {
+                Some(SymPos::Const(usize::from(c)))
+            } else {
+                Some(SymPos::DynOff16(*off))
+            }
+        }
+        _ => None,
+    }
+}
+
+fn apply_assert_fact(
+    cond: &AbsVal,
+    stack: &mut [AbsVal],
+    slots: &mut BTreeMap<i8, AbsVal>,
+    facts: &mut SymFacts,
+) {
+    let AbsVal::CondFact(c) = *cond else {
+        return;
+    };
+    match c {
+        SymCond::LenEq { base, len } => {
+            facts.known_len.insert(base, len);
+            let refine = |v: &mut AbsVal| {
+                if let AbsVal::Slice {
+                    base: b,
+                    start: SymPos::Const(0),
+                    end: SymPos::BaseLen,
+                    known_len,
+                } = v
+                    && *b == base
+                {
+                    *known_len = Some(len);
+                }
+            };
+            for v in stack.iter_mut() {
+                refine(v);
+            }
+            for v in slots.values_mut() {
+                refine(v);
+            }
+        }
+        SymCond::BitLenLe { base, max_bits } => {
+            facts
+                .max_bitlen
+                .entry(base)
+                .and_modify(|old| *old = (*old).min(max_bits))
+                .or_insert(max_bits);
+        }
+        SymCond::ConstU16At { base, off, val } => {
+            facts.const_u16.insert((base, off), val);
+        }
+        SymCond::Arc4ByteArray { base } => {
+            facts.arc4_byte_arrays.insert(base);
+        }
+    }
+}
+
+fn seed_block_entry_slots(b_idx: usize, slots: &mut BTreeMap<i8, AbsVal>) {
+    for (&s, val) in slots.iter_mut() {
+        match *val {
+            AbsVal::Unknown => {
+                *val = AbsVal::full_base(BaseRef::BlockEntrySlot { block: b_idx, slot: s }, None);
+            }
+            AbsVal::KnownLen(n) => {
+                *val = AbsVal::full_base(
+                    BaseRef::BlockEntrySlot { block: b_idx, slot: s },
+                    Some(n),
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+fn rematerializable_op(func: &TealFn, base: BaseRef) -> Option<TealOp> {
+    if let BaseRef::Inst { block, inst } = base {
+        match &func.blocks[block].insts[inst].op {
+            op @ (TealOp::Txn(_) | TealOp::Global(_)) => Some(op.clone()),
+            op @ TealOp::Txna(field, _)
+                if matches!(
+                    field.as_str(),
+                    "ApplicationArgs" | "Accounts" | "Assets" | "Applications"
+                ) =>
+            {
+                Some(op.clone())
+            }
+            _ => None,
+        }
+    } else {
+        None
+    }
+}
+
 /// Runs one pass of flow-sensitive SCCP, sound AVM constant folding, non-trapping dead-op
-/// elimination, and round-trip simplification on a post-allocation [`TealFn`].
+/// elimination, symbolic byte-slice reconstruction, and round-trip simplification on a
+/// post-allocation [`TealFn`].
 pub fn sccp_fn(func: &mut TealFn) -> bool {
     sccp_fn_with_ipce(func, None)
 }
 
 /// Same as [`sccp_fn`], but supplies an [`IpceContext`] for interprocedural constant
-/// evaluation of pure callees and exact `CallSub` stack-effect tracking.
+/// evaluation of pure callees, symbolic callee analysis, and exact `CallSub` stack-effect tracking.
 pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>>) -> bool {
     if func.blocks.is_empty() {
         return false;
@@ -282,7 +670,8 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
 
     let n = func.blocks.len();
     let mut memo: IpceMemo = HashMap::new();
-    let in_slots = compute_in_slots(func, ipce, &mut memo);
+    let mut interner = SliceInterner::default();
+    let in_states = compute_in_states(func, ipce, &mut memo, &mut interner);
 
     // Precompute per-slot `FrameDig` counts and byte-literal frequencies so we can safely
     // forward cheap / already-pooled / single-use byte constants out of frame slots.
@@ -298,14 +687,21 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
         }
     }
 
-    // Rewrite pass using converged `in_slots`.
+    // Rewrite pass using converged `in_states`.
     for b_idx in 0..n {
-        let Some(mut slots) = in_slots[b_idx].clone() else {
+        let Some(mut state) = in_states[b_idx].clone() else {
             continue;
         };
+        seed_block_entry_slots(b_idx, &mut state.slots);
+        let BlockState {
+            mut slots,
+            mut facts,
+        } = state;
         let mut stack: Vec<AbsVal> = Vec::new();
         let mut stack_slot_origin: Vec<Option<i8>> = Vec::new();
-        // Track recent length-equality or bitlen-bound facts for post-assert refinement.
+        // Earliest instruction index in `b_idx` after which `base` sits at TOS.
+        let mut tos_anchor: HashMap<BaseRef, usize> = HashMap::new();
+        // Track recent length-equality or bitlen-bound facts for non-base fallback refinement.
         let mut last_len_eq_fact: Option<(i8, usize)> = None;
         let mut last_len_eq_stack_top: Option<usize> = None;
         let mut last_bitlen_le_stack_top: Option<u64> = None;
@@ -318,28 +714,26 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
             .map(|(i, _)| i)
             .collect();
 
+        // Precompute backward min-length trap subsumption per straight-line segment in `b_idx`:
+        // `suffix_min_len[k]` maps `base -> M` where some later instruction `j >= k` in the same
+        // branchless, side-effect-free segment unconditionally traps if `len(base) < M`.
+        let suffix_min_len = compute_suffix_min_len(
+            func,
+            b_idx,
+            &real,
+            &slots,
+            &facts,
+            &mut interner,
+            ipce,
+            &mut memo,
+        );
+
         let mut rewrite: Option<Rewrite> = None;
 
         for (rpos, &i_idx) in real.iter().enumerate() {
             let op = func.blocks[b_idx].insts[i_idx].op.clone();
             let next_real_idx = real.get(rpos + 1).copied();
             let next_op = next_real_idx.map(|j| &func.blocks[b_idx].insts[j].op);
-
-            // Detect `FrameDig(s); Len; PushInt(K); Eq; Assert` (or `dup; frame_bury s; len; pushint K; ==; assert`)
-            // so after `Assert` we refine `slots[s] = KnownLen(K)`.
-            if matches!(op, TealOp::Eq)
-                && stack.len() >= 2
-                && let (Some(AbsVal::Int(k)), Some(slot_s)) = (
-                    stack.last(),
-                    stack_slot_origin
-                        .get(stack_slot_origin.len() - 2)
-                        .copied()
-                        .flatten(),
-                )
-            {
-                // Check if the lhs came from `Len` of `slot_s` (encoded via negative marker? No, track cleanly below).
-                let _ = (k, slot_s);
-            }
 
             // 1. Constant-condition `Assert` / `BranchZero` / `BranchNonZero`.
             match &op {
@@ -357,6 +751,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                         }
                         break;
                     }
+                    apply_assert_fact(&cond, &mut stack, &mut slots, &mut facts);
                     if let Some((slot_s, k)) = last_len_eq_fact.take()
                         && matches!(slots.get(&slot_s), None | Some(AbsVal::Unknown))
                     {
@@ -379,6 +774,12 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                         };
                         *old_m = (*old_m).min(bound);
                     }
+                    if let Some(top) = stack.last()
+                        && let Some(base) = top.is_full_base(&facts)
+                        && !matches!(base, BaseRef::Synthetic(_))
+                    {
+                        tos_anchor.entry(base).or_insert(i_idx);
+                    }
                     continue;
                 }
                 TealOp::BranchZero(lbl) => {
@@ -398,6 +799,12 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                         }
                         break;
                     }
+                    if let Some(top) = stack.last()
+                        && let Some(base) = top.is_full_base(&facts)
+                        && !matches!(base, BaseRef::Synthetic(_))
+                    {
+                        tos_anchor.entry(base).or_insert(i_idx);
+                    }
                     continue;
                 }
                 TealOp::BranchNonZero(lbl) => {
@@ -416,6 +823,12 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                             rewrite = Some(Rewrite::ReplaceRange(i_idx..=i_idx, vec![TealOp::Pop]));
                         }
                         break;
+                    }
+                    if let Some(top) = stack.last()
+                        && let Some(base) = top.is_full_base(&facts)
+                        && !matches!(base, BaseRef::Synthetic(_))
+                    {
+                        tos_anchor.entry(base).or_insert(i_idx);
                     }
                     continue;
                 }
@@ -478,6 +891,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
             // 2. Round-trip algebraic identities on the stack:
             //    - `Itob; Btoi` -> no-op (exact for every u64!)
             //    - `Btoi; Itob` when input to `Btoi` has `KnownLen(8)` -> no-op!
+            //    - `Btoi; BitLen` when input to `Btoi` has `KnownLen(k)` (`k <= 8`) -> `BitLen`!
             //    - `Btoi; Itob; Extract(8 - k, k)` when input to `Btoi` has `KnownLen(k)` (k in 1..=7) -> no-op!
             //    - `bzero(M); b|` (in either order) when other operand has `KnownLen(N)` with `M <= N <= 64` -> no-op!
             //    - `"" || x` and `x || ""` -> no-op!
@@ -493,8 +907,29 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
             if matches!(op, TealOp::Btoi)
                 && let Some(top_len) = stack.last().and_then(AbsVal::known_len)
             {
+                if top_len <= 8 && matches!(next_op, Some(TealOp::BitLen)) {
+                    rewrite = Some(Rewrite::ReplaceRange(i_idx..=i_idx, vec![]));
+                    break;
+                }
                 if top_len == 8 && matches!(next_op, Some(TealOp::Itob)) {
                     rewrite = Some(Rewrite::RemovePair(i_idx, next_real_idx.unwrap()));
+                    break;
+                }
+                // `btoi; dup; bitlen; pushint K; <=; assert; itob` on `KnownLen(8)`
+                // -> `dup; bitlen; pushint K; <=; assert` (since `bitlen(btoi(x)) == bitlen(x)`).
+                if top_len == 8
+                    && rpos + 6 < real.len()
+                    && matches!(func.blocks[b_idx].insts[real[rpos + 1]].op, TealOp::Dup)
+                    && matches!(func.blocks[b_idx].insts[real[rpos + 2]].op, TealOp::BitLen)
+                    && matches!(
+                        func.blocks[b_idx].insts[real[rpos + 3]].op,
+                        TealOp::PushInt(_)
+                    )
+                    && matches!(func.blocks[b_idx].insts[real[rpos + 4]].op, TealOp::Le)
+                    && matches!(func.blocks[b_idx].insts[real[rpos + 5]].op, TealOp::Assert)
+                    && matches!(func.blocks[b_idx].insts[real[rpos + 6]].op, TealOp::Itob)
+                {
+                    rewrite = Some(Rewrite::RemovePair(i_idx, real[rpos + 6]));
                     break;
                 }
                 if (1..=7).contains(&top_len)
@@ -548,7 +983,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                 && (mask == u64::MAX || (mask < u64::MAX && (mask + 1).is_power_of_two()))
                 && stack.len() >= 2
                 && stack[stack.len() - 2]
-                    .known_max()
+                    .known_max_with_facts(&facts)
                     .is_some_and(|m| m <= mask)
             {
                 let prev_i = real[rpos - 1];
@@ -558,14 +993,53 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
 
             // Record operand count & pre-stack before stepping `op`.
             let pre_stack_len = stack.len();
-            let op_outcome = step_op(
+            let inline_min_len_req = extract_min_len_req(&op, &stack);
+            let mut call_min_len_trap: Option<(BaseRef, usize)> = None;
+            let mut op_outcome = step_op(
                 &op,
+                Some((b_idx, i_idx)),
                 &mut stack,
                 &mut stack_slot_origin,
                 &mut slots,
+                &mut facts,
+                &mut interner,
                 ipce,
                 &mut memo,
+                0,
+                Some(&mut call_min_len_trap),
             );
+
+            // Forward min-length trap subsumption: if an extract op's ONLY trap is
+            // `len(base) < req` and a strictly later instruction in the same straight-line
+            // segment already traps whenever `len(base) < req`, the trap is subsumed.
+            if !op_outcome.pure_and_non_trapping
+                && let Some((base, req)) = inline_min_len_req
+                && suffix_min_len[rpos + 1]
+                    .get(&base)
+                    .is_some_and(|&later_req| later_req >= req)
+            {
+                op_outcome.pure_and_non_trapping = true;
+            }
+
+            // Dead-output pure `CallSub` whose ONLY trap is `len(base) < req`, followed
+            // immediately by `returns` consecutive `Pop`s and subsumed by a later extract
+            // requiring `len(base) >= req` in the same straight-line segment -> `[Pop; args]`.
+            if matches!(op, TealOp::CallSub(_))
+                && op_outcome.pushes > 0
+                && let Some((base, req)) = call_min_len_trap
+                && rpos + op_outcome.pushes < real.len()
+                && (1..=op_outcome.pushes).all(|off| {
+                    matches!(func.blocks[b_idx].insts[real[rpos + off]].op, TealOp::Pop)
+                })
+                && suffix_min_len[rpos + 1 + op_outcome.pushes]
+                    .get(&base)
+                    .is_some_and(|&later_req| later_req >= req)
+            {
+                let end_idx = real[rpos + op_outcome.pushes];
+                let pops = vec![TealOp::Pop; op_outcome.pops];
+                rewrite = Some(Rewrite::ReplaceRange(i_idx..=end_idx, pops));
+                break;
+            }
 
             // 3b. Pure void `CallSub` proven non-trapping by IPCE (`returns == 0`) -> `[Pop; args]`.
             if matches!(op, TealOp::CallSub(_))
@@ -668,6 +1142,123 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                 }
             }
 
+            // 5b. Symbolic byte-slice reconstruction (`arc4_decode -> arc4_encode` fusion):
+            //     If `CallSub`, `Concat`, or `Itob` reconstructed a validated full `base`
+            //     (or `CallSub`/`Concat` reconstructed a contiguous sub-slice `base[s..e]`),
+            //     replace it with `[Pop; pops]` + load of `base` (+ optional `Extract(s, l)`).
+            let eligible_for_slice_mat = matches!(op, TealOp::CallSub(_) | TealOp::Concat)
+                || (matches!(op, TealOp::Itob)
+                    && rpos >= 1
+                    && matches!(
+                        func.blocks[b_idx].insts[real[rpos - 1]].op,
+                        TealOp::ExtractUint64 | TealOp::Btoi
+                    ));
+            if op_outcome.pure_and_non_trapping
+                && op_outcome.pushes == 1
+                && pre_stack_len >= op_outcome.pops
+                && stack.len() == pre_stack_len - op_outcome.pops + 1
+                && eligible_for_slice_mat
+            {
+                let top = stack.last().unwrap();
+                let target_slice: Option<(BaseRef, Option<(u8, u8)>)> =
+                    if let Some(base) = top.is_full_base(&facts) {
+                        if !matches!(base, BaseRef::Synthetic(_)) {
+                            Some((base, None))
+                        } else {
+                            None
+                        }
+                    } else if matches!(op, TealOp::CallSub(_) | TealOp::Concat)
+                        && let AbsVal::Slice {
+                            base,
+                            start: SymPos::Const(s),
+                            end: SymPos::Const(e),
+                            ..
+                        } = *top
+                        && !matches!(base, BaseRef::Synthetic(_))
+                        && s <= 255
+                        && e > s
+                        && e - s <= 255
+                    {
+                        Some((base, Some((s as u8, (e - s) as u8))))
+                    } else {
+                        None
+                    };
+
+                if let Some((base, sub_ext)) = target_slice {
+                    let rem_stack = pre_stack_len - op_outcome.pops;
+                    // Materialization priority:
+                    // (1) Already in a live frame slot `s`
+                    // (2) Already sitting on the stack below the popped operands
+                    // (3) Save via `Dup; FrameBury(tmp)` at its intra-block `tos_anchor`
+                    // (4) Pure transaction-constant re-materialization (`TxnA`/`Txn`/`Global`)
+                    let live_slot = slots
+                        .iter()
+                        .find(|(_, v)| v.is_full_base(&facts) == Some(base))
+                        .map(|(&s, _)| s);
+                    let stack_depth = (0..rem_stack)
+                        .rev()
+                        .find(|&k| stack[k].is_full_base(&facts) == Some(base))
+                        .map(|k| rem_stack - 1 - k)
+                        .filter(|&d| d <= 255);
+
+                    let mut repl = vec![TealOp::Pop; op_outcome.pops];
+                    let maybe_rw = if let Some(s) = live_slot {
+                        repl.push(TealOp::FrameDig(s));
+                        if let Some((es, el)) = sub_ext {
+                            repl.push(TealOp::Extract(es, el));
+                        }
+                        Some(Rewrite::ReplaceRange(i_idx..=i_idx, repl))
+                    } else if let Some(d) = stack_depth {
+                        repl.push(if d == 0 {
+                            TealOp::Dup
+                        } else {
+                            TealOp::Dig(d as u8)
+                        });
+                        if let Some((es, el)) = sub_ext {
+                            repl.push(TealOp::Extract(es, el));
+                        }
+                        Some(Rewrite::ReplaceRange(i_idx..=i_idx, repl))
+                    } else if let Some(&anchor_idx) = tos_anchor.get(&base)
+                        && anchor_idx < i_idx
+                        && func.locals < 127
+                    {
+                        let tmp = func.locals as i8;
+                        func.locals += 1;
+                        repl.push(TealOp::FrameDig(tmp));
+                        if let Some((es, el)) = sub_ext {
+                            repl.push(TealOp::Extract(es, el));
+                        }
+                        Some(Rewrite::ReplaceAndSaveBase {
+                            anchor_idx,
+                            tmp_slot: tmp,
+                            replace_idx: i_idx,
+                            ops: repl,
+                        })
+                    } else if let Some(remat) = rematerializable_op(func, base) {
+                        repl.push(remat);
+                        if let Some((es, el)) = sub_ext {
+                            repl.push(TealOp::Extract(es, el));
+                        }
+                        Some(Rewrite::ReplaceRange(i_idx..=i_idx, repl))
+                    } else {
+                        None
+                    };
+
+                    if let Some(rw) = maybe_rw {
+                        rewrite = Some(rw);
+                        break;
+                    }
+                }
+            }
+
+            // Record TOS anchor for any newly produced/exposed full base in this block.
+            if let Some(top) = stack.last()
+                && let Some(base) = top.is_full_base(&facts)
+                && !matches!(base, BaseRef::Synthetic(_))
+            {
+                tos_anchor.entry(base).or_insert(i_idx);
+            }
+
             // 6. Constant replacement for `FrameDig(s)` when `slots[s]` is a known
             //    small int (`< 128`, 2 B == `frame_dig`), empty/1-byte literal, single-use
             //    byte literal, or an already-repeated byte literal (will pool to <= 2 B).
@@ -696,17 +1287,6 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                     break;
                 }
             }
-
-            // 7. Special case: `bitlen; pushint N; <=` when input to `bitlen` was `KnownBits(b)` with `b <= N`!
-            if matches!(op, TealOp::Le)
-                && rpos >= 2
-                && matches!(func.blocks[b_idx].insts[real[rpos - 2]].op, TealOp::BitLen)
-                && let TealOp::PushInt(limit) = func.blocks[b_idx].insts[real[rpos - 1]].op
-                && let Some(AbsVal::Int(1)) = stack.last()
-            {
-                // Already folded by step 5 above!
-                let _ = limit;
-            }
         }
 
         if let Some(rw) = rewrite {
@@ -725,6 +1305,12 @@ enum Rewrite {
     RemovePair(usize, usize),
     RemoveTriple(usize, usize, usize),
     ReplaceTwo(usize, usize, Vec<TealOp>),
+    ReplaceAndSaveBase {
+        anchor_idx: usize,
+        tmp_slot: i8,
+        replace_idx: usize,
+        ops: Vec<TealOp>,
+    },
 }
 
 fn apply_rewrite(insts: &mut Vec<TealInst>, rw: Rewrite) {
@@ -775,6 +1361,34 @@ fn apply_rewrite(insts: &mut Vec<TealInst>, rw: Rewrite) {
             // Remove `i1` first (leaving comments between `i0` and `i1` intact), then replace `i0`.
             insts.remove(i1);
             insts.splice(i0..=i0, repl);
+        }
+        Rewrite::ReplaceAndSaveBase {
+            anchor_idx,
+            tmp_slot,
+            replace_idx,
+            ops,
+        } => {
+            debug_assert!(anchor_idx < replace_idx);
+            let repl_span = insts[replace_idx].span.clone();
+            let repl: Vec<TealInst> = ops
+                .into_iter()
+                .map(|op| TealInst {
+                    op,
+                    span: repl_span.clone(),
+                    comment: None,
+                })
+                .collect();
+            insts.splice(replace_idx..=replace_idx, repl);
+
+            let anchor_span = insts[anchor_idx].span.clone();
+            let save_ops = [TealOp::Dup, TealOp::FrameBury(tmp_slot)]
+                .into_iter()
+                .map(|op| TealInst {
+                    op,
+                    span: anchor_span.clone(),
+                    comment: None,
+                });
+            insts.splice((anchor_idx + 1)..(anchor_idx + 1), save_ops);
         }
     }
 }
@@ -833,6 +1447,12 @@ fn meet_slot_maps(dst: &mut BTreeMap<i8, AbsVal>, src: &BTreeMap<i8, AbsVal>) ->
     changed
 }
 
+fn meet_block_state(dst: &mut BlockState, src: &BlockState) -> bool {
+    let mut changed = meet_slot_maps(&mut dst.slots, &src.slots);
+    changed |= dst.facts.meet(&src.facts);
+    changed
+}
+
 struct StepOutcome {
     pops: usize,
     pushes: usize,
@@ -850,14 +1470,30 @@ fn push_val(stack: &mut Vec<AbsVal>, origins: &mut Vec<Option<i8>>, v: AbsVal, o
     origins.push(o);
 }
 
+const MAX_SYM_CALLEE_DEPTH: usize = 8;
+
+#[allow(clippy::too_many_arguments)]
 fn step_op(
     op: &TealOp,
+    inst_loc: Option<(usize, usize)>,
     stack: &mut Vec<AbsVal>,
     origins: &mut Vec<Option<i8>>,
     slots: &mut BTreeMap<i8, AbsVal>,
+    facts: &mut SymFacts,
+    interner: &mut SliceInterner,
     ipce: Option<&IpceContext<'_>>,
     memo: &mut IpceMemo,
+    sym_depth: usize,
+    call_min_len_trap: Option<&mut Option<(BaseRef, usize)>>,
 ) -> StepOutcome {
+    let fresh_base = |known_len: Option<usize>| -> AbsVal {
+        if let Some((block, inst)) = inst_loc {
+            AbsVal::full_base(BaseRef::Inst { block, inst }, known_len)
+        } else {
+            known_len.map_or(AbsVal::Unknown, AbsVal::KnownLen)
+        }
+    };
+
     match op {
         TealOp::PushInt(v) => {
             push_val(stack, origins, AbsVal::Int(*v), None);
@@ -1052,8 +1688,15 @@ fn step_op(
             let v = match f.as_str() {
                 "Sender" | "Receiver" | "RekeyTo" | "CloseRemainderTo" | "AssetSender"
                 | "AssetReceiver" | "AssetCloseTo" | "FreezeAssetAccount" | "TxID" => {
-                    AbsVal::KnownLen(32)
+                    if let Some((block, inst)) = inst_loc {
+                        let base = BaseRef::Inst { block, inst };
+                        facts.known_len.insert(base, 32);
+                        AbsVal::full_base(base, Some(32))
+                    } else {
+                        AbsVal::KnownLen(32)
+                    }
                 }
+                "Note" | "Lease" | "ApprovalProgram" | "ClearStateProgram" => fresh_base(None),
                 "NumAppArgs" | "NumAccounts" | "NumAssets" | "NumApplications" | "NumLogs"
                 | "GroupIndex" => AbsVal::MaxVal(65535),
                 _ => AbsVal::Unknown,
@@ -1065,10 +1708,37 @@ fn step_op(
                 pure_and_non_trapping: true,
             }
         }
+        TealOp::Txna(f, _) => {
+            let v = match f.as_str() {
+                "ApplicationArgs" | "Logs" => fresh_base(None),
+                "Accounts" => {
+                    if let Some((block, inst)) = inst_loc {
+                        let base = BaseRef::Inst { block, inst };
+                        facts.known_len.insert(base, 32);
+                        AbsVal::full_base(base, Some(32))
+                    } else {
+                        AbsVal::KnownLen(32)
+                    }
+                }
+                _ => AbsVal::Unknown,
+            };
+            push_val(stack, origins, v, None);
+            StepOutcome {
+                pops: 0,
+                pushes: 1,
+                pure_and_non_trapping: false,
+            }
+        }
         TealOp::Global(f) => {
             let v = match f.as_str() {
                 "ZeroAddress" | "CurrentApplicationAddress" | "CreatorAddress" | "GroupID" => {
-                    AbsVal::KnownLen(32)
+                    if let Some((block, inst)) = inst_loc {
+                        let base = BaseRef::Inst { block, inst };
+                        facts.known_len.insert(base, 32);
+                        AbsVal::full_base(base, Some(32))
+                    } else {
+                        AbsVal::KnownLen(32)
+                    }
                 }
                 "GroupSize" => AbsVal::MaxVal(65535),
                 _ => AbsVal::Unknown,
@@ -1078,6 +1748,60 @@ fn step_op(
                 pops: 0,
                 pushes: 1,
                 pure_and_non_trapping: true,
+            }
+        }
+
+        // --- Storage reads that produce fresh Bytes bases ---
+        TealOp::AppGlobalGet => {
+            pop_val(stack, origins);
+            push_val(stack, origins, fresh_base(None), None);
+            StepOutcome {
+                pops: 1,
+                pushes: 1,
+                pure_and_non_trapping: false,
+            }
+        }
+        TealOp::AppLocalGet => {
+            pop_val(stack, origins);
+            pop_val(stack, origins);
+            push_val(stack, origins, fresh_base(None), None);
+            StepOutcome {
+                pops: 2,
+                pushes: 1,
+                pure_and_non_trapping: false,
+            }
+        }
+        TealOp::BoxGet => {
+            pop_val(stack, origins);
+            push_val(stack, origins, fresh_base(None), None);
+            push_val(stack, origins, AbsVal::MaxVal(1), None);
+            StepOutcome {
+                pops: 1,
+                pushes: 2,
+                pure_and_non_trapping: false,
+            }
+        }
+        TealOp::AppGlobalGetEx => {
+            pop_val(stack, origins);
+            pop_val(stack, origins);
+            push_val(stack, origins, fresh_base(None), None);
+            push_val(stack, origins, AbsVal::MaxVal(1), None);
+            StepOutcome {
+                pops: 2,
+                pushes: 2,
+                pure_and_non_trapping: false,
+            }
+        }
+        TealOp::AppLocalGetEx => {
+            pop_val(stack, origins);
+            pop_val(stack, origins);
+            pop_val(stack, origins);
+            push_val(stack, origins, fresh_base(None), None);
+            push_val(stack, origins, AbsVal::MaxVal(1), None);
+            StepOutcome {
+                pops: 3,
+                pushes: 2,
+                pure_and_non_trapping: false,
             }
         }
 
@@ -1144,7 +1868,7 @@ fn step_op(
         | TealOp::LogicalOr => {
             let (b, _) = pop_val(stack, origins);
             let (a, _) = pop_val(stack, origins);
-            let (res, safe) = eval_uint_or_eq_binop(op, &a, &b);
+            let (res, safe) = eval_uint_or_eq_binop(op, &a, &b, facts);
             push_val(stack, origins, res, None);
             StepOutcome {
                 pops: 2,
@@ -1179,9 +1903,29 @@ fn step_op(
         // --- Byte conversions & queries ---
         TealOp::Len => {
             let (a, _) = pop_val(stack, origins);
-            let res = match a.known_len() {
-                Some(n) => AbsVal::Int(n as u64),
-                None => AbsVal::MaxVal(4096),
+            let res = if let Some(n) = a.known_len() {
+                AbsVal::Int(n as u64)
+            } else if let AbsVal::Slice {
+                base,
+                start,
+                end,
+                known_len: None,
+            } = a
+            {
+                if start == SymPos::Const(2)
+                    && end == SymPos::BaseLen
+                    && facts.arc4_byte_arrays.contains(&base)
+                {
+                    AbsVal::ExtractInt {
+                        base,
+                        off: 0,
+                        width: 2,
+                    }
+                } else {
+                    AbsVal::SliceLen { base, start, end }
+                }
+            } else {
+                AbsVal::MaxVal(4096)
             };
             push_val(stack, origins, res, None);
             StepOutcome {
@@ -1198,7 +1942,40 @@ fn step_op(
                 AbsVal::MaxVal(m) => AbsVal::MaxVal(u64::from(64 - m.leading_zeros())),
                 AbsVal::KnownLen(n) => AbsVal::MaxVal((n * 8) as u64),
                 AbsVal::ZeroPadded { payload_len, .. } => AbsVal::MaxVal((payload_len * 8) as u64),
-                AbsVal::Unknown => AbsVal::Unknown,
+                AbsVal::ZeroPaddedExtract { width, .. } => AbsVal::MaxVal(u64::from(width) * 8),
+                AbsVal::Slice {
+                    base, known_len, ..
+                } if a.is_full_base(facts) == Some(base) => {
+                    let from_len = known_len.map(|n| (n * 8) as u64);
+                    let from_fact = facts.max_bitlen.get(&base).copied();
+                    let max_val = match (from_len, from_fact) {
+                        (Some(x), Some(y)) => Some(x.min(y)),
+                        (Some(x), None) | (None, Some(x)) => Some(x),
+                        (None, None) => None,
+                    };
+                    AbsVal::BitLenOf { base, max_val }
+                }
+                AbsVal::Slice {
+                    known_len: Some(n), ..
+                } => AbsVal::MaxVal((n * 8) as u64),
+                AbsVal::ExtractInt {
+                    base,
+                    off: 0,
+                    width,
+                } if facts.known_len.get(&base) == Some(&(usize::from(width))) => {
+                    let from_w = u64::from(width) * 8;
+                    let max_val = facts
+                        .max_bitlen
+                        .get(&base)
+                        .copied()
+                        .map_or(from_w, |f| f.min(from_w));
+                    AbsVal::BitLenOf {
+                        base,
+                        max_val: Some(max_val),
+                    }
+                }
+                AbsVal::ExtractInt { width, .. } => AbsVal::MaxVal(u64::from(width) * 8),
+                _ => AbsVal::Unknown,
             };
             push_val(stack, origins, res, None);
             StepOutcome {
@@ -1214,6 +1991,23 @@ fn step_op(
                     data: v.to_be_bytes().to_vec(),
                     origin: CompactOrigin::Itob(v),
                 },
+                AbsVal::ExtractInt {
+                    base,
+                    off,
+                    width: 8,
+                } => try_lift_slice(
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(off),
+                        end: SymPos::Const(off + 8),
+                        known_len: Some(8),
+                    },
+                    facts,
+                    interner,
+                ),
+                AbsVal::ExtractInt { base, off, width } if (1..=7).contains(&width) => {
+                    AbsVal::ZeroPaddedExtract { base, off, width }
+                }
                 _ => AbsVal::KnownLen(8),
             };
             push_val(stack, origins, res, None);
@@ -1233,6 +2027,22 @@ fn step_op(
                     }
                     (AbsVal::Int(v), true)
                 }
+                AbsVal::Slice {
+                    known_len: Some(0), ..
+                } => (AbsVal::Int(0), true),
+                AbsVal::Slice {
+                    base,
+                    start: SymPos::Const(s0),
+                    known_len: Some(w),
+                    ..
+                } if (1..=8).contains(&w) => (
+                    AbsVal::ExtractInt {
+                        base,
+                        off: s0,
+                        width: w as u8,
+                    },
+                    true,
+                ),
                 AbsVal::KnownLen(0) => (AbsVal::Int(0), true),
                 AbsVal::KnownLen(n) if n <= 8 => {
                     let max_v = if n == 8 {
@@ -1245,6 +2055,7 @@ fn step_op(
                 AbsVal::ZeroPadded {
                     prefix,
                     payload_len,
+                    ..
                 } if prefix + payload_len <= 8 => {
                     let max_v = if payload_len >= 8 {
                         u64::MAX
@@ -1255,6 +2066,10 @@ fn step_op(
                     };
                     (AbsVal::MaxVal(max_v), true)
                 }
+                AbsVal::ZeroPaddedExtract { base, off, width } => (
+                    AbsVal::ExtractInt { base, off, width },
+                    true,
+                ),
                 _ => (AbsVal::Unknown, false),
             };
             push_val(stack, origins, res, None);
@@ -1284,62 +2099,11 @@ fn step_op(
             }
         }
         TealOp::Concat => {
-            let (b, _) = pop_val(stack, origins);
-            let (a, _) = pop_val(stack, origins);
-            let (res, safe) = match (&a, &b) {
-                (
-                    AbsVal::Bytes {
-                        data: da,
-                        origin: oa,
-                    },
-                    AbsVal::Bytes {
-                        data: db,
-                        origin: ob,
-                    },
-                ) if da.len() + db.len() <= 4096 => {
-                    let mut out = Vec::with_capacity(da.len() + db.len());
-                    out.extend_from_slice(da);
-                    out.extend_from_slice(db);
-                    // Only treat as materializable `Literal` if both operands were literals
-                    // (or total result is tiny <= 8 B), so `bzero(16); b~; concat` doesn't bloat!
-                    let origin = if (*oa == CompactOrigin::Literal && *ob == CompactOrigin::Literal)
-                        || out.len() <= 8
-                    {
-                        CompactOrigin::Literal
-                    } else {
-                        CompactOrigin::BZero(out.len())
-                    };
-                    (AbsVal::Bytes { data: out, origin }, true)
-                }
-                _ => match (a.known_len(), b.known_len()) {
-                    (Some(la), Some(lb)) if la + lb <= 4096 => {
-                        if let Some(z_prefix) = a.is_all_zero_bytes() {
-                            match b {
-                                AbsVal::ZeroPadded {
-                                    prefix,
-                                    payload_len,
-                                } => (
-                                    AbsVal::ZeroPadded {
-                                        prefix: z_prefix + prefix,
-                                        payload_len,
-                                    },
-                                    true,
-                                ),
-                                _ => (
-                                    AbsVal::ZeroPadded {
-                                        prefix: z_prefix,
-                                        payload_len: lb,
-                                    },
-                                    true,
-                                ),
-                            }
-                        } else {
-                            (AbsVal::KnownLen(la + lb), true)
-                        }
-                    }
-                    _ => (AbsVal::Unknown, false),
-                },
-            };
+            let (b_raw, _) = pop_val(stack, origins);
+            let (a_raw, _) = pop_val(stack, origins);
+            let a = try_lift_slice(a_raw, facts, interner);
+            let b = try_lift_slice(b_raw, facts, interner);
+            let (res, safe) = eval_concat(&a, &b, facts, interner);
             push_val(stack, origins, res, None);
             StepOutcome {
                 pops: 2,
@@ -1361,22 +2125,92 @@ fn step_op(
                         (AbsVal::Unknown, false)
                     }
                 }
+                AbsVal::ZeroPaddedExtract { base, off, width }
+                    if s == 8 - usize::from(width) && (l == 0 || l == usize::from(width)) =>
+                {
+                    let w = usize::from(width);
+                    let sl = try_lift_slice(
+                        AbsVal::Slice {
+                            base,
+                            start: SymPos::Const(off),
+                            end: SymPos::Const(off + w),
+                            known_len: Some(w),
+                        },
+                        facts,
+                        interner,
+                    );
+                    (sl, true)
+                }
+                AbsVal::Slice {
+                    base,
+                    start: SymPos::Const(s0),
+                    end,
+                    known_len,
+                } => {
+                    if l == 0 {
+                        match end {
+                            SymPos::BaseLen => {
+                                let new_len = known_len.and_then(|n| n.checked_sub(s));
+                                let safe = known_len.is_some_and(|n| s <= n)
+                                    || (s == 2 && s0 == 0 && facts.arc4_byte_arrays.contains(&base));
+                                (
+                                    AbsVal::Slice {
+                                        base,
+                                        start: SymPos::Const(s0 + s),
+                                        end: SymPos::BaseLen,
+                                        known_len: new_len,
+                                    },
+                                    safe,
+                                )
+                            }
+                            SymPos::Const(e0) if s0 + s <= e0 => (
+                                try_lift_slice(
+                                    AbsVal::Slice {
+                                        base,
+                                        start: SymPos::Const(s0 + s),
+                                        end: SymPos::Const(e0),
+                                        known_len: Some(e0 - s0 - s),
+                                    },
+                                    facts,
+                                    interner,
+                                ),
+                                true,
+                            ),
+                            _ => (fresh_base(None), false),
+                        }
+                    } else {
+                        let safe = known_len.is_some_and(|n| s + l <= n);
+                        (
+                            try_lift_slice(
+                                AbsVal::Slice {
+                                    base,
+                                    start: SymPos::Const(s0 + s),
+                                    end: SymPos::Const(s0 + s + l),
+                                    known_len: Some(l),
+                                },
+                                facts,
+                                interner,
+                            ),
+                            safe,
+                        )
+                    }
+                }
                 _ => {
                     if let Some(n) = a.known_len() {
                         if l > 0 && s + l <= n {
-                            (AbsVal::KnownLen(l), true)
+                            (fresh_base(Some(l)), true)
                         } else if l == 0 && s <= n {
-                            (AbsVal::KnownLen(n - s), true)
+                            (fresh_base(Some(n - s)), true)
                         } else if l > 0 {
-                            (AbsVal::KnownLen(l), false)
+                            (fresh_base(Some(l)), false)
                         } else {
-                            (AbsVal::Unknown, false)
+                            (fresh_base(None), false)
                         }
                     } else if l > 0 {
                         // AVM `extract s l` with l > 0 returns exact length `l` or traps.
-                        (AbsVal::KnownLen(l), false)
+                        (fresh_base(Some(l)), false)
                     } else {
-                        (AbsVal::Unknown, false)
+                        (fresh_base(None), false)
                     }
                 }
             };
@@ -1401,20 +2235,59 @@ fn step_op(
                         (AbsVal::Unknown, false)
                     }
                 }
+                (
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(s0),
+                        known_len,
+                        ..
+                    },
+                    AbsVal::Int(si),
+                    AbsVal::Int(li),
+                ) if usize::try_from(si).is_ok() && li <= 4096 => {
+                    let su = si as usize;
+                    let lu = li as usize;
+                    let safe = known_len.is_some_and(|n| su.checked_add(lu).is_some_and(|e| e <= n));
+                    let sl = try_lift_slice(
+                        AbsVal::Slice {
+                            base: *base,
+                            start: SymPos::Const(s0 + su),
+                            end: SymPos::Const(s0 + su + lu),
+                            known_len: Some(lu),
+                        },
+                        facts,
+                        interner,
+                    );
+                    (sl, safe)
+                }
                 (_, AbsVal::Int(si), AbsVal::Int(li)) => {
                     if let Some(n) = a.known_len()
                         && let (Ok(su), Ok(lu)) = (usize::try_from(si), usize::try_from(li))
                         && su.checked_add(lu).is_some_and(|end| end <= n)
                     {
-                        (AbsVal::KnownLen(lu), true)
+                        (fresh_base(Some(lu)), true)
                     } else if li <= 4096 {
-                        (AbsVal::KnownLen(li as usize), false)
+                        if let Some((block, inst)) = inst_loc {
+                            let base = BaseRef::Inst { block, inst };
+                            facts.known_len.insert(base, li as usize);
+                            (AbsVal::full_base(base, Some(li as usize)), false)
+                        } else {
+                            (AbsVal::KnownLen(li as usize), false)
+                        }
                     } else {
-                        (AbsVal::Unknown, false)
+                        (fresh_base(None), false)
                     }
                 }
-                (_, _, AbsVal::Int(li)) if li <= 4096 => (AbsVal::KnownLen(li as usize), false),
-                _ => (AbsVal::Unknown, false),
+                (_, _, AbsVal::Int(li)) if li <= 4096 => {
+                    if let Some((block, inst)) = inst_loc {
+                        let base = BaseRef::Inst { block, inst };
+                        facts.known_len.insert(base, li as usize);
+                        (AbsVal::full_base(base, Some(li as usize)), false)
+                    } else {
+                        (AbsVal::KnownLen(li as usize), false)
+                    }
+                }
+                _ => (fresh_base(None), false),
             };
             push_val(stack, origins, res, None);
             StepOutcome {
@@ -1431,11 +2304,32 @@ fn step_op(
                 AbsVal::Bytes { ref data, .. } if s <= e && e <= data.len() => {
                     (AbsVal::lit_bytes(data[s..e].to_vec()), true)
                 }
+                AbsVal::Slice {
+                    base,
+                    start: SymPos::Const(s0),
+                    known_len,
+                    ..
+                } if s <= e => {
+                    let safe = known_len.is_some_and(|n| e <= n);
+                    (
+                        try_lift_slice(
+                            AbsVal::Slice {
+                                base,
+                                start: SymPos::Const(s0 + s),
+                                end: SymPos::Const(s0 + e),
+                                known_len: Some(e - s),
+                            },
+                            facts,
+                            interner,
+                        ),
+                        safe,
+                    )
+                }
                 _ if s <= e => {
                     let safe = a.known_len().is_some_and(|n| e <= n);
-                    (AbsVal::KnownLen(e - s), safe)
+                    (fresh_base(Some(e - s)), safe)
                 }
-                _ => (AbsVal::Unknown, false),
+                _ => (fresh_base(None), false),
             };
             push_val(stack, origins, res, None);
             StepOutcome {
@@ -1448,9 +2342,9 @@ fn step_op(
             let (e, _) = pop_val(stack, origins);
             let (s, _) = pop_val(stack, origins);
             let (a, _) = pop_val(stack, origins);
-            let (res, safe) = match (&a, s, e) {
+            let (res, safe) = match (&a, &s, &e) {
                 (AbsVal::Bytes { data, .. }, AbsVal::Int(si), AbsVal::Int(ei)) => {
-                    if let (Ok(su), Ok(eu)) = (usize::try_from(si), usize::try_from(ei))
+                    if let (Ok(su), Ok(eu)) = (usize::try_from(*si), usize::try_from(*ei))
                         && su <= eu
                         && eu <= data.len()
                     {
@@ -1459,14 +2353,51 @@ fn step_op(
                         (AbsVal::Unknown, false)
                     }
                 }
-                (_, AbsVal::Int(si), AbsVal::Int(ei)) if si <= ei && ei - si <= 4096 => {
-                    let len = (ei - si) as usize;
-                    let safe = a
-                        .known_len()
-                        .is_some_and(|n| usize::try_from(ei).is_ok_and(|eu| eu <= n));
-                    (AbsVal::KnownLen(len), safe)
+                _ => {
+                    if let Some(base) = a.is_full_base(facts)
+                        && let (Some(sp), Some(ep)) = (
+                            resolve_sym_pos(&s, base, facts),
+                            resolve_sym_pos(&e, base, facts),
+                        )
+                    {
+                        let kl = compute_slice_len(base, sp, ep, facts);
+                        let safe = matches!(
+                            (sp, ep, a.known_len()),
+                            (SymPos::Const(cs), SymPos::Const(ce), Some(n))
+                                if cs <= ce && ce <= n
+                        );
+                        (
+                            try_lift_slice(
+                                AbsVal::Slice {
+                                    base,
+                                    start: sp,
+                                    end: ep,
+                                    known_len: kl,
+                                },
+                                facts,
+                                interner,
+                            ),
+                            safe,
+                        )
+                    } else if let (AbsVal::Int(si), AbsVal::Int(ei)) = (&s, &e)
+                        && si <= ei
+                        && ei - si <= 4096
+                    {
+                        let len = (ei - si) as usize;
+                        let safe = a
+                            .known_len()
+                            .is_some_and(|n| usize::try_from(*ei).is_ok_and(|eu| eu <= n));
+                        if let Some((block, inst)) = inst_loc {
+                            let base = BaseRef::Inst { block, inst };
+                            facts.known_len.insert(base, len);
+                            (AbsVal::full_base(base, Some(len)), safe)
+                        } else {
+                            (AbsVal::KnownLen(len), safe)
+                        }
+                    } else {
+                        (fresh_base(None), false)
+                    }
                 }
-                _ => (AbsVal::Unknown, false),
             };
             push_val(stack, origins, res, None);
             StepOutcome {
@@ -1545,8 +2476,16 @@ fn step_op(
             pop_val(stack, origins); // start
             pop_val(stack, origins); // key
             let res = match l {
-                AbsVal::Int(li) if li <= 4096 => AbsVal::KnownLen(li as usize),
-                _ => AbsVal::Unknown,
+                AbsVal::Int(li) if li <= 4096 => {
+                    if let Some((block, inst)) = inst_loc {
+                        let base = BaseRef::Inst { block, inst };
+                        facts.known_len.insert(base, li as usize);
+                        AbsVal::full_base(base, Some(li as usize))
+                    } else {
+                        AbsVal::KnownLen(li as usize)
+                    }
+                }
+                _ => fresh_base(None),
             };
             push_val(stack, origins, res, None);
             StepOutcome {
@@ -1563,6 +2502,26 @@ fn step_op(
                     if usize::try_from(i).is_ok_and(|u| u < data.len()) =>
                 {
                     (AbsVal::Int(u64::from(data[i as usize])), true)
+                }
+                (
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(s0),
+                        known_len,
+                        ..
+                    },
+                    AbsVal::Int(i),
+                ) if usize::try_from(i).is_ok() => {
+                    let u = i as usize;
+                    let safe = known_len.is_some_and(|n| u < n);
+                    (
+                        AbsVal::ExtractInt {
+                            base: *base,
+                            off: s0 + u,
+                            width: 1,
+                        },
+                        safe,
+                    )
                 }
                 _ => (AbsVal::MaxVal(255), false),
             };
@@ -1665,6 +2624,26 @@ fn step_op(
                     let v = u16::from_be_bytes([data[u], data[u + 1]]);
                     (AbsVal::Int(u64::from(v)), true)
                 }
+                (
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(s0),
+                        known_len,
+                        ..
+                    },
+                    AbsVal::Int(i),
+                ) if usize::try_from(i).is_ok() => {
+                    let u = i as usize;
+                    let safe = known_len.is_some_and(|n| u + 2 <= n);
+                    (
+                        AbsVal::ExtractInt {
+                            base: *base,
+                            off: s0 + u,
+                            width: 2,
+                        },
+                        safe,
+                    )
+                }
                 _ => (AbsVal::MaxVal(65535), false),
             };
             push_val(stack, origins, res, None);
@@ -1684,6 +2663,26 @@ fn step_op(
                     let u = i as usize;
                     let v = u32::from_be_bytes([data[u], data[u + 1], data[u + 2], data[u + 3]]);
                     (AbsVal::Int(u64::from(v)), true)
+                }
+                (
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(s0),
+                        known_len,
+                        ..
+                    },
+                    AbsVal::Int(i),
+                ) if usize::try_from(i).is_ok() => {
+                    let u = i as usize;
+                    let safe = known_len.is_some_and(|n| u + 4 <= n);
+                    (
+                        AbsVal::ExtractInt {
+                            base: *base,
+                            off: s0 + u,
+                            width: 4,
+                        },
+                        safe,
+                    )
                 }
                 _ => (AbsVal::MaxVal(u64::from(u32::MAX)), false),
             };
@@ -1713,6 +2712,48 @@ fn step_op(
                         data[u + 7],
                     ]);
                     (AbsVal::Int(v), true)
+                }
+                (
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(s0),
+                        known_len,
+                        ..
+                    },
+                    AbsVal::Int(i),
+                ) if usize::try_from(i).is_ok() => {
+                    let u = i as usize;
+                    let safe = known_len.is_some_and(|n| u + 8 <= n);
+                    (
+                        AbsVal::ExtractInt {
+                            base: *base,
+                            off: s0 + u,
+                            width: 8,
+                        },
+                        safe,
+                    )
+                }
+                (
+                    AbsVal::ZeroPadded {
+                        prefix,
+                        payload_len,
+                        payload_slice: Some((base, s0)),
+                    },
+                    AbsVal::Int(i),
+                ) if usize::try_from(i)
+                    .ok()
+                    .and_then(|u| u.checked_sub(*prefix))
+                    .is_some_and(|rel| rel + 8 <= *payload_len) =>
+                {
+                    let rel = (i as usize) - *prefix;
+                    (
+                        AbsVal::ExtractInt {
+                            base: *base,
+                            off: s0 + rel,
+                            width: 8,
+                        },
+                        true,
+                    )
                 }
                 _ => (AbsVal::Unknown, false),
             };
@@ -1794,6 +2835,19 @@ fn step_op(
                     }
                     (AbsVal::lit_bytes(out), true)
                 }
+                // `x b| bzero(m)` -> `x` when `m <= len(x) <= 64` (preserves Slice provenance!).
+                _ if matches!(op, TealOp::BOr)
+                    && b.is_all_zero_bytes()
+                        .is_some_and(|m| a.known_len().is_some_and(|n| m <= n && n <= 64)) =>
+                {
+                    (a, true)
+                }
+                _ if matches!(op, TealOp::BOr)
+                    && a.is_all_zero_bytes()
+                        .is_some_and(|m| b.known_len().is_some_and(|n| m <= n && n <= 64)) =>
+                {
+                    (b, true)
+                }
                 _ => match (a.known_len(), b.known_len()) {
                     (Some(la), Some(lb)) if la <= 64 && lb <= 64 => {
                         (AbsVal::KnownLen(la.max(lb)), true)
@@ -1833,7 +2887,14 @@ fn step_op(
         // --- Hash ops (always 32-byte output, pure & non-trapping) ---
         TealOp::Sha256 | TealOp::Sha512_256 | TealOp::Sha3_256 | TealOp::Keccak256 => {
             pop_val(stack, origins);
-            push_val(stack, origins, AbsVal::KnownLen(32), None);
+            let v = if let Some((block, inst)) = inst_loc {
+                let base = BaseRef::Inst { block, inst };
+                facts.known_len.insert(base, 32);
+                AbsVal::full_base(base, Some(32))
+            } else {
+                AbsVal::KnownLen(32)
+            };
+            push_val(stack, origins, v, None);
             StepOutcome {
                 pops: 1,
                 pushes: 1,
@@ -1841,7 +2902,7 @@ fn step_op(
             }
         }
 
-        // --- Subroutine calls (with IPCE for pure constant-arg callees) ---
+        // --- Subroutine calls (IPCE for concrete args + symbolic eval for single-block pure callees) ---
         TealOp::CallSub(target) => {
             if let Some(ctx) = ipce
                 && let Some(&callee) = ctx.fns.get(target.as_str())
@@ -1885,8 +2946,42 @@ fn step_op(
                     }
                 }
 
-                for _ in 0..returns {
-                    push_val(stack, origins, AbsVal::Unknown, None);
+                // Symbolic evaluation for straight-line single-block pure callees
+                // (ARC-4 decoders/encoders, unpackers, etc.).
+                if ctx.pure_fns.contains(target.as_str())
+                    && sym_depth < MAX_SYM_CALLEE_DEPTH
+                    && let Some(sym_res) = eval_symbolic_callee(
+                        callee,
+                        &arg_vals,
+                        facts,
+                        interner,
+                        ctx,
+                        memo,
+                        sym_depth + 1,
+                    )
+                    && sym_res.returns.len() == returns
+                {
+                    facts.merge_from_callee(&sym_res.facts);
+                    for rv in sym_res.returns {
+                        let lifted = try_lift_slice(rv, facts, interner);
+                        push_val(stack, origins, lifted, None);
+                    }
+                    if let Some(slot) = call_min_len_trap {
+                        *slot = sym_res.min_len_trap_only;
+                    }
+                    return StepOutcome {
+                        pops: args,
+                        pushes: returns,
+                        pure_and_non_trapping: sym_res.pure_and_non_trapping,
+                    };
+                }
+
+                if returns == 1 {
+                    push_val(stack, origins, fresh_base(None), None);
+                } else {
+                    for _ in 0..returns {
+                        push_val(stack, origins, AbsVal::Unknown, None);
+                    }
                 }
                 StepOutcome {
                     pops: args,
@@ -1933,7 +3028,798 @@ fn step_op(
     }
 }
 
-fn eval_uint_or_eq_binop(op: &TealOp, a: &AbsVal, b: &AbsVal) -> (AbsVal, bool) {
+fn eval_concat(
+    a: &AbsVal,
+    b: &AbsVal,
+    facts: &SymFacts,
+    interner: &SliceInterner,
+) -> (AbsVal, bool) {
+    // Empty-bytes identities (preserve Slice provenance inside symbolic callee eval!).
+    if matches!(b, AbsVal::Bytes { data, .. } if data.is_empty()) {
+        return (a.clone(), true);
+    }
+    if matches!(a, AbsVal::Bytes { data, .. } if data.is_empty()) {
+        return (b.clone(), true);
+    }
+
+    // Concrete byte-literal concatenation.
+    if let (
+        AbsVal::Bytes {
+            data: da,
+            origin: oa,
+        },
+        AbsVal::Bytes {
+            data: db,
+            origin: ob,
+        },
+    ) = (a, b)
+        && da.len() + db.len() <= 4096
+    {
+        let mut out = Vec::with_capacity(da.len() + db.len());
+        out.extend_from_slice(da);
+        out.extend_from_slice(db);
+        let origin = if (*oa == CompactOrigin::Literal && *ob == CompactOrigin::Literal)
+            || out.len() <= 8
+        {
+            CompactOrigin::Literal
+        } else {
+            CompactOrigin::BZero(out.len())
+        };
+        return (AbsVal::Bytes { data: out, origin }, true);
+    }
+
+    // 1. Adjacent slices of the same base: `base[s1..m] || base[m..e2]` -> `base[s1..e2]`.
+    if let (
+        AbsVal::Slice {
+            base: b1,
+            start: s1,
+            end: e1,
+            ..
+        },
+        AbsVal::Slice {
+            base: b2,
+            start: s2,
+            end: e2,
+            ..
+        },
+    ) = (a, b)
+        && b1 == b2
+        && e1 == s2
+    {
+        let kl = compute_slice_len(*b1, *s1, *e2, facts);
+        let merged = try_lift_slice(
+            AbsVal::Slice {
+                base: *b1,
+                start: *s1,
+                end: *e2,
+                known_len: kl,
+            },
+            facts,
+            interner,
+        );
+        return (merged, true);
+    }
+
+    // 2. Left 2-byte constant matching proven `const_u16[(base, s2 - 2)]`.
+    if let (
+        AbsVal::Bytes { data, .. },
+        AbsVal::Slice {
+            base,
+            start: SymPos::Const(s2),
+            end: e2,
+            ..
+        },
+    ) = (a, b)
+        && data.len() == 2
+        && *s2 >= 2
+        && facts.const_u16.get(&(*base, s2 - 2)) == Some(&u16::from_be_bytes([data[0], data[1]]))
+    {
+        let new_start = SymPos::Const(s2 - 2);
+        let kl = compute_slice_len(*base, new_start, *e2, facts);
+        let merged = try_lift_slice(
+            AbsVal::Slice {
+                base: *base,
+                start: new_start,
+                end: *e2,
+                known_len: kl,
+            },
+            facts,
+            interner,
+        );
+        return (merged, true);
+    }
+
+    // 3. Right 2-byte constant matching proven `const_u16[(base, e1)]`.
+    if let (
+        AbsVal::Slice {
+            base,
+            start: s1,
+            end: SymPos::Const(e1),
+            ..
+        },
+        AbsVal::Bytes { data, .. },
+    ) = (a, b)
+        && data.len() == 2
+        && facts.const_u16.get(&(*base, *e1)) == Some(&u16::from_be_bytes([data[0], data[1]]))
+    {
+        let new_end = SymPos::Const(e1 + 2);
+        let kl = compute_slice_len(*base, *s1, new_end, facts);
+        let merged = try_lift_slice(
+            AbsVal::Slice {
+                base: *base,
+                start: *s1,
+                end: new_end,
+                known_len: kl,
+            },
+            facts,
+            interner,
+        );
+        return (merged, true);
+    }
+
+    // 4. Left all-zero prefix matching proven `max_bitlen[base]` (e.g. `bzero(8) || base[8..16]`
+    //    when `len(base) == 16 && bitlen(base) <= 64`).
+    if let (
+        Some(z),
+        AbsVal::Slice {
+            base,
+            start: SymPos::Const(s2),
+            end: e2,
+            ..
+        },
+    ) = (a.is_all_zero_bytes(), b)
+        && z == *s2
+        && let (Some(&total_len), Some(&max_bits)) =
+            (facts.known_len.get(base), facts.max_bitlen.get(base))
+        && *s2 + (max_bits as usize).div_ceil(8) <= total_len
+    {
+        let kl = compute_slice_len(*base, SymPos::Const(0), *e2, facts);
+        let merged = try_lift_slice(
+            AbsVal::Slice {
+                base: *base,
+                start: SymPos::Const(0),
+                end: *e2,
+                known_len: kl,
+            },
+            facts,
+            interner,
+        );
+        return (merged, true);
+    }
+
+    // Fallback: known-length / zero-padded tracking.
+    match (a.known_len(), b.known_len()) {
+        (Some(la), Some(lb)) if la + lb <= 4096 => {
+            if let Some(z_prefix) = a.is_all_zero_bytes() {
+                match b {
+                    AbsVal::ZeroPadded {
+                        prefix,
+                        payload_len,
+                        payload_slice,
+                    } => (
+                        AbsVal::ZeroPadded {
+                            prefix: z_prefix + prefix,
+                            payload_len: *payload_len,
+                            payload_slice: *payload_slice,
+                        },
+                        true,
+                    ),
+                    AbsVal::Slice {
+                        base,
+                        start: SymPos::Const(s0),
+                        known_len: Some(pl),
+                        ..
+                    } => (
+                        AbsVal::ZeroPadded {
+                            prefix: z_prefix,
+                            payload_len: *pl,
+                            payload_slice: Some((*base, *s0)),
+                        },
+                        true,
+                    ),
+                    _ => (
+                        AbsVal::ZeroPadded {
+                            prefix: z_prefix,
+                            payload_len: lb,
+                            payload_slice: None,
+                        },
+                        true,
+                    ),
+                }
+            } else {
+                (AbsVal::KnownLen(la + lb), true)
+            }
+        }
+        _ => (AbsVal::Unknown, false),
+    }
+}
+
+struct SymCallResult {
+    returns: Vec<AbsVal>,
+    pure_and_non_trapping: bool,
+    min_len_trap_only: Option<(BaseRef, usize)>,
+    facts: SymFacts,
+}
+
+/// If `op` is a pure byte/int extraction whose ONLY possible trap is `len(base) < req`,
+/// returns `Some((base, req))` given the abstract stack BEFORE `op` executes.
+fn extract_min_len_req(op: &TealOp, pre_stack: &[AbsVal]) -> Option<(BaseRef, usize)> {
+    let n = pre_stack.len();
+    match *op {
+        TealOp::Extract(s, l) if l > 0 && n >= 1 => {
+            if let AbsVal::Slice {
+                base,
+                start: SymPos::Const(s0),
+                ..
+            } = pre_stack[n - 1]
+            {
+                return Some((base, s0 + usize::from(s) + usize::from(l)));
+            }
+        }
+        TealOp::ExtractUint64 | TealOp::ExtractUint32 | TealOp::ExtractUint16 | TealOp::GetByte
+            if n >= 2 =>
+        {
+            let width = match *op {
+                TealOp::ExtractUint64 => 8,
+                TealOp::ExtractUint32 => 4,
+                TealOp::ExtractUint16 => 2,
+                TealOp::GetByte => 1,
+                _ => unreachable!(),
+            };
+            if let (
+                AbsVal::Slice {
+                    base,
+                    start: SymPos::Const(s0),
+                    ..
+                },
+                AbsVal::Int(off),
+            ) = (&pre_stack[n - 2], &pre_stack[n - 1])
+                && let Ok(ou) = usize::try_from(*off)
+                && let Some(req) = s0.checked_add(ou).and_then(|v| v.checked_add(width))
+            {
+                return Some((*base, req));
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
+fn breaks_trap_subsumption_segment(op: &TealOp, ipce: Option<&IpceContext<'_>>) -> bool {
+    match op {
+        TealOp::Branch(_)
+        | TealOp::BranchZero(_)
+        | TealOp::BranchNonZero(_)
+        | TealOp::Switch(_)
+        | TealOp::Match(_)
+        | TealOp::RetSub
+        | TealOp::Return
+        | TealOp::Err
+        | TealOp::Log
+        | TealOp::AppGlobalPut
+        | TealOp::AppGlobalDel
+        | TealOp::AppLocalPut
+        | TealOp::AppLocalDel
+        | TealOp::BoxPut
+        | TealOp::BoxDel
+        | TealOp::BoxReplace
+        | TealOp::BoxCreate
+        | TealOp::ItxnBegin
+        | TealOp::ItxnNext
+        | TealOp::ItxnField(_)
+        | TealOp::ItxnSubmit => true,
+        TealOp::CallSub(target) => !ipce.is_some_and(|ctx| ctx.pure_fns.contains(target.as_str())),
+        _ => false,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_suffix_min_len(
+    func: &TealFn,
+    b_idx: usize,
+    real: &[usize],
+    init_slots: &BTreeMap<i8, AbsVal>,
+    init_facts: &SymFacts,
+    interner: &mut SliceInterner,
+    ipce: Option<&IpceContext<'_>>,
+    memo: &mut IpceMemo,
+) -> Vec<HashMap<BaseRef, usize>> {
+    let m = real.len();
+    let mut slots = init_slots.clone();
+    let mut facts = init_facts.clone();
+    let mut stack: Vec<AbsVal> = Vec::new();
+    let mut origins: Vec<Option<i8>> = Vec::new();
+
+    let mut req_at: Vec<Option<(BaseRef, usize)>> = vec![None; m];
+    let mut breaks: Vec<bool> = vec![false; m];
+
+    for (rpos, &i_idx) in real.iter().enumerate() {
+        let op = &func.blocks[b_idx].insts[i_idx].op;
+        if breaks_trap_subsumption_segment(op, ipce) {
+            breaks[rpos] = true;
+            match op {
+                TealOp::Branch(_) | TealOp::RetSub | TealOp::Return | TealOp::Err => break,
+                TealOp::BranchZero(_) | TealOp::BranchNonZero(_) | TealOp::Switch(_) => {
+                    stack.pop();
+                    origins.pop();
+                    continue;
+                }
+                TealOp::Match(lbls) => {
+                    for _ in 0..(lbls.len() + 1) {
+                        stack.pop();
+                        origins.pop();
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        if matches!(op, TealOp::Assert) {
+            let cond = stack.pop().unwrap_or(AbsVal::Unknown);
+            origins.pop();
+            apply_assert_fact(&cond, &mut stack, &mut slots, &mut facts);
+            continue;
+        }
+        let inline_req = extract_min_len_req(op, &stack);
+        let mut call_req: Option<(BaseRef, usize)> = None;
+        let _ = step_op(
+            op,
+            Some((b_idx, i_idx)),
+            &mut stack,
+            &mut origins,
+            &mut slots,
+            &mut facts,
+            interner,
+            ipce,
+            memo,
+            0,
+            Some(&mut call_req),
+        );
+        req_at[rpos] = inline_req.or(call_req);
+    }
+
+    let mut suffix: Vec<HashMap<BaseRef, usize>> = vec![HashMap::new(); m + 1];
+    let mut cur: HashMap<BaseRef, usize> = HashMap::new();
+    for rpos in (0..m).rev() {
+        if breaks[rpos] {
+            cur.clear();
+        } else if let Some((base, req)) = req_at[rpos] {
+            cur.entry(base)
+                .and_modify(|v| *v = (*v).max(req))
+                .or_insert(req);
+        }
+        suffix[rpos] = cur.clone();
+    }
+    suffix
+}
+
+fn callee_decodes_bytes_arg(callee: &TealFn, ctx: &IpceContext<'_>, depth: usize) -> bool {
+    if callee.args != 1 || depth >= MAX_SYM_CALLEE_DEPTH {
+        return false;
+    }
+    for block in &callee.blocks {
+        for inst in &block.insts {
+            match &inst.op {
+                TealOp::ExtractUint16
+                | TealOp::ExtractUint32
+                | TealOp::ExtractUint64
+                | TealOp::Substring3
+                | TealOp::Substring(_, _)
+                | TealOp::Extract(2, 0)
+                | TealOp::GetByte
+                | TealOp::GetBit => return true,
+                TealOp::CallSub(target) => {
+                    if let Some(&nested) = ctx.fns.get(target.as_str())
+                        && callee_decodes_bytes_arg(nested, ctx, depth + 1)
+                    {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    false
+}
+
+/// Symbolically evaluates a loop-free pure callee (`1..=8` blocks, forward-acyclic CFG)
+/// to propagate `Slice`, `ExtractInt`, `SymFacts`, and non-trapping guarantees across
+/// `CallSub` boundaries (including dynamic ARC-4 struct/array decoders with validation diamonds).
+fn eval_symbolic_callee(
+    callee: &TealFn,
+    arg_vals: &[AbsVal],
+    caller_facts: &SymFacts,
+    interner: &mut SliceInterner,
+    ctx: &IpceContext<'_>,
+    memo: &mut IpceMemo,
+    sym_depth: usize,
+) -> Option<SymCallResult> {
+    let num_blocks = callee.blocks.len();
+    if num_blocks == 0 || num_blocks > 8 || arg_vals.len() != usize::from(callee.args) {
+        return None;
+    }
+
+    let label_to_idx: HashMap<&str, usize> = callee
+        .blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.label.as_str(), i))
+        .collect();
+
+    // Verify strictly forward-acyclic CFG (no loops / back-edges, no `Return`).
+    let mut has_retsub = false;
+    for (bi, block) in callee.blocks.iter().enumerate() {
+        for inst in &block.insts {
+            match &inst.op {
+                TealOp::Return => return None,
+                TealOp::RetSub => has_retsub = true,
+                TealOp::Branch(lbl) | TealOp::BranchZero(lbl) | TealOp::BranchNonZero(lbl) => {
+                    let &ti = label_to_idx.get(lbl.as_str())?;
+                    if ti <= bi {
+                        return None;
+                    }
+                }
+                TealOp::Switch(lbls) | TealOp::Match(lbls) => {
+                    for lbl in lbls {
+                        let &ti = label_to_idx.get(lbl.as_str())?;
+                        if ti <= bi {
+                            return None;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    if !has_retsub {
+        return None;
+    }
+
+    let mut init_slots: BTreeMap<i8, AbsVal> = BTreeMap::new();
+    let mut init_facts = caller_facts.clone();
+    let should_intern_arg0 = callee_decodes_bytes_arg(callee, ctx, 0);
+
+    for (k, arg) in arg_vals.iter().enumerate() {
+        let slot = -(callee.args as i8) + (k as i8);
+        // Only intern a proper sub-slice as a 0-based `Synthetic` base when the callee
+        // is a single-arg bytes decoder (so internal offsets & assertions stay relative
+        // to the sub-slice and lift back to the parent upon re-encoding). Encoders
+        // receive `Slice` args directly so `Arc4ByteArray` bodies & parent slices stay visible!
+        let bound_val = if should_intern_arg0
+            && k == 0
+            && arg.is_full_base(&init_facts).is_none()
+            && let AbsVal::Slice {
+                base,
+                start,
+                end,
+                known_len,
+            } = *arg
+        {
+            let sub = interner.intern(base, start, end);
+            if let Some(l) = known_len {
+                init_facts.known_len.insert(sub, l);
+            }
+            AbsVal::full_base(sub, known_len)
+        } else {
+            arg.clone()
+        };
+        init_slots.insert(slot, bound_val);
+    }
+    for s in 0..callee.locals {
+        init_slots.insert(s as i8, AbsVal::Int(0));
+    }
+
+    let arg0_base = if callee.args == 1 {
+        arg_vals[0].is_full_base(&init_facts)
+    } else {
+        None
+    };
+
+    #[derive(Clone)]
+    struct DagState {
+        slots: BTreeMap<i8, AbsVal>,
+        facts: SymFacts,
+        stack: Vec<AbsVal>,
+    }
+
+    let merge_into = |dst: &mut Option<DagState>, src: DagState| -> bool {
+        match dst {
+            None => {
+                *dst = Some(src);
+                true
+            }
+            Some(ex) => {
+                if ex.stack.len() != src.stack.len() {
+                    return false;
+                }
+                meet_slot_maps(&mut ex.slots, &src.slots);
+                ex.facts.meet(&src.facts);
+                for (a, b) in ex.stack.iter_mut().zip(src.stack.iter()) {
+                    *a = a.meet(b);
+                }
+                true
+            }
+        }
+    };
+
+    let mut block_in: Vec<Option<DagState>> = vec![None; num_blocks];
+    block_in[0] = Some(DagState {
+        slots: init_slots,
+        facts: init_facts,
+        stack: Vec::new(),
+    });
+
+    let mut can_trap = false;
+    let mut other_trap = false;
+    let mut max_arg0_min_len: usize = 0;
+    let mut ret_vals_acc: Option<Vec<AbsVal>> = None;
+    let mut ret_facts_acc: Option<SymFacts> = None;
+
+    for bi in 0..num_blocks {
+        let Some(DagState {
+            mut slots,
+            mut facts,
+            mut stack,
+        }) = block_in[bi].take()
+        else {
+            continue;
+        };
+        let mut origins: Vec<Option<i8>> = vec![None; stack.len()];
+        let mut falls_through = true;
+
+        for inst in &callee.blocks[bi].insts {
+            match &inst.op {
+                TealOp::Comment(_) => continue,
+                TealOp::Assert => {
+                    let (cond, _) = pop_val(&mut stack, &mut origins);
+                    match cond {
+                        AbsVal::Int(v) if v != 0 => {}
+                        AbsVal::Int(0) => {
+                            can_trap = true;
+                            other_trap = true;
+                            falls_through = false;
+                            break;
+                        }
+                        _ => {
+                            can_trap = true;
+                            other_trap = true;
+                            apply_assert_fact(&cond, &mut stack, &mut slots, &mut facts);
+                        }
+                    }
+                }
+                TealOp::Err => {
+                    can_trap = true;
+                    other_trap = true;
+                    falls_through = false;
+                    break;
+                }
+                TealOp::Branch(lbl) => {
+                    let ti = label_to_idx[lbl.as_str()];
+                    if !merge_into(
+                        &mut block_in[ti],
+                        DagState {
+                            slots: slots.clone(),
+                            facts: facts.clone(),
+                            stack: stack.clone(),
+                        },
+                    ) {
+                        return None;
+                    }
+                    falls_through = false;
+                    break;
+                }
+                TealOp::BranchZero(lbl) => {
+                    let (cond, _) = pop_val(&mut stack, &mut origins);
+                    let ti = label_to_idx[lbl.as_str()];
+                    match cond {
+                        AbsVal::Int(0) => {
+                            if !merge_into(
+                                &mut block_in[ti],
+                                DagState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                    stack: stack.clone(),
+                                },
+                            ) {
+                                return None;
+                            }
+                            falls_through = false;
+                            break;
+                        }
+                        AbsVal::Int(_) => {}
+                        _ => {
+                            if !merge_into(
+                                &mut block_in[ti],
+                                DagState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                    stack: stack.clone(),
+                                },
+                            ) {
+                                return None;
+                            }
+                        }
+                    }
+                }
+                TealOp::BranchNonZero(lbl) => {
+                    let (cond, _) = pop_val(&mut stack, &mut origins);
+                    let ti = label_to_idx[lbl.as_str()];
+                    match cond {
+                        AbsVal::Int(v) if v != 0 => {
+                            if !merge_into(
+                                &mut block_in[ti],
+                                DagState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                    stack: stack.clone(),
+                                },
+                            ) {
+                                return None;
+                            }
+                            falls_through = false;
+                            break;
+                        }
+                        AbsVal::Int(0) => {}
+                        _ => {
+                            if !merge_into(
+                                &mut block_in[ti],
+                                DagState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                    stack: stack.clone(),
+                                },
+                            ) {
+                                return None;
+                            }
+                        }
+                    }
+                }
+                TealOp::Switch(lbls) => {
+                    let (idx_val, _) = pop_val(&mut stack, &mut origins);
+                    if let AbsVal::Int(v) = idx_val {
+                        if let Ok(u) = usize::try_from(v)
+                            && let Some(lbl) = lbls.get(u)
+                        {
+                            let ti = label_to_idx[lbl.as_str()];
+                            if !merge_into(
+                                &mut block_in[ti],
+                                DagState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                    stack: stack.clone(),
+                                },
+                            ) {
+                                return None;
+                            }
+                            falls_through = false;
+                            break;
+                        }
+                    } else {
+                        for lbl in lbls {
+                            let ti = label_to_idx[lbl.as_str()];
+                            if !merge_into(
+                                &mut block_in[ti],
+                                DagState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                    stack: stack.clone(),
+                                },
+                            ) {
+                                return None;
+                            }
+                        }
+                    }
+                }
+                TealOp::Match(lbls) => {
+                    for _ in 0..(lbls.len() + 1) {
+                        pop_val(&mut stack, &mut origins);
+                    }
+                    for lbl in lbls {
+                        let ti = label_to_idx[lbl.as_str()];
+                        if !merge_into(
+                            &mut block_in[ti],
+                            DagState {
+                                slots: slots.clone(),
+                                facts: facts.clone(),
+                                stack: stack.clone(),
+                            },
+                        ) {
+                            return None;
+                        }
+                    }
+                }
+                TealOp::RetSub => {
+                    let r = usize::from(callee.returns);
+                    if stack.len() < r {
+                        return None;
+                    }
+                    let rets = stack.split_off(stack.len() - r);
+                    match &mut ret_vals_acc {
+                        None => {
+                            ret_vals_acc = Some(rets);
+                            ret_facts_acc = Some(facts.clone());
+                        }
+                        Some(acc) => {
+                            for (a, b) in acc.iter_mut().zip(rets.iter()) {
+                                *a = a.meet(b);
+                            }
+                            if let Some(rf) = ret_facts_acc.as_mut() {
+                                rf.meet(&facts);
+                            }
+                        }
+                    }
+                    falls_through = false;
+                    break;
+                }
+                op => {
+                    let inline_req = extract_min_len_req(op, &stack);
+                    let mut nested_req: Option<(BaseRef, usize)> = None;
+                    let outcome = step_op(
+                        op,
+                        None,
+                        &mut stack,
+                        &mut origins,
+                        &mut slots,
+                        &mut facts,
+                        interner,
+                        Some(ctx),
+                        memo,
+                        sym_depth,
+                        Some(&mut nested_req),
+                    );
+                    if !outcome.pure_and_non_trapping
+                        && !matches!(op, TealOp::FrameBury(_) | TealOp::Pop | TealOp::PopN(_))
+                    {
+                        can_trap = true;
+                        if num_blocks == 1
+                            && let Some((b, r)) = inline_req.or(nested_req)
+                            && arg0_base == Some(b)
+                        {
+                            max_arg0_min_len = max_arg0_min_len.max(r);
+                        } else {
+                            other_trap = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if falls_through
+            && bi + 1 < num_blocks
+            && !merge_into(
+                &mut block_in[bi + 1],
+                DagState {
+                    slots,
+                    facts,
+                    stack,
+                },
+            )
+        {
+            return None;
+        }
+    }
+
+    let returns = ret_vals_acc?;
+    let facts = ret_facts_acc?;
+    let min_len_trap_only = if can_trap && !other_trap && max_arg0_min_len > 0 {
+        arg0_base.map(|b| (b, max_arg0_min_len))
+    } else {
+        None
+    };
+    Some(SymCallResult {
+        returns,
+        pure_and_non_trapping: !can_trap,
+        min_len_trap_only,
+        facts,
+    })
+}
+
+fn eval_uint_or_eq_binop(
+    op: &TealOp,
+    a: &AbsVal,
+    b: &AbsVal,
+    facts: &SymFacts,
+) -> (AbsVal, bool) {
     match (a, b) {
         (AbsVal::Int(x), AbsVal::Int(y)) => match op {
             TealOp::Add => match x.checked_add(*y) {
@@ -2000,8 +3886,195 @@ fn eval_uint_or_eq_binop(op: &TealOp, a: &AbsVal, b: &AbsVal) -> (AbsVal, bool) 
             _ => (AbsVal::Unknown, false),
         },
         _ => {
+            // Symbolic ARC-4 offset & assertion-fact propagation:
+            match (op, a, b) {
+                // `s + len(base[s..DynOff16(h)])` -> `ExtractInt(base, h, 2)`
+                (
+                    TealOp::Add,
+                    AbsVal::Int(c),
+                    AbsVal::SliceLen {
+                        base,
+                        start: SymPos::Const(s),
+                        end: SymPos::DynOff16(h),
+                    },
+                )
+                | (
+                    TealOp::Add,
+                    AbsVal::SliceLen {
+                        base,
+                        start: SymPos::Const(s),
+                        end: SymPos::DynOff16(h),
+                    },
+                    AbsVal::Int(c),
+                ) if usize::try_from(*c) == Ok(*s) => {
+                    return (
+                        AbsVal::ExtractInt {
+                            base: *base,
+                            off: *h,
+                            width: 2,
+                        },
+                        true,
+                    );
+                }
+                // `DynOff16(h1) + len(base[DynOff16(h1)..DynOff16(h2)])` -> `ExtractInt(base, h2, 2)`
+                (
+                    TealOp::Add,
+                    AbsVal::ExtractInt {
+                        base: b1,
+                        off: h1,
+                        width: 2,
+                    },
+                    AbsVal::SliceLen {
+                        base: b2,
+                        start: SymPos::DynOff16(s_h),
+                        end: SymPos::DynOff16(e_h),
+                    },
+                )
+                | (
+                    TealOp::Add,
+                    AbsVal::SliceLen {
+                        base: b2,
+                        start: SymPos::DynOff16(s_h),
+                        end: SymPos::DynOff16(e_h),
+                    },
+                    AbsVal::ExtractInt {
+                        base: b1,
+                        off: h1,
+                        width: 2,
+                    },
+                ) if b1 == b2 && h1 == s_h => {
+                    return (
+                        AbsVal::ExtractInt {
+                            base: *b1,
+                            off: *e_h,
+                            width: 2,
+                        },
+                        true,
+                    );
+                }
+                // `extract_uint16(base, off) + k` -> `ExtractIntPlus` (for `declared + 2 == len(base)`)
+                (
+                    TealOp::Add,
+                    AbsVal::ExtractInt {
+                        base,
+                        off,
+                        width: 2,
+                    },
+                    AbsVal::Int(add),
+                )
+                | (
+                    TealOp::Add,
+                    AbsVal::Int(add),
+                    AbsVal::ExtractInt {
+                        base,
+                        off,
+                        width: 2,
+                    },
+                ) if *add <= 4096 => {
+                    return (
+                        AbsVal::ExtractIntPlus {
+                            base: *base,
+                            off: *off,
+                            width: 2,
+                            add: *add as usize,
+                        },
+                        true,
+                    );
+                }
+                // `len(base) == K` -> `CondFact(LenEq)`
+                (
+                    TealOp::Eq,
+                    AbsVal::SliceLen {
+                        base,
+                        start: SymPos::Const(0),
+                        end: SymPos::BaseLen,
+                    },
+                    AbsVal::Int(k),
+                )
+                | (
+                    TealOp::Eq,
+                    AbsVal::Int(k),
+                    AbsVal::SliceLen {
+                        base,
+                        start: SymPos::Const(0),
+                        end: SymPos::BaseLen,
+                    },
+                ) if *k <= 4096 => {
+                    return (
+                        AbsVal::CondFact(SymCond::LenEq {
+                            base: *base,
+                            len: *k as usize,
+                        }),
+                        true,
+                    );
+                }
+                // `extract_uint16(base, off) == V` -> `CondFact(ConstU16At)`
+                (
+                    TealOp::Eq,
+                    AbsVal::ExtractInt {
+                        base,
+                        off,
+                        width: 2,
+                    },
+                    AbsVal::Int(v),
+                )
+                | (
+                    TealOp::Eq,
+                    AbsVal::Int(v),
+                    AbsVal::ExtractInt {
+                        base,
+                        off,
+                        width: 2,
+                    },
+                ) if *v <= 65535 => {
+                    return (
+                        AbsVal::CondFact(SymCond::ConstU16At {
+                            base: *base,
+                            off: *off,
+                            val: *v as u16,
+                        }),
+                        true,
+                    );
+                }
+                // `extract_uint16(base, 0) + 2 == len(base)` -> `CondFact(Arc4ByteArray)`
+                (
+                    TealOp::Eq,
+                    AbsVal::ExtractIntPlus {
+                        base: b1,
+                        off: 0,
+                        width: 2,
+                        add: 2,
+                    },
+                    AbsVal::SliceLen {
+                        base: b2,
+                        start: SymPos::Const(0),
+                        end: SymPos::BaseLen,
+                    },
+                )
+                | (
+                    TealOp::Eq,
+                    AbsVal::SliceLen {
+                        base: b2,
+                        start: SymPos::Const(0),
+                        end: SymPos::BaseLen,
+                    },
+                    AbsVal::ExtractIntPlus {
+                        base: b1,
+                        off: 0,
+                        width: 2,
+                        add: 2,
+                    },
+                ) if b1 == b2 => {
+                    return (
+                        AbsVal::CondFact(SymCond::Arc4ByteArray { base: *b1 }),
+                        true,
+                    );
+                }
+                _ => {}
+            }
+
             // Non-constant upper-bound facts:
-            if let (Some(max_val), AbsVal::Int(limit)) = (a.known_max(), b) {
+            if let (Some(max_val), AbsVal::Int(limit)) = (a.known_max_with_facts(facts), b) {
                 match op {
                     TealOp::Le if max_val <= *limit => return (AbsVal::Int(1), true),
                     TealOp::Lt if max_val < *limit => return (AbsVal::Int(1), true),
@@ -2009,6 +4082,19 @@ fn eval_uint_or_eq_binop(op: &TealOp, a: &AbsVal, b: &AbsVal) -> (AbsVal, bool) 
                     TealOp::Ge if max_val < *limit => return (AbsVal::Int(0), true),
                     _ => {}
                 }
+            }
+            // `bitlen(base) <= K` (when not already folded to 1 above) -> `CondFact(BitLenLe)`
+            if matches!(op, TealOp::Le)
+                && let (AbsVal::BitLenOf { base, .. }, AbsVal::Int(limit)) = (a, b)
+                && *limit <= 512
+            {
+                return (
+                    AbsVal::CondFact(SymCond::BitLenLe {
+                        base: *base,
+                        max_bits: *limit,
+                    }),
+                    true,
+                );
             }
             // Overflow-free bounded arithmetic (`MaxVal` + `MaxVal` or `MaxVal` * `MaxVal`).
             if let (Some(m1), Some(m2)) = (a.known_max(), b.known_max()) {
@@ -2362,11 +4448,12 @@ impl U512 {
     }
 }
 
-fn compute_in_slots(
+fn compute_in_states(
     func: &TealFn,
     ipce: Option<&IpceContext<'_>>,
     memo: &mut IpceMemo,
-) -> Vec<Option<BTreeMap<i8, AbsVal>>> {
+    interner: &mut SliceInterner,
+) -> Vec<Option<BlockState>> {
     let n = func.blocks.len();
     let label_to_idx: HashMap<String, usize> = func
         .blocks
@@ -2375,15 +4462,22 @@ fn compute_in_slots(
         .map(|(i, b)| (b.label.clone(), i))
         .collect();
 
-    // Forward dataflow over frame slots (entry starts with all local slots 0..locals = Int(0),
-    // arguments -args..-1 = Unknown).
+    // Forward dataflow over frame slots + symbolic facts: entry starts with local slots
+    // 0..locals = Int(0) and argument slots -args..-1 = full_base(ArgSlot(s)).
     let mut entry_slots: BTreeMap<i8, AbsVal> = BTreeMap::new();
+    for k in 0..func.args {
+        let s = -(func.args as i8) + (k as i8);
+        entry_slots.insert(s, AbsVal::full_base(BaseRef::ArgSlot(s), None));
+    }
     for s in 0..func.locals {
         entry_slots.insert(s as i8, AbsVal::Int(0));
     }
 
-    let mut in_slots: Vec<Option<BTreeMap<i8, AbsVal>>> = vec![None; n];
-    in_slots[0] = Some(entry_slots);
+    let mut in_states: Vec<Option<BlockState>> = vec![None; n];
+    in_states[0] = Some(BlockState {
+        slots: entry_slots,
+        facts: SymFacts::default(),
+    });
 
     let mut worklist: VecDeque<usize> = VecDeque::new();
     worklist.push_back(0);
@@ -2400,24 +4494,44 @@ fn compute_in_slots(
         }
         visits[b_idx] += 1;
 
-        let Some(mut slots) = in_slots[b_idx].clone() else {
+        let Some(mut state) = in_states[b_idx].clone() else {
             continue;
         };
+        seed_block_entry_slots(b_idx, &mut state.slots);
+        let BlockState {
+            mut slots,
+            mut facts,
+        } = state;
         let mut stack: Vec<AbsVal> = Vec::new();
         let mut stack_slot_origin: Vec<Option<i8>> = Vec::new();
         let mut falls_through = true;
 
         let block = &func.blocks[b_idx];
-        let mut edge_targets: Vec<(usize, BTreeMap<i8, AbsVal>)> = Vec::new();
+        let mut edge_targets: Vec<(usize, BlockState)> = Vec::new();
 
-        for inst in &block.insts {
+        for (i_idx, inst) in block.insts.iter().enumerate() {
             if matches!(inst.op, TealOp::Comment(_)) {
                 continue;
             }
             match &inst.op {
+                TealOp::Assert => {
+                    let cond = stack.pop().unwrap_or(AbsVal::Unknown);
+                    stack_slot_origin.pop();
+                    if matches!(cond, AbsVal::Int(0)) {
+                        falls_through = false;
+                        break;
+                    }
+                    apply_assert_fact(&cond, &mut stack, &mut slots, &mut facts);
+                }
                 TealOp::Branch(lbl) => {
                     if let Some(&t) = label_to_idx.get(lbl) {
-                        edge_targets.push((t, slots.clone()));
+                        edge_targets.push((
+                            t,
+                            BlockState {
+                                slots: slots.clone(),
+                                facts: facts.clone(),
+                            },
+                        ));
                     }
                     falls_through = false;
                     break;
@@ -2428,7 +4542,13 @@ fn compute_in_slots(
                     match cond {
                         AbsVal::Int(0) => {
                             if let Some(&t) = label_to_idx.get(lbl) {
-                                edge_targets.push((t, slots.clone()));
+                                edge_targets.push((
+                                    t,
+                                    BlockState {
+                                        slots: slots.clone(),
+                                        facts: facts.clone(),
+                                    },
+                                ));
                             }
                             falls_through = false;
                             break;
@@ -2438,7 +4558,13 @@ fn compute_in_slots(
                         }
                         _ => {
                             if let Some(&t) = label_to_idx.get(lbl) {
-                                edge_targets.push((t, slots.clone()));
+                                edge_targets.push((
+                                    t,
+                                    BlockState {
+                                        slots: slots.clone(),
+                                        facts: facts.clone(),
+                                    },
+                                ));
                             }
                         }
                     }
@@ -2449,7 +4575,13 @@ fn compute_in_slots(
                     match cond {
                         AbsVal::Int(v) if v != 0 => {
                             if let Some(&t) = label_to_idx.get(lbl) {
-                                edge_targets.push((t, slots.clone()));
+                                edge_targets.push((
+                                    t,
+                                    BlockState {
+                                        slots: slots.clone(),
+                                        facts: facts.clone(),
+                                    },
+                                ));
                             }
                             falls_through = false;
                             break;
@@ -2459,7 +4591,13 @@ fn compute_in_slots(
                         }
                         _ => {
                             if let Some(&t) = label_to_idx.get(lbl) {
-                                edge_targets.push((t, slots.clone()));
+                                edge_targets.push((
+                                    t,
+                                    BlockState {
+                                        slots: slots.clone(),
+                                        facts: facts.clone(),
+                                    },
+                                ));
                             }
                         }
                     }
@@ -2472,7 +4610,13 @@ fn compute_in_slots(
                             && let Some(lbl) = lbls.get(u)
                         {
                             if let Some(&t) = label_to_idx.get(lbl) {
-                                edge_targets.push((t, slots.clone()));
+                                edge_targets.push((
+                                    t,
+                                    BlockState {
+                                        slots: slots.clone(),
+                                        facts: facts.clone(),
+                                    },
+                                ));
                             }
                             falls_through = false;
                             break;
@@ -2481,7 +4625,13 @@ fn compute_in_slots(
                     } else {
                         for lbl in lbls {
                             if let Some(&t) = label_to_idx.get(lbl) {
-                                edge_targets.push((t, slots.clone()));
+                                edge_targets.push((
+                                    t,
+                                    BlockState {
+                                        slots: slots.clone(),
+                                        facts: facts.clone(),
+                                    },
+                                ));
                             }
                         }
                     }
@@ -2494,7 +4644,13 @@ fn compute_in_slots(
                     }
                     for lbl in lbls {
                         if let Some(&t) = label_to_idx.get(lbl) {
-                            edge_targets.push((t, slots.clone()));
+                            edge_targets.push((
+                                t,
+                                BlockState {
+                                    slots: slots.clone(),
+                                    facts: facts.clone(),
+                                },
+                            ));
                         }
                     }
                 }
@@ -2505,27 +4661,32 @@ fn compute_in_slots(
                 _ => {
                     let _ = step_op(
                         &inst.op,
+                        Some((b_idx, i_idx)),
                         &mut stack,
                         &mut stack_slot_origin,
                         &mut slots,
+                        &mut facts,
+                        interner,
                         ipce,
                         memo,
+                        0,
+                        None,
                     );
                 }
             }
         }
 
         if falls_through && b_idx + 1 < n {
-            edge_targets.push((b_idx + 1, slots));
+            edge_targets.push((b_idx + 1, BlockState { slots, facts }));
         }
 
-        for (t, out_map) in edge_targets {
-            let changed = match &mut in_slots[t] {
+        for (t, out_state) in edge_targets {
+            let changed = match &mut in_states[t] {
                 None => {
-                    in_slots[t] = Some(out_map);
+                    in_states[t] = Some(out_state);
                     true
                 }
-                Some(existing) => meet_slot_maps(existing, &out_map),
+                Some(existing) => meet_block_state(existing, &out_state),
             };
             if changed && !in_queue[t] {
                 worklist.push_back(t);
@@ -2534,7 +4695,7 @@ fn compute_in_slots(
         }
     }
 
-    in_slots
+    in_states
 }
 
 /// Callsite constant-argument summary produced by SCCP dataflow for IPCP.
@@ -2552,13 +4713,19 @@ pub(crate) fn analyze_callsite_args(func: &TealFn, ipce: &IpceContext<'_>) -> Ve
         return Vec::new();
     }
     let mut memo: IpceMemo = HashMap::new();
-    let in_slots = compute_in_slots(func, Some(ipce), &mut memo);
+    let mut interner = SliceInterner::default();
+    let in_states = compute_in_states(func, Some(ipce), &mut memo, &mut interner);
     let mut out = Vec::new();
 
     for (b_idx, block) in func.blocks.iter().enumerate() {
-        let Some(mut slots) = in_slots[b_idx].clone() else {
+        let Some(mut state) = in_states[b_idx].clone() else {
             continue;
         };
+        seed_block_entry_slots(b_idx, &mut state.slots);
+        let BlockState {
+            mut slots,
+            mut facts,
+        } = state;
         let mut stack: Vec<AbsVal> = Vec::new();
         let mut origins: Vec<Option<i8>> = Vec::new();
 
@@ -2568,6 +4735,14 @@ pub(crate) fn analyze_callsite_args(func: &TealFn, ipce: &IpceContext<'_>) -> Ve
             }
             match &inst.op {
                 TealOp::Branch(_) | TealOp::RetSub | TealOp::Return | TealOp::Err => break,
+                TealOp::Assert => {
+                    let cond = stack.pop().unwrap_or(AbsVal::Unknown);
+                    origins.pop();
+                    if matches!(cond, AbsVal::Int(0)) {
+                        break;
+                    }
+                    apply_assert_fact(&cond, &mut stack, &mut slots, &mut facts);
+                }
                 TealOp::BranchZero(_) | TealOp::BranchNonZero(_) | TealOp::Switch(_) => {
                     stack.pop();
                     origins.pop();
@@ -2598,21 +4773,31 @@ pub(crate) fn analyze_callsite_args(func: &TealFn, ipce: &IpceContext<'_>) -> Ve
                     }
                     let _ = step_op(
                         &inst.op,
+                        Some((b_idx, inst_idx)),
                         &mut stack,
                         &mut origins,
                         &mut slots,
+                        &mut facts,
+                        &mut interner,
                         Some(ipce),
                         &mut memo,
+                        0,
+                        None,
                     );
                 }
                 _ => {
                     let _ = step_op(
                         &inst.op,
+                        Some((b_idx, inst_idx)),
                         &mut stack,
                         &mut origins,
                         &mut slots,
+                        &mut facts,
+                        &mut interner,
                         Some(ipce),
                         &mut memo,
+                        0,
+                        None,
                     );
                 }
             }
@@ -3618,5 +5803,280 @@ mod tests {
             .flat_map(|b| b.insts.iter().map(|i| i.op.clone()))
             .collect();
         assert_eq!(all_ops, vec![TealOp::PushInt(42), TealOp::RetSub]);
+    }
+
+    #[test]
+    fn fuses_static_and_subslice_arc4_decode_encode_and_subsumes_min_len_traps() {
+        // `decode_pair`: proto 1 2 -> extract_uint64(0), extract_uint64(8) (only traps if len < 16).
+        let mut dec_bb = TealBlock::new("decode_pair_bb0");
+        dec_bb.push(TealOp::FrameDig(-1));
+        dec_bb.push(TealOp::PushInt(0));
+        dec_bb.push(TealOp::ExtractUint64);
+        dec_bb.push(TealOp::FrameDig(-1));
+        dec_bb.push(TealOp::PushInt(8));
+        dec_bb.push(TealOp::ExtractUint64);
+        dec_bb.push(TealOp::RetSub);
+
+        // `encode_pair`: proto 2 1 -> itob(-2) || itob(-1).
+        let mut enc_bb = TealBlock::new("encode_pair_bb0");
+        enc_bb.push(TealOp::FrameDig(-2));
+        enc_bb.push(TealOp::Itob);
+        enc_bb.push(TealOp::FrameDig(-1));
+        enc_bb.push(TealOp::Itob);
+        enc_bb.push(TealOp::Concat);
+        enc_bb.push(TealOp::RetSub);
+
+        // `approval`:
+        // 1. Reads 16-byte `box_extract` -> decodes & re-encodes -> collapses to `box_extract` directly!
+        // 2. Reads unknown-length `app_global_get` -> decodes & re-encodes -> collapses to `extract 0 16`
+        //    and subsumes the dead `decode_pair` trap (since `extract 0 16` also requires len >= 16)!
+        let mut entry_bb = TealBlock::new("approval_bb0");
+        entry_bb.push(TealOp::PushBytes(b"k".to_vec()));
+        entry_bb.push(TealOp::PushInt(0));
+        entry_bb.push(TealOp::PushInt(16));
+        entry_bb.push(TealOp::BoxExtract);
+        entry_bb.push(TealOp::CallSub("decode_pair".to_string()));
+        entry_bb.push(TealOp::CallSub("encode_pair".to_string()));
+        entry_bb.push(TealOp::Log);
+
+        entry_bb.push(TealOp::PushBytes(b"g".to_vec()));
+        entry_bb.push(TealOp::AppGlobalGet);
+        entry_bb.push(TealOp::CallSub("decode_pair".to_string()));
+        entry_bb.push(TealOp::CallSub("encode_pair".to_string()));
+        entry_bb.push(TealOp::Log);
+
+        entry_bb.push(TealOp::PushInt(1));
+        entry_bb.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![
+                TealFn {
+                    name: "approval".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![entry_bb],
+                },
+                TealFn {
+                    name: "decode_pair".to_string(),
+                    args: 1,
+                    returns: 2,
+                    locals: 0,
+                    blocks: vec![dec_bb],
+                },
+                TealFn {
+                    name: "encode_pair".to_string(),
+                    args: 2,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![enc_bb],
+                },
+            ],
+        );
+
+        crate::opt::optimize_program(&mut prog);
+
+        // Both helper subroutines should be completely eliminated!
+        assert_eq!(prog.functions.len(), 1);
+        let ops: Vec<&TealOp> = prog.functions[0].blocks[0]
+            .insts
+            .iter()
+            .map(|i| &i.op)
+            .collect();
+        assert!(!ops.iter().any(|o| matches!(o, TealOp::ExtractUint64 | TealOp::Itob | TealOp::Concat)));
+        assert!(ops.contains(&&TealOp::BoxExtract));
+        assert!(ops.contains(&&TealOp::Extract(0, 16)));
+    }
+
+    #[test]
+    fn fuses_dynamic_arc4_tuple_decode_encode_and_shrinks_decoder_via_dre() {
+        // `decode_str`: validates `extract_uint16(0) + 2 == len`, returns `extract 2 0`.
+        let mut dec_str = TealBlock::new("decode_str_bb0");
+        dec_str.push(TealOp::FrameDig(-1));
+        dec_str.push(TealOp::PushInt(0));
+        dec_str.push(TealOp::ExtractUint16);
+        dec_str.push(TealOp::PushInt(2));
+        dec_str.push(TealOp::Add);
+        dec_str.push(TealOp::FrameDig(-1));
+        dec_str.push(TealOp::Len);
+        dec_str.push(TealOp::Eq);
+        dec_str.push(TealOp::Assert);
+        dec_str.push(TealOp::FrameDig(-1));
+        dec_str.push(TealOp::Extract(2, 0));
+        dec_str.push(TealOp::RetSub);
+
+        // `decode_data`: decodes `(u64, string)` with head pointer `10` at offset 8.
+        let mut dec_data = TealBlock::new("decode_data_bb0");
+        dec_data.push(TealOp::FrameDig(-1));
+        dec_data.push(TealOp::PushInt(0));
+        dec_data.push(TealOp::ExtractUint64);
+        dec_data.push(TealOp::FrameDig(-1));
+        dec_data.push(TealOp::PushInt(8));
+        dec_data.push(TealOp::ExtractUint16);
+        dec_data.push(TealOp::Dup);
+        dec_data.push(TealOp::PushInt(10));
+        dec_data.push(TealOp::Eq);
+        dec_data.push(TealOp::Assert);
+        dec_data.push(TealOp::FrameDig(-1));
+        dec_data.push(TealOp::Swap);
+        dec_data.push(TealOp::FrameDig(-1));
+        dec_data.push(TealOp::Len);
+        dec_data.push(TealOp::Substring3);
+        dec_data.push(TealOp::CallSub("decode_str".to_string()));
+        dec_data.push(TealOp::RetSub);
+
+        // `encode_data`: encodes `(u64, string)` as `itob(f0) || 0x000a || u16(len(s)) || s`.
+        let mut enc_data = TealBlock::new("encode_data_bb0");
+        enc_data.push(TealOp::FrameDig(-2));
+        enc_data.push(TealOp::Itob);
+        enc_data.push(TealOp::PushBytes(vec![0x00, 0x0a]));
+        enc_data.push(TealOp::Concat);
+        enc_data.push(TealOp::FrameDig(-1));
+        enc_data.push(TealOp::Dup);
+        enc_data.push(TealOp::Len);
+        enc_data.push(TealOp::Itob);
+        enc_data.push(TealOp::Extract(6, 2));
+        enc_data.push(TealOp::Swap);
+        enc_data.push(TealOp::Concat);
+        enc_data.push(TealOp::Concat);
+        enc_data.push(TealOp::RetSub);
+
+        // Two callsites in `approval` so `decode_data` remains out-of-line and gets DRE'd to `proto 1 0`.
+        let mut entry_bb = TealBlock::new("approval_bb0");
+        entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        entry_bb.push(TealOp::CallSub("decode_data".to_string()));
+        entry_bb.push(TealOp::CallSub("encode_data".to_string()));
+        entry_bb.push(TealOp::Log);
+        entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+        entry_bb.push(TealOp::CallSub("decode_data".to_string()));
+        entry_bb.push(TealOp::CallSub("encode_data".to_string()));
+        entry_bb.push(TealOp::Log);
+        entry_bb.push(TealOp::PushInt(1));
+        entry_bb.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![
+                TealFn {
+                    name: "approval".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![entry_bb],
+                },
+                TealFn {
+                    name: "decode_str".to_string(),
+                    args: 1,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![dec_str],
+                },
+                TealFn {
+                    name: "decode_data".to_string(),
+                    args: 1,
+                    returns: 2,
+                    locals: 0,
+                    blocks: vec![dec_data],
+                },
+                TealFn {
+                    name: "encode_data".to_string(),
+                    args: 2,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![enc_data],
+                },
+            ],
+        );
+
+        crate::opt::optimize_program(&mut prog);
+
+        // `encode_data` must be completely eliminated!
+        assert!(
+            !prog.functions.iter().any(|f| f.name == "encode_data"),
+            "encode_data should be dead after dynamic SliceOf fusion"
+        );
+        // `decode_data` must keep validation asserts while DRE drops its returns to 0.
+        let dec = prog
+            .functions
+            .iter()
+            .find(|f| f.name == "decode_data")
+            .expect("decode_data validator should stay shared across both callsites");
+        assert_eq!(dec.returns, 0);
+        assert!(
+            dec.blocks
+                .iter()
+                .flat_map(|b| &b.insts)
+                .any(|i| matches!(i.op, TealOp::Assert))
+        );
+    }
+
+    #[test]
+    fn folds_bitlen_zero_padded_uint128_and_btoi_bitlen_round_trips() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // Route 1: 16-byte uint128 validated `bitlen <= 64`, extracted low u64, re-padded with `bzero(8)`.
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        bb0.push(TealOp::Dup);
+        bb0.push(TealOp::Len);
+        bb0.push(TealOp::PushInt(16));
+        bb0.push(TealOp::Eq);
+        bb0.push(TealOp::Assert);
+        bb0.push(TealOp::Dup);
+        bb0.push(TealOp::BitLen);
+        bb0.push(TealOp::PushInt(64));
+        bb0.push(TealOp::Le);
+        bb0.push(TealOp::Assert);
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::ExtractUint64);
+        bb0.push(TealOp::Itob);
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::BZero);
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::Log);
+
+        // Route 2: 8-byte uint64 `btoi; dup; bitlen <= 32; assert; & 0xffffffff; itob`
+        // -> eliminates `& 0xffffffff`, `btoi`, and `itob` while keeping both asserts!
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+        bb0.push(TealOp::Dup);
+        bb0.push(TealOp::Len);
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::Eq);
+        bb0.push(TealOp::Assert);
+        bb0.push(TealOp::Btoi);
+        bb0.push(TealOp::Dup);
+        bb0.push(TealOp::BitLen);
+        bb0.push(TealOp::PushInt(32));
+        bb0.push(TealOp::Le);
+        bb0.push(TealOp::Assert);
+        bb0.push(TealOp::PushInt(0xffff_ffff));
+        bb0.push(TealOp::BitwiseAnd);
+        bb0.push(TealOp::Itob);
+        bb0.push(TealOp::Log);
+
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        optimize_fn(&mut func);
+
+        let ops: Vec<&TealOp> = func.blocks[0].insts.iter().map(|i| &i.op).collect();
+        assert!(!ops.contains(&&TealOp::ExtractUint64));
+        assert!(!ops.contains(&&TealOp::BZero));
+        assert!(!ops.contains(&&TealOp::Concat));
+        assert!(!ops.contains(&&TealOp::BitwiseAnd));
+        assert!(!ops.contains(&&TealOp::Itob));
+        assert!(!ops.contains(&&TealOp::Btoi));
+        assert_eq!(
+            ops.iter().filter(|o| matches!(o, TealOp::Assert)).count(),
+            4
+        );
     }
 }

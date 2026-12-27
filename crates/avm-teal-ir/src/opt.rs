@@ -525,6 +525,32 @@ fn eliminate_dead_pure_pushes_block(
             continue;
         }
 
+        // `bury 1` (and `swap; pop`) discard slot `height - 2` without reading it, moving
+        // TOS into its place. If slot `height - 2` is an untouched pure-push candidate,
+        // deleting both the producer and the `bury 1` / `swap; pop` is an exact no-op.
+        if matches!(inst.op, TealOp::Bury(1)) {
+            let discarded_slot = height - 2;
+            if let Some(cand) = candidates.iter().rev().find(|c| c.slot == discarded_slot) {
+                let prod_idx = cand.inst_idx;
+                block.insts.remove(i);
+                block.insts.remove(prod_idx);
+                return true;
+            }
+        } else if matches!(inst.op, TealOp::Swap)
+            && let Some(next_i) = ((i + 1)..block.insts.len())
+                .find(|&j| !matches!(block.insts[j].op, TealOp::Comment(_)))
+            && matches!(block.insts[next_i].op, TealOp::Pop)
+        {
+            let discarded_slot = height - 2;
+            if let Some(cand) = candidates.iter().rev().find(|c| c.slot == discarded_slot) {
+                let prod_idx = cand.inst_idx;
+                block.insts.remove(next_i);
+                block.insts.remove(i);
+                block.insts.remove(prod_idx);
+                return true;
+            }
+        }
+
         match inst.op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
             StackEffect::ControlFlow => {
                 candidates.clear();
@@ -2358,5 +2384,50 @@ mod tests {
         assert!(!ops.contains(&TealOp::Err));
         assert!(ops.contains(&TealOp::PushBytes(vec![0xaa, 0xbb, 0xcc, 0xdd])));
         assert!(ops.contains(&TealOp::PopN(3)));
+    }
+
+    #[test]
+    fn dpe_eliminates_dead_pure_push_overwritten_by_bury1_or_swap_pop() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // Dead `pushbytes ""` overwritten by `bury 1` (classic `head = Bytes::empty(); head = enc`)
+        bb0.push(TealOp::PushBytes(vec![]));
+        bb0.push(TealOp::Txn("NumAppArgs".to_string()));
+        bb0.push(TealOp::Itob);
+        bb0.push(TealOp::Bury(1));
+        bb0.push(TealOp::Log);
+        // Dead `pushbytes ""` discarded by `swap; pop`
+        bb0.push(TealOp::PushBytes(vec![]));
+        bb0.push(TealOp::Txn("Fee".to_string()));
+        bb0.push(TealOp::Itob);
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        assert_eq!(
+            ops,
+            vec![
+                TealOp::Txn("NumAppArgs".to_string()),
+                TealOp::Itob,
+                TealOp::Log,
+                TealOp::Txn("Fee".to_string()),
+                TealOp::Itob,
+                TealOp::Log,
+                TealOp::PushInt(1),
+                TealOp::RetSub,
+            ]
+        );
     }
 }

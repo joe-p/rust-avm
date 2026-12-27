@@ -15,11 +15,12 @@ use std::collections::{HashMap, HashSet};
 use crate::ir::{StackEffect, TealBlock, TealInst, TealOp, TealProgram};
 use crate::sccp::{ConstVal, IpceContext, analyze_callsite_args};
 
-/// Runs IPCP followed by DAE on `program`. Returns `true` if any function was modified.
+/// Runs IPCP, DAE, and DRE on `program`. Returns `true` if any function was modified.
 pub fn run_ipa(program: &mut TealProgram) -> bool {
     let mut changed = false;
     changed |= run_ipcp(program);
     changed |= run_dae(program);
+    changed |= run_dre(program);
     changed
 }
 
@@ -345,6 +346,142 @@ fn run_dae(program: &mut TealProgram) -> bool {
     any_changed
 }
 
+/// Dead Return Elimination (DRE): if every callsite of a non-entry, non-`no_inline`
+/// subroutine immediately pops its top `k` return values (`1 <= k <= callee.returns`),
+/// drops those `k` returns from `callee.returns`, inserts `k` `Pop`s before each `RetSub`
+/// inside `callee` (allowing SCCP/DPE to delete the dead computations inside `callee`),
+/// and removes the `k` trailing `Pop`s from every callsite.
+fn run_dre(program: &mut TealProgram) -> bool {
+    let mut any_changed = false;
+
+    loop {
+        let mut step_changed = false;
+
+        for callee_idx in 0..program.functions.len() {
+            let callee_name = program.functions[callee_idx].name.clone();
+            let num_returns = usize::from(program.functions[callee_idx].returns);
+            if callee_name == program.entry
+                || num_returns == 0
+                || program.no_inline_fns.contains(&callee_name)
+            {
+                continue;
+            }
+
+            let mut callsites: Vec<(usize, usize, usize)> = Vec::new();
+            for (ci, func) in program.functions.iter().enumerate() {
+                for (bi, block) in func.blocks.iter().enumerate() {
+                    for (ii, inst) in block.insts.iter().enumerate() {
+                        if matches!(&inst.op, TealOp::CallSub(t) if t == &callee_name) {
+                            callsites.push((ci, bi, ii));
+                        }
+                    }
+                }
+            }
+            if callsites.is_empty() {
+                continue;
+            }
+
+            let mut min_popped = num_returns;
+            for &(ci, bi, call_ii) in &callsites {
+                let insts = &program.functions[ci].blocks[bi].insts;
+                let mut popped = 0usize;
+                for inst in &insts[call_ii + 1..] {
+                    match inst.op {
+                        TealOp::Comment(_) => continue,
+                        TealOp::Pop => {
+                            popped += 1;
+                            if popped >= min_popped {
+                                break;
+                            }
+                        }
+                        TealOp::PopN(n) => {
+                            popped += usize::from(n);
+                            if popped >= min_popped {
+                                break;
+                            }
+                        }
+                        _ => break,
+                    }
+                }
+                min_popped = min_popped.min(popped);
+                if min_popped == 0 {
+                    break;
+                }
+            }
+
+            if min_popped == 0 {
+                continue;
+            }
+
+            // Delete `min_popped` trailing pops after every callsite in descending order.
+            callsites.sort_unstable_by(|a, b| b.cmp(a));
+            for &(ci, bi, call_ii) in &callsites {
+                let insts = &mut program.functions[ci].blocks[bi].insts;
+                let mut remaining = min_popped;
+                let mut pos = call_ii + 1;
+                while remaining > 0 && pos < insts.len() {
+                    match insts[pos].op {
+                        TealOp::Comment(_) => {
+                            pos += 1;
+                        }
+                        TealOp::Pop => {
+                            insts.remove(pos);
+                            remaining -= 1;
+                        }
+                        TealOp::PopN(n) => {
+                            let nu = usize::from(n);
+                            if nu <= remaining {
+                                insts.remove(pos);
+                                remaining -= nu;
+                            } else {
+                                let left = (nu - remaining) as u8;
+                                insts[pos].op = if left == 1 {
+                                    TealOp::Pop
+                                } else {
+                                    TealOp::PopN(left)
+                                };
+                                remaining = 0;
+                            }
+                        }
+                        _ => break,
+                    }
+                }
+            }
+
+            // Update `callee.returns` and insert `min_popped` `Pop`s before every `RetSub`.
+            let callee = &mut program.functions[callee_idx];
+            callee.returns -= min_popped as u8;
+            for block in &mut callee.blocks {
+                let retsub_indices: Vec<usize> = block
+                    .insts
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, inst)| matches!(inst.op, TealOp::RetSub).then_some(i))
+                    .collect();
+                for ret_idx in retsub_indices.into_iter().rev() {
+                    let span = block.insts[ret_idx].span.clone();
+                    let pops = (0..min_popped).map(|_| TealInst {
+                        op: TealOp::Pop,
+                        span: span.clone(),
+                        comment: None,
+                    });
+                    block.insts.splice(ret_idx..ret_idx, pops);
+                }
+            }
+
+            step_changed = true;
+            any_changed = true;
+            break;
+        }
+
+        if !step_changed {
+            break;
+        }
+    }
+
+    any_changed
+}
+
 /// Traces the straight-line stack segment ending at `call_idx` and returns, for each of
 /// the `num_args` arguments (bottom-to-top, `0..num_args`), `Some(prod_idx)` if and only if
 /// that argument was produced by a pure 0-in 1-out push at `prod_idx` and NO instruction
@@ -485,6 +622,92 @@ mod tests {
         assert_eq!(
             prog.functions[0].locals, 0,
             "caller frame slots 0 and 1 should be dead and compacted away"
+        );
+    }
+
+    #[test]
+    fn dre_drops_unused_returns_and_respects_no_inline() {
+        let make_validator = |name: &str| {
+            let mut bb = TealBlock::new(format!("{name}_bb0"));
+            bb.push(TealOp::FrameDig(-1));
+            bb.push(TealOp::Len);
+            bb.push(TealOp::PushInt(16));
+            bb.push(TealOp::Eq);
+            bb.push(TealOp::Assert);
+            bb.push(TealOp::FrameDig(-1));
+            bb.push(TealOp::PushInt(0));
+            bb.push(TealOp::ExtractUint64);
+            bb.push(TealOp::FrameDig(-1));
+            bb.push(TealOp::PushInt(8));
+            bb.push(TealOp::ExtractUint64);
+            bb.push(TealOp::RetSub);
+            TealFn {
+                name: name.to_string(),
+                args: 1,
+                returns: 2,
+                locals: 0,
+                blocks: vec![bb],
+            }
+        };
+
+        let mut entry_bb = TealBlock::new("approval_bb0");
+        // Call `val` 4 times (all returns popped) so it remains shared out-of-line after DRE.
+        for idx in 1..=4 {
+            entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), idx));
+            entry_bb.push(TealOp::CallSub("val".to_string()));
+            entry_bb.push(TealOp::Pop);
+            entry_bb.push(TealOp::Pop);
+        }
+        // Call to `pinned_val` (`#[inline(never)]`) must keep `returns == 2`.
+        entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 5));
+        entry_bb.push(TealOp::CallSub("pinned_val".to_string()));
+        entry_bb.push(TealOp::Pop);
+        entry_bb.push(TealOp::Pop);
+        entry_bb.push(TealOp::PushInt(1));
+        entry_bb.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![
+                TealFn {
+                    name: "approval".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![entry_bb],
+                },
+                make_validator("val"),
+                make_validator("pinned_val"),
+            ],
+        );
+        prog.no_inline_fns.insert("pinned_val".to_string());
+
+        assert!(run_dre(&mut prog));
+        let val_after_dre = prog.functions.iter().find(|f| f.name == "val").unwrap();
+        assert_eq!(val_after_dre.returns, 0, "DRE should drop both dead returns");
+
+        optimize_program(&mut prog);
+
+        // Inside `val` (still shared across 4 callsites), both dead `extract_uint64` ops are gone!
+        if let Some(val_fn) = prog.functions.iter().find(|f| f.name == "val") {
+            assert_eq!(val_fn.returns, 0);
+            assert!(
+                !val_fn.blocks[0]
+                    .insts
+                    .iter()
+                    .any(|i| matches!(i.op, TealOp::ExtractUint64)),
+                "dead extract_uint64 ops inside `val` should be eliminated after DRE"
+            );
+        }
+
+        let pinned_fn = prog
+            .functions
+            .iter()
+            .find(|f| f.name == "pinned_val")
+            .unwrap();
+        assert_eq!(
+            pinned_fn.returns, 2,
+            "pinned `#[inline(never)]` function must keep its signature"
         );
     }
 }

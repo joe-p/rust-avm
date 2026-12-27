@@ -566,6 +566,9 @@ impl avm_sdk::Arc4Codec for {name_str} {{
     #[inline(always)]
     #[allow(unused_assignments)]
     fn arc4_decode_unchecked(bytes: avm_sdk::Bytes) -> Self {{
+        if <Self as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+            return <Self as avm_sdk::Arc4Codec>::arc4_decode(bytes);
+        }}
 {decode_unchecked_field_vars}
         Self {{
 {decode_struct_fields}        }}
