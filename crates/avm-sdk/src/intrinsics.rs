@@ -634,6 +634,11 @@ pub fn global_min_balance() -> u64 {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("global_opcode_budget")]
+pub fn global_opcode_budget() -> u64 {
+    unreachable!()
+}
+
 // --- Inner transactions ---
 
 #[avm_macros::intrinsic("itxn_begin")]
@@ -673,6 +678,21 @@ pub fn itxn_field_fee(_v: u64) {
 
 #[avm_macros::intrinsic("itxn_field_note")]
 pub fn itxn_field_note(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_on_completion")]
+pub fn itxn_field_on_completion(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_approval_program")]
+pub fn itxn_field_approval_program(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_clear_state_program")]
+pub fn itxn_field_clear_state_program(_v: Bytes) {
     unreachable!()
 }
 

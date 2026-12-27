@@ -44,6 +44,19 @@ pub fn packed(_attr: TokenStream, item: TokenStream) -> TokenStream {
     contract::expand_packed(item)
 }
 
+/// Marks a struct as an ARC-4 encoded struct (supporting fixed fields, bit-packed consecutive
+/// `bool`s, dynamic fields with head/tail offset tables, and large-box field offset constants).
+#[proc_macro_attribute]
+pub fn arc4_struct(_attr: TokenStream, item: TokenStream) -> TokenStream {
+    contract::expand_arc4_struct(item)
+}
+
+/// Computes the 4-byte ARC-4 method/event selector (`SHA-512/256(sig)[..4]`) as a `&'static [u8; 4]`.
+#[proc_macro]
+pub fn selector(input: TokenStream) -> TokenStream {
+    contract::expand_selector(input)
+}
+
 /// Marks a contract `struct` (storage initialization + ARC-56 state schema) or `impl` block
 /// (ARC-4 method selector dispatch router + ARC-56 method metadata).
 #[proc_macro_attribute]

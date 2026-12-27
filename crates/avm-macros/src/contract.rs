@@ -271,14 +271,24 @@ impl avm_sdk::StateValue for {name_str} {{
 }}
 
 impl avm_sdk::Arc4Codec for {name_str} {{
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = <Self as avm_sdk::Packable>::ENCODED_LEN;
+
     #[inline(always)]
+    #[allow(unused_assignments)]
     fn arc4_decode(bytes: avm_sdk::Bytes) -> Self {{
         <Self as avm_sdk::Packable>::from_bytes(bytes)
     }}
 
     #[inline(always)]
+    #[allow(unused_assignments)]
     fn arc4_encode(self) -> avm_sdk::Bytes {{
         <Self as avm_sdk::Packable>::to_bytes(self)
+    }}
+
+    #[inline(always)]
+    fn arc4_default() -> Self {{
+        avm_sdk::intrinsics::unpack_from_bytes(avm_sdk::Bytes::bzero(Self::FIXED_LEN))
     }}
 }}
 
@@ -289,6 +299,305 @@ impl avm_sdk::AvmSize for {name_str} {{
     );
 
     let impl_ts: TokenStream = impls.parse().expect("valid packed impls");
+    out.extend(impl_ts);
+    out
+}
+
+/// Expands `avm_macros::selector!("sig")` into `&[0xAA, 0xBB, 0xCC, 0xDD]`.
+pub fn expand_selector(input: TokenStream) -> TokenStream {
+    let tokens: Vec<TokenTree> = input.into_iter().collect();
+    let Some(sig) = tokens.first().and_then(parse_string_lit) else {
+        return compile_err("selector!(\"...\") requires a string literal ARC-4 signature");
+    };
+    let [s0, s1, s2, s3] = arc4_selector(&sig);
+    format!("&[0x{s0:02x}u8, 0x{s1:02x}u8, 0x{s2:02x}u8, 0x{s3:02x}u8]")
+        .parse()
+        .expect("valid selector literal")
+}
+
+/// Expands `#[avm_macros::arc4_struct]` on a struct with named fields:
+/// - Attaches `#[doc(alias = "__avm_arc4_struct")]` for ARC-56 metadata & cross-module disambiguation.
+/// - Generates exact ARC-4 `Arc4Codec` (consecutive `bool` bit-packing, static + dynamic
+///   head/tail offset encoding & strict decoding), `StateValue`, `Packable`, `AvmSize`,
+///   and compile-time `offset_<field>` byte offset constants for >4 KB box field access.
+pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
+    let tokens: Vec<TokenTree> = item.clone().into_iter().collect();
+
+    let Some(struct_pos) = tokens
+        .iter()
+        .position(|tt| matches!(tt, TokenTree::Ident(id) if id.to_string() == "struct"))
+    else {
+        return compile_err("#[avm_macros::arc4_struct] can only be applied to a `struct`");
+    };
+
+    let Some(TokenTree::Ident(struct_name)) = tokens.get(struct_pos + 1) else {
+        return compile_err("#[avm_macros::arc4_struct] expected a struct name");
+    };
+    let name_str = struct_name.to_string();
+
+    let Some(body_group) = tokens[struct_pos + 2..].iter().find_map(|tt| match tt {
+        TokenTree::Group(g) if g.delimiter() == Delimiter::Brace => Some(g),
+        _ => None,
+    }) else {
+        return compile_err("#[avm_macros::arc4_struct] requires a struct with named fields `{ ... }`");
+    };
+
+    let body_tokens: Vec<TokenTree> = body_group.stream().into_iter().collect();
+    let field_chunks = split_top_level_commas(&body_tokens);
+    let mut fields: Vec<(String, String)> = Vec::new();
+
+    for chunk in field_chunks {
+        let mut i = 0;
+        while i < chunk.len() {
+            if let Some((_, _, next)) = parse_outer_attr(&chunk, i) {
+                i = next;
+                continue;
+            }
+            if matches!(&chunk[i], TokenTree::Ident(id) if id.to_string() == "pub") {
+                i += 1;
+                if i < chunk.len()
+                    && matches!(&chunk[i], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis)
+                {
+                    i += 1;
+                }
+                continue;
+            }
+            break;
+        }
+        if i + 2 >= chunk.len()
+            || !matches!(&chunk[i], TokenTree::Ident(_))
+            || !matches!(&chunk[i + 1], TokenTree::Punct(p) if p.as_char() == ':')
+        {
+            return compile_err("#[avm_macros::arc4_struct] could not parse struct field");
+        }
+        let fname = chunk[i].to_string();
+        let fty = tokens_to_string(&chunk[i + 2..]);
+        fields.push((fname, fty));
+    }
+
+    let n = fields.len();
+    let mut is_dyn_expr = String::from("false");
+    let mut spec_entries = String::new();
+    for (_, ty) in &fields {
+        is_dyn_expr.push_str(&format!(" || <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC"));
+        spec_entries.push_str(&format!(
+            "(<{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC, <{ty} as avm_sdk::Arc4Codec>::IS_BOOL, <{ty} as avm_sdk::Arc4Codec>::FIXED_LEN), "
+        ));
+    }
+
+    // Generate compile-time layout table `LAYOUT: ([(u64, u64); N], u64)` -> ([(byte_off, bit_off); N], head_len).
+    let mut offset_consts = String::new();
+    for (idx, (fname, _)) in fields.iter().enumerate() {
+        offset_consts.push_str(&format!(
+            "    #[allow(non_upper_case_globals)]\n    pub const offset_{fname}: u64 = Self::__AVM_LAYOUT.0[{idx}].0;\n"
+        ));
+    }
+
+    // Encode body: iterate fields at compile time, packing consecutive bools and appending head/tail.
+    let mut encode_stmts = String::new();
+    for (idx, (fname, ty)) in fields.iter().enumerate() {
+        encode_stmts.push_str(&format!(
+            r#"
+        if <{ty} as avm_sdk::Arc4Codec>::IS_BOOL {{
+            let bit_off = Self::__AVM_LAYOUT.0[{idx}].1;
+            if bit_off == 0 {{
+                if __has_bool_byte {{
+                    __head = __head.concat(__bool_byte);
+                }}
+                __bool_byte = avm_sdk::Bytes::from_slice(&[0u8]);
+                __has_bool_byte = true;
+            }}
+            __bool_byte = __bool_byte.set_bit(bit_off, avm_sdk::Arc4Codec::arc4_to_bool(self.{fname}));
+        }} else {{
+            if __has_bool_byte {{
+                __head = __head.concat(__bool_byte);
+                __has_bool_byte = false;
+            }}
+            if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+                let __enc = avm_sdk::Arc4Codec::arc4_encode(self.{fname});
+                __head = __head.concat(avm_sdk::Bytes::from_u64(__tail_off).extract(6, 2));
+                __tail_off += __enc.len();
+                __tail = __tail.concat(__enc);
+            }} else {{
+                __head = __head.concat(avm_sdk::Arc4Codec::arc4_encode(self.{fname}));
+            }}
+        }}
+"#
+        ));
+    }
+
+    // Decode body: static fast path vs dynamic head/tail path.
+    let mut decode_field_vars = String::new();
+    let mut decode_struct_fields = String::new();
+    let mut default_struct_fields = String::new();
+    for (idx, (fname, ty)) in fields.iter().enumerate() {
+        default_struct_fields.push_str(&format!(
+            "            {fname}: <{ty} as avm_sdk::Arc4Codec>::arc4_default(),\n"
+        ));
+        decode_field_vars.push_str(&format!(
+            r#"
+        let __f_{idx}: {ty} = if <{ty} as avm_sdk::Arc4Codec>::IS_BOOL {{
+            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
+            let __bit_off = Self::__AVM_LAYOUT.0[{idx}].1;
+            let __bit = bytes.get_bit(__byte_off * 8 + __bit_off);
+            <{ty} as avm_sdk::Arc4Codec>::arc4_from_bool(__bit)
+        }} else if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+            let __head_off = Self::__AVM_LAYOUT.0[{idx}].0;
+            let __start = bytes.extract_u16(__head_off) as u64;
+            avm_sdk::assert(__start == __expected_tail);
+            let __next_dyn_head = Self::__AVM_NEXT_DYN[{idx}];
+            let __end = if __next_dyn_head == u64::MAX {{
+                avm_sdk::assert(__start <= __total_len);
+                __total_len
+            }} else {{
+                let __e = bytes.extract_u16(__next_dyn_head) as u64;
+                avm_sdk::assert(__e >= __start && __e <= __total_len);
+                __e
+            }};
+            __expected_tail = __end;
+            <{ty} as avm_sdk::Arc4Codec>::arc4_decode(bytes.substring(__start, __end))
+        }} else {{
+            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
+            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at(bytes, __byte_off)
+        }};
+"#
+        ));
+        decode_struct_fields.push_str(&format!("            {fname}: __f_{idx},\n"));
+    }
+
+    let mut out: TokenStream = "#[doc(alias = \"__avm_arc4_struct\")]\n"
+        .parse()
+        .expect("valid attr");
+    out.extend(item);
+
+    let impls = format!(
+        r#"
+impl {name_str} {{
+    const __AVM_SPECS: [(bool, bool, u64); {n}] = [{spec_entries}];
+    const __AVM_LAYOUT: ([(u64, u64); {n}], u64) = avm_sdk::arc4::compute_arc4_head_layout(&Self::__AVM_SPECS);
+    const __AVM_NEXT_DYN: [u64; {n}] = avm_sdk::arc4::compute_arc4_next_dyn(&Self::__AVM_SPECS, &Self::__AVM_LAYOUT.0);
+    pub const HEAD_LEN: u64 = Self::__AVM_LAYOUT.1;
+    pub const ENCODED_SIZE: u64 = <Self as avm_sdk::Arc4Codec>::FIXED_LEN;
+{offset_consts}
+    #[inline(always)]
+    pub fn zeroed() -> Self {{
+        <Self as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::Bytes::bzero(<Self as avm_sdk::Arc4Codec>::FIXED_LEN))
+    }}
+}}
+
+impl avm_sdk::Arc4Codec for {name_str} {{
+    const IS_DYNAMIC: bool = {is_dyn_expr};
+    const FIXED_LEN: u64 = if Self::IS_DYNAMIC {{ 0 }} else {{ {name_str}::HEAD_LEN }};
+    const IS_BOOL: bool = false;
+
+    #[inline(always)]
+    #[allow(unused_assignments)]
+    fn arc4_encode(self) -> avm_sdk::Bytes {{
+        let mut __head = avm_sdk::Bytes::empty();
+        #[allow(unused_mut, unused_variables)]
+        let mut __tail = avm_sdk::Bytes::empty();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut __tail_off: u64 = Self::HEAD_LEN;
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut __bool_byte = avm_sdk::Bytes::empty();
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut __has_bool_byte = false;
+{encode_stmts}
+        if __has_bool_byte {{
+            __head = __head.concat(__bool_byte);
+        }}
+        if <Self as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+            __head.concat(__tail)
+        }} else {{
+            __head
+        }}
+    }}
+
+    #[inline(always)]
+    #[allow(unused_assignments)]
+    fn arc4_decode(bytes: avm_sdk::Bytes) -> Self {{
+        #[allow(unused_variables)]
+        let __total_len = bytes.len();
+        if !<Self as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+            avm_sdk::assert(__total_len == Self::HEAD_LEN);
+        }}
+        #[allow(unused_mut, unused_variables, unused_assignments)]
+        let mut __expected_tail: u64 = Self::HEAD_LEN;
+{decode_field_vars}
+        Self {{
+{decode_struct_fields}        }}
+    }}
+
+    #[inline(always)]
+    fn arc4_default() -> Self {{
+        Self {{
+{default_struct_fields}        }}
+    }}
+}}
+
+impl avm_sdk::Packable for {name_str} {{
+    const ENCODED_LEN: u64 = <Self as avm_sdk::Arc4Codec>::FIXED_LEN;
+
+    #[inline(always)]
+    fn to_bytes(self) -> avm_sdk::Bytes {{
+        <Self as avm_sdk::Arc4Codec>::arc4_encode(self)
+    }}
+
+    #[inline(always)]
+    fn from_bytes(bytes: avm_sdk::Bytes) -> Self {{
+        <Self as avm_sdk::Arc4Codec>::arc4_decode(bytes)
+    }}
+}}
+
+impl avm_sdk::StateValue for {name_str} {{
+    #[inline(always)]
+    fn global_get(key: avm_sdk::Bytes) -> Self {{
+        <Self as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::intrinsics::app_global_get_bytes(key))
+    }}
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
+        let (raw, exists) = avm_sdk::intrinsics::app_global_get_ex_bytes(app_id, key);
+        if exists {{
+            (<Self as avm_sdk::Arc4Codec>::arc4_decode(raw), true)
+        }} else {{
+            (<Self as avm_sdk::Arc4Codec>::arc4_default(), false)
+        }}
+    }}
+
+    #[inline(always)]
+    fn global_put(key: avm_sdk::Bytes, val: Self) {{
+        avm_sdk::intrinsics::app_global_put_bytes(key, <Self as avm_sdk::Arc4Codec>::arc4_encode(val));
+    }}
+
+    #[inline(always)]
+    fn local_get(account: avm_sdk::Address, key: avm_sdk::Bytes) -> Self {{
+        <Self as avm_sdk::Arc4Codec>::arc4_decode(avm_sdk::intrinsics::app_local_get_bytes(account, key))
+    }}
+
+    #[inline(always)]
+    fn local_get_ex(account: avm_sdk::Address, app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
+        let (raw, exists) = avm_sdk::intrinsics::app_local_get_ex_bytes(account, app_id, key);
+        if exists {{
+            (<Self as avm_sdk::Arc4Codec>::arc4_decode(raw), true)
+        }} else {{
+            (<Self as avm_sdk::Arc4Codec>::arc4_default(), false)
+        }}
+    }}
+
+    #[inline(always)]
+    fn local_put(account: avm_sdk::Address, key: avm_sdk::Bytes, val: Self) {{
+        avm_sdk::intrinsics::app_local_put_bytes(account, key, <Self as avm_sdk::Arc4Codec>::arc4_encode(val));
+    }}
+}}
+
+impl avm_sdk::AvmSize for {name_str} {{
+    const SIZE: u64 = <Self as avm_sdk::Arc4Codec>::FIXED_LEN;
+}}
+"#
+    );
+
+    let impl_ts: TokenStream = impls.parse().expect("valid arc4_struct impls");
     out.extend(impl_ts);
     out
 }
@@ -342,6 +651,7 @@ fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
     match last_ident.as_deref() {
         Some("GlobalState") => Some("global"),
         Some("LocalState") => Some("local"),
+        Some("StateBox") | Some("AvmBox") => Some("box"),
         Some("BoxMap") => Some("box_map"),
         Some("BoxVec") => Some("box_vec"),
         _ => None,
@@ -451,6 +761,12 @@ fn expand_contract_struct(tokens: &[TokenTree], struct_pos: usize) -> TokenStrea
                 ctor_expr: format!("avm_sdk::LocalState::new(b\"{escaped_key}\")"),
                 key,
             },
+            Some("box") => StorageFieldSpec {
+                field_name: field_name.clone(),
+                kind: "box",
+                ctor_expr: format!("avm_sdk::StateBox::new(b\"{escaped_key}\")"),
+                key,
+            },
             Some("box_map") => StorageFieldSpec {
                 field_name: field_name.clone(),
                 kind: "box_map",
@@ -529,10 +845,27 @@ struct MethodParam {
     arc4_ty: Result<String, String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CreateMode {
+    Disallow,
+    Require,
+    Allow,
+}
+
+impl CreateMode {
+    fn as_str(self) -> &'static str {
+        match self {
+            CreateMode::Disallow => "disallow",
+            CreateMode::Require => "require",
+            CreateMode::Allow => "allow",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct AbiMethodSpec {
     rust_name: String,
-    create: bool,
+    create_mode: CreateMode,
     on_completions: Vec<String>,
     params: Vec<MethodParam>,
     ret_is_unit: bool,
@@ -596,21 +929,30 @@ pub(crate) fn rust_ty_to_arc4(ty_str: &str) -> Result<String, String> {
     if let Some(args_str) = generic_args {
         match base {
             "FixedBytes" => return Ok(format!("byte[{args_str}]")),
-            "AvmVec" | "Arc4Vec" => {
+            "AvmVec" | "Arc4Vec" | "Array" | "ImmutableArray" | "ReferenceArray"
+            | "DynamicArray" => {
                 let inner = rust_ty_to_arc4(args_str)?;
                 return Ok(format!("{inner}[]"));
+            }
+            "FixedArray" | "ImmutableFixedArray" | "StaticArray" => {
+                let parts = split_balanced(args_str, ',');
+                if parts.len() == 2 {
+                    let elem = rust_ty_to_arc4(parts[0])?;
+                    let len = parts[1];
+                    return Ok(format!("{elem}[{len}]"));
+                }
             }
             _ => {}
         }
     }
     match base {
-        "u8" => Ok("uint8".to_string()),
+        "u8" | "Byte" => Ok("uint8".to_string()),
         "u16" => Ok("uint16".to_string()),
         "u32" => Ok("uint32".to_string()),
         "u64" | "usize" | "AppId" | "AssetId" => Ok("uint64".to_string()),
         "bool" => Ok("bool".to_string()),
         "Address" => Ok("address".to_string()),
-        "Bytes" => Ok("byte[]".to_string()),
+        "Bytes" | "DynamicBytes" => Ok("byte[]".to_string()),
         "String" | "AvmString" => Ok("string".to_string()),
         "UInt512" => Ok("uint512".to_string()),
         "Arc4UInt128" => Ok("uint128".to_string()),
@@ -806,7 +1148,7 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
 
         if let Some(kvs) = method_attr {
             let mut readonly = false;
-            let mut create = false;
+            let mut create_mode = CreateMode::Disallow;
             let mut abi_name = rust_name.clone();
             let mut abi_override: Option<String> = None;
             let mut on_completions: Vec<String> = Vec::new();
@@ -814,7 +1156,16 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
             for (k, v) in kvs {
                 match k.as_str() {
                     "readonly" => readonly = true,
-                    "create" => create = true,
+                    "create" => match v.as_deref() {
+                        None | Some("require") | Some("true") => create_mode = CreateMode::Require,
+                        Some("allow") => create_mode = CreateMode::Allow,
+                        Some("disallow") | Some("false") => create_mode = CreateMode::Disallow,
+                        Some(other) => {
+                            return compile_err(&format!(
+                                "unknown create mode `{other}` in #[method] (expected \"allow\", \"require\", or \"disallow\")"
+                            ));
+                        }
+                    },
                     "name" => {
                         if let Some(val) = v {
                             abi_name = val;
@@ -879,8 +1230,9 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
 
             let selector = arc4_selector(&abi_sig);
             let oc_list = on_completions.join(",");
+            let create_str = create_mode.as_str();
             let alias = format!(
-                "#[doc(alias = \"__avm_abi_method:{contract_name}:{abi_name}:{readonly}:{create}:{oc_list}\")]\n"
+                "#[doc(alias = \"__avm_abi_method:{contract_name}:{abi_name}:{readonly}:{create_str}:{oc_list}\")]\n"
             );
             let alias_ts: TokenStream = alias.parse().expect("valid abi method alias");
             new_impl_body.extend(alias_ts);
@@ -889,7 +1241,7 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
 
             abi_methods.push(AbiMethodSpec {
                 rust_name,
-                create,
+                create_mode,
                 on_completions,
                 params,
                 ret_is_unit,
@@ -1003,9 +1355,6 @@ fn emit_abi_method_body(
             code.push_str(&format!("{indent}avm_sdk::assert({cond});\n"));
         }
     }
-    code.push_str(&format!(
-        "{indent}#[allow(unused_mut)]\n{indent}let mut __avm_self = {contract_name}::__avm_init();\n"
-    ));
     let mut call_args = Vec::with_capacity(m.params.len());
     for (idx, param) in m.params.iter().enumerate() {
         let arg_var = format!("__avm_arg_{idx}");
@@ -1016,6 +1365,9 @@ fn emit_abi_method_body(
         ));
         call_args.push(arg_var);
     }
+    code.push_str(&format!(
+        "{indent}#[allow(unused_mut)]\n{indent}let mut __avm_self = {contract_name}::__avm_init();\n"
+    ));
     let args_joined = call_args.join(", ");
     if m.ret_is_never {
         code.push_str(&format!("{indent}__avm_self.{}({args_joined});\n", m.rust_name));
@@ -1093,7 +1445,9 @@ pub fn __avm_contract_approval() -> u64 {
     );
 
     let approval_bares: Vec<&BareMethodSpec> = bare_methods.iter().filter(|b| !b.clear).collect();
-    let has_create_abi = abi_methods.iter().any(|m| m.create);
+    let has_create_abi = abi_methods
+        .iter()
+        .any(|m| matches!(m.create_mode, CreateMode::Require | CreateMode::Allow));
     let has_default_bare_create = approval_bares.is_empty() && !has_create_abi;
     let has_any_bare = !approval_bares.is_empty() || has_default_bare_create;
 
@@ -1165,8 +1519,45 @@ pub fn __avm_contract_approval() -> u64 {
         }
 
         let check_oc_per_arm = common_oc.is_none();
-        let create_abis: Vec<&AbiMethodSpec> = abi_methods.iter().filter(|m| m.create).collect();
-        let call_abis: Vec<&AbiMethodSpec> = abi_methods.iter().filter(|m| !m.create).collect();
+        let allow_abis: Vec<&AbiMethodSpec> = abi_methods
+            .iter()
+            .filter(|m| m.create_mode == CreateMode::Allow)
+            .collect();
+        let create_abis: Vec<&AbiMethodSpec> = abi_methods
+            .iter()
+            .filter(|m| m.create_mode == CreateMode::Require)
+            .collect();
+        let call_abis: Vec<&AbiMethodSpec> = abi_methods
+            .iter()
+            .filter(|m| m.create_mode == CreateMode::Disallow)
+            .collect();
+
+        if !allow_abis.is_empty() {
+            let need_more = !create_abis.is_empty() || !call_abis.is_empty();
+            if !need_more {
+                emit_abi_dispatch_group(
+                    &mut code,
+                    contract_name,
+                    &allow_abis,
+                    check_oc_per_arm,
+                    "    ",
+                );
+            } else {
+                code.push_str("    let __avm_allow_sel = avm_sdk::tx::app_arg(0);\n");
+                for m in &allow_abis {
+                    let [s0, s1, s2, s3] = m.selector;
+                    code.push_str(&format!(
+                        "    // ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
+                        m.abi_sig
+                    ));
+                    code.push_str(&format!(
+                        "    if __avm_allow_sel == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]) {{\n"
+                    ));
+                    emit_abi_method_body(&mut code, contract_name, m, check_oc_per_arm, "        ");
+                    code.push_str("    }\n");
+                }
+            }
+        }
 
         match (create_abis.is_empty(), call_abis.is_empty()) {
             (true, false) => {
@@ -1208,7 +1599,9 @@ pub fn __avm_contract_approval() -> u64 {
                 );
             }
             (true, true) => {
-                code.push_str("    avm_sdk::abort()\n");
+                if allow_abis.is_empty() {
+                    code.push_str("    avm_sdk::abort()\n");
+                }
             }
         }
         code.push_str("}\n");

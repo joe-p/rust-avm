@@ -3,16 +3,23 @@
 #![no_std]
 
 pub mod arc4;
+pub mod arrays;
 pub mod intrinsics;
 pub mod storage;
 pub mod types;
 
-pub use arc4::Arc4Codec;
-pub use avm_macros::{
-    address, address_bytes, approval, bare, base32, base64, clear, contract, hex, intrinsic,
-    method, packed,
+pub use arc4::{Arc4Codec, DynamicBytes};
+pub use arrays::{
+    Array, DynamicArray, FixedArray, ImmutableArray, ImmutableFixedArray, ReferenceArray,
+    StaticArray,
 };
-pub use storage::{Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, StateValue};
+pub use avm_macros::{
+    address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, hex,
+    intrinsic, method, packed, selector,
+};
+pub use storage::{
+    Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, StateBox, StateValue,
+};
 pub use types::{
     Address, AppId, Arc4UInt128, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion,
     String, ToLogBytes, TxnType, UInt512, size_of,
@@ -39,7 +46,24 @@ pub fn log(msg: Bytes) {
 /// Emits an AVM `log` opcode with any [`ToLogBytes`] value.
 #[inline(always)]
 pub fn log_val<T: ToLogBytes>(val: T) {
-    intrinsics::log(val.to_log_bytes())
+    intrinsics::log(val.to_log_bytes());
+}
+
+/// Ensures at least `required_budget` opcode budget remains by submitting minimal inner
+/// DeleteApplication op-up transactions (`0x068101` = v6 `int 1; return`) with zero fee.
+#[inline(always)]
+pub fn ensure_budget(required_budget: u64) {
+    let target = required_budget + 10;
+    let noop_prog = Bytes::from_slice(&[0x06, 0x81, 0x01]);
+    while intrinsics::global_opcode_budget() < target {
+        intrinsics::itxn_begin();
+        intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
+        intrinsics::itxn_field_on_completion(OnCompletion::DeleteApplication as u64);
+        intrinsics::itxn_field_approval_program(noop_prog);
+        intrinsics::itxn_field_clear_state_program(noop_prog);
+        intrinsics::itxn_field_fee(0);
+        intrinsics::itxn_submit();
+    }
 }
 
 /// Logs one or more [`ToLogBytes`] values concatenated together, with an optional separator:
@@ -329,12 +353,17 @@ pub mod global {
     pub fn min_balance() -> u64 {
         intrinsics::global_min_balance()
     }
+
+    #[inline(always)]
+    pub fn opcode_budget() -> u64 {
+        intrinsics::global_opcode_budget()
+    }
 }
 
 /// Inner transaction helpers (`itxn_begin` / `itxn_field` / `itxn_submit`).
 pub mod itxn {
     use crate::intrinsics;
-    use crate::types::{Address, AppId, AssetId, Bytes, TxnType};
+    use crate::types::{Address, AppId, AssetId, Bytes, OnCompletion, TxnType};
 
     #[inline(always)]
     pub fn begin() {
@@ -397,6 +426,21 @@ pub mod itxn {
     #[inline(always)]
     pub fn field_note(v: Bytes) {
         intrinsics::itxn_field_note(v);
+    }
+
+    #[inline(always)]
+    pub fn field_on_completion(v: OnCompletion) {
+        intrinsics::itxn_field_on_completion(v as u64);
+    }
+
+    #[inline(always)]
+    pub fn field_approval_program(v: Bytes) {
+        intrinsics::itxn_field_approval_program(v);
+    }
+
+    #[inline(always)]
+    pub fn field_clear_state_program(v: Bytes) {
+        intrinsics::itxn_field_clear_state_program(v);
     }
 
     #[inline(always)]

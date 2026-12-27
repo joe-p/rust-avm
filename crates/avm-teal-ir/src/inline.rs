@@ -137,9 +137,10 @@ fn inline_round(program: &mut TealProgram, inline_seq: &mut usize) -> usize {
 
                 let should_inline = info.is_empty_void
                     || info.is_identity
+                    || info.is_const_only
                     || calls == 1
                     || info.body_bytes <= 10
-                    || (calls == 2 && info.body_bytes <= 24)
+                    || (calls == 2 && info.body_bytes <= 32)
                     || (calls <= 6 && info.body_bytes <= 18)
                     || (const_args && info.body_bytes <= 48);
 
@@ -186,6 +187,7 @@ fn inline_round(program: &mut TealProgram, inline_seq: &mut usize) -> usize {
 struct CalleeInfo {
     is_empty_void: bool,
     is_identity: bool,
+    is_const_only: bool,
     body_bytes: usize,
 }
 
@@ -212,9 +214,25 @@ fn classify_callee(func: &TealFn) -> CalleeInfo {
         && func.blocks.len() == 1
         && matches!(real_ops.as_slice(), [TealOp::FrameDig(-1), TealOp::RetSub]);
 
+    let is_const_only = func.args == 0
+        && func.blocks.len() == 1
+        && real_ops.len() >= 2
+        && real_ops.last() == Some(&&TealOp::RetSub)
+        && real_ops[..real_ops.len() - 1].iter().all(|op| {
+            matches!(
+                op,
+                TealOp::PushInt(_)
+                    | TealOp::PushBytes(_)
+                    | TealOp::BZero
+                    | TealOp::LocalSet(_)
+                    | TealOp::LocalGet(_)
+            )
+        });
+
     CalleeInfo {
         is_empty_void,
         is_identity,
+        is_const_only,
         body_bytes,
     }
 }

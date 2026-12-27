@@ -245,6 +245,31 @@ pub fn compute_layout<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Result<AvmLayout
             Ok(AvmLayout::ScalarBytes)
         }
 
+        ty::Array(elem, len_const) => {
+            let n = len_const.try_to_target_usize(tcx).ok_or(())? as usize;
+            if n == 0 {
+                return Ok(AvmLayout::Zst);
+            }
+            let elem_layout = compute_layout(tcx, elem)?;
+            let elem_slots = elem_layout.slot_count();
+            if elem_slots == 0 {
+                return Ok(AvmLayout::Zst);
+            }
+            let mut fields = Vec::with_capacity(n);
+            for i in 0..n {
+                fields.push(SroaField {
+                    slot_offset: i * elem_slots,
+                    slot_count: elem_slots,
+                    ty: elem,
+                    layout: elem_layout.clone(),
+                });
+            }
+            Ok(AvmLayout::SroaAggregate {
+                fields,
+                total_slots: n * elem_slots,
+            })
+        }
+
         ty::Ref(_, inner, rustc_hir::Mutability::Not) => {
             let inner_layout = compute_layout(tcx, inner)?;
             if inner_layout.is_zst() {

@@ -240,6 +240,7 @@ pub fn emit_intrinsic<'tcx>(
         "global_group_size" => block.push(TealOp::Global("GroupSize".to_string())),
         "global_min_txn_fee" => block.push(TealOp::Global("MinTxnFee".to_string())),
         "global_min_balance" => block.push(TealOp::Global("MinBalance".to_string())),
+        "global_opcode_budget" => block.push(TealOp::Global("OpcodeBudget".to_string())),
 
         // --- Inner transactions ---
         "itxn_begin" => block.push(TealOp::ItxnBegin),
@@ -250,6 +251,13 @@ pub fn emit_intrinsic<'tcx>(
         "itxn_field_amount" => block.push(TealOp::ItxnField("Amount".to_string())),
         "itxn_field_fee" => block.push(TealOp::ItxnField("Fee".to_string())),
         "itxn_field_note" => block.push(TealOp::ItxnField("Note".to_string())),
+        "itxn_field_on_completion" => block.push(TealOp::ItxnField("OnCompletion".to_string())),
+        "itxn_field_approval_program" => {
+            block.push(TealOp::ItxnField("ApprovalProgram".to_string()))
+        }
+        "itxn_field_clear_state_program" => {
+            block.push(TealOp::ItxnField("ClearStateProgram".to_string()))
+        }
         "itxn_field_xfer_asset" => block.push(TealOp::ItxnField("XferAsset".to_string())),
         "itxn_field_asset_receiver" => block.push(TealOp::ItxnField("AssetReceiver".to_string())),
         "itxn_field_asset_amount" => block.push(TealOp::ItxnField("AssetAmount".to_string())),

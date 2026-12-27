@@ -963,18 +963,75 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
                 }
                 PlaceElem::ConstantIndex {
                     offset,
-                    from_end: false,
+                    from_end,
                     ..
                 } => {
-                    if matches!(cur_layout, AvmLayout::ScalarBytes) && cur_slots.len() == 1 {
+                    if matches!(cur_layout, AvmLayout::ScalarBytes)
+                        && cur_slots.len() == 1
+                        && !from_end
+                    {
                         return Ok(ResolvedPlace::ByteIndex {
                             container_slot: cur_slots[0],
                             index: ByteIndexKind::Const(offset),
                         });
                     }
+                    if let AvmLayout::SroaAggregate { fields, .. } = &cur_layout {
+                        let idx = if from_end {
+                            fields.len().checked_sub(offset as usize).ok_or(())?
+                        } else {
+                            offset as usize
+                        };
+                        let f = &fields[idx];
+                        if f.slot_count == 0 {
+                            return Ok(ResolvedPlace::Zst);
+                        }
+                        cur_slots =
+                            cur_slots[f.slot_offset..f.slot_offset + f.slot_count].to_vec();
+                        cur_layout = f.layout.clone();
+                        continue;
+                    }
                     self.tcx.dcx().span_err(
                         span,
                         format!("unsupported constant index projection in AVM backend: {place:?}"),
+                    );
+                    return Err(());
+                }
+                PlaceElem::Subslice { from, to, from_end } => {
+                    if let AvmLayout::SroaAggregate { fields, .. } = &cur_layout {
+                        let start = from as usize;
+                        let end = if from_end {
+                            fields.len().checked_sub(to as usize).ok_or(())?
+                        } else {
+                            to as usize
+                        };
+                        if start >= end {
+                            return Ok(ResolvedPlace::Zst);
+                        }
+                        let sub_fields = &fields[start..end];
+                        let first_slot = sub_fields[0].slot_offset;
+                        let last = sub_fields.last().unwrap();
+                        let total_slots = (last.slot_offset + last.slot_count) - first_slot;
+                        if total_slots == 0 {
+                            return Ok(ResolvedPlace::Zst);
+                        }
+                        let rebased: Vec<crate::layout::SroaField<'tcx>> = sub_fields
+                            .iter()
+                            .cloned()
+                            .map(|mut sf| {
+                                sf.slot_offset -= first_slot;
+                                sf
+                            })
+                            .collect();
+                        cur_slots = cur_slots[first_slot..first_slot + total_slots].to_vec();
+                        cur_layout = AvmLayout::SroaAggregate {
+                            fields: rebased,
+                            total_slots,
+                        };
+                        continue;
+                    }
+                    self.tcx.dcx().span_err(
+                        span,
+                        format!("unsupported subslice projection in AVM backend: {place:?}"),
                     );
                     return Err(());
                 }
@@ -1258,12 +1315,34 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
                 }
             }
             ConstValue::Scalar(Scalar::Int(int)) => {
+                let size = int.size().bytes() as usize;
                 let bits = int.to_bits(int.size());
                 let v = u64::try_from(bits).unwrap_or_else(|_| {
                     self.tcx
                         .dcx()
                         .span_fatal(span, "integer constant exceeds u64 in AVM backend")
                 });
+                if let Ok(avm_layout) = compute_layout(self.tcx, ty)
+                    && matches!(
+                        avm_layout,
+                        AvmLayout::Enum { .. }
+                            | AvmLayout::SroaAggregate { .. }
+                            | AvmLayout::PackedStruct { .. }
+                    )
+                    && let Ok(rustc_layout) =
+                        self.tcx.layout_of(self.typing_env.as_query_input(ty))
+                {
+                    let le = v.to_le_bytes();
+                    if self.emit_scalar_bytes_layout(
+                        &le[..size.min(8)],
+                        0,
+                        &avm_layout,
+                        rustc_layout,
+                        block,
+                    ) {
+                        return;
+                    }
+                }
                 block.push(TealOp::PushInt(v));
             }
             ConstValue::Scalar(Scalar::Ptr(ptr, _)) => {
@@ -1284,23 +1363,20 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
                         block.push(TealOp::PushBytes(bytes));
                         return;
                     }
-                    // Promoted constant `&u64` / `&u32` / `&u16` / `&u8` / `&bool` (e.g. `== &42`).
+                    // Promoted constant `&'static T` (scalars, tuples, structs, enums, arrays).
                     if let GlobalAlloc::Memory(mem) = self.tcx.global_alloc(alloc_id)
-                        && let Ok(inner_layout) = self.tcx.layout_of(self.typing_env.as_query_input(inner))
+                        && let Ok(avm_layout) = compute_layout(self.tcx, inner)
+                        && let Ok(inner_layout) =
+                            self.tcx.layout_of(self.typing_env.as_query_input(inner))
+                        && self.emit_indirect_layout(
+                            mem.inner(),
+                            offset.bytes() as usize,
+                            &avm_layout,
+                            inner_layout,
+                            block,
+                        )
                     {
-                        let start = offset.bytes() as usize;
-                        let size = inner_layout.size.bytes() as usize;
-                        let raw = mem
-                            .inner()
-                            .inspect_with_uninit_and_ptr_outside_interpreter(start..start + size);
-                        if matches!(inner.kind(), ty::Bool | ty::Uint(_) | ty::Int(_) | ty::Char)
-                            && size <= 8
-                        {
-                            let mut buf = [0u8; 8];
-                            buf[..size].copy_from_slice(raw);
-                            block.push(TealOp::PushInt(u64::from_le_bytes(buf)));
-                            return;
-                        }
+                        return;
                     }
                 }
                 self.tcx
@@ -1346,6 +1422,148 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
                     format!("unsupported indirect constant value `{ty}` in AVM backend"),
                 );
             }
+        }
+    }
+
+    /// Decodes a `ConstValue::Scalar(Scalar::Int)` byte slice into the exact AVM stack slots
+    /// required by `avm_layout` (handles niche-encoded enums like `Option<Ordering>` / `Option<bool>`
+    /// and small multi-field SROA structs/tuples packed into a single scalar by rustc).
+    fn emit_scalar_bytes_layout(
+        &self,
+        raw_all: &[u8],
+        base_offset: usize,
+        avm_layout: &AvmLayout<'tcx>,
+        rustc_layout: rustc_abi::TyAndLayout<'tcx, Ty<'tcx>>,
+        block: &mut TealBlock,
+    ) -> bool {
+        match avm_layout {
+            AvmLayout::Zst => true,
+            AvmLayout::ScalarUint => {
+                let size = rustc_layout.size.bytes() as usize;
+                if size > 8 || base_offset + size > raw_all.len() {
+                    return false;
+                }
+                let mut buf = [0u8; 8];
+                buf[..size].copy_from_slice(&raw_all[base_offset..base_offset + size]);
+                block.push(TealOp::PushInt(u64::from_le_bytes(buf)));
+                true
+            }
+            AvmLayout::ScalarBytes => {
+                let size = rustc_layout.size.bytes() as usize;
+                if base_offset + size > raw_all.len() {
+                    return false;
+                }
+                block.push(TealOp::PushBytes(
+                    raw_all[base_offset..base_offset + size].to_vec(),
+                ));
+                true
+            }
+            AvmLayout::SroaAggregate { fields, .. } => {
+                for (i, f) in fields.iter().enumerate() {
+                    if f.slot_count == 0 {
+                        continue;
+                    }
+                    let f_off = rustc_layout.fields.offset(i).bytes() as usize;
+                    let Ok(f_rustc) = self.tcx.layout_of(self.typing_env.as_query_input(f.ty))
+                    else {
+                        return false;
+                    };
+                    if !self.emit_scalar_bytes_layout(
+                        raw_all,
+                        base_offset + f_off,
+                        &f.layout,
+                        f_rustc,
+                        block,
+                    ) {
+                        return false;
+                    }
+                }
+                true
+            }
+            AvmLayout::Enum {
+                discriminants,
+                variants,
+                total_slots,
+            } => {
+                let active_vidx = match &rustc_layout.variants {
+                    rustc_abi::Variants::Single { index } => *index,
+                    rustc_abi::Variants::Multiple {
+                        tag,
+                        tag_encoding,
+                        tag_field,
+                        ..
+                    } => {
+                        let tag_off =
+                            rustc_layout.fields.offset(tag_field.as_usize()).bytes() as usize;
+                        let tag_size = tag.size(&self.tcx).bytes() as usize;
+                        if tag_size > 8 || base_offset + tag_off + tag_size > raw_all.len() {
+                            return false;
+                        }
+                        let mut buf = [0u8; 8];
+                        buf[..tag_size].copy_from_slice(
+                            &raw_all[base_offset + tag_off..base_offset + tag_off + tag_size],
+                        );
+                        let raw_tag = u64::from_le_bytes(buf);
+                        match tag_encoding {
+                            rustc_abi::TagEncoding::Direct => {
+                                let Some(pos) = discriminants.iter().position(|&d| d == raw_tag)
+                                else {
+                                    return false;
+                                };
+                                VariantIdx::from_usize(pos)
+                            }
+                            rustc_abi::TagEncoding::Niche {
+                                untagged_variant,
+                                niche_variants,
+                                niche_start,
+                            } => {
+                                let rel = u128::from(raw_tag).wrapping_sub(*niche_start);
+                                let start = niche_variants.start.as_usize() as u128;
+                                let end = niche_variants.last.as_usize() as u128;
+                                if rel <= end - start {
+                                    VariantIdx::from_usize((start + rel) as usize)
+                                } else {
+                                    *untagged_variant
+                                }
+                            }
+                        }
+                    }
+                    rustc_abi::Variants::Empty => return false,
+                };
+
+                let v_idx = active_vidx.as_usize();
+                block.push(TealOp::PushInt(discriminants[v_idx]));
+
+                let layout_cx = rustc_middle::ty::layout::LayoutCx::new(self.tcx, self.typing_env);
+                let var_layout = rustc_layout.for_variant(&layout_cx, active_vidx);
+                let mut emitted_payload = 0usize;
+                for (i, f) in variants[v_idx].iter().enumerate() {
+                    if f.slot_count == 0 {
+                        continue;
+                    }
+                    let f_off = var_layout.fields.offset(i).bytes() as usize;
+                    let Ok(f_rustc) = self.tcx.layout_of(self.typing_env.as_query_input(f.ty))
+                    else {
+                        return false;
+                    };
+                    if !self.emit_scalar_bytes_layout(
+                        raw_all,
+                        base_offset + f_off,
+                        &f.layout,
+                        f_rustc,
+                        block,
+                    ) {
+                        return false;
+                    }
+                    emitted_payload += f.slot_count;
+                }
+                while 1 + emitted_payload < *total_slots {
+                    block.push(TealOp::PushInt(0));
+                    emitted_payload += 1;
+                }
+                true
+            }
+            _ => false,
         }
     }
 
@@ -1753,6 +1971,29 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
                         self.emit_write_resolved_from_stack(&dest, block);
                         return;
                     }
+                }
+                if let ResolvedPlace::Slots {
+                    slots,
+                    layout: AvmLayout::SroaAggregate { fields, .. },
+                } = &dest
+                    && !fields.is_empty()
+                {
+                    let first = &fields[0];
+                    if first.slot_count > 0 {
+                        self.emit_operand(op, span, block);
+                        let first_slots = &slots[first.slot_offset..first.slot_offset + first.slot_count];
+                        for &s in first_slots.iter().rev() {
+                            s.emit_set(block);
+                        }
+                        for f in &fields[1..] {
+                            let target_slots = &slots[f.slot_offset..f.slot_offset + f.slot_count];
+                            for (&src_s, &dst_s) in first_slots.iter().zip(target_slots.iter()) {
+                                src_s.emit_get(block);
+                                dst_s.emit_set(block);
+                            }
+                        }
+                    }
+                    return;
                 }
                 self.tcx.dcx().span_err(
                     span,

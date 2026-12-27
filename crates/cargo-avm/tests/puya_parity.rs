@@ -221,11 +221,19 @@ fn compile_and_verify_all_puya_parity_contracts() {
     let shared_target_dir = root.join("target/avm-puya-parity-target");
     sync_backend_stamp(&shared_target_dir, &backend);
 
+    let filter = std::env::var("PUYA_PARITY_FILTER").ok();
     let mut total_compiled = 0usize;
     let mut total_rust_bytes = 0usize;
     let mut total_rust_ops = 0usize;
+    let mut failures: Vec<String> = Vec::new();
 
     for case in &cases {
+        if let Some(ref f) = filter
+            && !case.id.contains(f.as_str())
+            && !case.category.contains(f.as_str())
+        {
+            continue;
+        }
         let (manifest_path, crate_name) = stage_case(&root, case);
         let out_dir = root.join("target/test-out/puya_parity").join(&case.id);
         let _ = fs::remove_dir_all(&out_dir);
@@ -242,14 +250,16 @@ fn compile_and_verify_all_puya_parity_contracts() {
             .output()
             .expect("invoke cargo-avm");
 
-        assert!(
-            output.status.success(),
-            "cargo-avm build failed for parity case `{}` ({}):\nstdout:\n{}\nstderr:\n{}",
-            case.id,
-            case.rust_path,
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr),
-        );
+        if !output.status.success() {
+            failures.push(format!(
+                "cargo-avm build failed for `{}` ({}):\nstdout:\n{}\nstderr:\n{}",
+                case.id,
+                case.rust_path,
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr),
+            ));
+            continue;
+        }
 
         let approval_path = out_dir.join(format!("{crate_name}.approval.teal"));
         let approval_map_path = out_dir.join(format!("{crate_name}.approval.teal.map"));
@@ -267,12 +277,12 @@ fn compile_and_verify_all_puya_parity_contracts() {
         );
 
         for req in &case.required_ops {
-            assert!(
-                approval.contains(req.as_str()),
-                "case `{}` ({}) missing expected TEAL op/pattern `{req}`:\n{approval}",
-                case.id,
-                case.category,
-            );
+            if !approval.contains(req.as_str()) {
+                failures.push(format!(
+                    "case `{}` ({}) missing expected TEAL op/pattern `{req}`:\n{approval}",
+                    case.id, case.category,
+                ));
+            }
         }
 
         if let Some(puya_rel) = &case.puya_approval {
@@ -297,7 +307,28 @@ fn compile_and_verify_all_puya_parity_contracts() {
         total_rust_bytes += bytecode_bytes_from_map(&approval_map);
         total_rust_ops += count_teal_ops(&approval);
         total_compiled += 1;
+
+        // Verify cross-module ARC-56 struct disambiguation for `tuples_struct_by_name`.
+        if case.id == "tuples_struct_by_name" {
+            let arc56_path = out_dir.join(format!("{crate_name}.arc56.json"));
+            let arc56 = fs::read_to_string(&arc56_path).expect("missing struct_by_name arc56.json");
+            if !(arc56.contains("\"StructOne\":")
+                && arc56.contains("\"StructTwo\":")
+                && arc56.contains("sub::StructTwo"))
+            {
+                failures.push(format!(
+                    "expected disambiguated StructOne, StructTwo, and sub::StructTwo in ARC-56:\n{arc56}"
+                ));
+            }
+        }
     }
+
+    assert!(
+        failures.is_empty(),
+        "{} parity contract(s) failed:\n\n{}",
+        failures.len(),
+        failures.join("\n========================================\n")
+    );
 
     println!(
         "Compiled & verified {total_compiled} Puya parity contracts ({total_rust_bytes} B total approval bytecode, {total_rust_ops} TEAL ops)."

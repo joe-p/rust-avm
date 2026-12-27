@@ -40,6 +40,13 @@ pub fn is_packed_struct(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
         .any(|s| s == "__avm_packed")
 }
 
+/// Returns `true` if `def_id` is marked with `#[avm_macros::arc4_struct]`.
+pub fn is_arc4_struct(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    doc_aliases(tcx, def_id)
+        .iter()
+        .any(|s| s == "__avm_arc4_struct")
+}
+
 /// Returns the contract name if `def_id` is a `#[avm_macros::contract]` struct.
 pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
     doc_aliases(tcx, def_id)
@@ -75,13 +82,14 @@ pub fn storage_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<StorageAttr> {
 }
 
 /// ABI method metadata parsed from
-/// `#[doc(alias = "__avm_abi_method:<contract>:<abi_name>:<readonly>:<create>:<ocs>")]`.
+/// `#[doc(alias = "__avm_abi_method:<contract>:<abi_name>:<readonly>:<create_mode>:<ocs>")]`.
+/// `<create_mode>` is `"require"` (or legacy `"true"`), `"allow"`, or `"disallow"` (or legacy `"false"`).
 #[derive(Clone, Debug)]
 pub struct AbiMethodAttr {
     pub contract_name: String,
     pub abi_name: String,
     pub readonly: bool,
-    pub create: bool,
+    pub create_mode: String,
     pub on_completions: Vec<String>,
 }
 
@@ -95,11 +103,17 @@ pub fn abi_method_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<AbiMethodAttr> 
                     .filter(|s| !s.is_empty())
                     .map(str::to_string)
                     .collect();
+                let create_mode = match parts[3] {
+                    "true" | "require" => "require",
+                    "allow" => "allow",
+                    _ => "disallow",
+                }
+                .to_string();
                 return Some(AbiMethodAttr {
                     contract_name: parts[0].to_string(),
                     abi_name: parts[1].to_string(),
                     readonly: parts[2] == "true",
-                    create: parts[3] == "true",
+                    create_mode,
                     on_completions,
                 });
             }

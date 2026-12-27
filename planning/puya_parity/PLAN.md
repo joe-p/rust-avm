@@ -97,11 +97,11 @@ Before closing any phase:
   - Reference-like mutable passing (`&mut Array<T>`, `&mut Struct`) via copy-in/copy-out lowering across subroutines, including nested field & element mutations (`s.arr[i] = v`, `s.inner.x = v`).
 
 #### Contracts to Port (`tests/puya_parity/`)
-- [ ] **Examples (1):** `examples/tictactoe`
-- [ ] **Test cases (5):** `tuple_support` (`nested_tuples`, `tuple_comparisons`, `tuple_storage`, `tuple_support`), `named_tuples`, `struct_by_name`, `array` (`immutable`, `immutable_init`, `static_size`, `uint64`, `unused_opt_allowed`), `mutable_native_types` (`case1_with_tups`, `case2_with_immutable_struct`, `case3_with_mutable_struct`, `contract`, `fixed_array_dynamic_elements`; ABI/itxn sub-files completed in Phases C & F)
-- [ ] **AWST (2):** `test_cases_awst/native_array`, `test_cases_awst/serialized_references`
-- [ ] **Inline onchain (1):** `test_tuple_element_mutation`
-- [ ] **Incremental regressions (3):** `tuple_slice_end`, `return_param_rebind`, `slot_allocation_inlining`
+- [x] **Examples (1):** `examples/tictactoe`
+- [x] **Test cases (5):** `tuple_support` (`nested_tuples`, `tuple_comparisons`, `tuple_storage`, `tuple_support`), `named_tuples`, `struct_by_name`, `array` (`immutable`, `immutable_init`, `static_size`, `uint64`, `unused_opt_allowed`), `mutable_native_types` (`case1_with_tups`, `case2_with_immutable_struct`, `case3_with_mutable_struct`, `contract`, `fixed_array_dynamic_elements`; ABI/itxn sub-files completed in Phases C & F)
+- [x] **AWST (2):** `test_cases_awst/native_array`, `test_cases_awst/serialized_references`
+- [x] **Inline onchain (1):** `test_tuple_element_mutation`
+- [x] **Incremental regressions (3):** `tuple_slice_end`, `return_param_rebind`, `slot_allocation_inlining`
 
 ---
 
@@ -247,4 +247,5 @@ Introduced in **Phase A** and updated incrementally at the end of every phase:
   2. **TEAL instruction count** (non-comment, non-label executable ops).
   3. **LocalNet execution opcode budget** (live execution / dryrun opcode cost for matching onchain test invocations).
 - **Rolling benchmark report:** Generates/updates a markdown report (`tests/puya_parity/BENCHMARKS.md`) summarizing per-contract deltas (`rust-avm` vs. Puya `O2`) so optimization opportunities in `avm-teal-ir` and `rustc_codegen_avm` are surfaced immediately in each phase.
-- **Current Phase A+ milestone (80 tracked, 70 paired, 80/80 `algod` OK):** **12,865 B** vs. Puya `O2` **13,101 B** (**-1.8%**), **3,643** vs. **3,642** TEAL ops (**+0.0%**).
+- **Phase A+ milestone (80 tracked, 70 paired, 80/80 `algod` OK):** **12,865 B** vs. Puya `O2` **13,101 B** (**-1.8%**), **3,643** vs. **3,642** TEAL ops (**+0.0%**).
+- **Current Phase B milestone (103 tracked, 92 paired, 103/103 `algod` OK):** **33,987 B** vs. Puya `O2` **27,577 B** (**+23.2%**), **15,907** vs. **12,383** TEAL ops (**+28.5%**). Highlights: `tuples_struct_by_name` 80 B vs. 80 B (0.0%), `tuples_support` 242 B vs. 247 B (-2.0%), `reg_return_param_rebind` 4 B vs. 4 B (0.0%), `reg_slot_allocation_inlining` 117 B vs. 146 B (-19.9%), `arrays_uint64` 1,073 vs. 1,070 ops (+0.3%). Remaining Phase B size headroom comes primarily from loop-carried dynamic array/tuple helper deduplication and constant-array folding (tracked alongside Phase G).

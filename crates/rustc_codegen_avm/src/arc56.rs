@@ -5,7 +5,7 @@
 //! and referenced `#[avm_macros::packed]` structs, then renders a deterministic,
 //! AlgoKit-compatible `<crate>.arc56.json` manifest with zero external dependencies.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
 use rustc_hir::def::DefKind;
@@ -87,7 +87,9 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     })?;
 
     let mut structs: BTreeMap<String, Vec<StructFieldMeta>> = BTreeMap::new();
+    let mut struct_names: HashMap<DefId, String> = HashMap::new();
     let mut methods: Vec<MethodMeta> = Vec::new();
+    let contract_parent = contract_def_id.and_then(|did| tcx.opt_parent(did));
 
     // 1. Extract ABI methods using `tcx.fn_sig` and `tcx.fn_arg_idents`.
     for (def_id, attr) in &abi_method_defs {
@@ -108,18 +110,24 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
             if idx == 0 && ident_name == "self" {
                 continue;
             }
-            let arc56_ty = ty_to_arc56(tcx, param_ty, &mut structs);
+            let arc56_ty = ty_to_arc56(tcx, param_ty, contract_parent, &mut struct_names, &mut structs);
             args.push(MethodArgMeta {
                 name: ident_name,
                 arc56_ty,
             });
         }
 
-        let return_ty = ty_to_arc56(tcx, fn_sig.output(), &mut structs);
-        let (create_actions, call_actions) = if attr.create {
-            (attr.on_completions.clone(), Vec::new())
-        } else {
-            (Vec::new(), attr.on_completions.clone())
+        let return_ty = ty_to_arc56(
+            tcx,
+            fn_sig.output(),
+            contract_parent,
+            &mut struct_names,
+            &mut structs,
+        );
+        let (create_actions, call_actions) = match attr.create_mode.as_str() {
+            "require" => (attr.on_completions.clone(), Vec::new()),
+            "allow" => (attr.on_completions.clone(), attr.on_completions.clone()),
+            _ => (Vec::new(), attr.on_completions.clone()),
         };
 
         methods.push(MethodMeta {
@@ -189,7 +197,13 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         } else {
                             global_bytes += 1;
                         }
-                        let arc56_val = ty_to_arc56(tcx, val_ty, &mut structs);
+                        let arc56_val = ty_to_arc56(
+                            tcx,
+                            val_ty,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
                         global_keys.push(StorageKeyMeta {
                             name: s_attr.field_name.clone(),
                             key_b64: base64_encode(s_attr.key.as_bytes()),
@@ -204,8 +218,30 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         } else {
                             local_bytes += 1;
                         }
-                        let arc56_val = ty_to_arc56(tcx, val_ty, &mut structs);
+                        let arc56_val = ty_to_arc56(
+                            tcx,
+                            val_ty,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
                         local_keys.push(StorageKeyMeta {
+                            name: s_attr.field_name.clone(),
+                            key_b64: base64_encode(s_attr.key.as_bytes()),
+                            value_ty: arc56_val,
+                        });
+                    }
+                }
+                "box" => {
+                    if let Some(val_ty) = gen_args.types().next() {
+                        let arc56_val = ty_to_arc56(
+                            tcx,
+                            val_ty,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
+                        box_keys.push(StorageKeyMeta {
                             name: s_attr.field_name.clone(),
                             key_b64: base64_encode(s_attr.key.as_bytes()),
                             value_ty: arc56_val,
@@ -215,8 +251,20 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                 "box_map" => {
                     let mut types = gen_args.types();
                     if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
-                        let key_ty = ty_to_arc56(tcx, k_ty, &mut structs);
-                        let value_ty = ty_to_arc56(tcx, v_ty, &mut structs);
+                        let key_ty = ty_to_arc56(
+                            tcx,
+                            k_ty,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
+                        let value_ty = ty_to_arc56(
+                            tcx,
+                            v_ty,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
                         box_maps.push(StorageMapMeta {
                             name: s_attr.field_name.clone(),
                             prefix_b64: base64_encode(s_attr.key.as_bytes()),
@@ -227,7 +275,13 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                 }
                 "box_vec" => {
                     if let Some(elem_ty) = gen_args.types().next() {
-                        let elem_arc = ty_to_arc56(tcx, elem_ty, &mut structs);
+                        let elem_arc = ty_to_arc56(
+                            tcx,
+                            elem_ty,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
                         box_keys.push(StorageKeyMeta {
                             name: s_attr.field_name.clone(),
                             key_b64: base64_encode(s_attr.key.as_bytes()),
@@ -402,9 +456,33 @@ fn is_avm_uint_storage<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> bool {
     }
 }
 
+fn disambiguated_struct_name(
+    tcx: TyCtxt<'_>,
+    def_id: DefId,
+    contract_parent: Option<DefId>,
+    struct_names: &mut HashMap<DefId, String>,
+    structs: &BTreeMap<String, Vec<StructFieldMeta>>,
+) -> String {
+    if let Some(existing) = struct_names.get(&def_id) {
+        return existing.clone();
+    }
+    let bare = tcx.item_name(def_id).as_str().to_string();
+    let _in_contract_mod = contract_parent.is_some() && tcx.opt_parent(def_id) == contract_parent;
+    let chosen = if !structs.contains_key(&bare) {
+        bare
+    } else {
+        // Canonical module-qualified path disambiguates identical struct names across modules.
+        crate::lower::canonical_def_path(tcx, def_id)
+    };
+    struct_names.insert(def_id, chosen.clone());
+    chosen
+}
+
 fn ty_to_arc56<'tcx>(
     tcx: TyCtxt<'tcx>,
     ty: Ty<'tcx>,
+    contract_parent: Option<DefId>,
+    struct_names: &mut HashMap<DefId, String>,
     structs: &mut BTreeMap<String, Vec<StructFieldMeta>>,
 ) -> String {
     match ty.kind() {
@@ -412,7 +490,7 @@ fn ty_to_arc56<'tcx>(
         ty::Tuple(elems) => {
             let parts: Vec<String> = elems
                 .iter()
-                .map(|e| ty_to_arc56(tcx, e, structs))
+                .map(|e| ty_to_arc56(tcx, e, contract_parent, struct_names, structs))
                 .collect();
             format!("({})", parts.join(","))
         }
@@ -426,7 +504,10 @@ fn ty_to_arc56<'tcx>(
             if matches!(elem.kind(), ty::Uint(UintTy::U8)) {
                 format!("byte[{len}]")
             } else {
-                format!("{}[{len}]", ty_to_arc56(tcx, elem, structs))
+                format!(
+                    "{}[{len}]",
+                    ty_to_arc56(tcx, elem, contract_parent, struct_names, structs)
+                )
             }
         }
         ty::Adt(adt_def, args) => {
@@ -454,17 +535,42 @@ fn ty_to_arc56<'tcx>(
                 }
                 return "byte[]".to_string();
             }
-            if path.ends_with("::AvmVec")
+            if (path.ends_with("::AvmVec")
+                || path.ends_with("::Array")
+                || path.ends_with("::ImmutableArray")
+                || path.ends_with("::ReferenceArray"))
                 && let Some(elem_ty) = args.types().next()
             {
-                let elem_arc = ty_to_arc56(tcx, elem_ty, structs);
+                let elem_arc = ty_to_arc56(tcx, elem_ty, contract_parent, struct_names, structs);
                 return format!("{elem_arc}[]");
+            }
+            if (path.ends_with("::FixedArray") || path.ends_with("::ImmutableFixedArray"))
+                && let Some(elem_ty) = args.types().next()
+            {
+                let n = args
+                    .consts()
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .unwrap_or(0);
+                let elem_arc = ty_to_arc56(tcx, elem_ty, contract_parent, struct_names, structs);
+                return format!("{elem_arc}[{n}]");
+            }
+            if path.ends_with("::DynamicBytes") {
+                return "byte[]".to_string();
             }
             if path.ends_with("::AppId") || path.ends_with("::AssetId") {
                 return "uint64".to_string();
             }
-            if attrs::is_packed_struct(tcx, adt_def.did()) {
-                let name = tcx.item_name(adt_def.did()).as_str().to_string();
+            if attrs::is_packed_struct(tcx, adt_def.did())
+                || attrs::is_arc4_struct(tcx, adt_def.did())
+            {
+                let name = disambiguated_struct_name(
+                    tcx,
+                    adt_def.did(),
+                    contract_parent,
+                    struct_names,
+                    structs,
+                );
                 if !structs.contains_key(&name) {
                     // Insert placeholder first to break any hypothetical cycles.
                     structs.insert(name.clone(), Vec::new());
@@ -473,7 +579,8 @@ fn ty_to_arc56<'tcx>(
                     let mut fields_meta = Vec::new();
                     for f in &variant.fields {
                         let f_ty = tcx.normalize_erasing_regions(typing_env, f.ty(tcx, args));
-                        let arc56_ty = ty_to_arc56(tcx, f_ty, structs);
+                        let arc56_ty =
+                            ty_to_arc56(tcx, f_ty, contract_parent, struct_names, structs);
                         fields_meta.push(StructFieldMeta {
                             name: f.name.as_str().to_string(),
                             arc56_ty,
