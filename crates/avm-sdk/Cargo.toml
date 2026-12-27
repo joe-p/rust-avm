@@ -1,0 +1,6 @@
+[package]
+name = "avm-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "no_std Algorand AVM SDK types, storage primitives, and intrinsics"

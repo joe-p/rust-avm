@@ -1,0 +1,256 @@
+//! TEAL text emitter: renders a [`TealProgram`] into valid TEAL v11+ assembly text.
+
+use std::fmt::Write as _;
+
+use crate::ir::{TealFn, TealInst, TealOp, TealProgram};
+
+/// Render a [`TealProgram`] as TEAL assembly text.
+pub fn emit_teal(program: &TealProgram) -> String {
+    let mut out = String::new();
+
+    writeln!(out, "#pragma version {}", program.version).unwrap();
+
+    // Emit the top-level entry trampoline so every Rust function (including the entry point)
+    // runs inside a proper `callsub` / `proto` stack frame.
+    let entry_fn = program.functions.iter().find(|f| f.name == program.entry);
+    let entry_returns = entry_fn.map(|f| f.returns).unwrap_or(1);
+
+    writeln!(out, "callsub {}", program.entry).unwrap();
+    if entry_returns == 0 {
+        // AVM programs must leave a truthy uint64 on top of the stack to approve.
+        writeln!(out, "pushint 1").unwrap();
+    }
+    writeln!(out, "return").unwrap();
+
+    for func in &program.functions {
+        writeln!(out).unwrap();
+        emit_fn(&mut out, func);
+    }
+
+    out
+}
+
+fn emit_fn(out: &mut String, func: &TealFn) {
+    writeln!(out, "{}:", func.name).unwrap();
+    writeln!(out, "    proto {} {}", func.args, func.returns).unwrap();
+
+    // Zero-initialize local frame slots (0..func.locals) so `frame_dig` / `frame_bury`
+    // are always in-bounds relative to the frame pointer.
+    for _ in 0..func.locals {
+        writeln!(out, "    pushint 0").unwrap();
+    }
+
+    // Collect labels actually targeted by branches so we only emit needed block labels
+    // (or emit all non-entry block labels for clarity).
+    for (idx, block) in func.blocks.iter().enumerate() {
+        if idx > 0 || block.label != func.name {
+            writeln!(out, "{}:", block.label).unwrap();
+        }
+        for inst in &block.insts {
+            emit_inst(out, inst);
+        }
+    }
+}
+
+fn emit_inst(out: &mut String, inst: &TealInst) {
+    if let TealOp::Comment(text) = &inst.op {
+        writeln!(out, "    // {text}").unwrap();
+        return;
+    }
+
+    write!(out, "    ").unwrap();
+    emit_op(out, &inst.op);
+    if let Some(comment) = &inst.comment {
+        write!(out, " // {comment}").unwrap();
+    }
+    writeln!(out).unwrap();
+}
+
+fn emit_op(out: &mut String, op: &TealOp) {
+    match op {
+        TealOp::PushInt(n) => write!(out, "pushint {n}").unwrap(),
+        TealOp::PushBytes(bytes) => {
+            write!(out, "pushbytes 0x").unwrap();
+            for b in bytes {
+                write!(out, "{b:02x}").unwrap();
+            }
+        }
+        TealOp::IntC(i) => match i {
+            0..=3 => write!(out, "intc_{i}").unwrap(),
+            _ => write!(out, "intc {i}").unwrap(),
+        },
+        TealOp::ByteC(i) => match i {
+            0..=3 => write!(out, "bytec_{i}").unwrap(),
+            _ => write!(out, "bytec {i}").unwrap(),
+        },
+        TealOp::IntCBlock(vals) => {
+            write!(out, "intcblock").unwrap();
+            for v in vals {
+                write!(out, " {v}").unwrap();
+            }
+        }
+        TealOp::ByteCBlock(vals) => {
+            write!(out, "bytecblock").unwrap();
+            for bytes in vals {
+                write!(out, " 0x").unwrap();
+                for b in bytes {
+                    write!(out, "{b:02x}").unwrap();
+                }
+            }
+        }
+
+        TealOp::Pop => write!(out, "pop").unwrap(),
+        TealOp::Dup => write!(out, "dup").unwrap(),
+        TealOp::Dup2 => write!(out, "dup2").unwrap(),
+        TealOp::DupN(n) => write!(out, "dupn {n}").unwrap(),
+        TealOp::Swap => write!(out, "swap").unwrap(),
+        TealOp::Dig(n) => write!(out, "dig {n}").unwrap(),
+        TealOp::Uncover(n) => write!(out, "uncover {n}").unwrap(),
+        TealOp::Cover(n) => write!(out, "cover {n}").unwrap(),
+
+        TealOp::Proto(a, r) => write!(out, "proto {a} {r}").unwrap(),
+        TealOp::FrameDig(i) => write!(out, "frame_dig {i}").unwrap(),
+        TealOp::FrameBury(i) => write!(out, "frame_bury {i}").unwrap(),
+
+        TealOp::Add => write!(out, "+").unwrap(),
+        TealOp::Sub => write!(out, "-").unwrap(),
+        TealOp::Mul => write!(out, "*").unwrap(),
+        TealOp::Div => write!(out, "/").unwrap(),
+        TealOp::Mod => write!(out, "%").unwrap(),
+        TealOp::BitwiseAnd => write!(out, "&").unwrap(),
+        TealOp::BitwiseOr => write!(out, "|").unwrap(),
+        TealOp::BitwiseXor => write!(out, "^").unwrap(),
+        TealOp::BitwiseNot => write!(out, "~").unwrap(),
+        TealOp::Shl => write!(out, "shl").unwrap(),
+        TealOp::Shr => write!(out, "shr").unwrap(),
+
+        TealOp::Eq => write!(out, "==").unwrap(),
+        TealOp::Ne => write!(out, "!=").unwrap(),
+        TealOp::Lt => write!(out, "<").unwrap(),
+        TealOp::Le => write!(out, "<=").unwrap(),
+        TealOp::Gt => write!(out, ">").unwrap(),
+        TealOp::Ge => write!(out, ">=").unwrap(),
+        TealOp::LogicalAnd => write!(out, "&&").unwrap(),
+        TealOp::LogicalOr => write!(out, "||").unwrap(),
+        TealOp::LogicalNot => write!(out, "!").unwrap(),
+
+        TealOp::Extract3 => write!(out, "extract3").unwrap(),
+        TealOp::Replace3 => write!(out, "replace3").unwrap(),
+        TealOp::Concat => write!(out, "concat").unwrap(),
+        TealOp::Len => write!(out, "len").unwrap(),
+        TealOp::Itob => write!(out, "itob").unwrap(),
+        TealOp::Btoi => write!(out, "btoi").unwrap(),
+
+        TealOp::Branch(label) => write!(out, "b {label}").unwrap(),
+        TealOp::BranchZero(label) => write!(out, "bz {label}").unwrap(),
+        TealOp::BranchNonZero(label) => write!(out, "bnz {label}").unwrap(),
+        TealOp::Switch(labels) => {
+            write!(out, "switch").unwrap();
+            for label in labels {
+                write!(out, " {label}").unwrap();
+            }
+        }
+        TealOp::CallSub(label) => write!(out, "callsub {label}").unwrap(),
+        TealOp::RetSub => write!(out, "retsub").unwrap(),
+        TealOp::Return => write!(out, "return").unwrap(),
+        TealOp::Assert => write!(out, "assert").unwrap(),
+        TealOp::Err => write!(out, "err").unwrap(),
+
+        TealOp::Comment(_) => unreachable!("handled in emit_inst"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::TealBlock;
+
+    #[test]
+    fn emits_minimal_arithmetic_approval_program() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        bb0.push(TealOp::PushInt(10));
+        bb0.push(TealOp::FrameBury(1));
+        bb0.push(TealOp::PushInt(32));
+        bb0.push(TealOp::FrameBury(2));
+        bb0.push(TealOp::FrameDig(1));
+        bb0.push(TealOp::FrameDig(2));
+        bb0.push(TealOp::Add);
+        bb0.push(TealOp::FrameBury(0));
+        bb0.push(TealOp::FrameDig(0));
+        bb0.push(TealOp::RetSub);
+
+        let func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 3,
+            blocks: vec![bb0],
+        };
+
+        let program = TealProgram::new("approval", vec![func]);
+        let teal = emit_teal(&program);
+
+        let expected = "\
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 0
+    pushint 0
+    pushint 0
+approval_bb0:
+    pushint 10
+    frame_bury 1
+    pushint 32
+    frame_bury 2
+    frame_dig 1
+    frame_dig 2
+    +
+    frame_bury 0
+    frame_dig 0
+    retsub
+";
+        assert_eq!(teal, expected);
+    }
+
+    #[test]
+    fn emits_void_entry_with_implicit_approve() {
+        let mut bb0 = TealBlock::new("clear");
+        bb0.push(TealOp::RetSub);
+
+        let func = TealFn {
+            name: "clear".to_string(),
+            args: 0,
+            returns: 0,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        let program = TealProgram::new("clear", vec![func]);
+        let teal = emit_teal(&program);
+
+        assert!(teal.starts_with("#pragma version 11\ncallsub clear\npushint 1\nreturn\n"));
+    }
+
+    #[test]
+    fn emits_pushbytes_and_constant_pool_ops() {
+        let mut bb0 = TealBlock::new("approval");
+        bb0.push(TealOp::PushBytes(vec![0xde, 0xad, 0xbe, 0xef]));
+        bb0.push(TealOp::Len);
+        bb0.push(TealOp::RetSub);
+
+        let func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        let teal = emit_teal(&TealProgram::new("approval", vec![func]));
+        assert!(teal.contains("    pushbytes 0xdeadbeef\n"));
+        assert!(teal.contains("    len\n"));
+    }
+}

@@ -1,0 +1,45 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: teal
+---
+#pragma version 11
+callsub approval
+return
+
+approval:
+    proto 0 1
+    pushint 0
+approval_bb0:
+    pushint 12
+    pushint 30
+    callsub max_or_sum_0
+    frame_bury 0
+approval_bb1:
+    frame_dig 0
+    retsub
+
+max_or_sum_0:
+    proto 2 1
+    pushint 0
+    pushint 0
+max_or_sum_0_bb0:
+    frame_dig -2
+    frame_dig -1
+    >
+    frame_bury 1
+    frame_dig 1
+    bz max_or_sum_0_bb2
+max_or_sum_0_bb1:
+    frame_dig -2
+    frame_dig -1
+    -
+    frame_bury 0
+    b max_or_sum_0_bb3
+max_or_sum_0_bb2:
+    frame_dig -2
+    frame_dig -1
+    +
+    frame_bury 0
+max_or_sum_0_bb3:
+    frame_dig 0
+    retsub

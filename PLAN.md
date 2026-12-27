@@ -11,7 +11,7 @@ Build a pure-Rust, out-of-tree `rustc` codegen backend (`rustc_codegen_avm`) tha
 
 ---
 
-## 2. Workspace Layout (4-Crate Architecture)
+## 2. Workspace Layout (5-Crate Architecture)
 
 ```text
 rust-avm/
@@ -23,7 +23,9 @@ rust-avm/
 │   ├── avm-sdk/                 # no_std SDK: native types, storage, intrinsics
 │   ├── avm-macros/              # Proc-macros: #[avm::contract], #[avm::method], ARC-4 router
 │   ├── avm-teal-ir/             # Pure-Rust typed TEAL IR, frame allocator, peephole optimizer
-│   └── rustc_codegen_avm/       # cdylib implementing rustc CodegenBackend (MIR -> avm-teal-ir)
+│   └── rustc_codegen_avm/       # dylib implementing rustc CodegenBackend (MIR -> avm-teal-ir)
+├── examples/
+│   └── hello_arith/             # Sample Phase 1 no_std contract
 └── tests/
     ├── snapshots/               # insta TEAL output snapshot tests
     └── localnet/                # End-to-end algod compile & dryrun/execution tests
@@ -35,13 +37,14 @@ rust-avm/
 
 ### 3.1 Target Spec & Build Driver (`cargo-avm`)
 - **`avm-unknown-unknown.json`:**
-  - Derived from `wasm32-unknown-unknown` stripped down for AVM.
-  - `os: "none"`, `env: ""`, `panic-strategy: "abort"`, `target-pointer-width: "64"`.
-- **Toolchain:** Pin a specific nightly in `rust-toolchain.toml` (`components = ["rustc-dev", "rust-src"]`) since `rustc_private` APIs are unstable.
+  - Derived from `wasm64-unknown-unknown` stripped down for AVM.
+  - `os: "none"`, `env: ""`, `panic-strategy: "abort"`, `target-pointer-width: 64`, `dynamic-linking: true`, `dll-suffix: ".teal"`.
+- **Toolchain:** Pinned to `nightly-2026-12-27` (`rustc 1.103.0-nightly`) in `rust-toolchain.toml` (`components = ["rustc-dev", "rust-src", "llvm-tools", "rustfmt", "clippy"]`) since `rustc_private` APIs are unstable.
 - **Driver (`cargo-avm build`):**
-  - Invokes `cargo +nightly build --target targets/avm-unknown-unknown.json -Z build-std=core`
-  - Sets `RUSTFLAGS="-Z codegen-backend=<path/to/librustc_codegen_avm.so>"`
-  - Enforces release size profile: `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`.
+  - Invokes `cargo build --target targets/avm-unknown-unknown.json -Z build-std=core -Z json-target-spec` with `RUSTUP_TOOLCHAIN` pinned to the configured nightly.
+  - Sets `RUSTFLAGS="-Z codegen-backend=<path/to/librustc_codegen_avm.so> -Z always-encode-mir -Z unstable-options"`.
+  - Enforces release size profile: `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"` (or `--debug` for dev profile).
+  - Supports `--offline` (automatically wiring `rust-src`'s vendored std dependencies) and `--out-dir` for collecting emitted `.approval.teal` / `.clear.teal` files.
 
 ### 3.2 `no_std` SDK & Proc-Macros (`avm-sdk`, `avm-macros`)
 - **AVM-Native Types:**
@@ -57,7 +60,7 @@ rust-avm/
   - Generates the ARC-4 method-selector dispatch router (`txna ApplicationArgs 0` → `match` on 4-byte selectors) and marks entry points for the backend.
 
 ### 3.3 `rustc` Codegen Backend (`rustc_codegen_avm`)
-Compiled as a `cdylib` implementing `rustc_codegen_ssa::traits::CodegenBackend`. Consume `tcx` MIR directly inside `codegen_crate` (do **not** implement LLVM-oriented `BuilderMethods`).
+Compiled as a `dylib` implementing `rustc_codegen_ssa::traits::CodegenBackend`. Consume `tcx` MIR directly inside `codegen_crate` (do **not** implement LLVM-oriented `BuilderMethods`).
 
 1. **Reachability-Only Mono-Item Collection:**
    - Query `tcx.collect_and_partition_mono_items(())`.
@@ -117,10 +120,11 @@ In `CodegenBackend::link` (or `join_codegen`):
 ## 5. Phased Implementation Roadmap
 
 ### Phase 1: End-to-End Skeleton ("Hello World")
-- [ ] Set up 4-crate workspace, `rust-toolchain.toml`, and `avm-unknown-unknown.json`.
-- [ ] Implement `cargo-avm` CLI wrapper.
-- [ ] Implement minimal `rustc_codegen_avm` (`CodegenBackend`) + `avm-teal-ir` text emitter.
-- [ ] Compile a single `u64` arithmetic function (`fn approval() -> u64`) to valid TEAL and verify with `algod`.
+- [x] Set up 5-crate workspace, `rust-toolchain.toml` (`nightly-2026-12-27`), and `targets/avm-unknown-unknown.json`.
+- [x] Implement `cargo-avm` CLI wrapper (`build`, release size profile, `--debug`, `--offline`, `--out-dir`).
+- [x] Implement minimal `rustc_codegen_avm` (`CodegenBackend`) + `avm-teal-ir` text emitter.
+- [x] Compile a `u64` arithmetic contract (`examples/hello_arith`, `fn approval() -> u64`) to valid TEAL v11 and verify with `algod` (`/v2/teal/compile`).
+- [x] Add `insta` TEAL output snapshot tests in `tests/snapshots/` (`hello_arith_release`, `hello_arith_debug`, `branching_arith`).
 
 ### Phase 2: Control Flow, Locals & Size Basics
 - [ ] Lower `SwitchInt` (`bz`/`bnz`/`switch`), loops, and internal `callsub`/`proto` subroutines.

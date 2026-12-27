@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/avm-teal-ir",
+    "crates/rustc_codegen_avm",
+    "crates/cargo-avm",
+    "crates/avm-sdk",
+    "crates/avm-macros",
+]
+exclude = [
+    "examples/hello_arith",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace.metadata.rust-analyzer]
+rustc_private = true
