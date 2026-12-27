@@ -1,0 +1,139 @@
+# Rust-to-AVM Direct Compiler (MIR → TEAL) — Architecture & Planning Spec
+
+## 1. Objective & Design Constraints
+Build a pure-Rust, out-of-tree `rustc` codegen backend (`rustc_codegen_avm`) that compiles `#![no_std]` Rust directly from **MIR to Algorand AVM TEAL** (v11+), bypassing both LLVM and Puya.
+
+### Core Goals
+- **Bytecode Size Parity with Puya:** Emit compact TEAL (1–4 KB for typical contracts, well within AVM program size limits).
+- **Zero Linear Memory Emulation:** Disallow `alloc` and raw pointer arithmetic. Replace `std` heap types (`String`, `Vec`, `Box`) with zero-overhead, AVM-native SDK types backed by AVM `bytes` and Box storage.
+- **Idiomatic `no_std` Rust:** Retain Rust's type system, borrow checker, generics, enums, pattern matching, and `cargo` workflow.
+- **AlgoKit Ecosystem Compatibility:** Emit `.approval.teal`, `.clear.teal`, ARC-56 JSON manifests, and optional VLQ source maps.
+
+---
+
+## 2. Workspace Layout (4-Crate Architecture)
+
+```text
+rust-avm/
+├── rust-toolchain.toml          # Pinned nightly toolchain with rustc-dev & llvm-tools
+├── targets/
+│   └── avm-unknown-unknown.json # Custom no_std target spec
+├── crates/
+│   ├── cargo-avm/               # CLI build driver wrapping `cargo`
+│   ├── avm-sdk/                 # no_std SDK: native types, storage, intrinsics
+│   ├── avm-macros/              # Proc-macros: #[avm::contract], #[avm::method], ARC-4 router
+│   ├── avm-teal-ir/             # Pure-Rust typed TEAL IR, frame allocator, peephole optimizer
+│   └── rustc_codegen_avm/       # cdylib implementing rustc CodegenBackend (MIR -> avm-teal-ir)
+└── tests/
+    ├── snapshots/               # insta TEAL output snapshot tests
+    └── localnet/                # End-to-end algod compile & dryrun/execution tests
+```
+
+---
+
+## 3. Component Specifications
+
+### 3.1 Target Spec & Build Driver (`cargo-avm`)
+- **`avm-unknown-unknown.json`:**
+  - Derived from `wasm32-unknown-unknown` stripped down for AVM.
+  - `os: "none"`, `env: ""`, `panic-strategy: "abort"`, `target-pointer-width: "64"`.
+- **Toolchain:** Pin a specific nightly in `rust-toolchain.toml` (`components = ["rustc-dev", "rust-src"]`) since `rustc_private` APIs are unstable.
+- **Driver (`cargo-avm build`):**
+  - Invokes `cargo +nightly build --target targets/avm-unknown-unknown.json -Z build-std=core`
+  - Sets `RUSTFLAGS="-Z codegen-backend=<path/to/librustc_codegen_avm.so>"`
+  - Enforces release size profile: `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`.
+
+### 3.2 `no_std` SDK & Proc-Macros (`avm-sdk`, `avm-macros`)
+- **AVM-Native Types:**
+  - `avm::Bytes`, `avm::String`, `avm::Address`, `avm::UInt512`: Opaque handles recognized by the backend as native AVM `bytes` stack values.
+  - `avm::AssetId`, `avm::AppId`: Newtypes over `u64`.
+  - `avm::Vec<T>` / `Arc4Vec<T>`: Packed `bytes` slice (≤ 4 KB) using `extract3` / `replace3`.
+  - `avm::GlobalState<T>`, `avm::LocalState<T>`, `avm::BoxMap<K, V>`, `avm::BoxVec<T>`: Backed by AVM state/box opcodes.
+- **Intrinsics:**
+  - `#[inline(never)]` stub functions tagged with a custom tool attribute (e.g., `#[avm::intrinsic("app_global_put")]`, `#[avm::intrinsic("txn_sender")]`, `#[avm::intrinsic("itxn_submit")]`).
+  - Function bodies contain `unreachable!()`; the backend intercepts calls to these symbols in MIR and emits the corresponding TEAL opcodes directly.
+- **Macros (`avm-macros`):**
+  - `#[avm::contract]`, `#[avm::approval]`, `#[avm::clear]`, `#[avm::method]`, `#[avm::bare]`.
+  - Generates the ARC-4 method-selector dispatch router (`txna ApplicationArgs 0` → `match` on 4-byte selectors) and marks entry points for the backend.
+
+### 3.3 `rustc` Codegen Backend (`rustc_codegen_avm`)
+Compiled as a `cdylib` implementing `rustc_codegen_ssa::traits::CodegenBackend`. Consume `tcx` MIR directly inside `codegen_crate` (do **not** implement LLVM-oriented `BuilderMethods`).
+
+1. **Reachability-Only Mono-Item Collection:**
+   - Query `tcx.collect_and_partition_mono_items(())`.
+   - Walk the call graph starting *only* from `#[avm::approval]` and `#[avm::clear]` entry points to automatically dead-strip unused `core` functions.
+2. **MIR Validation Pass:**
+   - Emit clear compile-time diagnostics (`tcx.dcx().span_err`) rejecting unsupported constructs:
+     - Raw pointer arithmetic (`*const T`, `*mut T`) and `alloc`.
+     - Dynamic dispatch (`dyn Trait`) and function pointers (unless statically devirtualizable).
+     - Floating-point types (`f32`, `f64`).
+     - References stored inside structs.
+3. **Type & Borrow Lowering:**
+   - **Scalars:** `u64` maps 1-to-1 to AVM `uint64`. Sub-64-bit ints (`u8`, `u16`, `u32`) and `bool` map to `uint64` with masking on narrowing casts/overflow.
+   - **ZSTs:** `()`, unit structs, and `PhantomData` emit 0 opcodes and use 0 frame slots.
+   - **SROA (Scalar Replacement of Aggregates):** Flatten local structs/tuples into individual frame slots when they do not escape to storage or ABI boundaries.
+   - **Packed Bytes:** Lower storage/ABI structs into fixed-offset `extract3` / `replace3` operations on a single `bytes` value.
+   - **Copy-in / Copy-out `&mut`:** Lower `&mut self` and `&mut T` parameters by passing the value on the stack and returning the mutated value alongside the function's normal return value.
+4. **Panic & Overflow Fusing (Critical for Bytecode Size):**
+   - Intercept *all* calls to `core::panicking::*` in MIR and emit a single `err` opcode (dropping all panic strings and `core::fmt`).
+   - Fuse `u64` `CheckedAdd`, `CheckedSub`, and `CheckedMul` + `Assert` terminators directly into native AVM `+`, `-`, and `*` opcodes (which trap on overflow natively).
+
+### 3.4 Typed TEAL IR, Frame Allocator & Optimizer (`avm-teal-ir`)
+Keep this crate completely independent of `rustc_private` for fast unit testing.
+
+- **IR Structures:**
+  - `TealProgram` → `Vec<TealFn>` → `Vec<TealBlock>` → `Vec<TealOp>` (with optional `Span` metadata).
+- **Stackification (Pre-Allocation):**
+  - Identify single-use MIR temporaries assigned and immediately consumed in the same basic block with no intervening side effects; keep them on the AVM evaluation stack instead of allocating frame slots.
+- **Liveness-Based Frame Allocator:**
+  - Compute live ranges across the CFG for remaining locals.
+  - Run linear-scan coalescing to reuse frame slots (`0..127`) for non-overlapping locals.
+  - Emit `proto A R` and zero-initializers for used local slots; map return place `_0` to top-of-stack before `retsub`.
+  - Fail cleanly if simultaneously live locals exceed 127.
+- **Peephole & Size Optimization Passes (Fixed-Point Loop):**
+  1. **Store-Load Forwarding:** `frame_bury N; frame_dig N` → `dup; frame_bury N` (or elide entirely if dead afterward).
+  2. **Dead Store Elimination:** `frame_bury N` (never read) → `pop`.
+  3. **Constant Folding & Identity Elimination:** Fold constant arithmetic; strip `pushint 0; +`, `pushint 1; *`, and `dup; pop`.
+  4. **Branch Inversion:** `!; bz L` → `bnz L`.
+  5. **Fallthrough Elimination:** Remove `b L` when `L` is the immediately following block.
+  6. **Identical Code Folding (ICF):** Hash lowered subroutines and merge identical monomorphized copies (e.g., `AssetId` vs. `AppId` helpers).
+  7. **Constant Pooling:** Sort integer and byte constants by usage frequency into `intcblock` and `bytecblock` so the top 4 use 1-byte `intc_0..3` / `bytec_0..3` opcodes.
+
+### 3.5 Artifact Emission
+In `CodegenBackend::link` (or `join_codegen`):
+- Emit `<contract>.approval.teal` and `<contract>.clear.teal`.
+- Emit `<contract>.arc56.json` directly from `tcx` type metadata on `#[avm::method]` and storage items.
+- (Optional) Emit VLQ source maps linking TEAL PCs to Rust source spans for the AlgoKit AVM Debugger.
+
+---
+
+## 4. Verification & Testing Strategy
+1. **Unit Tests (`avm-teal-ir`):** Test stackification, linear-scan frame allocation, peephole passes, ICF, and constant pooling directly on constructed IR.
+2. **Snapshot Tests (`tests/snapshots`):** Compile small Rust fixtures and `insta`-snapshot the emitted TEAL to catch regressions in code size or stack handling.
+3. **LocalNet Integration Tests (`tests/localnet`):** Compile emitted `.teal` via `algod` (`/v2/teal/compile`), execute against AlgoKit LocalNet, and assert return values, state mutations, bytecode size, and opcode budget.
+
+---
+
+## 5. Phased Implementation Roadmap
+
+### Phase 1: End-to-End Skeleton ("Hello World")
+- [ ] Set up 4-crate workspace, `rust-toolchain.toml`, and `avm-unknown-unknown.json`.
+- [ ] Implement `cargo-avm` CLI wrapper.
+- [ ] Implement minimal `rustc_codegen_avm` (`CodegenBackend`) + `avm-teal-ir` text emitter.
+- [ ] Compile a single `u64` arithmetic function (`fn approval() -> u64`) to valid TEAL and verify with `algod`.
+
+### Phase 2: Control Flow, Locals & Size Basics
+- [ ] Lower `SwitchInt` (`bz`/`bnz`/`switch`), loops, and internal `callsub`/`proto` subroutines.
+- [ ] Implement panic-to-`err` collapsing and `u64` overflow fusing (`CheckedAdd`/`Sub`/`Mul`).
+- [ ] Implement single-use stackification and CFG liveness-based frame allocation.
+- [ ] Add MIR validation pass rejecting unsupported Rust features with span errors.
+
+### Phase 3: AVM SDK, Structs & ARC-4/56
+- [ ] Implement `avm-sdk` opaque types (`Bytes`, `Address`, `GlobalState`, `BoxMap`) and `#[avm::intrinsic]` lowering.
+- [ ] Implement SROA for local structs, packed-bytes lowering for storage/ABI structs, and copy-in/copy-out `&mut` lowering.
+- [ ] Implement `avm-macros` (`#[avm::contract]`, `#[avm::method]`, ARC-4 router) and ARC-56 JSON emission.
+
+### Phase 4: Optimizer & Production Polish
+- [ ] Implement full peephole optimization loop (store-load forwarding, dead stores, constant folding, branch inversion, fallthrough removal).
+- [ ] Implement Identical Code Folding (ICF) and frequency-sorted `intcblock`/`bytecblock` constant pooling.
+- [ ] Add VLQ source map emission and benchmark bytecode size against equivalent PuyaPy/PuyaTS contracts.
