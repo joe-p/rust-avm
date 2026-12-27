@@ -9,9 +9,10 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::alloc::MAX_LOCAL_SLOTS;
 use crate::ir::{TealBlock, TealFn, TealInst, TealOp, TealProgram};
 
-const MAX_INLINE_ROUNDS: usize = 8;
+const MAX_INLINE_ROUNDS: usize = 64;
 const MAX_CALLER_INSTS: usize = 2500;
 
 /// Inlines profitable non-recursive, non-`no_inline` subroutines across `program`.
@@ -96,9 +97,7 @@ fn inline_round(program: &mut TealProgram, inline_seq: &mut usize) -> usize {
                 .iter()
                 .map(|b| b.insts.len())
                 .sum();
-            if caller_inst_count > MAX_CALLER_INSTS {
-                break;
-            }
+            let allow_multi_call_inline = caller_inst_count <= MAX_CALLER_INSTS;
 
             let mut i_idx = 0;
             while i_idx < program.functions[caller_idx].blocks[b_idx].insts.len() {
@@ -135,16 +134,17 @@ fn inline_round(program: &mut TealProgram, inline_seq: &mut usize) -> usize {
                         callee.args,
                     );
 
-                let should_inline = info.is_empty_void
-                    || info.is_identity
-                    || info.is_const_only
-                    || calls == 1
-                    || info.body_bytes <= 10
-                    || (calls == 2 && info.body_bytes <= 32)
-                    || (calls <= 6 && info.body_bytes <= 18)
-                    || (const_args && info.body_bytes <= 48);
+                // Single-callsite inlining strictly shrinks bytecode (eliminates proto + callsub
+                // + retsub and unlocks cross-boundary folding), so never gate it on MAX_CALLER_INSTS.
+                let always_shrink =
+                    info.is_empty_void || info.is_identity || info.is_const_only || calls == 1;
+                let multi_call_ok = allow_multi_call_inline
+                    && (info.body_bytes <= 10
+                        || (calls == 2 && info.body_bytes <= 32)
+                        || (calls <= 6 && info.body_bytes <= 18)
+                        || (const_args && info.body_bytes <= 48));
 
-                if !should_inline {
+                if !(always_shrink || multi_call_ok) {
                     i_idx += 1;
                     continue;
                 }
@@ -483,6 +483,485 @@ fn splice_callee(
     true
 }
 
+/// Post-allocation re-inliner executed after SCCP, ICF, and IPA.
+///
+/// Uses an exact AVM bytecode-size cost model (accounting for constant pooling of repeated
+/// literals and local frame slot budgets) to inline single-callsite and tiny post-SCCP
+/// subroutines (`get`, `set`, `push`, `log_return`, `arc4_decode`/`arc4_encode`, etc.)
+/// that exceeded pre-SCCP thresholds or became single-use after dead-branch elimination.
+pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
+    let mut call_counts: HashMap<String, usize> = HashMap::new();
+    let mut call_graph: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut byte_lit_counts: HashMap<Vec<u8>, usize> = HashMap::new();
+    let mut int_lit_counts: HashMap<u64, usize> = HashMap::new();
+
+    for func in &program.functions {
+        let edges = call_graph.entry(func.name.clone()).or_default();
+        for block in &func.blocks {
+            for inst in &block.insts {
+                match &inst.op {
+                    TealOp::CallSub(target) => {
+                        *call_counts.entry(target.clone()).or_insert(0) += 1;
+                        edges.insert(target.clone());
+                    }
+                    TealOp::PushBytes(b) => {
+                        *byte_lit_counts.entry(b.clone()).or_insert(0) += 1;
+                    }
+                    TealOp::PushInt(v) => {
+                        *int_lit_counts.entry(*v).or_insert(0) += 1;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    let recursive_fns = find_recursive_fns(&call_graph);
+
+    struct PostCalleeInfo {
+        is_empty_void: bool,
+        is_identity: bool,
+        is_const_only: bool,
+        out_of_line_def_bytes: usize,
+        inlined_per_call_bytes: usize,
+        live_in_locals: Vec<i8>,
+    }
+
+    let mut snapshots: HashMap<String, (TealFn, PostCalleeInfo)> = HashMap::new();
+    for func in &program.functions {
+        if func.name == program.entry
+            || program.no_inline_fns.contains(&func.name)
+            || recursive_fns.contains(&func.name)
+        {
+            continue;
+        }
+        let calls = call_counts.get(&func.name).copied().unwrap_or(0);
+        if calls == 0 || !can_safely_inline_post_alloc(func) {
+            continue;
+        }
+
+        let mut real_ops: Vec<&TealOp> = Vec::new();
+        let mut raw_body_bytes = 0usize;
+        let mut eff_body_bytes = 0usize;
+        let mut retsub_count = 0usize;
+        let mut arg_neg1_reads = 0usize;
+
+        for block in &func.blocks {
+            for inst in &block.insts {
+                if matches!(inst.op, TealOp::Comment(_)) {
+                    continue;
+                }
+                real_ops.push(&inst.op);
+                let raw_len = inst.op.encoded_len();
+                raw_body_bytes += raw_len;
+
+                let eff_len = match &inst.op {
+                    TealOp::PushBytes(b)
+                        if b.len() > 2
+                            && (calls >= 2
+                                || byte_lit_counts.get(b).copied().unwrap_or(0) >= 2) =>
+                    {
+                        2
+                    }
+                    TealOp::PushInt(v)
+                        if *v >= 128
+                            && (calls >= 2
+                                || int_lit_counts.get(v).copied().unwrap_or(0) >= 2) =>
+                    {
+                        2
+                    }
+                    _ => raw_len,
+                };
+                eff_body_bytes += eff_len;
+
+                if matches!(inst.op, TealOp::RetSub) {
+                    retsub_count += 1;
+                }
+                if matches!(inst.op, TealOp::FrameDig(-1)) {
+                    arg_neg1_reads += 1;
+                }
+            }
+        }
+
+        let is_empty_void = func.args == 0
+            && func.returns == 0
+            && func.blocks.len() == 1
+            && matches!(real_ops.as_slice(), [TealOp::RetSub]);
+        let is_identity = func.args == 1
+            && func.returns == 1
+            && func.blocks.len() == 1
+            && matches!(real_ops.as_slice(), [TealOp::FrameDig(-1), TealOp::RetSub]);
+        let is_const_only = func.args == 0
+            && func.blocks.len() == 1
+            && real_ops.len() >= 2
+            && real_ops.last() == Some(&&TealOp::RetSub)
+            && real_ops[..real_ops.len() - 1]
+                .iter()
+                .all(|op| matches!(op, TealOp::PushInt(_) | TealOp::PushBytes(_) | TealOp::BZero));
+
+        let local_init_bytes = if func.locals == 0 {
+            0
+        } else if func.locals >= 3 {
+            3
+        } else {
+            usize::from(func.locals)
+        };
+        let out_of_line_def_bytes = 3 + local_init_bytes + raw_body_bytes;
+
+        let single_block_no_branch = func.blocks.len() == 1
+            && !real_ops.iter().any(|op| {
+                matches!(
+                    op,
+                    TealOp::Branch(_)
+                        | TealOp::BranchZero(_)
+                        | TealOp::BranchNonZero(_)
+                        | TealOp::Switch(_)
+                        | TealOp::Match(_)
+                )
+            });
+        let branch_overhead = if single_block_no_branch {
+            0
+        } else {
+            2 * retsub_count.saturating_sub(1)
+        };
+        // If a 1-arg callee's first real op reads `frame_dig -1` and it's the only read of `-1`,
+        // `frame_bury arg; frame_dig arg` elides completely (-2 B relative to raw body).
+        let top_arg_elides = func.args == 1
+            && arg_neg1_reads == 1
+            && matches!(real_ops.first(), Some(TealOp::FrameDig(-1)));
+        let arg_shuffle = if top_arg_elides {
+            0
+        } else {
+            2 * usize::from(func.args)
+        };
+        let body_no_retsub = eff_body_bytes.saturating_sub(1);
+        let inlined_per_call_bytes = if top_arg_elides {
+            body_no_retsub.saturating_sub(2) + branch_overhead
+        } else {
+            body_no_retsub + arg_shuffle + branch_overhead
+        };
+
+        let live_in = crate::opt::compute_frame_liveness(func);
+        let live_in_locals: Vec<i8> = live_in
+            .first()
+            .map(|set| set.iter().copied().filter(|&s| s >= 0).collect())
+            .unwrap_or_default();
+
+        snapshots.insert(
+            func.name.clone(),
+            (
+                func.clone(),
+                PostCalleeInfo {
+                    is_empty_void,
+                    is_identity,
+                    is_const_only,
+                    out_of_line_def_bytes,
+                    inlined_per_call_bytes,
+                    live_in_locals,
+                },
+            ),
+        );
+    }
+
+    if snapshots.is_empty() {
+        return 0;
+    }
+
+    let mut inlined = 0usize;
+    let mut seq = 0usize;
+
+    for caller_idx in 0..program.functions.len() {
+        let caller_name = program.functions[caller_idx].name.clone();
+        if caller_name != program.entry && call_counts.get(&caller_name).copied().unwrap_or(0) == 0
+        {
+            continue;
+        }
+
+        let mut b_idx = 0;
+        while b_idx < program.functions[caller_idx].blocks.len() {
+            let mut i_idx = 0;
+            while i_idx < program.functions[caller_idx].blocks[b_idx].insts.len() {
+                let target = match &program.functions[caller_idx].blocks[b_idx].insts[i_idx].op {
+                    TealOp::CallSub(t) => t.clone(),
+                    _ => {
+                        i_idx += 1;
+                        continue;
+                    }
+                };
+                if target == caller_name {
+                    i_idx += 1;
+                    continue;
+                }
+                let Some((callee, info)) = snapshots.get(&target) else {
+                    i_idx += 1;
+                    continue;
+                };
+
+                let calls = call_counts.get(&target).copied().unwrap_or(0);
+                let out_of_line_total = calls * 3 + info.out_of_line_def_bytes;
+                let inlined_total = calls * info.inlined_per_call_bytes;
+
+                let should_inline = info.is_empty_void
+                    || info.is_identity
+                    || info.is_const_only
+                    || calls == 1
+                    || inlined_total <= out_of_line_total;
+
+                if !should_inline {
+                    i_idx += 1;
+                    continue;
+                }
+
+                if info.is_empty_void || info.is_identity {
+                    program.functions[caller_idx].blocks[b_idx]
+                        .insts
+                        .remove(i_idx);
+                    inlined += 1;
+                    continue;
+                }
+
+                let needed_slots = usize::from(program.functions[caller_idx].locals)
+                    + usize::from(callee.args)
+                    + usize::from(callee.locals);
+                if needed_slots > MAX_LOCAL_SLOTS {
+                    i_idx += 1;
+                    continue;
+                }
+
+                seq += 1;
+                let split_block = splice_callee_post_alloc(
+                    &mut program.functions[caller_idx],
+                    b_idx,
+                    i_idx,
+                    callee,
+                    &info.live_in_locals,
+                    seq,
+                );
+                inlined += 1;
+
+                if split_block {
+                    break;
+                }
+            }
+            b_idx += 1;
+        }
+    }
+
+    if inlined > 0 {
+        crate::opt::prune_unreachable_functions(program);
+    }
+
+    inlined
+}
+
+fn can_safely_inline_post_alloc(func: &TealFn) -> bool {
+    if func.blocks.is_empty() {
+        return false;
+    }
+    let min_arg_slot = -(func.args as i8);
+    let max_local_slot = func.locals as i8;
+    for block in &func.blocks {
+        for inst in &block.insts {
+            match inst.op {
+                TealOp::Return
+                | TealOp::Proto(_, _)
+                | TealOp::LocalGet(_)
+                | TealOp::LocalSet(_) => return false,
+                TealOp::FrameDig(s) | TealOp::FrameBury(s)
+                    if s < min_arg_slot || s >= max_local_slot =>
+                {
+                    return false;
+                }
+                _ => {}
+            }
+        }
+    }
+    true
+}
+
+/// Splices a post-allocation `callee` into `caller` at `(b_idx, call_idx)`, allocating
+/// disjoint physical frame slots `arg_base..` for `callee`'s args and locals.
+fn splice_callee_post_alloc(
+    caller: &mut TealFn,
+    b_idx: usize,
+    call_idx: usize,
+    callee: &TealFn,
+    live_in_locals: &[i8],
+    seq: usize,
+) -> bool {
+    let call_span = caller.blocks[b_idx].insts[call_idx].span.clone();
+    let arg_base = caller.locals as i8;
+    let local_base = arg_base + callee.args as i8;
+    caller.locals = (local_base + callee.locals as i8) as u8;
+
+    let mut prologue: Vec<TealInst> =
+        Vec::with_capacity(usize::from(callee.args) + live_in_locals.len() * 2);
+    // Pop stack arguments in reverse order (top of stack is arg `A-1`, deepest is arg `0`).
+    for arg_i in (0..callee.args).rev() {
+        prologue.push(TealInst {
+            op: TealOp::FrameBury(arg_base + arg_i as i8),
+            span: call_span.clone(),
+            comment: None,
+        });
+    }
+    // Zero-initialize any callee local slot that was live-in at callee entry (loop-safe).
+    for &s in live_in_locals {
+        prologue.push(TealInst {
+            op: TealOp::PushInt(0),
+            span: call_span.clone(),
+            comment: None,
+        });
+        prologue.push(TealInst {
+            op: TealOp::FrameBury(local_base + s),
+            span: call_span.clone(),
+            comment: None,
+        });
+    }
+
+    let existing_labels: HashSet<&str> = caller.blocks.iter().map(|b| b.label.as_str()).collect();
+    let mut salt = seq;
+    let prefix = loop {
+        let cand = format!("{}_pi{salt}", caller.name);
+        let cont = format!("{cand}_cont");
+        let collides = existing_labels.contains(cont.as_str())
+            || callee
+                .blocks
+                .iter()
+                .any(|b| existing_labels.contains(format!("{cand}_{}", b.label).as_str()));
+        if !collides {
+            break cand;
+        }
+        salt += 1;
+    };
+
+    let label_remap: HashMap<String, String> = callee
+        .blocks
+        .iter()
+        .map(|b| (b.label.clone(), format!("{prefix}_{}", b.label)))
+        .collect();
+
+    let remap_op = |op: &TealOp| -> TealOp {
+        match op {
+            TealOp::FrameDig(s) if *s < 0 => {
+                let idx = callee.args as i8 + *s;
+                TealOp::FrameDig(arg_base + idx)
+            }
+            TealOp::FrameBury(s) if *s < 0 => {
+                let idx = callee.args as i8 + *s;
+                TealOp::FrameBury(arg_base + idx)
+            }
+            TealOp::FrameDig(s) => TealOp::FrameDig(local_base + *s),
+            TealOp::FrameBury(s) => TealOp::FrameBury(local_base + *s),
+            TealOp::Branch(l) => {
+                TealOp::Branch(label_remap.get(l).cloned().unwrap_or_else(|| l.clone()))
+            }
+            TealOp::BranchZero(l) => {
+                TealOp::BranchZero(label_remap.get(l).cloned().unwrap_or_else(|| l.clone()))
+            }
+            TealOp::BranchNonZero(l) => {
+                TealOp::BranchNonZero(label_remap.get(l).cloned().unwrap_or_else(|| l.clone()))
+            }
+            TealOp::Switch(ls) => TealOp::Switch(
+                ls.iter()
+                    .map(|l| label_remap.get(l).cloned().unwrap_or_else(|| l.clone()))
+                    .collect(),
+            ),
+            TealOp::Match(ls) => TealOp::Match(
+                ls.iter()
+                    .map(|l| label_remap.get(l).cloned().unwrap_or_else(|| l.clone()))
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    };
+
+    // Fast path: single-block callee with no internal branches and single trailing `RetSub`/`Err`.
+    if callee.blocks.len() == 1 {
+        let cb = &callee.blocks[0];
+        let has_internal_branch = cb.insts.iter().any(|inst| {
+            matches!(
+                &inst.op,
+                TealOp::Branch(_)
+                    | TealOp::BranchZero(_)
+                    | TealOp::BranchNonZero(_)
+                    | TealOp::Switch(_)
+                    | TealOp::Match(_)
+            )
+        });
+        let retsub_count = cb
+            .insts
+            .iter()
+            .filter(|inst| matches!(inst.op, TealOp::RetSub))
+            .count();
+        let last_real_idx = cb
+            .insts
+            .iter()
+            .rposition(|inst| !matches!(inst.op, TealOp::Comment(_)));
+        let ends_in_retsub =
+            last_real_idx.is_some_and(|idx| matches!(cb.insts[idx].op, TealOp::RetSub));
+        let ends_in_err = last_real_idx.is_some_and(|idx| matches!(cb.insts[idx].op, TealOp::Err));
+
+        if !has_internal_branch
+            && ((retsub_count == 1 && ends_in_retsub) || (retsub_count == 0 && ends_in_err))
+        {
+            let mut spliced = prologue;
+            for (idx, inst) in cb.insts.iter().enumerate() {
+                if ends_in_retsub && Some(idx) == last_real_idx {
+                    continue;
+                }
+                spliced.push(TealInst {
+                    op: remap_op(&inst.op),
+                    span: inst.span.clone().or_else(|| call_span.clone()),
+                    comment: inst.comment.clone(),
+                });
+            }
+            if ends_in_err {
+                caller.blocks[b_idx].insts.truncate(call_idx);
+                caller.blocks[b_idx].insts.extend(spliced);
+            } else {
+                caller.blocks[b_idx]
+                    .insts
+                    .splice(call_idx..=call_idx, spliced);
+            }
+            return false;
+        }
+    }
+
+    // General multi-block path.
+    let cont_label = format!("{prefix}_cont");
+    let cont_insts = caller.blocks[b_idx].insts.split_off(call_idx + 1);
+    caller.blocks[b_idx].insts.pop();
+    caller.blocks[b_idx].insts.extend(prologue);
+
+    let mut new_blocks: Vec<TealBlock> = Vec::with_capacity(callee.blocks.len() + 1);
+    for cb in &callee.blocks {
+        let mut nb = TealBlock::new(label_remap[&cb.label].clone());
+        for inst in &cb.insts {
+            let op = if matches!(inst.op, TealOp::RetSub) {
+                TealOp::Branch(cont_label.clone())
+            } else {
+                remap_op(&inst.op)
+            };
+            nb.insts.push(TealInst {
+                op,
+                span: inst.span.clone().or_else(|| call_span.clone()),
+                comment: inst.comment.clone(),
+            });
+        }
+        new_blocks.push(nb);
+    }
+
+    new_blocks.push(TealBlock {
+        label: cont_label,
+        insts: cont_insts,
+    });
+
+    caller
+        .blocks
+        .splice((b_idx + 1)..(b_idx + 1), new_blocks);
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -585,5 +1064,49 @@ mod tests {
 
         assert_eq!(inline_program(&mut prog), 0);
         assert_eq!(prog.functions.len(), 2);
+    }
+
+    #[test]
+    fn post_alloc_inlines_single_callsite_with_locals_and_loop_safe_zero_init() {
+        // Callee reads local 0 before writing it (relying on zero init!) and is called once.
+        let mut entry_bb = TealBlock::new("approval_bb0");
+        entry_bb.push(TealOp::Txn("Round".to_string()));
+        entry_bb.push(TealOp::CallSub("helper".to_string()));
+        entry_bb.push(TealOp::RetSub);
+
+        let mut helper_bb = TealBlock::new("helper_bb0");
+        helper_bb.push(TealOp::FrameDig(-1));
+        helper_bb.push(TealOp::FrameDig(0)); // live-in local 0 (zero-initialized)
+        helper_bb.push(TealOp::Add);
+        helper_bb.push(TealOp::Log);
+        helper_bb.push(TealOp::PushInt(1));
+        helper_bb.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![
+                TealFn {
+                    name: "approval".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![entry_bb],
+                },
+                TealFn {
+                    name: "helper".to_string(),
+                    args: 1,
+                    returns: 1,
+                    locals: 1,
+                    blocks: vec![helper_bb],
+                },
+            ],
+        );
+
+        let count = inline_post_alloc(&mut prog);
+        assert_eq!(count, 1);
+        assert_eq!(prog.functions.len(), 1);
+        // After post-alloc optimization, `0 + round` folds to `round` and locals compact to 0!
+        crate::opt::optimize_program(&mut prog);
+        assert_eq!(prog.functions[0].locals, 0);
     }
 }

@@ -263,8 +263,8 @@ fn snapshot_recursive_factorial() {
 fn snapshot_panic_collapse() {
     let (teal, _) = compile_fixture("panic_collapse", "panic_collapse", false);
     assert!(
-        teal.contains("    err\n"),
-        "expected panic branches to collapse to `err`:\n{teal}"
+        teal.contains("    assert\n"),
+        "expected panic branches to collapse to `assert`/`err`:\n{teal}"
     );
     assert!(
         !teal.contains("fmt"),

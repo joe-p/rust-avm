@@ -11,9 +11,7 @@ approval:
 checked_half_0:
     proto 1 1
     frame_dig -1
-    bnz checked_half_0_bb2
-    err
-checked_half_0_bb2:
+    assert
     frame_dig -1
     pushint 2
     %

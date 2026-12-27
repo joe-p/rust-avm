@@ -18,9 +18,7 @@ approval:
     pushint 500
     itob
     concat
-    pushbytes 0x00000001
-    concat
-    pushbytes 0x01
+    pushbytes 0x0000000101
     concat
     pushint 250
     callsub update_record_2

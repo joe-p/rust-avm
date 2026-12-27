@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use crate::ir::{TealOp, TealProgram, varuint_len};
+use crate::ir::{TealInst, TealOp, TealProgram, estimate_bytecode_size, varuint_len};
 
 const MAX_POOL_ENTRIES: usize = 255;
 
@@ -17,8 +17,119 @@ const MAX_POOL_ENTRIES: usize = 255;
 /// size-profitable constants and rewrites matching `PushInt`/`PushBytes` ops to
 /// `IntC`/`ByteC`.
 pub fn pool_constants(program: &mut TealProgram) {
+    fold_repeated_itob_concats(program);
     pool_ints(program);
     pool_bytes(program);
+}
+
+/// Folds repeated constant `PushBytes(a); PushInt(x); Itob; Concat` (plus any trailing
+/// constant `PushBytes(b); Concat` or `PushInt(y); Itob; Concat`) into a single pooled
+/// `PushBytes` literal ONLY when doing so strictly reduces assembled bytecode size after
+/// constant pooling.
+fn fold_repeated_itob_concats(program: &mut TealProgram) {
+    if !program.bytec_block.is_empty() || !program.intc_block.is_empty() {
+        return;
+    }
+
+    let mut counts: HashMap<Vec<u8>, usize> = HashMap::new();
+    for func in &program.functions {
+        for block in &func.blocks {
+            let mut i = 0;
+            while i < block.insts.len() {
+                if let Some((end, bytes)) = match_itob_concat_chain(&block.insts, i) {
+                    *counts.entry(bytes).or_insert(0) += 1;
+                    i = end;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+    }
+
+    let repeated: HashMap<Vec<u8>, usize> = counts
+        .into_iter()
+        .filter(|(b, c)| *c >= 2 && b.len() <= 64)
+        .collect();
+    if repeated.is_empty() {
+        return;
+    }
+
+    // Build a candidate program with repeated chains folded, and keep it only if
+    // exact post-pooling bytecode size strictly decreases.
+    let mut base_pooled = program.clone();
+    pool_ints(&mut base_pooled);
+    pool_bytes(&mut base_pooled);
+    let base_size = estimate_bytecode_size(&base_pooled);
+
+    let mut cand = program.clone();
+    for func in &mut cand.functions {
+        for block in &mut func.blocks {
+            let mut i = 0;
+            while i < block.insts.len() {
+                if let Some((end, bytes)) = match_itob_concat_chain(&block.insts, i)
+                    && repeated.contains_key(&bytes)
+                {
+                    let span = block.insts[i].span.clone();
+                    block.insts.splice(
+                        i..end,
+                        std::iter::once(TealInst {
+                            op: TealOp::PushBytes(bytes),
+                            span,
+                            comment: None,
+                        }),
+                    );
+                    i += 1;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+    }
+
+    let mut cand_pooled = cand.clone();
+    pool_ints(&mut cand_pooled);
+    pool_bytes(&mut cand_pooled);
+    if estimate_bytecode_size(&cand_pooled) < base_size {
+        *program = cand;
+    }
+}
+
+fn match_itob_concat_chain(insts: &[TealInst], start: usize) -> Option<(usize, Vec<u8>)> {
+    if start + 4 > insts.len() {
+        return None;
+    }
+    let TealOp::PushBytes(ref prefix) = insts[start].op else {
+        return None;
+    };
+    let TealOp::PushInt(x) = insts[start + 1].op else {
+        return None;
+    };
+    if insts[start + 2].op != TealOp::Itob || insts[start + 3].op != TealOp::Concat {
+        return None;
+    }
+    let mut out = Vec::with_capacity(prefix.len() + 8);
+    out.extend_from_slice(prefix);
+    out.extend_from_slice(&x.to_be_bytes());
+    let mut pos = start + 4;
+    while pos < insts.len() && out.len() <= 64 {
+        if pos + 2 <= insts.len()
+            && let TealOp::PushBytes(ref b) = insts[pos].op
+            && insts[pos + 1].op == TealOp::Concat
+        {
+            out.extend_from_slice(b);
+            pos += 2;
+        } else if pos + 3 <= insts.len()
+            && let TealOp::PushInt(y) = insts[pos].op
+            && insts[pos + 1].op == TealOp::Itob
+            && insts[pos + 2].op == TealOp::Concat
+        {
+            out.extend_from_slice(&y.to_be_bytes());
+            pos += 3;
+        } else {
+            break;
+        }
+    }
+    Some((pos, out))
 }
 
 fn pool_ints(program: &mut TealProgram) {

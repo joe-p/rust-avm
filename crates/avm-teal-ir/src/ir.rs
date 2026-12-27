@@ -172,6 +172,7 @@ pub enum TealOp {
 
     // --- Stack manipulation ---
     Pop,
+    PopN(u8),
     Dup,
     Dup2,
     DupN(u8),
@@ -437,6 +438,11 @@ impl TealOp {
             },
 
             // Stack manipulation
+            TealOp::PopN(n) => StackEffect::Normal {
+                min_depth: usize::from(*n),
+                pops: usize::from(*n),
+                pushes: 0,
+            },
             TealOp::Dup => StackEffect::Normal {
                 min_depth: 1,
                 pops: 1,
@@ -633,6 +639,8 @@ impl TealOp {
                 | TealOp::IntC(_)
                 | TealOp::ByteC(_)
                 | TealOp::FrameDig(_)
+                | TealOp::Txn(_)
+                | TealOp::Global(_)
         )
     }
 
@@ -777,7 +785,8 @@ impl TealOp {
             | TealOp::Err => 1,
 
             // 2-byte opcodes (1-byte op + 1-byte immediate)
-            TealOp::DupN(_)
+            TealOp::PopN(_)
+            | TealOp::DupN(_)
             | TealOp::Dig(_)
             | TealOp::Uncover(_)
             | TealOp::Cover(_)

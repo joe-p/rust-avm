@@ -10,6 +10,7 @@ pub mod constpool;
 pub mod emit;
 pub mod icf;
 pub mod inline;
+pub mod ipa;
 pub mod ir;
 pub mod opt;
 pub mod sccp;

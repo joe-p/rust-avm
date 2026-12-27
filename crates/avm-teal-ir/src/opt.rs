@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use crate::cfg;
-use crate::ir::{TealBlock, TealFn, TealInst, TealOp, TealProgram};
+use crate::ir::{StackEffect, TealBlock, TealFn, TealInst, TealOp, TealProgram};
 
 const MAX_OPT_ITERS: usize = 128;
 
@@ -38,27 +38,74 @@ pub fn optimize_pre_alloc(program: &mut TealProgram) {
 }
 
 /// Runs the full post-allocation optimization pipeline on `program`:
-/// 1. Fixed-point peephole + liveness frame optimization + CFG cleanup per function
-/// 2. Pure 1-arg identity call elimination (`proto 1 1; frame_dig -1; retsub`) + re-opt
-/// 3. Local frame slot compaction
-/// 4. Dead subroutine pruning (unreachable from `program.entry`)
-/// 5. Identical Code Folding (ICF)
-/// 6. Frequency-sorted `intcblock` / `bytecblock` constant pooling
+/// 1. Fixed-point interprocedural loop:
+///    - Per-function peephole + DPE + liveness frame opt + SCCP/IPCE + select + CFG + slot compaction
+///    - Pure 1-arg identity call elimination (`proto 1 1; frame_dig -1; retsub`)
+///    - Dead subroutine pruning (unreachable from `program.entry`)
+///    - Identical Code Folding (ICF)
+///    - Interprocedural Constant Argument Propagation (IPCP) & Dead Argument Elimination (DAE)
+/// 2. Frequency-sorted `intcblock` / `bytecblock` constant pooling (with repeated `itob+concat` folding)
+/// 3. Bytecode packing (`pushints`, `pushbytess`, `dupn`, `popn`)
 pub fn optimize_program(program: &mut TealProgram) {
-    for func in &mut program.functions {
-        optimize_fn(func);
-    }
+    const MAX_INTERPROC_ROUNDS: usize = 16;
 
-    if eliminate_identity_calls(program) {
-        for func in &mut program.functions {
-            optimize_fn(func);
+    for _ in 0..MAX_INTERPROC_ROUNDS {
+        let mut round_changed = false;
+
+        // Optimize each function with a snapshot of the program for IPCE and call signatures.
+        let mut fn_changed = true;
+        let mut fn_passes = 0;
+        while fn_changed && fn_passes < 8 {
+            fn_changed = false;
+            fn_passes += 1;
+            let snapshot = program.clone();
+            let ipce = crate::sccp::IpceContext::from_program(&snapshot);
+            let callee_sigs = build_callee_sigs(&snapshot);
+            for func in &mut program.functions {
+                if optimize_fn_inner(func, &callee_sigs, Some(&ipce)) {
+                    fn_changed = true;
+                    round_changed = true;
+                }
+            }
+        }
+
+        if eliminate_identity_calls(program) {
+            round_changed = true;
+        }
+
+        let before_fns = program.functions.len();
+        prune_unreachable_functions(program);
+        if program.functions.len() != before_fns {
+            round_changed = true;
+        }
+
+        if crate::icf::fold_identical_functions(program) > 0 {
+            round_changed = true;
+        }
+
+        if crate::ipa::run_ipa(program) {
+            round_changed = true;
+        }
+
+        if crate::inline::inline_post_alloc(program) > 0 {
+            round_changed = true;
+        }
+
+        if !round_changed {
+            break;
         }
     }
 
-    prune_unreachable_functions(program);
-    crate::icf::fold_identical_functions(program);
     crate::constpool::pool_constants(program);
     pack_bytecode(program);
+}
+
+pub(crate) fn build_callee_sigs(program: &TealProgram) -> HashMap<String, (u8, u8)> {
+    program
+        .functions
+        .iter()
+        .map(|f| (f.name.clone(), (f.args, f.returns)))
+        .collect()
 }
 
 /// Post-constant-pooling bytecode packing pass: combines 3+ consecutive `PushInt` into
@@ -154,6 +201,31 @@ fn pack_block(block: &mut TealBlock) {
             }
         }
 
+        // Pack 3+ consecutive `Pop` -> `PopN` (saves N - 2 bytes).
+        if matches!(block.insts[i].op, TealOp::Pop) {
+            let mut j = i;
+            while j < block.insts.len()
+                && j - i < 255
+                && matches!(block.insts[j].op, TealOp::Pop)
+            {
+                j += 1;
+            }
+            let count = j - i;
+            if count >= 3 {
+                let span = block.insts[i].span.clone();
+                block.insts.splice(
+                    i..j,
+                    std::iter::once(TealInst {
+                        op: TealOp::PopN(count as u8),
+                        span,
+                        comment: None,
+                    }),
+                );
+                i += 1;
+                continue;
+            }
+        }
+
         i += 1;
     }
 }
@@ -207,6 +279,18 @@ pub fn eliminate_identity_calls(program: &mut TealProgram) -> bool {
 /// Runs the fixed-point peephole, liveness frame optimization, CFG cleanup, and local
 /// slot compaction loop on a single post-allocation [`TealFn`].
 pub fn optimize_fn(func: &mut TealFn) {
+    let _ = optimize_fn_inner(func, &HashMap::new(), None);
+}
+
+/// Same as [`optimize_fn`], but supplies known subroutine `(args, returns)` signatures and
+/// optional [`crate::sccp::IpceContext`] for IPCE and cross-call DPE.
+/// Returns `true` if `func` was modified.
+pub(crate) fn optimize_fn_inner(
+    func: &mut TealFn,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+    ipce: Option<&crate::sccp::IpceContext<'_>>,
+) -> bool {
+    let mut any_changed = false;
     for _ in 0..4 {
         for _ in 0..MAX_OPT_ITERS {
             let mut changed = false;
@@ -214,21 +298,114 @@ pub fn optimize_fn(func: &mut TealFn) {
             changed |= cfg::prune_unreachable_blocks(func);
             changed |= cfg::thread_jumps(func);
             changed |= peephole_fn_ops(func);
+            changed |= eliminate_dead_pure_pushes(func, callee_sigs);
             changed |= liveness_frame_opt(func);
-            changed |= crate::sccp::sccp_fn(func);
+            changed |= crate::sccp::sccp_fn_with_ipce(func, ipce);
             changed |= peephole_fn_ops(func);
+            changed |= eliminate_dead_pure_pushes(func, callee_sigs);
             changed |= cfg::fold_diamonds_to_select(func);
             changed |= cfg::reorder_and_clean_blocks(func);
             if !changed {
                 break;
             }
+            any_changed = true;
         }
         if !cfg::fold_eq_chains_to_match(func) {
             break;
         }
+        any_changed = true;
     }
 
+    let before_locals = func.locals;
     compact_local_slots(func);
+    if func.locals != before_locals {
+        any_changed = true;
+    }
+    any_changed
+}
+
+/// Intra-block stack-level Dead Pure-Push Elimination (DPE).
+///
+/// Tracks pure 0-in 1-out pushes (`PushInt`, `PushBytes`, `IntC`, `ByteC`, `FrameDig`,
+/// `Txn`, `Global`), `Dig(n)`, and `Dup` (lower copy) by relative stack slot. Whenever a
+/// `Pop` discards a slot that was never read, written, swapped, or indexed across since
+/// its creation, both the producer and the `Pop` are deleted.
+fn eliminate_dead_pure_pushes(
+    func: &mut TealFn,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+) -> bool {
+    let mut changed = false;
+    for block in &mut func.blocks {
+        while eliminate_dead_pure_pushes_block(block, callee_sigs) {
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn eliminate_dead_pure_pushes_block(
+    block: &mut TealBlock,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+) -> bool {
+    #[derive(Clone, Copy)]
+    struct Candidate {
+        inst_idx: usize,
+        slot: isize,
+    }
+
+    let mut height: isize = 0;
+    let mut candidates: Vec<Candidate> = Vec::new();
+
+    for (i, inst) in block.insts.iter().enumerate() {
+        if matches!(inst.op, TealOp::Comment(_)) {
+            continue;
+        }
+
+        if matches!(inst.op, TealOp::Pop) {
+            let popped_slot = height - 1;
+            if let Some(cand) = candidates.iter().rev().find(|c| c.slot == popped_slot) {
+                let prod_idx = cand.inst_idx;
+                block.insts.remove(i);
+                block.insts.remove(prod_idx);
+                return true;
+            }
+            candidates.retain(|c| c.slot < popped_slot);
+            height -= 1;
+            continue;
+        }
+
+        match inst.op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
+            StackEffect::ControlFlow => {
+                candidates.clear();
+                height = 0;
+            }
+            StackEffect::Normal {
+                min_depth,
+                pops,
+                pushes,
+            } => {
+                let lowest_touched = height - (min_depth as isize);
+                candidates.retain(|c| c.slot < lowest_touched);
+
+                if inst.op.is_pure_push() || matches!(inst.op, TealOp::Dig(_)) {
+                    candidates.push(Candidate {
+                        inst_idx: i,
+                        slot: height,
+                    });
+                } else if matches!(inst.op, TealOp::Dup) {
+                    // Lower copy sits at `height - 1` untouched while upper copy is used.
+                    candidates.push(Candidate {
+                        inst_idx: i,
+                        slot: height - 1,
+                    });
+                }
+
+                height = height - (pops as isize) + (pushes as isize);
+            }
+        }
+    }
+
+    false
 }
 
 /// Prunes functions that are no longer reachable from `program.entry` via `CallSub`
@@ -298,9 +475,69 @@ fn peephole_block(block: &mut TealBlock) -> bool {
         .map(|(i, _)| i)
         .collect();
 
-    // 4-instruction pattern: `uncover 2; pop; pop; pop` / `cover 2; pop; pop; pop` -> `pop; pop; pop`.
+    // 7-instruction pattern: `itob; pushint P; bzero; swap; concat; pushint P; extract_uint64`
+    // (when `P <= 4088`, so `bzero(P)` and `concat` can never trap) -> no-op!
+    for w in real.windows(7) {
+        if let (
+            TealOp::Itob,
+            TealOp::PushInt(p1),
+            TealOp::BZero,
+            TealOp::Swap,
+            TealOp::Concat,
+            TealOp::PushInt(p2),
+            TealOp::ExtractUint64,
+        ) = (
+            &block.insts[w[0]].op,
+            &block.insts[w[1]].op,
+            &block.insts[w[2]].op,
+            &block.insts[w[3]].op,
+            &block.insts[w[4]].op,
+            &block.insts[w[5]].op,
+            &block.insts[w[6]].op,
+        ) && p1 == p2
+            && *p1 <= 4088
+        {
+            for &idx in w.iter().rev() {
+                block.insts.remove(idx);
+            }
+            return true;
+        }
+    }
+
+    // 6-instruction pattern: associative left-prefix constant concat:
+    // `pushbytes C2; swap; concat; pushbytes C1; swap; concat` -> `pushbytes (C1 || C2); swap; concat`.
+    for w in real.windows(6) {
+        if let (
+            TealOp::PushBytes(c2),
+            TealOp::Swap,
+            TealOp::Concat,
+            TealOp::PushBytes(c1),
+            TealOp::Swap,
+            TealOp::Concat,
+        ) = (
+            &block.insts[w[0]].op,
+            &block.insts[w[1]].op,
+            &block.insts[w[2]].op,
+            &block.insts[w[3]].op,
+            &block.insts[w[4]].op,
+            &block.insts[w[5]].op,
+        ) && c1.len() + c2.len() <= 4096
+        {
+            let mut combined = Vec::with_capacity(c1.len() + c2.len());
+            combined.extend_from_slice(c1);
+            combined.extend_from_slice(c2);
+            block.insts[w[0]].op = TealOp::PushBytes(combined);
+            block.insts.remove(w[5]);
+            block.insts.remove(w[4]);
+            block.insts.remove(w[3]);
+            return true;
+        }
+    }
+
+    // 4-instruction patterns:
     for w in real.windows(4) {
         let (i0, i1, i2, i3) = (w[0], w[1], w[2], w[3]);
+        // `uncover 2; pop; pop; pop` / `cover 2; pop; pop; pop` -> `pop; pop; pop`.
         if matches!(
             (
                 &block.insts[i0].op,
@@ -316,6 +553,29 @@ fn peephole_block(block: &mut TealBlock) -> bool {
             )
         ) {
             block.insts.remove(i0);
+            return true;
+        }
+
+        // Associative right-suffix constant concat:
+        // `pushbytes C1; concat; pushbytes C2; concat` -> `pushbytes (C1 || C2); concat`.
+        if let (
+            TealOp::PushBytes(c1),
+            TealOp::Concat,
+            TealOp::PushBytes(c2),
+            TealOp::Concat,
+        ) = (
+            &block.insts[i0].op,
+            &block.insts[i1].op,
+            &block.insts[i2].op,
+            &block.insts[i3].op,
+        ) && c1.len() + c2.len() <= 4096
+        {
+            let mut combined = Vec::with_capacity(c1.len() + c2.len());
+            combined.extend_from_slice(c1);
+            combined.extend_from_slice(c2);
+            block.insts[i0].op = TealOp::PushBytes(combined);
+            block.insts.remove(i3);
+            block.insts.remove(i2);
             return true;
         }
     }
@@ -444,6 +704,16 @@ fn peephole_block(block: &mut TealBlock) -> bool {
             (TealOp::Swap, TealOp::Pop, TealOp::Pop)
         ) {
             block.insts.remove(i0);
+            return true;
+        }
+
+        // 5d. `<pure_push>; swap; pop` -> `pop; <pure_push>` (saves 1 B and exposes `pop` to DPE).
+        if op0.is_pure_push() && matches!((op1, op2), (TealOp::Swap, TealOp::Pop)) {
+            let push_inst = block.insts[i0].clone();
+            let pop_inst = block.insts[i2].clone();
+            block.insts[i0] = pop_inst;
+            block.insts[i1] = push_inst;
+            block.insts.remove(i2);
             return true;
         }
 
@@ -832,7 +1102,7 @@ fn fold_const_uint_binop(a: u64, b: u64, op: &TealOp) -> Option<u64> {
 
 /// Computes exact per-block `live_in` sets for physical frame slots (`i8`) using exact
 /// reverse-instruction transfer (handling mid-block conditional branches accurately).
-fn compute_frame_liveness(func: &TealFn) -> Vec<BTreeSet<i8>> {
+pub(crate) fn compute_frame_liveness(func: &TealFn) -> Vec<BTreeSet<i8>> {
     let n = func.blocks.len();
     let label_to_idx: HashMap<&str, usize> = func
         .blocks
@@ -1129,6 +1399,73 @@ fn propagate_block_frame_copies_and_consts(
                 block.insts[idx].op = const_op.clone();
             }
             return true;
+        }
+    }
+
+    // C) Intra-block single-use `pushint N; bzero; frame_bury dst` forwarding (N <= 4096):
+    //    Replaces the single `frame_dig dst` with `pushint N; bzero` when `dst` is dead
+    //    afterward, letting DSE eliminate `frame_bury dst` and the original `bzero` (saves 4 B
+    //    and exposes `bzero(P) || itob(x)` to peepholes).
+    for pos in 0..real.len().saturating_sub(2) {
+        let i0 = real[pos];
+        let i1 = real[pos + 1];
+        let i2 = real[pos + 2];
+        let (TealOp::PushInt(n), TealOp::BZero, TealOp::FrameBury(dst)) = (
+            &block.insts[i0].op,
+            &block.insts[i1].op,
+            &block.insts[i2].op,
+        ) else {
+            continue;
+        };
+        if *n > 4096 {
+            continue;
+        }
+        let n = *n;
+        let dst = *dst;
+
+        let mut read_indices: Vec<usize> = Vec::new();
+        for &j in &real[(pos + 3)..] {
+            match &block.insts[j].op {
+                TealOp::FrameDig(s) if *s == dst => {
+                    read_indices.push(j);
+                    if read_indices.len() > 1 {
+                        break;
+                    }
+                }
+                TealOp::FrameBury(s) if *s == dst => break,
+                TealOp::Branch(_)
+                | TealOp::BranchZero(_)
+                | TealOp::BranchNonZero(_)
+                | TealOp::Switch(_)
+                | TealOp::Match(_)
+                | TealOp::RetSub
+                | TealOp::Return
+                | TealOp::Err => break,
+                _ => {}
+            }
+        }
+
+        if read_indices.len() == 1 {
+            let read_idx = read_indices[0];
+            if !live_after[read_idx].contains(&dst) {
+                let span = block.insts[read_idx].span.clone();
+                block.insts.splice(
+                    read_idx..=read_idx,
+                    [
+                        TealInst {
+                            op: TealOp::PushInt(n),
+                            span: span.clone(),
+                            comment: None,
+                        },
+                        TealInst {
+                            op: TealOp::BZero,
+                            span,
+                            comment: None,
+                        },
+                    ],
+                );
+                return true;
+            }
         }
     }
 
@@ -1516,5 +1853,100 @@ mod tests {
         assert!(ops.contains(&TealOp::SetBit));
         assert!(ops.contains(&TealOp::Btoi));
         assert!(ops.contains(&TealOp::Div));
+    }
+
+    #[test]
+    fn dpe_eliminates_unused_keys_and_dup_but_preserves_dug_slots() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // Unused key_a and key_b pushed, key_c dup'd and used in app_global_put, then all 3 popped!
+        bb0.push(TealOp::PushBytes(b"key_a".to_vec()));
+        bb0.push(TealOp::PushBytes(b"key_b".to_vec()));
+        bb0.push(TealOp::PushBytes(b"key_c".to_vec()));
+        bb0.push(TealOp::Dup);
+        bb0.push(TealOp::PushInt(42));
+        bb0.push(TealOp::AppGlobalPut);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::Pop);
+        // Push a value that IS read by `dig 1` before being popped -> must stay!
+        bb0.push(TealOp::PushInt(7));
+        bb0.push(TealOp::PushInt(9));
+        bb0.push(TealOp::Dig(1));
+        bb0.push(TealOp::Add);
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        // key_a, key_b, dup, and all three pops are gone; 7 + 9 folds cleanly to 16!
+        assert_eq!(
+            ops,
+            vec![
+                TealOp::PushBytes(b"key_c".to_vec()),
+                TealOp::PushInt(42),
+                TealOp::AppGlobalPut,
+                TealOp::PushInt(16),
+                TealOp::RetSub,
+            ]
+        );
+    }
+
+    #[test]
+    fn folds_bnz_err_to_assert_associative_concat_and_packs_popn() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        bb0.push(TealOp::Txn("NumAppArgs".to_string()));
+        bb0.push(TealOp::BranchNonZero("approval_bb1".to_string()));
+        bb0.push(TealOp::Err);
+
+        let mut bb1 = TealBlock::new("approval_bb1");
+        bb1.push(TealOp::Txna("ApplicationArgs".to_string(), 0));
+        bb1.push(TealOp::PushBytes(vec![0xaa, 0xbb]));
+        bb1.push(TealOp::Concat);
+        bb1.push(TealOp::PushBytes(vec![0xcc, 0xdd]));
+        bb1.push(TealOp::Concat);
+        bb1.push(TealOp::Log);
+        // 3 non-pure values popped -> packs into `popn 3`
+        bb1.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        bb1.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+        bb1.push(TealOp::Txna("ApplicationArgs".to_string(), 3));
+        bb1.push(TealOp::Pop);
+        bb1.push(TealOp::Pop);
+        bb1.push(TealOp::Pop);
+        bb1.push(TealOp::PushInt(1));
+        bb1.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![TealFn {
+                name: "approval".to_string(),
+                args: 0,
+                returns: 1,
+                locals: 0,
+                blocks: vec![bb0, bb1],
+            }],
+        );
+
+        optimize_program(&mut prog);
+
+        assert_eq!(prog.functions[0].blocks.len(), 1);
+        let ops: Vec<TealOp> = prog.functions[0].blocks[0]
+            .insts
+            .iter()
+            .map(|i| i.op.clone())
+            .collect();
+        assert!(ops.contains(&TealOp::Assert));
+        assert!(!ops.contains(&TealOp::Err));
+        assert!(ops.contains(&TealOp::PushBytes(vec![0xaa, 0xbb, 0xcc, 0xdd])));
+        assert!(ops.contains(&TealOp::PopN(3)));
     }
 }

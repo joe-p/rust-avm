@@ -490,6 +490,16 @@ pub fn reorder_and_clean_blocks(func: &mut TealFn) -> bool {
                 {
                     next_block = Some(t);
                 }
+            } else if matches!(real_ops.last(), Some(TealOp::Err))
+                && real_ops.len() >= 2
+                && let TealOp::BranchZero(cond) | TealOp::BranchNonZero(cond) =
+                    real_ops[real_ops.len() - 2]
+                && let Some(&t) = label_to_idx.get(cond)
+                && !placed[t]
+            {
+                // Prefer placing `cond` immediately after `bnz/bz cond; err` so step 3
+                // collapses it into `assert` / `!; assert`.
+                next_block = Some(t);
             }
 
             if next_block.is_none() {
@@ -506,6 +516,16 @@ pub fn reorder_and_clean_blocks(func: &mut TealFn) -> bool {
                 && !placed[j]
             {
                 next_block = Some(j);
+            } else if matches!(real_ops.last(), Some(TealOp::Err))
+                && real_ops.len() >= 2
+                && let TealOp::BranchZero(cond) | TealOp::BranchNonZero(cond) =
+                    real_ops[real_ops.len() - 2]
+                && let Some(&t) = label_to_idx.get(cond)
+                && !placed[t]
+            {
+                // Prefer placing `cond` immediately after `bnz/bz cond; err` so step 3
+                // collapses it into `assert` / `!; assert`.
+                next_block = Some(t);
             }
 
             if next_block.is_none() {
@@ -545,26 +565,39 @@ pub fn reorder_and_clean_blocks(func: &mut TealFn) -> bool {
                     func.blocks[i].insts.remove(last_idx);
                 } else if real_indices.len() >= 2 {
                     let prev_idx = real_indices[real_indices.len() - 2];
-                    let inverted = match (
+                    match (
                         &func.blocks[i].insts[prev_idx].op,
                         &func.blocks[i].insts[last_idx].op,
                     ) {
                         (TealOp::BranchZero(cond_lbl), TealOp::Branch(other_lbl))
                             if *cond_lbl == next_label =>
                         {
-                            Some(TealOp::BranchNonZero(other_lbl.clone()))
+                            func.blocks[i].insts[prev_idx].op =
+                                TealOp::BranchNonZero(other_lbl.clone());
+                            func.blocks[i].insts.remove(last_idx);
                         }
                         (TealOp::BranchNonZero(cond_lbl), TealOp::Branch(other_lbl))
                             if *cond_lbl == next_label =>
                         {
-                            Some(TealOp::BranchZero(other_lbl.clone()))
+                            func.blocks[i].insts[prev_idx].op =
+                                TealOp::BranchZero(other_lbl.clone());
+                            func.blocks[i].insts.remove(last_idx);
                         }
-                        _ => None,
-                    };
-
-                    if let Some(new_op) = inverted {
-                        func.blocks[i].insts[prev_idx].op = new_op;
-                        func.blocks[i].insts.remove(last_idx);
+                        // `bnz next_block; err; next_block:` -> `assert; next_block:` (4 B -> 1 B)
+                        (TealOp::BranchNonZero(cond_lbl), TealOp::Err)
+                            if *cond_lbl == next_label =>
+                        {
+                            func.blocks[i].insts[prev_idx].op = TealOp::Assert;
+                            func.blocks[i].insts.remove(last_idx);
+                        }
+                        // `bz next_block; err; next_block:` -> `!; assert; next_block:` (4 B -> 2 B)
+                        (TealOp::BranchZero(cond_lbl), TealOp::Err)
+                            if *cond_lbl == next_label =>
+                        {
+                            func.blocks[i].insts[prev_idx].op = TealOp::LogicalNot;
+                            func.blocks[i].insts[last_idx].op = TealOp::Assert;
+                        }
+                        _ => {}
                     }
                 }
             }

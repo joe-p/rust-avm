@@ -262,6 +262,7 @@ fn emit_op(out: &mut String, op: &TealOp) {
         }
 
         TealOp::Pop => write!(out, "pop").unwrap(),
+        TealOp::PopN(n) => write!(out, "popn {n}").unwrap(),
         TealOp::Dup => write!(out, "dup").unwrap(),
         TealOp::Dup2 => write!(out, "dup2").unwrap(),
         TealOp::DupN(n) => write!(out, "dupn {n}").unwrap(),

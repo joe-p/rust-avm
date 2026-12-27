@@ -194,10 +194,10 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 ```
 
 ### Wave 1 — Interprocedural Optimization, IPCE, KnownLen & Local Peepholes
-- [ ] Remove `MAX_CALLER_INSTS` cap on `calls == 1` in `inline.rs`, bump `MAX_INLINE_ROUNDS`, add post-SCCP/post-ICF re-inlining pass with exact byte-size heuristic.
-- [ ] Implement bounded pure-callee **IPCE** in `sccp.rs` + **DAE / IPCP** across callsites.
-- [ ] Add `KnownLen` propagation for `BoxExtract`/`Extract3`/`Extract`/`Substring3`/`Replace*`, numeric round-trip folding (`btoi; itob`, `MaxVal` from `KnownLen`, `bzero; b|`, `PaddedU64`), associative `concat`, `"" || x`, `bnz/bz L; err; L:` → `assert`, `PopN` packing, and stack-level **DPE**.
-- **Target after Wave 1:** +23.2% → **~+10–12%** (~-3,000 B / -1,700 ops), 103/103 `algod` OK.
+- [x] Remove `MAX_CALLER_INSTS` cap on `calls == 1` in `inline.rs`, bump `MAX_INLINE_ROUNDS`, add post-SCCP/post-ICF re-inlining pass with exact byte-size heuristic.
+- [x] Implement bounded pure-callee **IPCE** in `sccp.rs` + **DAE / IPCP** across callsites.
+- [x] Add `KnownLen` propagation for `BoxExtract`/`Extract3`/`Extract`/`Substring3`/`Replace*`, numeric round-trip folding (`btoi; itob`, `MaxVal` from `KnownLen`, `bzero; b|`, `PaddedU64`), associative `concat`, `"" || x`, `bnz/bz L; err; L:` → `assert`, `PopN` packing, and stack-level **DPE**.
+- **Target after Wave 1:** +23.2% → **~+10–12%** (~-3,000 B / -1,700 ops), 103/103 `algod` OK. *(Achieved: **+8.0% bytes** / **-4,207 B**, **+6.4% ops** / **-2,735 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 2 — SDK & Proc-Macro Zero-Cost Storage & Tight Array Primitives
 - [ ] Implement ZST `StorageKey` handles with `K = RuntimeKey` default in `avm-sdk/src/storage.rs` and `#[avm::contract]` macro generation in `avm-macros/src/contract.rs`.

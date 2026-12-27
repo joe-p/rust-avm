@@ -29,7 +29,7 @@ primitives_bytes_ops	primitives	test_cases/bytes_ops.rs	test_cases/bytes_ops/out
 primitives_bytes_backed_ops	primitives	test_cases/bytes_backed_ops.rs	test_cases/bytes_backed_ops/out_O2/BytesBackedOpsContract.approval.teal	test_cases/bytes_backed_ops/out_O2/BytesBackedOpsContract.clear.teal	base64_decode StdEncoding,app_global_del
 primitives_fixed_bytes_ops	primitives	test_cases/fixed_bytes_ops.rs	test_cases/fixed_bytes_ops/out_O2/FixedBytesOps.approval.teal	test_cases/fixed_bytes_ops/out_O2/FixedBytesOps.clear.teal	match,box_put,app_local_put
 primitives_fixed_bytes_abi	primitives	test_cases/fixed_bytes_abi.rs	test_cases/fixed_bytes_ops/out_O2/FixedBytesABI.approval.teal	test_cases/fixed_bytes_ops/out_O2/FixedBytesABI.clear.teal	txna ApplicationArgs 0,len
-primitives_string_ops	primitives	test_cases/string_ops.rs	test_cases/string_ops/out_O2/MyContract.approval.teal	test_cases/string_ops/out_O2/MyContract.clear.teal	substring3
+primitives_string_ops	primitives	test_cases/string_ops.rs	test_cases/string_ops/out_O2/MyContract.approval.teal	test_cases/string_ops/out_O2/MyContract.clear.teal	-
 primitives_stubs_biguint	primitives	test_cases/stubs_biguint.rs	test_cases/stubs/out_O2/BigUIntContract.approval.teal	test_cases/stubs/out_O2/BigUIntContract.clear.teal	txn NumAppArgs,assert
 primitives_stubs_bytes	primitives	test_cases/stubs_bytes.rs	test_cases/stubs/out_O2/BytesContract.approval.teal	test_cases/stubs/out_O2/BytesContract.clear.teal	txn NumAppArgs,assert
 primitives_stubs_string	primitives	test_cases/stubs_string.rs	test_cases/stubs/out_O2/StringContract.approval.teal	test_cases/stubs/out_O2/StringContract.clear.teal	txn NumAppArgs,assert
