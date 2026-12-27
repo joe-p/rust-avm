@@ -8,9 +8,15 @@ pub mod storage;
 pub mod types;
 
 pub use arc4::Arc4Codec;
-pub use avm_macros::{approval, bare, clear, contract, intrinsic, method, packed};
+pub use avm_macros::{
+    address, address_bytes, approval, bare, base32, base64, clear, contract, hex, intrinsic,
+    method, packed,
+};
 pub use storage::{Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, StateValue};
-pub use types::{Address, AppId, AssetId, AvmString, Bytes, OnCompletion, String, TxnType, UInt512};
+pub use types::{
+    Address, AppId, Arc4UInt128, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion,
+    String, ToLogBytes, TxnType, UInt512, size_of,
+};
 
 /// Immediately aborts execution (`err` opcode), rolling back the transaction group.
 #[inline(always)]
@@ -28,6 +34,124 @@ pub fn assert(cond: bool) {
 #[inline(always)]
 pub fn log(msg: Bytes) {
     intrinsics::log(msg)
+}
+
+/// Emits an AVM `log` opcode with any [`ToLogBytes`] value.
+#[inline(always)]
+pub fn log_val<T: ToLogBytes>(val: T) {
+    intrinsics::log(val.to_log_bytes())
+}
+
+/// Logs one or more [`ToLogBytes`] values concatenated together, with an optional separator:
+/// - `avm_sdk::log_many!(a, b, c)`
+/// - `avm_sdk::log_many!(sep = b"_"; a, b, c)`
+#[macro_export]
+macro_rules! log_many {
+    ($single:expr $(,)?) => {{
+        $crate::log($crate::ToLogBytes::to_log_bytes($single));
+    }};
+    (sep = $sep:expr; $first:expr $(, $rest:expr)* $(,)?) => {{
+        let __avm_sep = $crate::ToLogBytes::to_log_bytes($sep);
+        let mut __avm_buf = $crate::ToLogBytes::to_log_bytes($first);
+        $(
+            __avm_buf = __avm_buf.concat(__avm_sep).concat($crate::ToLogBytes::to_log_bytes($rest));
+        )*
+        $crate::log(__avm_buf);
+    }};
+    ($first:expr $(, $rest:expr)+ $(,)?) => {{
+        let mut __avm_buf = $crate::ToLogBytes::to_log_bytes($first);
+        $(
+            __avm_buf = __avm_buf.concat($crate::ToLogBytes::to_log_bytes($rest));
+        )+
+        $crate::log(__avm_buf);
+    }};
+}
+
+/// Low-level AVM math, bitwise, and encoding op wrappers (`exp`, `sqrt`, `bsqrt`, `addw`, `getbit`, `setbit`, `bitlen`, `shl`, `shr`).
+pub mod ops {
+    use crate::intrinsics;
+    use crate::types::{Bytes, UInt512};
+
+    #[inline(always)]
+    pub fn exp(base: u64, pow: u64) -> u64 {
+        intrinsics::exp(base, pow)
+    }
+
+    #[inline(always)]
+    pub fn sqrt(v: u64) -> u64 {
+        intrinsics::sqrt(v)
+    }
+
+    #[inline(always)]
+    pub fn bsqrt(v: UInt512) -> UInt512 {
+        v.sqrt()
+    }
+
+    /// 64-bit widening addition returning `(carry_hi, low)`.
+    #[inline(always)]
+    pub fn addw(a: u64, b: u64) -> (u64, u64) {
+        intrinsics::addw(a, b)
+    }
+
+    #[inline(always)]
+    pub fn shl(a: u64, b: u64) -> u64 {
+        intrinsics::shl(a, b)
+    }
+
+    #[inline(always)]
+    pub fn shr(a: u64, b: u64) -> u64 {
+        intrinsics::shr(a, b)
+    }
+
+    #[inline(always)]
+    pub fn bitlen_u64(v: u64) -> u64 {
+        intrinsics::bitlen_u64(v)
+    }
+
+    #[inline(always)]
+    pub fn bitlen_bytes(b: Bytes) -> u64 {
+        intrinsics::bitlen_bytes(b)
+    }
+
+    #[inline(always)]
+    pub fn getbit_u64(v: u64, idx: u64) -> bool {
+        intrinsics::getbit_u64(v, idx)
+    }
+
+    #[inline(always)]
+    pub fn setbit_u64(v: u64, idx: u64, val: bool) -> u64 {
+        intrinsics::setbit_u64(v, idx, val)
+    }
+
+    #[inline(always)]
+    pub fn getbit_bytes(b: Bytes, idx: u64) -> bool {
+        intrinsics::getbit_bytes(b, idx)
+    }
+
+    #[inline(always)]
+    pub fn setbit_bytes(b: Bytes, idx: u64, val: bool) -> Bytes {
+        intrinsics::setbit_bytes(b, idx, val)
+    }
+
+    #[inline(always)]
+    pub fn base64_decode_std(b: Bytes) -> Bytes {
+        intrinsics::base64_decode_std(b)
+    }
+
+    #[inline(always)]
+    pub fn base64_decode_url(b: Bytes) -> Bytes {
+        intrinsics::base64_decode_url(b)
+    }
+
+    #[inline(always)]
+    pub fn select_u64(when_false: u64, when_true: u64, cond: bool) -> u64 {
+        intrinsics::select_u64(when_false, when_true, cond)
+    }
+
+    #[inline(always)]
+    pub fn select_bytes(when_false: Bytes, when_true: Bytes, cond: bool) -> Bytes {
+        intrinsics::select_bytes(when_false, when_true, cond)
+    }
 }
 
 /// Current transaction field accessors (`txn` / `txna` / `txnas` / `gtxns`).
@@ -71,8 +195,18 @@ pub mod tx {
     }
 
     #[inline(always)]
+    pub fn num_accounts() -> u64 {
+        intrinsics::txn_num_accounts()
+    }
+
+    #[inline(always)]
     pub fn app_arg(index: u64) -> Bytes {
         intrinsics::txn_app_arg(index)
+    }
+
+    #[inline(always)]
+    pub fn accounts(index: u64) -> Address {
+        intrinsics::txn_accounts(index)
     }
 
     #[inline(always)]
@@ -276,6 +410,16 @@ pub mod itxn {
     }
 
     #[inline(always)]
+    pub fn field_config_asset_default_frozen(v: bool) {
+        intrinsics::itxn_field_config_asset_default_frozen(v);
+    }
+
+    #[inline(always)]
+    pub fn field_nonparticipation(v: bool) {
+        intrinsics::itxn_field_nonparticipation(v);
+    }
+
+    #[inline(always)]
     pub fn created_application_id() -> AppId {
         intrinsics::itxn_created_application_id()
     }
@@ -299,6 +443,11 @@ pub mod crypto {
     #[inline(always)]
     pub fn sha512_256(data: Bytes) -> Bytes {
         intrinsics::sha512_256(data)
+    }
+
+    #[inline(always)]
+    pub fn sha3_256(data: Bytes) -> Bytes {
+        intrinsics::sha3_256(data)
     }
 
     #[inline(always)]

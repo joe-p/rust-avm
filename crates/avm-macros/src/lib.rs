@@ -5,6 +5,7 @@
 //! - `#[contract]`, `#[method]`, `#[bare]`: ARC-4/ARC-56 contract & router generation.
 
 mod contract;
+mod literals;
 mod sha512_256;
 
 use proc_macro::TokenStream;
@@ -60,4 +61,34 @@ pub fn method(_attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn bare(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
+}
+
+/// Decodes a compile-time hexadecimal string literal into a `&'static [u8; N]` byte literal.
+#[proc_macro]
+pub fn hex(input: TokenStream) -> TokenStream {
+    literals::expand_hex(input)
+}
+
+/// Decodes a compile-time RFC 4648 base32 string literal into a `&'static [u8; N]` byte literal.
+#[proc_macro]
+pub fn base32(input: TokenStream) -> TokenStream {
+    literals::expand_base32(input)
+}
+
+/// Decodes a compile-time RFC 4648 base64 string literal into a `&'static [u8; N]` byte literal.
+#[proc_macro]
+pub fn base64(input: TokenStream) -> TokenStream {
+    literals::expand_base64(input)
+}
+
+/// Decodes and checksum-validates a 58-character Algorand address into a `&'static [u8; 32]` byte literal.
+#[proc_macro]
+pub fn address_bytes(input: TokenStream) -> TokenStream {
+    literals::expand_address_bytes(input)
+}
+
+/// Decodes and checksum-validates a 58-character Algorand address into an `avm_sdk::Address`.
+#[proc_macro]
+pub fn address(input: TokenStream) -> TokenStream {
+    literals::expand_address(input)
 }

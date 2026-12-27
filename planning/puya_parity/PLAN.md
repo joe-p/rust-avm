@@ -68,14 +68,14 @@ Before closing any phase:
   - Build an automated comparison script/test comparing assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget for every contract in `tests/puya_parity/` against `tests/puya/**/out_O2/*.teal`, emitting a rolling markdown benchmark report.
 
 #### Contracts to Port (`tests/puya_parity/`)
-- [ ] **Examples (4):** `examples/hello_world`, `examples/hello_world_arc4`, `examples/calculator`, `examples/merkle`
-- [ ] **DevPortal (1):** `devportal/control_flow`
-- [ ] **Test cases — Basics (10):** `simple`, `less_simple`, `koopman`, `mylib`, `constants` (`address_constant`, `byte_constants`, `non_utf8`), `module_consts`, `literals`, `log`, `unassigned_expression`, `size_of`
-- [ ] **Test cases — Primitives (12):** `unary`, `boolean_binary_ops`, `numeric_upcasts`, `biguint_binary_ops`, `bytes_ops`, `bytes_backed_ops`, `fixed_bytes_ops`, `string_ops`, `stubs` (`biguint`, `bytes`, `string`, `uint64`), `reinterpret_cast`, `augmented_assignment`, `chained_assignment`
-- [ ] **Test cases — Control Flow (12):** `conditional_execution`, `conditional_expressions`, `match`, `nested_loops`, `loop_else`, `iteration` (`iterate_indexable`, `iterate_tuple`, `iterate_urange`), `enumeration`, `contains`, `callsub`, `with_reentrancy`, `inlining`, `control_op_simplification`
-- [ ] **AWST (1):** `test_cases_awst/static_bytes`
-- [ ] **Inline onchain (4):** `test_ignored_value`, `test_biguint_from_to_bytes`, `test_bytes_validation`, `test_subroutine_parameter_overwrite`
-- [ ] **Incremental regressions (21):** `bool_only`, `bytes_slice_negative_start`, `conditional_expression_order`, `never_returns`, `numeric_encode_round_trips`, `uint64_overflow_fold`, `uint64_triple_overflow_fold`, `biguint_const_divzero`, `biguint_opt`, `biguint_triple_overflow_fold`, `large_biguint`, `concat_fold_overflow`, `extract_fold_oob`, `replace_fold_oob`, `getbit_fold_oob_bytes`, `getbit_fold_oob_uint64`, `setbit_fold_oob_uint64`, `shift_fold_oob`, `div_identity_fold_uint64`, `div_identity_fold_biguint`, `xor_identity_fold_biguint`
+- [x] **Examples (4):** `examples/hello_world`, `examples/hello_world_arc4`, `examples/calculator`, `examples/merkle`
+- [x] **DevPortal (1):** `devportal/control_flow`
+- [x] **Test cases — Basics (10):** `simple`, `less_simple`, `koopman`, `mylib`, `constants` (`address_constant`, `byte_constants`, `non_utf8`), `module_consts`, `literals`, `log`, `unassigned_expression`, `size_of`
+- [x] **Test cases — Primitives (12):** `unary`, `boolean_binary_ops`, `numeric_upcasts`, `biguint_binary_ops`, `bytes_ops`, `bytes_backed_ops`, `fixed_bytes_ops`, `string_ops`, `stubs` (`biguint`, `bytes`, `string`, `uint64`), `reinterpret_cast`, `augmented_assignment`, `chained_assignment`
+- [x] **Test cases — Control Flow (12):** `conditional_execution`, `conditional_expressions`, `match`, `nested_loops`, `loop_else`, `iteration` (`iterate_indexable`, `iterate_tuple`, `iterate_urange`), `enumeration`, `contains`, `callsub`, `with_reentrancy`, `inlining`, `control_op_simplification`
+- [x] **AWST (1):** `test_cases_awst/static_bytes`
+- [x] **Inline onchain (4):** `test_ignored_value`, `test_biguint_from_to_bytes`, `test_bytes_validation`, `test_subroutine_parameter_overwrite`
+- [x] **Incremental regressions (21):** `bool_only`, `bytes_slice_negative_start`, `conditional_expression_order`, `never_returns`, `numeric_encode_round_trips`, `uint64_overflow_fold`, `uint64_triple_overflow_fold`, `biguint_const_divzero`, `biguint_opt`, `biguint_triple_overflow_fold`, `large_biguint`, `concat_fold_overflow`, `extract_fold_oob`, `replace_fold_oob`, `getbit_fold_oob_bytes`, `getbit_fold_oob_uint64`, `setbit_fold_oob_uint64`, `shift_fold_oob`, `div_identity_fold_uint64`, `div_identity_fold_biguint`, `xor_identity_fold_biguint`
 
 ---
 

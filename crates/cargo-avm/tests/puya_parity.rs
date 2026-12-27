@@ -1,0 +1,305 @@
+//! Automated Puya feature, example & regression parity test harness (`tests/puya_parity/`).
+//!
+//! Reads `tests/puya_parity/manifest.tsv`, compiles every Rust parity contract using a
+//! shared `CARGO_TARGET_DIR` (`target/avm-puya-parity-target`) so `core`, `compiler_builtins`,
+//! and `avm-sdk` compile once, validates emitted TEAL structure and required opcodes, and
+//! writes compiled artifacts to `target/test-out/puya_parity/<id>/` for `compare.py` and
+//! `algod` LocalNet verification.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Clone, Debug)]
+struct ParityCase {
+    id: String,
+    category: String,
+    rust_path: String,
+    puya_approval: Option<String>,
+    puya_clear: Option<String>,
+    required_ops: Vec<String>,
+}
+
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("workspace root")
+        .to_path_buf()
+}
+
+fn backend_path() -> PathBuf {
+    let cargo_avm = env!("CARGO_BIN_EXE_cargo-avm");
+    let backend_dir = PathBuf::from(cargo_avm)
+        .parent()
+        .expect("profile dir")
+        .to_path_buf();
+    let lib_name = if cfg!(target_os = "macos") {
+        "librustc_codegen_avm.dylib"
+    } else if cfg!(target_os = "windows") {
+        "rustc_codegen_avm.dll"
+    } else {
+        "librustc_codegen_avm.so"
+    };
+    let backend = backend_dir.join(lib_name);
+    assert!(
+        backend.exists(),
+        "expected codegen backend at {} — run `cargo build` first",
+        backend.display()
+    );
+    backend
+}
+
+fn parse_manifest(root: &Path) -> Vec<ParityCase> {
+    let path = root.join("tests/puya_parity/manifest.tsv");
+    let text = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", path.display()));
+    let mut cases = Vec::new();
+    for (line_no, raw) in text.lines().enumerate() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cols: Vec<&str> = line.split('\t').collect();
+        assert_eq!(
+            cols.len(),
+            6,
+            "manifest.tsv line {} expected 6 tab-separated columns, got {}: {line}",
+            line_no + 1,
+            cols.len()
+        );
+        let opt = |s: &str| {
+            let t = s.trim();
+            if t.is_empty() || t == "-" {
+                None
+            } else {
+                Some(t.to_string())
+            }
+        };
+        let required_ops = match opt(cols[5]) {
+            Some(list) => list
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect(),
+            None => Vec::new(),
+        };
+        cases.push(ParityCase {
+            id: cols[0].trim().to_string(),
+            category: cols[1].trim().to_string(),
+            rust_path: cols[2].trim().to_string(),
+            puya_approval: opt(cols[3]),
+            puya_clear: opt(cols[4]),
+            required_ops,
+        });
+    }
+    cases
+}
+
+fn invalidate_crate_cache(target_dir: &Path, crate_name: &str) {
+    let profile_dir = target_dir.join("avm-unknown-unknown/release");
+    let _ = fs::remove_dir_all(profile_dir.join("build").join(crate_name));
+    for ext in [
+        "approval.teal",
+        "approval.teal.map",
+        "clear.teal",
+        "clear.teal.map",
+        "arc56.json",
+    ] {
+        let _ = fs::remove_file(profile_dir.join(format!("{crate_name}.{ext}")));
+    }
+    let fp_dir = profile_dir.join(".fingerprint");
+    let prefix = format!("{crate_name}-");
+    if let Ok(entries) = fs::read_dir(&fp_dir) {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str()
+                && name.starts_with(&prefix)
+            {
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+}
+
+/// If `librustc_codegen_avm.so` changed since the last parity run, invalidate `avm-sdk`
+/// inside `target_dir` so cross-crate MIR/rlibs match the updated backend (keeping `core`
+/// cached).
+fn sync_backend_stamp(target_dir: &Path, backend: &Path) {
+    let mtime = fs::metadata(backend)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| format!("{}:{}", d.as_secs(), d.subsec_nanos()))
+        .unwrap_or_default();
+    let stamp_path = target_dir.join(".backend_mtime");
+    let prev = fs::read_to_string(&stamp_path).unwrap_or_default();
+    if prev != mtime {
+        invalidate_crate_cache(target_dir, "avm_sdk");
+        invalidate_crate_cache(target_dir, "avm-sdk");
+        let _ = fs::create_dir_all(target_dir);
+        let _ = fs::write(&stamp_path, mtime);
+    }
+}
+
+fn stage_case(root: &Path, case: &ParityCase) -> (PathBuf, String) {
+    let src_path = root.join("tests/puya_parity").join(&case.rust_path);
+    assert!(
+        src_path.exists(),
+        "parity contract source missing: {}",
+        src_path.display()
+    );
+
+    // Multi-file crate with its own Cargo.toml: compile in place.
+    if src_path.file_name().and_then(|n| n.to_str()) == Some("Cargo.toml") {
+        return (src_path, case.id.clone());
+    }
+
+    // Single-file `.rs` fixture: stage into `target/puya-parity-crates/<id>/`.
+    let lib_rs = fs::read_to_string(&src_path)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", src_path.display()));
+    let crate_dir = root.join("target/puya-parity-crates").join(&case.id);
+    let src_dir = crate_dir.join("src");
+    fs::create_dir_all(&src_dir).expect("create parity crate src dir");
+
+    let macros_path = root.join("crates/avm-macros");
+    let sdk_path = root.join("crates/avm-sdk");
+    let cargo_toml = format!(
+        r#"[package]
+name = "{}"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+avm-macros = {{ path = "{}" }}
+avm-sdk = {{ path = "{}" }}
+
+[workspace]
+"#,
+        case.id,
+        macros_path.display(),
+        sdk_path.display(),
+    );
+    let manifest_path = crate_dir.join("Cargo.toml");
+    // Only rewrite if changed to avoid needless Cargo fingerprinting churn.
+    if fs::read_to_string(&manifest_path).ok().as_deref() != Some(cargo_toml.as_str()) {
+        fs::write(&manifest_path, cargo_toml).expect("write parity Cargo.toml");
+    }
+    let lib_path = src_dir.join("lib.rs");
+    if fs::read_to_string(&lib_path).ok().as_deref() != Some(lib_rs.as_str()) {
+        fs::write(&lib_path, lib_rs).expect("write parity src/lib.rs");
+    }
+
+    (manifest_path, case.id.clone())
+}
+
+fn count_teal_ops(teal: &str) -> usize {
+    teal.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("//") && !l.ends_with(':'))
+        .count()
+}
+
+fn bytecode_bytes_from_map(map_json: &str) -> usize {
+    let mappings = map_json
+        .lines()
+        .find(|l| l.trim_start().starts_with("\"mappings\":"))
+        .and_then(|l| l.split('"').nth(3))
+        .expect("mappings field in sourcemap");
+    mappings.split(';').count()
+}
+
+#[test]
+fn compile_and_verify_all_puya_parity_contracts() {
+    let root = workspace_root();
+    let cases = parse_manifest(&root);
+    let cargo_avm = env!("CARGO_BIN_EXE_cargo-avm");
+    let backend = backend_path();
+    let shared_target_dir = root.join("target/avm-puya-parity-target");
+    sync_backend_stamp(&shared_target_dir, &backend);
+
+    let mut total_compiled = 0usize;
+    let mut total_rust_bytes = 0usize;
+    let mut total_rust_ops = 0usize;
+
+    for case in &cases {
+        let (manifest_path, crate_name) = stage_case(&root, case);
+        let out_dir = root.join("target/test-out/puya_parity").join(&case.id);
+        let _ = fs::remove_dir_all(&out_dir);
+        invalidate_crate_cache(&shared_target_dir, &crate_name);
+
+        let output = Command::new(cargo_avm)
+            .env("CARGO_TARGET_DIR", &shared_target_dir)
+            .args(["build", "--offline", "--manifest-path"])
+            .arg(&manifest_path)
+            .arg("--backend")
+            .arg(&backend)
+            .arg("--out-dir")
+            .arg(&out_dir)
+            .output()
+            .expect("invoke cargo-avm");
+
+        assert!(
+            output.status.success(),
+            "cargo-avm build failed for parity case `{}` ({}):\nstdout:\n{}\nstderr:\n{}",
+            case.id,
+            case.rust_path,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+
+        let approval_path = out_dir.join(format!("{crate_name}.approval.teal"));
+        let approval_map_path = out_dir.join(format!("{crate_name}.approval.teal.map"));
+        let approval = fs::read_to_string(&approval_path).unwrap_or_else(|e| {
+            panic!("missing approval TEAL for `{}` at {}: {e}", case.id, approval_path.display())
+        });
+        let approval_map = fs::read_to_string(&approval_map_path).unwrap_or_else(|e| {
+            panic!("missing approval sourcemap for `{}`: {e}", case.id)
+        });
+
+        assert!(
+            approval.starts_with("#pragma version 11\n"),
+            "case `{}` approval TEAL missing #pragma version 11:\n{approval}",
+            case.id
+        );
+
+        for req in &case.required_ops {
+            assert!(
+                approval.contains(req.as_str()),
+                "case `{}` ({}) missing expected TEAL op/pattern `{req}`:\n{approval}",
+                case.id,
+                case.category,
+            );
+        }
+
+        if let Some(puya_rel) = &case.puya_approval {
+            let puya_file = root.join("tests/puya").join(puya_rel);
+            assert!(
+                puya_file.exists(),
+                "manifest entry `{}` references missing Puya approval TEAL: {}",
+                case.id,
+                puya_file.display()
+            );
+        }
+        if let Some(puya_rel) = &case.puya_clear {
+            let puya_file = root.join("tests/puya").join(puya_rel);
+            assert!(
+                puya_file.exists(),
+                "manifest entry `{}` references missing Puya clear TEAL: {}",
+                case.id,
+                puya_file.display()
+            );
+        }
+
+        total_rust_bytes += bytecode_bytes_from_map(&approval_map);
+        total_rust_ops += count_teal_ops(&approval);
+        total_compiled += 1;
+    }
+
+    println!(
+        "Compiled & verified {total_compiled} Puya parity contracts ({total_rust_bytes} B total approval bytecode, {total_rust_ops} TEAL ops)."
+    );
+}

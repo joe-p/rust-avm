@@ -136,6 +136,13 @@ pub fn packed_field_info<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Option<(u64, 
                 if path.ends_with("::UInt512") {
                     return Some((64, PackedFieldKind::FixedBytes));
                 }
+                if path.ends_with("::Arc4UInt128") {
+                    return Some((16, PackedFieldKind::FixedBytes));
+                }
+                if path.ends_with("::FixedBytes") {
+                    let n = args.consts().next()?.try_to_target_usize(tcx)?;
+                    return Some((n, PackedFieldKind::FixedBytes));
+                }
                 return None;
             }
             if attrs::is_packed_struct(tcx, adt_def.did()) {

@@ -25,7 +25,11 @@ pub fn try_const_u64<'tcx>(
     let val = match c {
         Const::Val(cv, _) => cv,
         Const::Unevaluated(uv, _) => tcx.const_eval_resolve(typing_env, uv, span).ok()?,
-        Const::Ty(_, _) => return None,
+        Const::Ty(_, ct) => {
+            let vt = ct.try_to_value()?;
+            let leaf = vt.try_to_leaf()?;
+            return u64::try_from(leaf.to_bits(leaf.size())).ok();
+        }
     };
     if let ConstValue::Scalar(scalar) = val
         && let Some(bits) = scalar.to_bits(scalar.size()).discard_err()
@@ -47,7 +51,7 @@ pub fn intrinsic_skips_arg_push<'tcx>(
     args: &[rustc_span::Spanned<Operand<'tcx>>],
     span: Span,
 ) -> bool {
-    if name == "txn_app_arg"
+    if matches!(name, "txn_app_arg" | "txn_accounts")
         && let Some(arg0) = args.first()
         && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
         && idx <= u64::from(u8::MAX)
@@ -92,6 +96,9 @@ pub fn emit_intrinsic<'tcx>(
         "bytes_substring3" => block.push(TealOp::Substring3),
         "bytes_getbyte" => block.push(TealOp::GetByte),
         "bytes_setbyte" => block.push(TealOp::SetByte),
+        "getbit" => block.push(TealOp::GetBit),
+        "setbit" => block.push(TealOp::SetBit),
+        "bitlen" => block.push(TealOp::BitLen),
         "bytes_bzero" => block.push(TealOp::BZero),
         "bytes_extract_u64" => block.push(TealOp::ExtractUint64),
         "bytes_extract_u32" => block.push(TealOp::ExtractUint32),
@@ -100,6 +107,16 @@ pub fn emit_intrinsic<'tcx>(
         "bytes_ne" => block.push(TealOp::Ne),
         "itob" => block.push(TealOp::Itob),
         "btoi" => block.push(TealOp::Btoi),
+        "base64_decode_std" => block.push(TealOp::Base64Decode("StdEncoding".to_string())),
+        "base64_decode_url" => block.push(TealOp::Base64Decode("URLEncoding".to_string())),
+
+        // --- Uint64 math & shifts ---
+        "exp" => block.push(TealOp::Exp),
+        "sqrt" => block.push(TealOp::Sqrt),
+        "addw" => block.push(TealOp::Addw),
+        "shl" => block.push(TealOp::Shl),
+        "shr" => block.push(TealOp::Shr),
+        "select" => block.push(TealOp::Select),
 
         // --- Big-int byte arithmetic ---
         "b_add" => block.push(TealOp::BAdd),
@@ -107,6 +124,7 @@ pub fn emit_intrinsic<'tcx>(
         "b_mul" => block.push(TealOp::BMul),
         "b_div" => block.push(TealOp::BDiv),
         "b_mod" => block.push(TealOp::BMod),
+        "b_sqrt" => block.push(TealOp::BSqrt),
         "b_lt" => block.push(TealOp::BLt),
         "b_le" => block.push(TealOp::BLe),
         "b_gt" => block.push(TealOp::BGt),
@@ -148,6 +166,7 @@ pub fn emit_intrinsic<'tcx>(
         "txn_application_id" => block.push(TealOp::Txn("ApplicationID".to_string())),
         "txn_on_completion" => block.push(TealOp::Txn("OnCompletion".to_string())),
         "txn_num_app_args" => block.push(TealOp::Txn("NumAppArgs".to_string())),
+        "txn_num_accounts" => block.push(TealOp::Txn("NumAccounts".to_string())),
         "txn_app_arg" => {
             if let Some(arg0) = args.first()
                 && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
@@ -156,6 +175,16 @@ pub fn emit_intrinsic<'tcx>(
                 block.push(TealOp::Txna("ApplicationArgs".to_string(), idx as u8));
             } else {
                 block.push(TealOp::Txnas("ApplicationArgs".to_string()));
+            }
+        }
+        "txn_accounts" => {
+            if let Some(arg0) = args.first()
+                && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
+                && idx <= u64::from(u8::MAX)
+            {
+                block.push(TealOp::Txna("Accounts".to_string(), idx as u8));
+            } else {
+                block.push(TealOp::Txnas("Accounts".to_string()));
             }
         }
         "txn_first_valid" => block.push(TealOp::Txn("FirstValid".to_string())),
@@ -205,12 +234,19 @@ pub fn emit_intrinsic<'tcx>(
         "itxn_field_application_args" => {
             block.push(TealOp::ItxnField("ApplicationArgs".to_string()))
         }
+        "itxn_field_config_asset_default_frozen" => {
+            block.push(TealOp::ItxnField("ConfigAssetDefaultFrozen".to_string()))
+        }
+        "itxn_field_nonparticipation" => {
+            block.push(TealOp::ItxnField("Nonparticipation".to_string()))
+        }
         "itxn_created_application_id" => block.push(TealOp::Itxn("CreatedApplicationID".to_string())),
         "itxn_created_asset_id" => block.push(TealOp::Itxn("CreatedAssetID".to_string())),
 
         // --- Crypto & account queries ---
         "sha256" => block.push(TealOp::Sha256),
         "sha512_256" => block.push(TealOp::Sha512_256),
+        "sha3_256" => block.push(TealOp::Sha3_256),
         "keccak256" => block.push(TealOp::Keccak256),
         "ed25519verify_bare" => block.push(TealOp::Ed25519VerifyBare),
         "balance" => block.push(TealOp::Balance),

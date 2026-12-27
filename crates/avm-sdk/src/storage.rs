@@ -4,7 +4,7 @@
 use core::marker::PhantomData;
 
 use crate::intrinsics;
-use crate::types::{Address, AppId, AssetId, Bytes, String, UInt512};
+use crate::types::{Address, AppId, Arc4UInt128, AssetId, Bytes, FixedBytes, String, UInt512};
 
 /// Fixed-size or byte-serializable AVM value used in `BoxMap`, `BoxVec`, and `AvmVec`.
 pub trait Packable: Sized {
@@ -191,6 +191,34 @@ impl<const N: usize> Packable for [u8; N] {
     fn from_bytes(bytes: Bytes) -> Self {
         intrinsics::assert(bytes.len() == N as u64);
         intrinsics::unpack_from_bytes(bytes)
+    }
+}
+
+impl<const N: usize> Packable for FixedBytes<N> {
+    const ENCODED_LEN: u64 = N as u64;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.as_bytes()
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        FixedBytes::from_bytes(bytes)
+    }
+}
+
+impl Packable for Arc4UInt128 {
+    const ENCODED_LEN: u64 = 16;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.as_bytes()
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Arc4UInt128::from_bytes(bytes)
     }
 }
 
@@ -465,6 +493,74 @@ impl StateValue for UInt512 {
     fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
         (intrinsics::bytes_as_uint512(raw), ok)
+    }
+
+    #[inline(always)]
+    fn local_put(account: Address, key: Bytes, val: Self) {
+        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    }
+}
+
+impl<const N: usize> StateValue for FixedBytes<N> {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        intrinsics::bytes_as_fixed(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        (intrinsics::bytes_as_fixed(raw), ok)
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn local_get(account: Address, key: Bytes) -> Self {
+        intrinsics::bytes_as_fixed(intrinsics::app_local_get_bytes(account, key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+        (intrinsics::bytes_as_fixed(raw), ok)
+    }
+
+    #[inline(always)]
+    fn local_put(account: Address, key: Bytes, val: Self) {
+        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    }
+}
+
+impl StateValue for Arc4UInt128 {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        intrinsics::bytes_as_arc4_u128(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        (intrinsics::bytes_as_arc4_u128(raw), ok)
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn local_get(account: Address, key: Bytes) -> Self {
+        intrinsics::bytes_as_arc4_u128(intrinsics::app_local_get_bytes(account, key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+        (intrinsics::bytes_as_arc4_u128(raw), ok)
     }
 
     #[inline(always)]

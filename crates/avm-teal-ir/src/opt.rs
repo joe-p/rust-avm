@@ -464,6 +464,14 @@ fn fold_const_uint_binop(a: u64, b: u64, op: &TealOp) -> Option<u64> {
         TealOp::Mul => a.checked_mul(b),
         TealOp::Div => a.checked_div(b),
         TealOp::Mod => a.checked_rem(b),
+        TealOp::Exp => {
+            // AVM traps on 0^0 ("0^0 is undefined") and on uint64 overflow (e.g. 2^64).
+            if a == 0 && b == 0 {
+                None
+            } else {
+                u32::try_from(b).ok().and_then(|p| a.checked_pow(p))
+            }
+        }
         TealOp::BitwiseAnd => Some(a & b),
         TealOp::BitwiseOr => Some(a | b),
         TealOp::BitwiseXor => Some(a ^ b),
@@ -1091,5 +1099,75 @@ mod tests {
                 TealOp::RetSub,
             ]
         );
+    }
+
+    #[test]
+    fn preserves_trapping_exp_shift_concat_extract_getbit_setbit_and_btoi_overflows() {
+        // Every one of these traps on AVM; the optimizer must NEVER fold them into a value.
+        let mut bb0 = TealBlock::new("f_bb0");
+        // 2^64 overflow & 0^0 undefined
+        bb0.push(TealOp::PushInt(2));
+        bb0.push(TealOp::PushInt(64));
+        bb0.push(TealOp::Exp);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::Exp);
+        bb0.push(TealOp::Pop);
+        // shift >= 64
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::PushInt(64));
+        bb0.push(TealOp::Shl);
+        bb0.push(TealOp::Pop);
+        // concat > 4096 bytes
+        bb0.push(TealOp::PushBytes(vec![0u8; 3000]));
+        bb0.push(TealOp::PushBytes(vec![0u8; 2000]));
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::Pop);
+        // extract OOB
+        bb0.push(TealOp::PushBytes(vec![0xab]));
+        bb0.push(TealOp::Extract(0, 5));
+        bb0.push(TealOp::Pop);
+        // getbit / setbit OOB
+        bb0.push(TealOp::PushBytes(vec![0xff]));
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::GetBit);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(42));
+        bb0.push(TealOp::PushInt(64));
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::SetBit);
+        bb0.push(TealOp::Pop);
+        // btoi on 9 bytes
+        bb0.push(TealOp::PushBytes(vec![1, 0, 0, 0, 0, 0, 0, 0, 0]));
+        bb0.push(TealOp::Btoi);
+        bb0.push(TealOp::Pop);
+        // x / x and x b^ x must not be identity-folded
+        bb0.push(TealOp::FrameDig(-1));
+        bb0.push(TealOp::FrameDig(-1));
+        bb0.push(TealOp::Div);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "f".to_string(),
+            args: 1,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        assert_eq!(ops.iter().filter(|o| matches!(o, TealOp::Exp)).count(), 2);
+        assert!(ops.contains(&TealOp::Shl));
+        assert!(ops.contains(&TealOp::Concat));
+        assert!(ops.contains(&TealOp::Extract(0, 5)));
+        assert!(ops.contains(&TealOp::GetBit));
+        assert!(ops.contains(&TealOp::SetBit));
+        assert!(ops.contains(&TealOp::Btoi));
+        assert!(ops.contains(&TealOp::Div));
     }
 }

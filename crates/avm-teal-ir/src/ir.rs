@@ -158,6 +158,9 @@ pub enum TealOp {
     Mul,
     Div,
     Mod,
+    Exp,
+    Sqrt,
+    Addw,
     BitwiseAnd,
     BitwiseOr,
     BitwiseXor,
@@ -175,6 +178,7 @@ pub enum TealOp {
     LogicalAnd,
     LogicalOr,
     LogicalNot,
+    Select,
 
     // --- Byte operations ---
     Extract(u8, u8),
@@ -182,16 +186,21 @@ pub enum TealOp {
     ExtractUint16,
     ExtractUint32,
     ExtractUint64,
+    Replace2(u8),
     Replace3,
+    Substring(u8, u8),
     Substring3,
     GetByte,
     SetByte,
+    GetBit,
+    SetBit,
     Concat,
     Len,
     BitLen,
     BZero,
     Itob,
     Btoi,
+    Base64Decode(String),
 
     // --- Arbitrary-precision byte arithmetic & bitwise (UInt512 / big-int) ---
     BAdd,
@@ -199,6 +208,7 @@ pub enum TealOp {
     BMul,
     BDiv,
     BMod,
+    BSqrt,
     BLt,
     BLe,
     BGt,
@@ -256,6 +266,7 @@ pub enum TealOp {
     // --- Crypto & Account/Asset/App params ---
     Sha256,
     Sha512_256,
+    Sha3_256,
     Keccak256,
     Ed25519VerifyBare,
     Balance,
@@ -416,6 +427,7 @@ impl TealOp {
             | TealOp::Mul
             | TealOp::Div
             | TealOp::Mod
+            | TealOp::Exp
             | TealOp::BitwiseAnd
             | TealOp::BitwiseOr
             | TealOp::BitwiseXor
@@ -430,10 +442,12 @@ impl TealOp {
             | TealOp::LogicalAnd
             | TealOp::LogicalOr
             | TealOp::Concat
+            | TealOp::Replace2(_)
             | TealOp::ExtractUint16
             | TealOp::ExtractUint32
             | TealOp::ExtractUint64
             | TealOp::GetByte
+            | TealOp::GetBit
             | TealOp::BAdd
             | TealOp::BSub
             | TealOp::BMul
@@ -458,14 +472,18 @@ impl TealOp {
             },
 
             // Unary ops: pop 1, push 1
-            TealOp::BitwiseNot
+            TealOp::Sqrt
+            | TealOp::BSqrt
+            | TealOp::BitwiseNot
             | TealOp::LogicalNot
             | TealOp::Extract(_, _)
+            | TealOp::Substring(_, _)
             | TealOp::Len
             | TealOp::BitLen
             | TealOp::BZero
             | TealOp::Itob
             | TealOp::Btoi
+            | TealOp::Base64Decode(_)
             | TealOp::BNot
             | TealOp::AppGlobalGet
             | TealOp::BoxDel
@@ -474,6 +492,7 @@ impl TealOp {
             | TealOp::Gtxnsa(_, _)
             | TealOp::Sha256
             | TealOp::Sha512_256
+            | TealOp::Sha3_256
             | TealOp::Keccak256
             | TealOp::Balance
             | TealOp::MinBalance => StackEffect::Normal {
@@ -494,11 +513,13 @@ impl TealOp {
             },
 
             // 2-in, 2-out ops: pop 2, push 2
-            TealOp::AppGlobalGetEx | TealOp::AssetHoldingGet(_) => StackEffect::Normal {
-                min_depth: 2,
-                pops: 2,
-                pushes: 2,
-            },
+            TealOp::Addw | TealOp::AppGlobalGetEx | TealOp::AssetHoldingGet(_) => {
+                StackEffect::Normal {
+                    min_depth: 2,
+                    pops: 2,
+                    pushes: 2,
+                }
+            }
 
             // 3-in, 2-out ops: pop 3, push 2
             TealOp::AppLocalGetEx => StackEffect::Normal {
@@ -508,10 +529,12 @@ impl TealOp {
             },
 
             // Ternary ops: pop 3, push 1
-            TealOp::Extract3
+            TealOp::Select
+            | TealOp::Extract3
             | TealOp::Replace3
             | TealOp::Substring3
             | TealOp::SetByte
+            | TealOp::SetBit
             | TealOp::BoxExtract
             | TealOp::Ed25519VerifyBare => StackEffect::Normal {
                 min_depth: 3,
@@ -606,6 +629,9 @@ impl TealOp {
             | TealOp::Mul
             | TealOp::Div
             | TealOp::Mod
+            | TealOp::Exp
+            | TealOp::Sqrt
+            | TealOp::Addw
             | TealOp::BitwiseAnd
             | TealOp::BitwiseOr
             | TealOp::BitwiseXor
@@ -621,6 +647,7 @@ impl TealOp {
             | TealOp::LogicalAnd
             | TealOp::LogicalOr
             | TealOp::LogicalNot
+            | TealOp::Select
             | TealOp::Extract3
             | TealOp::ExtractUint16
             | TealOp::ExtractUint32
@@ -629,6 +656,8 @@ impl TealOp {
             | TealOp::Substring3
             | TealOp::GetByte
             | TealOp::SetByte
+            | TealOp::GetBit
+            | TealOp::SetBit
             | TealOp::Concat
             | TealOp::Len
             | TealOp::BitLen
@@ -640,6 +669,7 @@ impl TealOp {
             | TealOp::BMul
             | TealOp::BDiv
             | TealOp::BMod
+            | TealOp::BSqrt
             | TealOp::BLt
             | TealOp::BLe
             | TealOp::BGt
@@ -674,6 +704,7 @@ impl TealOp {
             | TealOp::ItxnSubmit
             | TealOp::Sha256
             | TealOp::Sha512_256
+            | TealOp::Sha3_256
             | TealOp::Keccak256
             | TealOp::Ed25519VerifyBare
             | TealOp::Balance
@@ -692,6 +723,8 @@ impl TealOp {
             | TealOp::FrameBury(_)
             | TealOp::LocalGet(_)
             | TealOp::LocalSet(_)
+            | TealOp::Replace2(_)
+            | TealOp::Base64Decode(_)
             | TealOp::Txn(_)
             | TealOp::Txnas(_)
             | TealOp::Gtxns(_)
@@ -707,6 +740,7 @@ impl TealOp {
             // 3-byte opcodes (1-byte op + 2-byte immediate or int16 relative target)
             TealOp::Proto(_, _)
             | TealOp::Extract(_, _)
+            | TealOp::Substring(_, _)
             | TealOp::Txna(_, _)
             | TealOp::Gtxn(_, _)
             | TealOp::Gtxnsa(_, _)

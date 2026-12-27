@@ -4,7 +4,7 @@
 //! `#[inline(never)] #[doc(alias = "__avm_intrinsic:<name>")]`). Its body is never
 //! lowered; calls emit the corresponding TEAL v11 opcode sequence directly.
 
-use crate::types::{Address, AppId, AssetId, Bytes, String, UInt512};
+use crate::types::{Address, AppId, Arc4UInt128, AssetId, Bytes, FixedBytes, String, UInt512};
 
 // --- Control flow & logging ---
 
@@ -65,6 +65,26 @@ pub fn uint512_as_bytes(_u: UInt512) -> Bytes {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("identity")]
+pub fn bytes_as_fixed<const N: usize>(_b: Bytes) -> FixedBytes<N> {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("identity")]
+pub fn fixed_as_bytes<const N: usize>(_f: FixedBytes<N>) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("identity")]
+pub fn bytes_as_arc4_u128(_b: Bytes) -> Arc4UInt128 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("identity")]
+pub fn arc4_u128_as_bytes(_u: Arc4UInt128) -> Bytes {
+    unreachable!()
+}
+
 // --- Byte operations ---
 
 #[avm_macros::intrinsic("bytes_from_slice")]
@@ -114,6 +134,83 @@ pub fn bytes_getbyte(_b: Bytes, _idx: u64) -> u64 {
 
 #[avm_macros::intrinsic("bytes_setbyte")]
 pub fn bytes_setbyte(_b: Bytes, _idx: u64, _val: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("getbit")]
+pub fn getbit_bytes(_b: Bytes, _idx: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("setbit")]
+pub fn setbit_bytes(_b: Bytes, _idx: u64, _val: bool) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("getbit")]
+pub fn getbit_u64(_v: u64, _idx: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("setbit")]
+pub fn setbit_u64(_v: u64, _idx: u64, _val: bool) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("bitlen")]
+pub fn bitlen_u64(_v: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("bitlen")]
+pub fn bitlen_bytes(_b: Bytes) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("base64_decode_std")]
+pub fn base64_decode_std(_b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("base64_decode_url")]
+pub fn base64_decode_url(_b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+// --- Uint64 math & shift ops ---
+
+#[avm_macros::intrinsic("exp")]
+pub fn exp(_base: u64, _pow: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("sqrt")]
+pub fn sqrt(_v: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("addw")]
+pub fn addw(_a: u64, _b: u64) -> (u64, u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("shl")]
+pub fn shl(_a: u64, _b: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("shr")]
+pub fn shr(_a: u64, _b: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("select")]
+pub fn select_u64(_when_false: u64, _when_true: u64, _cond: bool) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("select")]
+pub fn select_bytes(_when_false: Bytes, _when_true: Bytes, _cond: bool) -> Bytes {
     unreachable!()
 }
 
@@ -181,6 +278,31 @@ pub fn b_div(_a: Bytes, _b: Bytes) -> Bytes {
 
 #[avm_macros::intrinsic("b_mod")]
 pub fn b_mod(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("b_sqrt")]
+pub fn b_sqrt(_a: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("b_and")]
+pub fn b_and(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("b_or")]
+pub fn b_or(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("b_xor")]
+pub fn b_xor(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("b_not")]
+pub fn b_not(_a: Bytes) -> Bytes {
     unreachable!()
 }
 
@@ -375,8 +497,18 @@ pub fn txn_num_app_args() -> u64 {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("txn_num_accounts")]
+pub fn txn_num_accounts() -> u64 {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("txn_app_arg")]
 pub fn txn_app_arg(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_accounts")]
+pub fn txn_accounts(_index: u64) -> Address {
     unreachable!()
 }
 
@@ -564,6 +696,16 @@ pub fn itxn_field_application_args(_v: Bytes) {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("itxn_field_config_asset_default_frozen")]
+pub fn itxn_field_config_asset_default_frozen(_v: bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_nonparticipation")]
+pub fn itxn_field_nonparticipation(_v: bool) {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("itxn_created_application_id")]
 pub fn itxn_created_application_id() -> AppId {
     unreachable!()
@@ -583,6 +725,11 @@ pub fn sha256(_data: Bytes) -> Bytes {
 
 #[avm_macros::intrinsic("sha512_256")]
 pub fn sha512_256(_data: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("sha3_256")]
+pub fn sha3_256(_data: Bytes) -> Bytes {
     unreachable!()
 }
 

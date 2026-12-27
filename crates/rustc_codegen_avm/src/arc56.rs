@@ -441,7 +441,24 @@ fn ty_to_arc56<'tcx>(
                 if path.ends_with("::UInt512") {
                     return "uint512".to_string();
                 }
+                if path.ends_with("::Arc4UInt128") {
+                    return "uint128".to_string();
+                }
+                if path.ends_with("::FixedBytes") {
+                    let n = args
+                        .consts()
+                        .next()
+                        .and_then(|c| c.try_to_target_usize(tcx))
+                        .unwrap_or(0);
+                    return format!("byte[{n}]");
+                }
                 return "byte[]".to_string();
+            }
+            if path.ends_with("::AvmVec")
+                && let Some(elem_ty) = args.types().next()
+            {
+                let elem_arc = ty_to_arc56(tcx, elem_ty, structs);
+                return format!("{elem_arc}[]");
             }
             if path.ends_with("::AppId") || path.ends_with("::AssetId") {
                 return "uint64".to_string();

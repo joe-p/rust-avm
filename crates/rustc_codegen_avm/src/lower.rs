@@ -1196,11 +1196,22 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
                             }
                         }
                     }
-                    Const::Ty(_, _) => {
-                        self.tcx
-                            .dcx()
-                            .span_err(span, "uninstantiated type constant in AVM backend");
-                        return;
+                    Const::Ty(_, ct) => {
+                        if let Some(vt) = ct.try_to_value() {
+                            if let Some(leaf) = vt.try_to_leaf() {
+                                ConstValue::Scalar(Scalar::Int(leaf))
+                            } else if let Some(raw) = vt.try_to_raw_bytes(self.tcx) {
+                                block.push(TealOp::PushBytes(raw.to_vec()));
+                                return;
+                            } else {
+                                self.tcx.valtree_to_const_val(vt)
+                            }
+                        } else {
+                            self.tcx
+                                .dcx()
+                                .span_err(span, "uninstantiated type constant in AVM backend");
+                            return;
+                        }
                     }
                 };
 
@@ -1352,6 +1363,106 @@ impl<'a, 'tcx> FnLowerCtx<'a, 'tcx> {
             }
             AvmLayout::ScalarBytes => {
                 let size = rustc_layout.size.bytes() as usize;
+                // Handle indirect `&[u8]`, `&str`, and `&[u8; N]` references (e.g. `const X: &[u8] = b"...";`
+                // or structs/tuples containing `&[u8]`/`&str` fields) by chasing pointer provenance!
+                if let ty::Ref(_, inner, _) = rustc_layout.ty.kind() {
+                    let raw = alloc.inspect_with_uninit_and_ptr_outside_interpreter(
+                        base_offset..base_offset + size,
+                    );
+                    match inner.kind() {
+                        ty::Str => {
+                            if size != 16 {
+                                return false;
+                            }
+                            let ptr_off = u64::from_le_bytes(raw[0..8].try_into().unwrap()) as usize;
+                            let len = u64::from_le_bytes(raw[8..16].try_into().unwrap()) as usize;
+                            if len == 0 {
+                                block.push(TealOp::PushBytes(Vec::new()));
+                                return true;
+                            }
+                            let Some(prov) = alloc
+                                .provenance()
+                                .get_ptr(rustc_abi::Size::from_bytes(base_offset as u64))
+                            else {
+                                return false;
+                            };
+                            if let GlobalAlloc::Memory(target) = self.tcx.global_alloc(prov.alloc_id())
+                            {
+                                let bytes = target
+                                    .inner()
+                                    .inspect_with_uninit_and_ptr_outside_interpreter(
+                                        ptr_off..ptr_off + len,
+                                    )
+                                    .to_vec();
+                                block.push(TealOp::PushBytes(bytes));
+                                return true;
+                            }
+                            return false;
+                        }
+                        ty::Slice(elem) if matches!(elem.kind(), ty::Uint(UintTy::U8)) => {
+                            if size != 16 {
+                                return false;
+                            }
+                            let ptr_off = u64::from_le_bytes(raw[0..8].try_into().unwrap()) as usize;
+                            let len = u64::from_le_bytes(raw[8..16].try_into().unwrap()) as usize;
+                            if len == 0 {
+                                block.push(TealOp::PushBytes(Vec::new()));
+                                return true;
+                            }
+                            let Some(prov) = alloc
+                                .provenance()
+                                .get_ptr(rustc_abi::Size::from_bytes(base_offset as u64))
+                            else {
+                                return false;
+                            };
+                            if let GlobalAlloc::Memory(target) = self.tcx.global_alloc(prov.alloc_id())
+                            {
+                                let bytes = target
+                                    .inner()
+                                    .inspect_with_uninit_and_ptr_outside_interpreter(
+                                        ptr_off..ptr_off + len,
+                                    )
+                                    .to_vec();
+                                block.push(TealOp::PushBytes(bytes));
+                                return true;
+                            }
+                            return false;
+                        }
+                        ty::Array(elem, len_const) if matches!(elem.kind(), ty::Uint(UintTy::U8)) => {
+                            let Some(n) = len_const.try_to_target_usize(self.tcx) else {
+                                return false;
+                            };
+                            let n = n as usize;
+                            if n == 0 {
+                                block.push(TealOp::PushBytes(Vec::new()));
+                                return true;
+                            }
+                            if size != 8 {
+                                return false;
+                            }
+                            let ptr_off = u64::from_le_bytes(raw[0..8].try_into().unwrap()) as usize;
+                            let Some(prov) = alloc
+                                .provenance()
+                                .get_ptr(rustc_abi::Size::from_bytes(base_offset as u64))
+                            else {
+                                return false;
+                            };
+                            if let GlobalAlloc::Memory(target) = self.tcx.global_alloc(prov.alloc_id())
+                            {
+                                let bytes = target
+                                    .inner()
+                                    .inspect_with_uninit_and_ptr_outside_interpreter(
+                                        ptr_off..ptr_off + n,
+                                    )
+                                    .to_vec();
+                                block.push(TealOp::PushBytes(bytes));
+                                return true;
+                            }
+                            return false;
+                        }
+                        _ => return false,
+                    }
+                }
                 let raw = alloc
                     .inspect_with_uninit_and_ptr_outside_interpreter(
                         base_offset..base_offset + size,

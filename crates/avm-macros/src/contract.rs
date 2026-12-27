@@ -281,6 +281,10 @@ impl avm_sdk::Arc4Codec for {name_str} {{
         <Self as avm_sdk::Packable>::to_bytes(self)
     }}
 }}
+
+impl avm_sdk::AvmSize for {name_str} {{
+    const SIZE: u64 = <Self as avm_sdk::Packable>::ENCODED_LEN;
+}}
 "#
     );
 
@@ -532,6 +536,7 @@ struct AbiMethodSpec {
     on_completions: Vec<String>,
     params: Vec<MethodParam>,
     ret_is_unit: bool,
+    ret_is_never: bool,
     abi_sig: String,
     selector: [u8; 4],
 }
@@ -579,8 +584,25 @@ pub(crate) fn rust_ty_to_arc4(ty_str: &str) -> Result<String, String> {
         }
     }
 
-    // Strip module path prefix (`avm_sdk::Address` -> `Address`).
-    let base = s.rsplit("::").next().unwrap_or(&s);
+    // Strip module path prefix (`avm_sdk::Address` -> `Address`), preserving generic args.
+    let (head, generic_args) = if let Some(lt) = s.find('<')
+        && s.ends_with('>')
+    {
+        (&s[..lt], Some(&s[lt + 1..s.len() - 1]))
+    } else {
+        (s.as_str(), None)
+    };
+    let base = head.rsplit("::").next().unwrap_or(head);
+    if let Some(args_str) = generic_args {
+        match base {
+            "FixedBytes" => return Ok(format!("byte[{args_str}]")),
+            "AvmVec" | "Arc4Vec" => {
+                let inner = rust_ty_to_arc4(args_str)?;
+                return Ok(format!("{inner}[]"));
+            }
+            _ => {}
+        }
+    }
     match base {
         "u8" => Ok("uint8".to_string()),
         "u16" => Ok("uint16".to_string()),
@@ -591,6 +613,8 @@ pub(crate) fn rust_ty_to_arc4(ty_str: &str) -> Result<String, String> {
         "Bytes" => Ok("byte[]".to_string()),
         "String" | "AvmString" => Ok("string".to_string()),
         "UInt512" => Ok("uint512".to_string()),
+        "Arc4UInt128" => Ok("uint128".to_string()),
+        "!" => Ok("void".to_string()),
         other => Err(other.to_string()),
     }
 }
@@ -777,7 +801,8 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
             String::new()
         };
         let ret_compact: String = ret_ty_str.chars().filter(|c| !c.is_whitespace()).collect();
-        let ret_is_unit = ret_compact.is_empty() || ret_compact == "()";
+        let ret_is_never = ret_compact == "!";
+        let ret_is_unit = ret_compact.is_empty() || ret_compact == "()" || ret_is_never;
 
         if let Some(kvs) = method_attr {
             let mut readonly = false;
@@ -868,6 +893,7 @@ fn expand_contract_impl(tokens: &[TokenTree], impl_pos: usize) -> TokenStream {
                 on_completions,
                 params,
                 ret_is_unit,
+                ret_is_never,
                 abi_sig,
                 selector,
             });
@@ -1033,19 +1059,26 @@ pub fn __avm_contract_approval() -> u64 {{
                 call_args.push(arg_var);
             }
             let args_joined = call_args.join(", ");
-            if m.ret_is_unit {
+            if m.ret_is_never {
                 code.push_str(&format!(
-                    "        __avm_self.{}({args_joined});\n",
+                    "        __avm_self.{}({args_joined});\n    }}\n",
                     m.rust_name
                 ));
             } else {
-                code.push_str(&format!(
-                    "        let __avm_res = __avm_self.{}({args_joined});\n",
-                    m.rust_name
-                ));
-                code.push_str("        avm_sdk::arc4::log_return(__avm_res);\n");
+                if m.ret_is_unit {
+                    code.push_str(&format!(
+                        "        __avm_self.{}({args_joined});\n",
+                        m.rust_name
+                    ));
+                } else {
+                    code.push_str(&format!(
+                        "        let __avm_res = __avm_self.{}({args_joined});\n",
+                        m.rust_name
+                    ));
+                    code.push_str("        avm_sdk::arc4::log_return(__avm_res);\n");
+                }
+                code.push_str("        return 1;\n    }\n");
             }
-            code.push_str("        return 1;\n    }\n");
         }
     }
 
@@ -1110,6 +1143,9 @@ mod tests {
         assert_eq!(rust_ty_to_arc4("Bytes").unwrap(), "byte[]");
         assert_eq!(rust_ty_to_arc4("avm_sdk::String").unwrap(), "string");
         assert_eq!(rust_ty_to_arc4("UInt512").unwrap(), "uint512");
+        assert_eq!(rust_ty_to_arc4("Arc4UInt128").unwrap(), "uint128");
+        assert_eq!(rust_ty_to_arc4("FixedBytes<32>").unwrap(), "byte[32]");
+        assert_eq!(rust_ty_to_arc4("Arc4Vec<[u8; 32]>").unwrap(), "byte[32][]");
         assert_eq!(rust_ty_to_arc4("[u8; 32]").unwrap(), "byte[32]");
         assert_eq!(rust_ty_to_arc4("(u64, Address)").unwrap(), "(uint64,address)");
         assert_eq!(rust_ty_to_arc4("()").unwrap(), "void");

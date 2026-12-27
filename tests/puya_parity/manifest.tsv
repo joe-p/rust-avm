@@ -1,0 +1,83 @@
+# Puya Parity Contract Manifest (Phase A+)
+# Columns (tab-separated):
+# id	category	rust_path	puya_approval_teal	puya_clear_teal	required_ops
+examples_hello_world	examples	examples/hello_world.rs	examples/hello_world/out_O2/HelloWorldContract.approval.teal	examples/hello_world/out_O2/HelloWorldContract.clear.teal	txna ApplicationArgs 0,concat,log
+examples_hello_world_arc4	examples	examples/hello_world_arc4.rs	examples/hello_world_arc4/out_O2/HelloWorldContract.approval.teal	examples/hello_world_arc4/out_O2/HelloWorldContract.clear.teal	txna ApplicationArgs 0,concat,log
+examples_calculator	examples	examples/calculator.rs	examples/calculator/out_O2/MyContract.approval.teal	examples/calculator/out_O2/MyContract.clear.teal	btoi,log
+examples_merkle	examples	examples/merkle.rs	examples/merkle/out_O2/MerkleTree.approval.teal	examples/merkle/out_O2/MerkleTree.clear.teal	sha256,b<,app_global_put,app_global_get
+devportal_control_flow_if_else	devportal	devportal/control_flow_if_else.rs	-	-	txna ApplicationArgs 0,log
+devportal_control_flow_for_loops	devportal	devportal/control_flow_for_loops.rs	-	-	setbyte,log
+devportal_control_flow_match	devportal	devportal/control_flow_match.rs	-	-	switch,log
+devportal_control_flow_while	devportal	devportal/control_flow_while.rs	-	-	log
+basics_simple	basics	test_cases/simple.rs	test_cases/simple/out_O2/MyContract.approval.teal	test_cases/simple/out_O2/MyContract.clear.teal	-
+basics_less_simple	basics	test_cases/less_simple.rs	test_cases/less_simple/out_O2/MyContract.approval.teal	test_cases/less_simple/out_O2/MyContract.clear.teal	-
+basics_koopman	basics	test_cases/koopman.rs	test_cases/koopman/out_O2/MyContract.approval.teal	test_cases/koopman/out_O2/MyContract.clear.teal	-
+basics_mylib	basics	test_cases/mylib.rs	-	-	addw,log
+basics_constants_address	basics	test_cases/constants_address.rs	test_cases/constants/out_O2/AddressConstantContract.approval.teal	test_cases/constants/out_O2/AddressConstantContract.clear.teal	txn Sender,log
+basics_constants_bytes	basics	test_cases/constants_bytes.rs	test_cases/constants/out_O2/ByteConstantsContract.approval.teal	test_cases/constants/out_O2/ByteConstantsContract.clear.teal	log
+basics_constants_non_utf8	basics	test_cases/constants_non_utf8.rs	-	-	0xd9,log
+basics_module_consts	basics	test_cases/module_consts.rs	test_cases/module_consts/out_O2/MyContract.approval.teal	test_cases/module_consts/out_O2/MyContract.clear.teal	txn Sender,txn NumAppArgs
+basics_literals	basics	test_cases/literals.rs	test_cases/literals/out_O2/LiteralFolding.approval.teal	test_cases/literals/out_O2/LiteralFolding.clear.teal	-
+basics_log	basics	test_cases/log.rs	test_cases/log/out_O2/MyContract.approval.teal	test_cases/log/out_O2/MyContract.clear.teal	txn NumAppArgs,log
+basics_unassigned_expression	basics	test_cases/unassigned_expression.rs	test_cases/unassigned_expression/out_O2/Unassigned.approval.teal	test_cases/unassigned_expression/out_O2/Unassigned.clear.teal	bzero
+basics_size_of	basics	test_cases/size_of.rs	test_cases/size_of/out_O2/MyContract.approval.teal	test_cases/size_of/out_O2/MyContract.clear.teal	txna ApplicationArgs 0
+primitives_unary	primitives	test_cases/unary.rs	test_cases/unary/out_O2/UnaryContract.approval.teal	test_cases/unary/out_O2/UnaryContract.clear.teal	b~
+primitives_boolean_binary_ops	primitives	test_cases/boolean_binary_ops.rs	test_cases/boolean_binary_ops/out_O2/BooleanBinaryOps.approval.teal	test_cases/boolean_binary_ops/out_O2/BooleanBinaryOps.clear.teal	log,bitlen,global Round
+primitives_numeric_upcasts	primitives	test_cases/numeric_upcasts.rs	test_cases/numeric_upcasts/out_O2/BooleanBinaryOps.approval.teal	test_cases/numeric_upcasts/out_O2/BooleanBinaryOps.clear.teal	b*
+primitives_biguint_binary_ops	primitives	test_cases/biguint_binary_ops.rs	test_cases/biguint_binary_ops/out_O2/BiguintBinaryOps.approval.teal	test_cases/biguint_binary_ops/out_O2/BiguintBinaryOps.clear.teal	b+,b-,b*,b/,b%,b&,b|,b^
+primitives_bytes_ops	primitives	test_cases/bytes_ops.rs	test_cases/bytes_ops/out_O2/BiguintBinaryOps.approval.teal	test_cases/bytes_ops/out_O2/BiguintBinaryOps.clear.teal	b&,b|,b^,concat
+primitives_bytes_backed_ops	primitives	test_cases/bytes_backed_ops.rs	test_cases/bytes_backed_ops/out_O2/BytesBackedOpsContract.approval.teal	test_cases/bytes_backed_ops/out_O2/BytesBackedOpsContract.clear.teal	sha256,keccak256,sha512_256,sha3_256,base64_decode StdEncoding,getbit,setbit,bitlen
+primitives_fixed_bytes_ops	primitives	test_cases/fixed_bytes_ops.rs	test_cases/fixed_bytes_ops/out_O2/FixedBytesOps.approval.teal	test_cases/fixed_bytes_ops/out_O2/FixedBytesOps.clear.teal	bzero,b&,b|,b^,b~,sha256
+primitives_fixed_bytes_abi	primitives	test_cases/fixed_bytes_abi.rs	test_cases/fixed_bytes_ops/out_O2/FixedBytesABI.approval.teal	test_cases/fixed_bytes_ops/out_O2/FixedBytesABI.clear.teal	txna ApplicationArgs 0,len
+primitives_string_ops	primitives	test_cases/string_ops.rs	test_cases/string_ops/out_O2/MyContract.approval.teal	test_cases/string_ops/out_O2/MyContract.clear.teal	extract3
+primitives_stubs_biguint	primitives	test_cases/stubs_biguint.rs	test_cases/stubs/out_O2/BigUIntContract.approval.teal	test_cases/stubs/out_O2/BigUIntContract.clear.teal	bsqrt,b<
+primitives_stubs_bytes	primitives	test_cases/stubs_bytes.rs	test_cases/stubs/out_O2/BytesContract.approval.teal	test_cases/stubs/out_O2/BytesContract.clear.teal	substring3,b&,b|,b^
+primitives_stubs_string	primitives	test_cases/stubs_string.rs	test_cases/stubs/out_O2/StringContract.approval.teal	test_cases/stubs/out_O2/StringContract.clear.teal	concat
+primitives_stubs_uint64	primitives	test_cases/stubs_uint64.rs	test_cases/stubs/out_O2/Uint64Contract.approval.teal	test_cases/stubs/out_O2/Uint64Contract.clear.teal	exp,sqrt
+primitives_reinterpret_cast	primitives	test_cases/reinterpret_cast.rs	test_cases/reinterpret_cast/out_O2/Contract.approval.teal	test_cases/reinterpret_cast/out_O2/Contract.clear.teal	bitlen
+primitives_augmented_assignment	primitives	test_cases/augmented_assignment.rs	test_cases/augmented_assignment/out_O2/Augmented.approval.teal	test_cases/augmented_assignment/out_O2/Augmented.clear.teal	app_local_put,app_global_put
+primitives_chained_assignment	primitives	test_cases/chained_assignment.rs	test_cases/chained_assignment/out_O2/ChainedAssignment.approval.teal	test_cases/chained_assignment/out_O2/ChainedAssignment.clear.teal	f09f918b,app_global_put,log
+cf_conditional_execution	control_flow	test_cases/conditional_execution.rs	test_cases/conditional_execution/out_O2/ConditionalExecutionContract.approval.teal	test_cases/conditional_execution/out_O2/ConditionalExecutionContract.clear.teal	app_global_put,app_global_get
+cf_conditional_expressions	control_flow	test_cases/conditional_expressions.rs	test_cases/conditional_expressions/out_O2/MyContract.approval.teal	test_cases/conditional_expressions/out_O2/MyContract.clear.teal	log,callsub
+cf_conditional_expressions_literals	control_flow	test_cases/conditional_expressions_literals.rs	test_cases/conditional_expressions/out_O2/Literals.approval.teal	test_cases/conditional_expressions/out_O2/Literals.clear.teal	callsub
+cf_match_contract	control_flow	test_cases/match_contract.rs	test_cases/match/out_O2/MyContract.approval.teal	test_cases/match/out_O2/MyContract.clear.teal	log,txn Sender
+cf_match_counter	control_flow	test_cases/match_counter.rs	test_cases/match/out_O2/Counter.approval.teal	test_cases/match/out_O2/Counter.clear.teal	txn OnCompletion,app_global_put
+cf_nested_loops	control_flow	test_cases/nested_loops.rs	test_cases/nested_loops/out_O2/Nested.approval.teal	test_cases/nested_loops/out_O2/Nested.clear.teal	log,itob
+cf_loop_else	control_flow	test_cases/loop_else.rs	test_cases/loop_else/out_O2/LoopElseContract.approval.teal	test_cases/loop_else/out_O2/LoopElseContract.clear.teal	txn NumAccounts,txnas Accounts,log
+cf_iteration_indexable	control_flow	test_cases/iteration_indexable.rs	test_cases/iteration/out_O2/IndexableIterationTest.approval.teal	test_cases/iteration/out_O2/IndexableIterationTest.clear.teal	extract3,log
+cf_iteration_tuple	control_flow	test_cases/iteration_tuple.rs	test_cases/iteration/out_O2/TupleIterationTest.approval.teal	test_cases/iteration/out_O2/TupleIterationTest.clear.teal	log,callsub
+cf_iteration_urange	control_flow	test_cases/iteration_urange.rs	test_cases/iteration/out_O2/URangeIterationTest.approval.teal	test_cases/iteration/out_O2/URangeIterationTest.clear.teal	log,itob
+cf_enumeration	control_flow	test_cases/enumeration.rs	test_cases/enumeration/out_O2/EnumerationContract.approval.teal	test_cases/enumeration/out_O2/EnumerationContract.clear.teal	callsub,assert
+cf_contains	control_flow	test_cases/contains.rs	test_cases/contains/out_O2/MyContract.approval.teal	test_cases/contains/out_O2/MyContract.clear.teal	callsub,b==
+cf_callsub	control_flow	test_cases/callsub.rs	test_cases/callsub/out_O2/MyContract.approval.teal	test_cases/callsub/out_O2/MyContract.clear.teal	callsub,log
+cf_with_reentrancy	control_flow	test_cases/with_reentrancy.rs	test_cases/with_reentrancy/out_O2/WithReentrancy.approval.teal	test_cases/with_reentrancy/out_O2/WithReentrancy.clear.teal	callsub,proto,log
+cf_inlining	control_flow	test_cases/inlining.rs	test_cases/inlining/out_O2/MyContract.approval.teal	test_cases/inlining/out_O2/MyContract.clear.teal	err
+cf_inlining_never_returns	control_flow	test_cases/inlining_never_returns.rs	test_cases/inlining/out_O2/NeverReturns.approval.teal	test_cases/inlining/out_O2/NeverReturns.clear.teal	err,txna ApplicationArgs 0
+cf_control_op_simplification	control_flow	test_cases/control_op_simplification.rs	test_cases/control_op_simplification/out_O2/MyContract.approval.teal	test_cases/control_op_simplification/out_O2/MyContract.clear.teal	txn NumAppArgs,log
+awst_static_bytes	awst	test_cases_awst/static_bytes.rs	test_cases_awst/static_bytes/out_O2/StaticBytesAlgo.approval.teal	test_cases_awst/static_bytes/out_O2/StaticBytesAlgo.clear.teal	sha512_256,b&,txna ApplicationArgs 0
+onchain_ignored_value	onchain_inline	onchain_inline/test_ignored_value.rs	-	-	callsub,pop
+onchain_biguint_from_to_bytes	onchain_inline	onchain_inline/test_biguint_from_to_bytes.rs	-	-	txna ApplicationArgs 0,b+,log
+onchain_bytes_validation	onchain_inline	onchain_inline/test_bytes_validation.rs	-	-	txn Sender,len,assert
+onchain_subroutine_param_overwrite	onchain_inline	onchain_inline/test_subroutine_parameter_overwrite.rs	-	-	txna ApplicationArgs 0,concat,log
+reg_bool_only	regression	test_cases/regression_tests/bool_only.rs	test_cases/regression_tests/out_O2/BoolOnly.approval.teal	test_cases/regression_tests/out_O2/BoolOnly.clear.teal	setbit,itxn_field ConfigAssetDefaultFrozen,itxn_field Nonparticipation
+reg_bytes_slice_negative_start	regression	test_cases/regression_tests/bytes_slice_negative_start.rs	test_cases/regression_tests/out_O2/BytesSliceNegativeStart.approval.teal	test_cases/regression_tests/out_O2/BytesSliceNegativeStart.clear.teal	txn Sender,substring3
+reg_conditional_expression_order	regression	test_cases/regression_tests/conditional_expression_order.rs	test_cases/regression_tests/out_O2/ConditionalExpressionOrder.approval.teal	test_cases/regression_tests/out_O2/ConditionalExpressionOrder.clear.teal	global GroupSize
+reg_never_returns_inlining	regression	test_cases/regression_tests/never_returns_inlining.rs	test_cases/regression_tests/out_O2/NeverReturnsInlining.approval.teal	test_cases/regression_tests/out_O2/NeverReturnsInlining.clear.teal	err
+reg_never_returns_fstack	regression	test_cases/regression_tests/never_returns_fstack.rs	test_cases/regression_tests/out_O2/NeverReturnsFStack.approval.teal	test_cases/regression_tests/out_O2/NeverReturnsFStack.clear.teal	log,err
+reg_numeric_encode_round_trips	regression	test_cases/regression_tests/numeric_encode_round_trips.rs	test_cases/regression_tests/out_O2/NumericEncodeRoundTrips.approval.teal	test_cases/regression_tests/out_O2/NumericEncodeRoundTrips.clear.teal	bitlen,txna ApplicationArgs 0
+reg_uint64_overflow_fold	regression	test_cases/regression_tests/uint64_overflow_fold.rs	test_cases/regression_tests/out_O2/UInt64AddOverflow.approval.teal	test_cases/regression_tests/out_O2/UInt64AddOverflow.clear.teal	exp,callsub
+reg_uint64_triple_overflow_fold	regression	test_cases/regression_tests/uint64_triple_overflow_fold.rs	test_cases/regression_tests/out_O2/UInt64TripleAddOverflow.approval.teal	test_cases/regression_tests/out_O2/UInt64TripleAddOverflow.clear.teal	global GroupSize,+,*
+reg_biguint_const_divzero	regression	test_cases/regression_tests/biguint_const_divzero.rs	test_cases/regression_tests/out_O2/BigUIntConstDivZero.approval.teal	test_cases/regression_tests/out_O2/BigUIntConstDivZero.clear.teal	b/
+reg_biguint_opt	regression	test_cases/regression_tests/biguint_opt.rs	test_cases/regression_tests/out_O2/ConstBigIntToIntOverflow.approval.teal	test_cases/regression_tests/out_O2/ConstBigIntToIntOverflow.clear.teal	b-,btoi
+reg_biguint_triple_overflow_fold	regression	test_cases/regression_tests/biguint_triple_overflow_fold.rs	test_cases/regression_tests/out_O2/BigUIntTripleOverflowFold.approval.teal	test_cases/regression_tests/out_O2/BigUIntTripleOverflowFold.clear.teal	b+,b*,bzero
+reg_large_biguint	regression	test_cases/regression_tests/large_biguint.rs	test_cases/regression_tests/out_O2/LargeBigUInt.approval.teal	test_cases/regression_tests/out_O2/LargeBigUInt.clear.teal	b~,b+
+reg_concat_fold_overflow	regression	test_cases/regression_tests/concat_fold_overflow.rs	test_cases/regression_tests/out_O2/ConcatFoldOverflow.approval.teal	test_cases/regression_tests/out_O2/ConcatFoldOverflow.clear.teal	concat,log
+reg_extract_fold_oob	regression	test_cases/regression_tests/extract_fold_oob.rs	test_cases/regression_tests/out_O2/ExtractLengthOOB.approval.teal	test_cases/regression_tests/out_O2/ExtractLengthOOB.clear.teal	extract3,substring3
+reg_replace_fold_oob	regression	test_cases/regression_tests/replace_fold_oob.rs	test_cases/regression_tests/out_O2/ReplaceFoldOOB.approval.teal	test_cases/regression_tests/out_O2/ReplaceFoldOOB.clear.teal	replace3
+reg_getbit_fold_oob_bytes	regression	test_cases/regression_tests/getbit_fold_oob_bytes.rs	test_cases/regression_tests/out_O2/GetBitFoldOOBBytes.approval.teal	test_cases/regression_tests/out_O2/GetBitFoldOOBBytes.clear.teal	getbit
+reg_getbit_fold_oob_uint64	regression	test_cases/regression_tests/getbit_fold_oob_uint64.rs	test_cases/regression_tests/out_O2/GetBitFoldOOBUInt64.approval.teal	test_cases/regression_tests/out_O2/GetBitFoldOOBUInt64.clear.teal	getbit
+reg_setbit_fold_oob_uint64	regression	test_cases/regression_tests/setbit_fold_oob_uint64.rs	test_cases/regression_tests/out_O2/SetBitFoldOOBUInt64.approval.teal	test_cases/regression_tests/out_O2/SetBitFoldOOBUInt64.clear.teal	setbit
+reg_shift_fold_oob	regression	test_cases/regression_tests/shift_fold_oob.rs	test_cases/regression_tests/out_O2/ShlFoldOOB.approval.teal	test_cases/regression_tests/out_O2/ShlFoldOOB.clear.teal	shl,shr
+reg_div_identity_fold_uint64	regression	test_cases/regression_tests/div_identity_fold_uint64.rs	test_cases/regression_tests/out_O2/DivIdentityFoldUInt64.approval.teal	test_cases/regression_tests/out_O2/DivIdentityFoldUInt64.clear.teal	/
+reg_div_identity_fold_biguint	regression	test_cases/regression_tests/div_identity_fold_biguint.rs	test_cases/regression_tests/out_O2/DivIdentityFoldBigUInt.approval.teal	test_cases/regression_tests/out_O2/DivIdentityFoldBigUInt.clear.teal	b/
+reg_xor_identity_fold_biguint	regression	test_cases/regression_tests/xor_identity_fold_biguint.rs	test_cases/regression_tests/out_O2/XorIdentityFoldBigUInt.approval.teal	test_cases/regression_tests/out_O2/XorIdentityFoldBigUInt.clear.teal	b^,bzero

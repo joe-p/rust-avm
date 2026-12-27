@@ -1,0 +1,74 @@
+#![no_std]
+
+use avm_sdk::{Arc4UInt128, UInt512, arc4, contract, method};
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    loop {}
+}
+
+#[contract]
+pub struct NumericEncodeRoundTrips;
+
+#[contract]
+impl NumericEncodeRoundTrips {
+    #[method]
+    pub fn arc4_uint32_via_uint64(&self, x: u32) -> u32 {
+        arc4::checked_u64_to_u32(x as u64)
+    }
+
+    #[method]
+    pub fn arc4_uint64_via_uint64(&self, x: u64) -> u64 {
+        x
+    }
+
+    #[method]
+    pub fn arc4_uint128_via_uint64(&self, x: Arc4UInt128) -> Arc4UInt128 {
+        Arc4UInt128::from_u64(x.to_u64())
+    }
+
+    #[method]
+    pub fn uint64_via_arc4_uint32(&self, x: u64) -> u64 {
+        arc4::checked_u64_to_u32(x) as u64
+    }
+
+    #[method]
+    pub fn uint64_via_arc4_uint64(&self, x: u64) -> u64 {
+        x
+    }
+
+    #[method]
+    pub fn uint64_via_arc4_uint128(&self, x: u64) -> u64 {
+        Arc4UInt128::from_u64(x).to_u64()
+    }
+
+    #[method]
+    pub fn arc4_uint32_via_biguint(&self, x: u32) -> u32 {
+        arc4::checked_uint512_to_u32(UInt512::from_u64(x as u64))
+    }
+
+    #[method]
+    pub fn arc4_uint64_via_biguint(&self, x: u64) -> u64 {
+        arc4::checked_uint512_to_u64(UInt512::from_u64(x))
+    }
+
+    #[method]
+    pub fn arc4_uint128_via_biguint(&self, x: Arc4UInt128) -> Arc4UInt128 {
+        Arc4UInt128::from_uint512(x.to_uint512())
+    }
+
+    #[method]
+    pub fn biguint_via_arc4_uint32(&self, x: UInt512) -> UInt512 {
+        UInt512::from_u64(arc4::checked_uint512_to_u32(x) as u64)
+    }
+
+    #[method]
+    pub fn biguint_via_arc4_uint64(&self, x: UInt512) -> UInt512 {
+        UInt512::from_u64(arc4::checked_uint512_to_u64(x))
+    }
+
+    #[method]
+    pub fn biguint_via_arc4_uint128(&self, x: UInt512) -> UInt512 {
+        Arc4UInt128::from_uint512(x).to_uint512()
+    }
+}
