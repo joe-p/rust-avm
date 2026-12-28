@@ -105,6 +105,8 @@ fn invalidate_crate_cache(target_dir: &Path, crate_name: &str) {
         "approval.teal.map",
         "clear.teal",
         "clear.teal.map",
+        "lsig.teal",
+        "lsig.teal.map",
         "arc56.json",
     ] {
         let _ = fs::remove_file(profile_dir.join(format!("{crate_name}.{ext}")));
@@ -262,12 +264,27 @@ fn compile_and_verify_all_puya_parity_contracts() {
         }
 
         let approval_path = out_dir.join(format!("{crate_name}.approval.teal"));
-        let approval_map_path = out_dir.join(format!("{crate_name}.approval.teal.map"));
-        let approval = fs::read_to_string(&approval_path).unwrap_or_else(|e| {
-            panic!("missing approval TEAL for `{}` at {}: {e}", case.id, approval_path.display())
+        let lsig_path = out_dir.join(format!("{crate_name}.lsig.teal"));
+        let (program_path, map_path) = if approval_path.exists() {
+            (
+                approval_path,
+                out_dir.join(format!("{crate_name}.approval.teal.map")),
+            )
+        } else {
+            (
+                lsig_path,
+                out_dir.join(format!("{crate_name}.lsig.teal.map")),
+            )
+        };
+        let approval = fs::read_to_string(&program_path).unwrap_or_else(|e| {
+            panic!(
+                "missing compiled TEAL for `{}` at {}: {e}",
+                case.id,
+                program_path.display()
+            )
         });
-        let approval_map = fs::read_to_string(&approval_map_path).unwrap_or_else(|e| {
-            panic!("missing approval sourcemap for `{}`: {e}", case.id)
+        let approval_map = fs::read_to_string(&map_path).unwrap_or_else(|e| {
+            panic!("missing compiled sourcemap for `{}` at {}: {e}", case.id, map_path.display())
         });
 
         assert!(
@@ -430,6 +447,41 @@ fn compile_and_verify_all_puya_parity_contracts() {
                 if box_get_count < 2 {
                     failures.push(format!(
                         "case `{}` expected >= 2 box_get ops across box_create barrier, got {box_get_count}:\n{approval}",
+                        case.id
+                    ));
+                }
+            }
+            "deploy_template_variables" => check_arc56(
+                &case.id,
+                &[
+                    "\"templateVariables\":",
+                    "\"SOME_BYTES\":",
+                    "\"UPDATABLE\":",
+                    "\"DELETABLE\":",
+                ],
+                &mut failures,
+            ),
+            "comp_everything" => check_arc56(
+                &case.id,
+                &[
+                    "\"name\": \"MyContract\"",
+                    "\"name\": \"register\"",
+                    "\"name\": \"say_hello\"",
+                    "\"name\": \"calculate\"",
+                    "\"name\": \"close_out\"",
+                ],
+                &mut failures,
+            ),
+            "reg_itxn_aliasing_fields" => {
+                let pos_type = approval.find("itxn_field Type\n");
+                let pos_type_enum = approval.find("itxn_field TypeEnum\n");
+                let pos_ap = approval.find("itxn_field ApprovalProgram\n");
+                let pos_app = approval.find("itxn_field ApprovalProgramPages\n");
+                let pos_cp = approval.find("itxn_field ClearStateProgram\n");
+                let pos_cpp = approval.find("itxn_field ClearStateProgramPages\n");
+                if !(pos_type < pos_type_enum && pos_ap < pos_app && pos_cp < pos_cpp) {
+                    failures.push(format!(
+                        "case `{}` reordered aliasing itxn_field ops:\n{approval}",
                         case.id
                     ));
                 }

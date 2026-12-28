@@ -291,13 +291,20 @@ pub fn intrinsic_skips_arg<'tcx>(
     arg_idx: usize,
     span: Span,
 ) -> bool {
-    if matches!(name, "template_var_u64" | "template_var_bytes") && arg_idx == 0 {
+    if matches!(
+        name,
+        "template_var_u64"
+            | "template_var_bytes"
+            | "template_var_raw_u64"
+            | "template_var_raw_bytes"
+    ) && arg_idx == 0
+    {
         return true;
     }
     if name == "bytes_extract_from" && arg_idx == 1 {
         return is_const_u8(tcx, instance, args, 1, span).is_some();
     }
-    if matches!(name, "scratch_store" | "scratch_load" | "gaid") && arg_idx == 0 {
+    if matches!(name, "scratch_store" | "scratch_load" | "gaid" | "lsig_arg") && arg_idx == 0 {
         return is_const_u8(tcx, instance, args, 0, span).is_some();
     }
     if name == "gload" {
@@ -406,6 +413,29 @@ pub fn emit_intrinsic<'tcx>(
                 format!("TMPL_{raw}")
             };
             block.push(TealOp::TemplateBytes(tmpl));
+        }
+        "template_var_raw_u64" => {
+            let Some(arg0) = args.first() else {
+                return Err("template_var_raw_u64 requires a string literal name".to_string());
+            };
+            let raw = try_const_str(tcx, instance, &arg0.node, span)
+                .ok_or_else(|| "template_var name must be a compile-time string literal".to_string())?;
+            block.push(TealOp::TemplateInt(raw));
+        }
+        "template_var_raw_bytes" => {
+            let Some(arg0) = args.first() else {
+                return Err("template_var_raw_bytes requires a string literal name".to_string());
+            };
+            let raw = try_const_str(tcx, instance, &arg0.node, span)
+                .ok_or_else(|| "template_var name must be a compile-time string literal".to_string())?;
+            block.push(TealOp::TemplateBytes(raw));
+        }
+        "lsig_arg" => {
+            if let Some(idx) = is_const_u8(tcx, instance, args, 0, span) {
+                block.push(TealOp::Arg(idx));
+            } else {
+                block.push(TealOp::Args);
+            }
         }
 
         // --- Zero-cost type conversions / byte slice passthrough ---

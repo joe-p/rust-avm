@@ -2138,7 +2138,12 @@ fn peephole_block(block: &mut TealBlock) -> bool {
                 };
                 return true;
             }
-            // Immediate txn/gtxn/itxn/gitxn/gaid/gload/scratch selection when index <= 255.
+            // Immediate txn/gtxn/itxn/gitxn/gaid/gload/scratch/arg selection when index <= 255.
+            (TealOp::PushInt(k), TealOp::Args) if *k <= 255 => {
+                block.insts[i0].op = TealOp::Arg(*k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
             (TealOp::PushInt(k), TealOp::Txnas(field)) if *k <= 255 => {
                 let field = field.clone();
                 block.insts[i0].op = TealOp::Txna(field, *k as u8);
@@ -3345,6 +3350,48 @@ mod tests {
         assert!(
             !ops.contains(&TealOp::Pop) && !ops.contains(&TealOp::Cover(2)),
             "dead cover/pop should vanish completely: {ops:?}"
+        );
+    }
+
+    #[test]
+    fn folds_const_args_and_preserves_aliasing_itxn_field_order() {
+        let mut bb0 = TealBlock::new("approval");
+        bb0.push(TealOp::PushInt(2));
+        bb0.push(TealOp::Args);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::ItxnBegin);
+        bb0.push(TealOp::Txn("Note".to_string()));
+        bb0.push(TealOp::Txn("Sender".to_string()));
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::ItxnField("ApprovalProgram".to_string()));
+        bb0.push(TealOp::ItxnField("ApprovalProgramPages".to_string()));
+        bb0.push(TealOp::ItxnSubmit);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        assert!(ops.contains(&TealOp::Arg(2)), "expected pushint 2; args -> arg_2: {ops:?}");
+        let pos_ap = ops
+            .iter()
+            .position(|op| op == &TealOp::ItxnField("ApprovalProgram".to_string()))
+            .expect("ApprovalProgram field");
+        let pos_app = ops
+            .iter()
+            .position(|op| op == &TealOp::ItxnField("ApprovalProgramPages".to_string()))
+            .expect("ApprovalProgramPages field");
+        assert!(
+            pos_ap < pos_app,
+            "aliasing itxn_field order must never be swapped: {ops:?}"
         );
     }
 }

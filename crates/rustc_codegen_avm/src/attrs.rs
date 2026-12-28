@@ -55,7 +55,7 @@ pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
 }
 
 /// Returns the explicit AVM pragma version (`avm_version = 11|12|13`) if declared on any
-/// `#[avm_macros::contract]` struct in the crate.
+/// `#[avm_macros::contract]` or `#[avm_macros::logicsig]` item in the crate.
 pub fn contract_avm_version(tcx: TyCtxt<'_>) -> Option<u32> {
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_id = local_def_id.to_def_id();
@@ -64,6 +64,24 @@ pub fn contract_avm_version(tcx: TyCtxt<'_>) -> Option<u32> {
                 && let Ok(parsed) = v.parse::<u32>()
             {
                 return Some(parsed);
+            }
+        }
+    }
+    None
+}
+
+/// Returns the explicit `autosalt = true|false` option if declared on any
+/// `#[avm_macros::contract]` or `#[avm_macros::logicsig]` item in the crate.
+pub fn contract_autosalt(tcx: TyCtxt<'_>) -> Option<bool> {
+    for local_def_id in tcx.hir_crate_items(()).definitions() {
+        let def_id = local_def_id.to_def_id();
+        for alias in doc_aliases(tcx, def_id) {
+            if let Some(v) = alias.strip_prefix("__avm_autosalt:") {
+                match v {
+                    "true" => return Some(true),
+                    "false" => return Some(false),
+                    _ => {}
+                }
             }
         }
     }

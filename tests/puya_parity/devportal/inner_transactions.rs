@@ -1,0 +1,170 @@
+#![no_std]
+
+use avm_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, String, TxnType, arc4, global, itxn, tx};
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    avm_sdk::abort()
+}
+
+// Minimal compiled HelloWorldContract approval/clear bytecode for deploy_app / arc4_deploy_app.
+const HELLO_APPROVAL: &[u8] = avm_macros::base64!("C4EBQw==");
+const HELLO_CLEAR: &[u8] = avm_macros::base64!("C4EBQw==");
+
+#[avm_macros::contract]
+pub struct InnerTransactions;
+
+#[avm_macros::contract]
+impl InnerTransactions {
+    #[avm_macros::method]
+    pub fn payment(&self) -> u64 {
+        itxn::pay(tx::sender(), 5000);
+        itxn::amount()
+    }
+
+    #[avm_macros::method]
+    pub fn fungible_asset_create(&self) -> u64 {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetConfig);
+        itxn::field_config_asset_total(100_000_000_000);
+        itxn::field_config_asset_decimals(2);
+        itxn::field_config_asset_unit_name(Bytes::from_str("RP"));
+        itxn::field_config_asset_name(Bytes::from_str("Royalty Points"));
+        itxn::field_fee(0);
+        itxn::submit();
+        itxn::created_asset_id().0
+    }
+
+    #[avm_macros::method]
+    pub fn non_fungible_asset_create(&self) -> u64 {
+        let app_addr = global::current_application_address();
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetConfig);
+        itxn::field_config_asset_total(100);
+        itxn::field_config_asset_decimals(2);
+        itxn::field_config_asset_unit_name(Bytes::from_str("ML"));
+        itxn::field_config_asset_name(Bytes::from_str("Mona Lisa"));
+        itxn::field_config_asset_url(Bytes::from_str("https://link_to_ipfs/Mona_Lisa"));
+        itxn::field_config_asset_manager(app_addr);
+        itxn::field_config_asset_reserve(app_addr);
+        itxn::field_config_asset_freeze(app_addr);
+        itxn::field_config_asset_clawback(app_addr);
+        itxn::field_fee(0);
+        itxn::submit();
+        itxn::created_asset_id().0
+    }
+
+    #[avm_macros::method]
+    pub fn asset_opt_in(&self, asset: AssetId) {
+        itxn::asset_transfer(asset, global::current_application_address(), 0);
+    }
+
+    #[avm_macros::method]
+    pub fn asset_transfer(&self, asset: AssetId, receiver: Address, amount: u64) {
+        itxn::asset_transfer(asset, receiver, amount);
+    }
+
+    #[avm_macros::method]
+    pub fn asset_freeze(&self, acct_to_be_frozen: Address, asset: AssetId) {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetFreeze);
+        itxn::field_freeze_asset_account(acct_to_be_frozen);
+        itxn::field_freeze_asset(asset);
+        itxn::field_freeze_asset_frozen(true);
+        itxn::field_fee(0);
+        itxn::submit();
+    }
+
+    #[avm_macros::method]
+    pub fn asset_revoke(&self, asset: AssetId, account_to_be_revoked: Address, amount: u64) {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetTransfer);
+        itxn::field_asset_receiver(global::current_application_address());
+        itxn::field_xfer_asset(asset);
+        itxn::field_asset_sender(account_to_be_revoked);
+        itxn::field_asset_amount(amount);
+        itxn::field_fee(0);
+        itxn::submit();
+    }
+
+    #[avm_macros::method]
+    pub fn asset_config(&self, asset: AssetId) {
+        let app_addr = global::current_application_address();
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetConfig);
+        itxn::field_config_asset(asset);
+        itxn::field_config_asset_manager(app_addr);
+        itxn::field_config_asset_reserve(app_addr);
+        itxn::field_config_asset_freeze(tx::sender());
+        itxn::field_config_asset_clawback(tx::sender());
+        itxn::field_fee(0);
+        itxn::submit();
+    }
+
+    #[avm_macros::method]
+    pub fn asset_delete(&self, asset: AssetId) {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetConfig);
+        itxn::field_config_asset(asset);
+        itxn::field_fee(0);
+        itxn::submit();
+    }
+
+    #[avm_macros::method]
+    pub fn multi_inner_txns(&self, app_id: AppId) -> (u64, String) {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::Payment);
+        itxn::field_amount(5000);
+        itxn::field_receiver(tx::sender());
+        itxn::field_fee(0);
+        itxn::next();
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_application_id(app_id);
+        itxn::field_application_args(Bytes::from_slice(avm_macros::selector!(
+            "hello(string)string"
+        )));
+        itxn::field_application_args(String::from_str("World").arc4_encode());
+        itxn::field_fee(0);
+        itxn::submit();
+        let amount = itxn::group_amount(0);
+        let res = arc4::abi_return::<String>();
+        (amount, res)
+    }
+
+    #[avm_macros::method]
+    pub fn deploy_app(&self) -> u64 {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_approval_program_pages(Bytes::from_slice(HELLO_APPROVAL));
+        itxn::field_clear_state_program_pages(Bytes::from_slice(HELLO_CLEAR));
+        itxn::field_fee(0);
+        itxn::submit();
+        itxn::created_application_id().0
+    }
+
+    #[avm_macros::method]
+    pub fn arc4_deploy_app(&self) -> u64 {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_approval_program_pages(Bytes::from_slice(HELLO_APPROVAL));
+        itxn::field_clear_state_program_pages(Bytes::from_slice(HELLO_CLEAR));
+        itxn::field_fee(0);
+        itxn::submit();
+        itxn::created_application_id().0
+    }
+
+    #[avm_macros::method]
+    pub fn noop_app_call(&self, app_id: AppId) -> (String, String) {
+        let first = arc4::abi_call_1_ret::<String, String>(
+            app_id,
+            avm_macros::selector!("hello(string)string"),
+            String::from_str("World"),
+        );
+        let second = arc4::abi_call_1_ret::<String, String>(
+            app_id,
+            avm_macros::selector!("hello(string)string"),
+            String::from_str("again"),
+        );
+        (first, second)
+    }
+}

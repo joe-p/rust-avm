@@ -1069,6 +1069,7 @@ fn build_contract_meta_attrs(
 ) -> Result<(String, String), TokenStream> {
     let mut display_name = rust_struct_name.to_string();
     let mut avm_version: Option<u32> = None;
+    let mut autosalt: Option<bool> = None;
     let mut gu: Option<String> = None;
     let mut gb: Option<String> = None;
     let mut lu: Option<String> = None;
@@ -1086,6 +1087,16 @@ fn build_contract_meta_attrs(
                     )));
                 }
             },
+            ("autosalt", AttrVal::Str(s)) => match s.as_str() {
+                "true" => autosalt = Some(true),
+                "false" => autosalt = Some(false),
+                _ => {
+                    return Err(compile_err(&format!(
+                        "invalid autosalt `{s}` in #[contract] (expected true or false)"
+                    )));
+                }
+            },
+            ("autosalt", AttrVal::Flag) => autosalt = Some(true),
             ("global_uints", AttrVal::Str(s)) => gu = Some(s),
             ("global_bytes", AttrVal::Str(s)) => gb = Some(s),
             ("local_uints", AttrVal::Str(s)) => lu = Some(s),
@@ -1124,6 +1135,9 @@ fn build_contract_meta_attrs(
     let mut attrs = format!("#[doc(alias = \"__avm_contract:{display_name}\")]\n");
     if let Some(ver) = avm_version {
         attrs.push_str(&format!("#[doc(alias = \"__avm_avm_version:{ver}\")]\n"));
+    }
+    if let Some(salt) = autosalt {
+        attrs.push_str(&format!("#[doc(alias = \"__avm_autosalt:{salt}\")]\n"));
     }
     if gu.is_some() || gb.is_some() || lu.is_some() || lb.is_some() {
         attrs.push_str(&format!(
@@ -2788,4 +2802,150 @@ pub fn expand_logged_err(input: TokenStream) -> TokenStream {
     )
     .parse()
     .expect("valid logged_err expansion")
+}
+
+/// Expands `#[avm_macros::logicsig(...)]` on a standalone LogicSig function.
+pub fn expand_logicsig(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
+    let mut avm_version: Option<u32> = None;
+    let mut autosalt: Option<bool> = None;
+    let mut validate_encoding = true;
+
+    for (k, v) in parse_attr_items(&attr_tokens) {
+        match (k.as_str(), v) {
+            ("name", AttrVal::Str(_)) => {}
+            ("avm_version", AttrVal::Str(s)) => match s.parse::<u32>() {
+                Ok(ver) if (10..=13).contains(&ver) => avm_version = Some(ver),
+                _ => {
+                    return compile_err(&format!(
+                        "invalid avm_version `{s}` in #[logicsig] (expected 10..=13)"
+                    ));
+                }
+            },
+            ("autosalt", AttrVal::Str(s)) => match s.as_str() {
+                "true" => autosalt = Some(true),
+                "false" => autosalt = Some(false),
+                _ => {
+                    return compile_err(&format!(
+                        "invalid autosalt `{s}` in #[logicsig] (expected true or false)"
+                    ));
+                }
+            },
+            ("autosalt", AttrVal::Flag) => autosalt = Some(true),
+            ("validate_encoding", AttrVal::Str(s)) => match s.as_str() {
+                "args" => validate_encoding = true,
+                "unsafe_disabled" => validate_encoding = false,
+                _ => {
+                    return compile_err(&format!(
+                        "invalid validate_encoding `{s}` in #[logicsig] (expected \"args\" or \"unsafe_disabled\")"
+                    ));
+                }
+            },
+            (other, _) => {
+                return compile_err(&format!("unknown option `{other}` in #[logicsig]"));
+            }
+        }
+    }
+
+    let tokens: Vec<TokenTree> = item.into_iter().collect();
+    let Some(fn_pos) = tokens
+        .iter()
+        .position(|tt| matches!(tt, TokenTree::Ident(id) if id.to_string() == "fn"))
+    else {
+        return compile_err("#[avm_macros::logicsig] must be applied to a `fn` item");
+    };
+    let Some(TokenTree::Ident(fn_name_id)) = tokens.get(fn_pos + 1) else {
+        return compile_err("#[avm_macros::logicsig] expected function name after `fn`");
+    };
+    let fn_name = fn_name_id.to_string();
+
+    let Some(params_group) = tokens[fn_pos + 2..].iter().find_map(|tt| match tt {
+        TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis => Some(g),
+        _ => None,
+    }) else {
+        return compile_err("#[avm_macros::logicsig] expected parameter list");
+    };
+
+    let param_toks: Vec<TokenTree> = params_group.stream().into_iter().collect();
+    let mut params: Vec<MethodParam> = Vec::new();
+    for pchunk in split_top_level_commas(&param_toks) {
+        let Some(colon_pos) = pchunk
+            .iter()
+            .position(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == ':'))
+        else {
+            return compile_err("expected `name: Type` in #[logicsig] parameter");
+        };
+        let ty_str = tokens_to_string(&pchunk[colon_pos + 1..]);
+        let kind = classify_param_kind(&ty_str);
+        params.push(MethodParam {
+            ty_str,
+            kind,
+            resource_kind: None,
+        });
+    }
+
+    let txn_indices: Vec<usize> = params
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.kind != ParamKind::Abi)
+        .map(|(i, _)| i)
+        .collect();
+    let abi_indices: Vec<usize> = params
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.kind == ParamKind::Abi)
+        .map(|(i, _)| i)
+        .collect();
+
+    let mut decode_lines = String::new();
+    let total_txns = txn_indices.len();
+    for (txn_pos, &param_idx) in txn_indices.iter().enumerate() {
+        let offset = total_txns - txn_pos;
+        let param = &params[param_idx];
+        decode_lines.push_str(&format!(
+            "    let __avm_arg_{param_idx} = <{}>::from_group_index(avm_sdk::tx::group_index() - {offset});\n",
+            param.ty_str
+        ));
+    }
+
+    let decode_fn = if validate_encoding {
+        "arc4_decode"
+    } else {
+        "arc4_decode_unchecked"
+    };
+    for (abi_pos, &param_idx) in abi_indices.iter().enumerate() {
+        let param = &params[param_idx];
+        decode_lines.push_str(&format!(
+            "    let __avm_arg_{param_idx} = <{} as avm_sdk::Arc4Codec>::{decode_fn}(avm_sdk::lsig::arg({abi_pos}));\n",
+            param.ty_str
+        ));
+    }
+
+    let call_args: Vec<String> = (0..params.len())
+        .map(|i| format!("__avm_arg_{i}"))
+        .collect();
+
+    let mut meta_attrs = String::new();
+    if let Some(ver) = avm_version {
+        meta_attrs.push_str(&format!("#[doc(alias = \"__avm_avm_version:{ver}\")]\n"));
+    }
+    if let Some(salt) = autosalt {
+        meta_attrs.push_str(&format!("#[doc(alias = \"__avm_autosalt:{salt}\")]\n"));
+    }
+
+    let entry_code = format!(
+        r#"
+{meta_attrs}#[unsafe(export_name = "__avm_logicsig")]
+pub extern "C" fn __avm_logicsig_entry() -> u64 {{
+{decode_lines}    avm_sdk::lsig::LogicSigReturn::into_approval({fn_name}({args}))
+}}
+"#,
+        args = call_args.join(", "),
+    );
+
+    let mut out: TokenStream = "#[inline(always)]\n".parse().expect("valid inline attr");
+    out.extend(tokens);
+    let entry_ts: TokenStream = entry_code.parse().expect("valid logicsig entry");
+    out.extend(entry_ts);
+    out
 }

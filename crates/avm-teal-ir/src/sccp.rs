@@ -658,6 +658,7 @@ fn rematerializable_op(func: &TealFn, base: BaseRef) -> Option<TealOp> {
     if let BaseRef::Inst { block, inst } = base {
         match &func.blocks[block].insts[inst].op {
             op @ (TealOp::Txn(_) | TealOp::Global(_)) => Some(op.clone()),
+            op @ TealOp::Arg(_) => Some(op.clone()),
             op @ TealOp::Txna(field, _)
                 if matches!(
                     field.as_str(),
@@ -1919,6 +1920,14 @@ fn step_op(
                 pops: 0,
                 pushes: 1,
                 pure_and_non_trapping: true,
+            }
+        }
+        TealOp::Arg(_) => {
+            push_val(stack, origins, fresh_base(None), None);
+            StepOutcome {
+                pops: 0,
+                pushes: 1,
+                pure_and_non_trapping: false,
             }
         }
         TealOp::Txna(f, _) => {

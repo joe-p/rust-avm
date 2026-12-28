@@ -51,6 +51,7 @@ enum Expr {
     ConstBytes(Vec<u8>),
     Txn(String),
     Txna(String, u8),
+    Arg(u8),
     Global(String),
     /// Value of frame slot `s` on entry to the basic block.
     SlotInit(i8),
@@ -392,6 +393,10 @@ fn cse_block(
             }
             TealOp::Txna(f, k) => {
                 let id = table.intern(Expr::Txna(f.clone(), *k));
+                stack.push(id);
+            }
+            TealOp::Arg(k) => {
+                let id = table.intern(Expr::Arg(*k));
                 stack.push(id);
             }
             TealOp::Global(f) => {

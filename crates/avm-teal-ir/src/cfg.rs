@@ -669,6 +669,7 @@ fn is_match_scrutinee_op(op: &TealOp) -> bool {
         op,
         TealOp::Txn(_)
             | TealOp::Txna(_, _)
+            | TealOp::Arg(_)
             | TealOp::Gtxn(_, _)
             | TealOp::Global(_)
             | TealOp::FrameDig(_)

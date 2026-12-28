@@ -1,16 +1,16 @@
 # Puya Parity Benchmarks (`rust-avm` vs. Puya `O2`)
 
-- **Contracts tracked:** 220
-- **Contracts with Puya `out_O2` baseline:** 185
+- **Contracts tracked:** 295
+- **Contracts with Puya `out_O2` baseline:** 251
 - **Size source:** `algod /v2/teal/compile` (https://testnet-api.algonode.cloud)
-- **Algod verification:** 220/220 compiled cleanly
+- **Algod verification:** 295/295 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 50559 B | 59579 B | -9020 (-15.1%) |
-| Total Approval TEAL Ops | 28657 | 29627 | -970 (-3.3%) |
+| Total Approval Bytecode | 70718 B | 88164 B | -17446 (-19.8%) |
+| Total Approval TEAL Ops | 38959 | 43959 | -5000 (-11.4%) |
 
 ## Per-Contract Comparison
 
@@ -158,7 +158,7 @@
 | `arc4_conversions_reference` | arc4 | 293 B | 294 B | -1 (-0.3%) | 140 | 134 | +6 (+4.5%) | OK |
 | `arc4_numeric_comparisons` | arc4 | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `arc4_validation` | arc4 | 900 B | 1220 B | -320 (-26.2%) | 440 | 700 | -260 (-37.1%) | OK |
-| `arc_56` | arc4 | 895 B | 879 B | +16 (+1.8%) | 500 | 492 | +8 (+1.6%) | OK |
+| `arc_56` | arc4 | 895 B | 869 B | +26 (+3.0%) | 500 | 492 | +8 (+1.6%) | OK |
 | `avm_types_in_abi` | arc4 | 317 B | 336 B | -19 (-5.7%) | 203 | 209 | -6 (-2.9%) | OK |
 | `awst_emit` | awst | 413 B | 361 B | +52 (+14.4%) | 228 | 199 | +29 (+14.6%) | OK |
 | `onchain_arc4_copy_in_state` | onchain_inline | 49 B | — | — | 25 | — | — | OK |
@@ -236,3 +236,78 @@
 | `reg_op_variant_gtxn_array_index` | regression | 14 B | 14 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
 | `reg_scratch_store_order` | regression | 20 B | 20 B | 0 (0.0%) | 12 | 12 | 0 (0.0%) | OK |
 | `reg_branch_to_proto` | regression | 163 B | 164 B | -1 (-0.6%) | 86 | 91 | -5 (-5.5%) | OK |
+| `devportal_group_transactions` | devportal_f | 383 B | — | — | 233 | — | — | OK |
+| `devportal_inner_transactions` | devportal_f | 791 B | — | — | 395 | — | — | OK |
+| `devportal_arc4_client` | devportal_f | 227 B | — | — | 133 | — | — | OK |
+| `devportal_lsig_with_args_escrow` | devportal_f | 44 B | — | — | 30 | — | — | OK |
+| `devportal_lsig_with_args_voucher` | devportal_f | 77 B | — | — | 51 | — | — | OK |
+| `devportal_lsig_with_args_mixed` | devportal_f | 83 B | — | — | 61 | — | — | OK |
+| `devportal_lsig_with_args_unsafe` | devportal_f | 54 B | — | — | 31 | — | — | OK |
+| `devportal_self_payment` | devportal_f | 97 B | — | — | 44 | — | — | OK |
+| `devportal_subsidize_app_call` | devportal_f | 84 B | — | — | 57 | — | — | OK |
+| `lsig_always_allow` | logicsig | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `lsig_dont_use_this` | logicsig | 70 B | 70 B | 0 (0.0%) | 27 | 27 | 0 (0.0%) | OK |
+| `lsig_check_compiled_sig` | logicsig | 73 B | 76 B | -3 (-3.9%) | 23 | 23 | 0 (0.0%) | OK |
+| `lsig_args_simple` | logicsig | 148 B | 149 B | -1 (-0.7%) | 108 | 102 | +6 (+5.9%) | OK |
+| `lsig_args_complex` | logicsig | 1092 B | 858 B | +234 (+27.3%) | 744 | 616 | +128 (+20.8%) | OK |
+| `lsig_args_complex_no_val` | logicsig | 941 B | 645 B | +296 (+45.9%) | 632 | 438 | +194 (+44.3%) | OK |
+| `lsig_pre_approved_sale` | logicsig | 84 B | 113 B | -29 (-25.7%) | 54 | 56 | -2 (-3.6%) | OK |
+| `deploy_template_variables` | deploy | 211 B | 162 B | +49 (+30.2%) | 123 | 75 | +48 (+64.0%) | OK |
+| `deploy_debug` | deploy | 396 B | 344 B | +52 (+15.1%) | 227 | 202 | +25 (+12.4%) | OK |
+| `autosalt_default_contract` | autosalt | 34 B | 34 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
+| `autosalt_unsalted_contract` | autosalt | 34 B | 34 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
+| `autosalt_salted_contract` | autosalt | 34 B | 34 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
+| `autosalt_default_contract_v12` | autosalt | 35 B | 35 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
+| `autosalt_unsalted_contract_v12` | autosalt | 35 B | 35 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
+| `autosalt_salted_contract_v12` | autosalt | 35 B | 38 B | -3 (-7.9%) | 19 | 17 | +2 (+11.8%) | OK |
+| `autosalt_default_sig` | autosalt | 7 B | 7 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `autosalt_no_salt_sig` | autosalt | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `autosalt_force_salt_sig` | autosalt | 7 B | 7 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `autosalt_default_sig_v12` | autosalt | 7 B | 7 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `autosalt_no_salt_sig_v12` | autosalt | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `autosalt_force_salt_sig_v12` | autosalt | 7 B | 7 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `group_side_effects_app_call` | txns_f | 53 B | 55 B | -2 (-3.6%) | 29 | 28 | +1 (+3.6%) | OK |
+| `group_side_effects_expecting` | txns_f | 172 B | 176 B | -4 (-2.3%) | 107 | 107 | 0 (0.0%) | OK |
+| `itxn_array_access` | txns_f | 181 B | 183 B | -2 (-1.1%) | 91 | 86 | +5 (+5.8%) | OK |
+| `itxn_asset_transfer` | txns_f | 103 B | 107 B | -4 (-3.7%) | 55 | 55 | 0 (0.0%) | OK |
+| `itxn_c2c_greeter` | txns_f | 292 B | 285 B | +7 (+2.5%) | 102 | 97 | +5 (+5.2%) | OK |
+| `itxn_contract` | txns_f | 924 B | 1117 B | -193 (-17.3%) | 448 | 583 | -135 (-23.2%) | OK |
+| `itxn_field_tuple_assignment` | txns_f | 511 B | 509 B | +2 (+0.4%) | 246 | 245 | +1 (+0.4%) | OK |
+| `itxn_loop` | txns_f | 183 B | 175 B | +8 (+4.6%) | 87 | 86 | +1 (+1.2%) | OK |
+| `itxn_named_tuple` | txns_f | 83 B | 142 B | -59 (-41.5%) | 38 | 81 | -43 (-53.1%) | OK |
+| `itxn_assignment` | txns_f | 286 B | 328 B | -42 (-12.8%) | 152 | 177 | -25 (-14.1%) | OK |
+| `dynamic_itxn_group` | txns_f | 649 B | 611 B | +38 (+6.2%) | 401 | 377 | +24 (+6.4%) | OK |
+| `dynamic_itxn_verifier` | txns_f | 63 B | 62 B | +1 (+1.6%) | 35 | 33 | +2 (+6.1%) | OK |
+| `typed_abi_call_logger` | c2c_f | 1425 B | 1430 B | -5 (-0.3%) | 865 | 878 | -13 (-1.5%) | OK |
+| `typed_abi_call_greeter` | c2c_f | 3010 B | 5049 B | -2039 (-40.4%) | 1411 | 2806 | -1395 (-49.7%) | OK |
+| `typed_abi_call_txn_contract` | c2c_f | 219 B | 242 B | -23 (-9.5%) | 125 | 152 | -27 (-17.8%) | OK |
+| `typed_abi_call_txn_caller` | c2c_f | 350 B | 453 B | -103 (-22.7%) | 168 | 271 | -103 (-38.0%) | OK |
+| `typed_itxn_abi_call_greeter` | c2c_f | 1076 B | 5199 B | -4123 (-79.3%) | 445 | 2814 | -2369 (-84.2%) | OK |
+| `typed_itxn_abi_call_txn_caller` | c2c_f | 334 B | 419 B | -85 (-20.3%) | 161 | 249 | -88 (-35.3%) | OK |
+| `mutable_call_me` | c2c_f | 718 B | 414 B | +304 (+73.4%) | 406 | 204 | +202 (+99.0%) | OK |
+| `mutable_abi_call` | c2c_f | 1399 B | 1995 B | -596 (-29.9%) | 771 | 966 | -195 (-20.2%) | OK |
+| `compile_always_approve_sig` | compile_f | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `compile_hello_base` | compile_f | 140 B | 132 B | +8 (+6.1%) | 73 | 62 | +11 (+17.7%) | OK |
+| `compile_large_program` | compile_f | 68 B | 70 B | -2 (-2.9%) | 31 | 27 | +4 (+14.8%) | OK |
+| `compile_hello` | compile_f | 167 B | 163 B | +4 (+2.5%) | 85 | 82 | +3 (+3.7%) | OK |
+| `compile_hello_tmpl` | compile_f | 162 B | 146 B | +16 (+11.0%) | 83 | 69 | +14 (+20.3%) | OK |
+| `compile_hello_prfx` | compile_f | 162 B | 146 B | +16 (+11.0%) | 83 | 69 | +14 (+20.3%) | OK |
+| `compile_hello_other_constants` | compile_f | 239 B | 212 B | +27 (+12.7%) | 129 | 96 | +33 (+34.4%) | OK |
+| `compile_factory` | compile_f | 1027 B | 2511 B | -1484 (-59.1%) | 446 | 827 | -381 (-46.1%) | OK |
+| `awst_itxn_compose_hello` | txns_f | 272 B | 260 B | +12 (+4.6%) | 153 | 144 | +9 (+6.2%) | OK |
+| `awst_itxn_compose_algo` | txns_f | 356 B | 635 B | -279 (-43.9%) | 199 | 210 | -11 (-5.2%) | OK |
+| `reg_itxn_aliasing_fields` | regression | 92 B | 88 B | +4 (+4.5%) | 52 | 48 | +4 (+8.3%) | OK |
+| `comp_inheritance_ggp` | composition | 40 B | 40 B | 0 (0.0%) | 4 | 4 | 0 (0.0%) | OK |
+| `comp_inheritance_gp` | composition | 40 B | 40 B | 0 (0.0%) | 4 | 4 | 0 (0.0%) | OK |
+| `comp_inheritance_parent` | composition | 71 B | 71 B | 0 (0.0%) | 6 | 6 | 0 (0.0%) | OK |
+| `comp_inheritance_child` | composition | 70 B | 70 B | 0 (0.0%) | 6 | 6 | 0 (0.0%) | OK |
+| `comp_diamond_gp` | composition | 72 B | 75 B | -3 (-4.0%) | 24 | 23 | +1 (+4.3%) | OK |
+| `comp_diamond_base1` | composition | 104 B | 107 B | -3 (-2.8%) | 28 | 27 | +1 (+3.7%) | OK |
+| `comp_diamond_base2` | composition | 104 B | 107 B | -3 (-2.8%) | 28 | 27 | +1 (+3.7%) | OK |
+| `comp_diamond_derived` | composition | 172 B | 175 B | -3 (-1.7%) | 36 | 35 | +1 (+2.9%) | OK |
+| `comp_circular_a` | composition | 215 B | 201 B | +14 (+7.0%) | 110 | 97 | +13 (+13.4%) | OK |
+| `comp_circular_b` | composition | 215 B | 201 B | +14 (+7.0%) | 110 | 97 | +13 (+13.4%) | OK |
+| `comp_circular_factory` | composition | 81 B | 510 B | -429 (-84.1%) | 36 | 53 | -17 (-32.1%) | OK |
+| `comp_simplish` | composition | 612 B | 617 B | -5 (-0.8%) | 184 | 186 | -2 (-1.1%) | OK |
+| `comp_everything` | composition | 334 B | 343 B | -9 (-2.6%) | 156 | 160 | -4 (-2.5%) | OK |
+| `reg_wrong_import_location` | regression | 47 B | 53 B | -6 (-11.3%) | 25 | 21 | +4 (+19.0%) | OK |

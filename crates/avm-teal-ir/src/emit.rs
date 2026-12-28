@@ -21,6 +21,9 @@ pub(crate) fn emit_teal_with_pc_spans(
     let mut spans: Vec<(usize, crate::ir::SourceSpan)> = Vec::new();
 
     writeln!(out, "#pragma version {}", program.version).unwrap();
+    if let Some(autosalt) = program.autosalt {
+        writeln!(out, "#pragma autosalt {autosalt}").unwrap();
+    }
 
     if !program.intc_block.is_empty() {
         let op = TealOp::IntCBlock(program.intc_block.clone());
@@ -396,6 +399,11 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::Gloadss => write!(out, "gloadss").unwrap(),
         TealOp::Global(field) => write!(out, "global {field}").unwrap(),
         TealOp::Block(field) => write!(out, "block {field}").unwrap(),
+        TealOp::Arg(i) => match i {
+            0..=3 => write!(out, "arg_{i}").unwrap(),
+            _ => write!(out, "arg {i}").unwrap(),
+        },
+        TealOp::Args => write!(out, "args").unwrap(),
 
         TealOp::ItxnBegin => write!(out, "itxn_begin").unwrap(),
         TealOp::ItxnField(field) => write!(out, "itxn_field {field}").unwrap(),
@@ -592,5 +600,42 @@ approval:
         assert!(teal.contains("    itxn_begin\n"));
         assert!(teal.contains("    itxn_field TypeEnum\n"));
         assert!(teal.contains("    itxn_submit\n"));
+    }
+
+    #[test]
+    fn emits_logicsig_args_and_autosalt_pragma() {
+        let mut bb0 = TealBlock::new("main");
+        bb0.push(TealOp::Arg(0));
+        bb0.push(TealOp::Arg(3));
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::Arg(4));
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::Txn("NumAppArgs".to_string()));
+        bb0.push(TealOp::Args);
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::Len);
+        bb0.push(TealOp::RetSub);
+
+        let func = TealFn {
+            name: "main".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+        let mut prog = TealProgram::new("main", vec![func]);
+        prog.version = 13;
+        prog.autosalt = Some(true);
+
+        let teal = emit_teal(&prog);
+        assert!(teal.starts_with("#pragma version 13\n#pragma autosalt true\n"));
+        assert!(teal.contains("    arg_0\n"));
+        assert!(teal.contains("    arg_3\n"));
+        assert!(teal.contains("    arg 4\n"));
+        assert!(teal.contains("    args\n"));
+        assert_eq!(TealOp::Arg(0).encoded_len(), 1);
+        assert_eq!(TealOp::Arg(3).encoded_len(), 1);
+        assert_eq!(TealOp::Arg(4).encoded_len(), 2);
+        assert_eq!(TealOp::Args.encoded_len(), 1);
     }
 }

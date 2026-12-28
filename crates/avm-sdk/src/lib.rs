@@ -15,8 +15,8 @@ pub use arrays::{
 };
 pub use avm_macros::{
     address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, event,
-    hex, init, intrinsic, logged_assert, logged_err, method, packed, selector, ufixed,
-    ufixed_bytes,
+    hex, init, intrinsic, logged_assert, logged_err, logicsig, logicsig_address, method, packed,
+    selector, ufixed, ufixed_bytes,
 };
 pub use storage::{
     Arc4Vec, AvmVec, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap, GlobalState,
@@ -32,6 +32,51 @@ pub use types::{
 #[inline(always)]
 pub fn template_var<T: TemplateVarType>(name: &'static str) -> T {
     T::load_template_var(name)
+}
+
+/// Loads a compile-time deploy template variable with an exact (unprefixed/custom-prefixed)
+/// symbol name (e.g. `"PRFX_GREETING"`).
+#[inline(always)]
+pub fn template_var_raw<T: TemplateVarType>(full_name: &'static str) -> T {
+    T::load_template_var_raw(full_name)
+}
+
+/// Loads an ARC-4 encoded compile-time deploy template variable (`TMPL_<name>`) and decodes it
+/// without redundant runtime validation (matches Puya's `TemplateVar[Struct/Tuple]`).
+#[inline(always)]
+pub fn template_var_arc4<T: Arc4Codec>(name: &'static str) -> T {
+    T::arc4_decode_unchecked(intrinsics::template_var_bytes(name))
+}
+
+/// LogicSig helpers (`arg_0..3`, `arg N`, `args`, and return conversion).
+pub mod lsig {
+    use crate::intrinsics;
+    use crate::types::Bytes;
+
+    /// Reads LogicSig argument `index` (`arg_0..3` / `arg N` for const u8, `args` for dynamic).
+    #[inline(always)]
+    pub fn arg(index: u64) -> Bytes {
+        intrinsics::lsig_arg(index)
+    }
+
+    /// Converts a `#[logicsig]` function return value (`bool` or `u64`) to a `u64` approval status.
+    pub trait LogicSigReturn {
+        fn into_approval(self) -> u64;
+    }
+
+    impl LogicSigReturn for bool {
+        #[inline(always)]
+        fn into_approval(self) -> u64 {
+            self as u64
+        }
+    }
+
+    impl LogicSigReturn for u64 {
+        #[inline(always)]
+        fn into_approval(self) -> u64 {
+            self
+        }
+    }
 }
 
 /// Immediately aborts execution (`err` opcode), rolling back the transaction group.
@@ -251,6 +296,11 @@ pub mod tx {
     }
 
     #[inline(always)]
+    pub fn num_assets() -> u64 {
+        intrinsics::txn_num_assets()
+    }
+
+    #[inline(always)]
     pub fn app_arg(index: u64) -> Bytes {
         intrinsics::txn_app_arg(index)
     }
@@ -318,6 +368,16 @@ pub mod tx {
     #[inline(always)]
     pub fn rekey_to() -> Address {
         intrinsics::txn_rekey_to()
+    }
+
+    #[inline(always)]
+    pub fn close_remainder_to() -> Address {
+        intrinsics::txn_close_remainder_to()
+    }
+
+    #[inline(always)]
+    pub fn lease() -> Bytes {
+        intrinsics::txn_lease()
     }
 
     #[inline(always)]
@@ -685,6 +745,29 @@ pub mod itxn {
         intrinsics::itxn_submit();
     }
 
+    /// Emits `itxn_begin` when `is_first` is true, or `itxn_next` otherwise (for dynamic
+    /// inner transaction group loops).
+    #[inline(always)]
+    pub fn begin_or_next(is_first: bool) {
+        if is_first {
+            intrinsics::itxn_begin();
+        } else {
+            intrinsics::itxn_next();
+        }
+    }
+
+    /// Metadata and bytecode pages for a compiled child contract used in C2C factory deploys.
+    #[derive(Copy, Clone)]
+    pub struct CompiledContract {
+        pub approval_program: Bytes,
+        pub clear_state_program: Bytes,
+        pub extra_program_pages: u64,
+        pub global_uints: u64,
+        pub global_bytes: u64,
+        pub local_uints: u64,
+        pub local_bytes: u64,
+    }
+
     /// Sends a zero-fee inner ALGO payment transaction (fee pooled by outer txn).
     #[inline(always)]
     pub fn pay(receiver: Address, amount: u64) {
@@ -796,6 +879,291 @@ pub mod itxn {
     #[inline(always)]
     pub fn field_nonparticipation(v: bool) {
         intrinsics::itxn_field_nonparticipation(v);
+    }
+
+    #[inline(always)]
+    pub fn field_type(v: Bytes) {
+        intrinsics::itxn_field_type(v);
+    }
+
+    #[inline(always)]
+    pub fn field_sender(v: Address) {
+        intrinsics::itxn_field_sender(v);
+    }
+
+    #[inline(always)]
+    pub fn field_rekey_to(v: Address) {
+        intrinsics::itxn_field_rekey_to(v);
+    }
+
+    #[inline(always)]
+    pub fn field_close_remainder_to(v: Address) {
+        intrinsics::itxn_field_close_remainder_to(v);
+    }
+
+    #[inline(always)]
+    pub fn field_lease(v: Bytes) {
+        intrinsics::itxn_field_lease(v);
+    }
+
+    #[inline(always)]
+    pub fn field_asset_sender(v: Address) {
+        intrinsics::itxn_field_asset_sender(v);
+    }
+
+    #[inline(always)]
+    pub fn field_asset_close_to(v: Address) {
+        intrinsics::itxn_field_asset_close_to(v);
+    }
+
+    #[inline(always)]
+    pub fn field_accounts(v: Address) {
+        intrinsics::itxn_field_accounts(v);
+    }
+
+    #[inline(always)]
+    pub fn field_assets(v: AssetId) {
+        intrinsics::itxn_field_assets(v);
+    }
+
+    #[inline(always)]
+    pub fn field_applications(v: AppId) {
+        intrinsics::itxn_field_applications(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset(v: AssetId) {
+        intrinsics::itxn_field_config_asset(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_total(v: u64) {
+        intrinsics::itxn_field_config_asset_total(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_decimals(v: u64) {
+        intrinsics::itxn_field_config_asset_decimals(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_unit_name(v: Bytes) {
+        intrinsics::itxn_field_config_asset_unit_name(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_name(v: Bytes) {
+        intrinsics::itxn_field_config_asset_name(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_url(v: Bytes) {
+        intrinsics::itxn_field_config_asset_url(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_metadata_hash(v: Bytes) {
+        intrinsics::itxn_field_config_asset_metadata_hash(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_manager(v: Address) {
+        intrinsics::itxn_field_config_asset_manager(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_reserve(v: Address) {
+        intrinsics::itxn_field_config_asset_reserve(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_freeze(v: Address) {
+        intrinsics::itxn_field_config_asset_freeze(v);
+    }
+
+    #[inline(always)]
+    pub fn field_config_asset_clawback(v: Address) {
+        intrinsics::itxn_field_config_asset_clawback(v);
+    }
+
+    #[inline(always)]
+    pub fn field_freeze_asset(v: AssetId) {
+        intrinsics::itxn_field_freeze_asset(v);
+    }
+
+    #[inline(always)]
+    pub fn field_freeze_asset_account(v: Address) {
+        intrinsics::itxn_field_freeze_asset_account(v);
+    }
+
+    #[inline(always)]
+    pub fn field_freeze_asset_frozen(v: bool) {
+        intrinsics::itxn_field_freeze_asset_frozen(v);
+    }
+
+    #[inline(always)]
+    pub fn field_global_num_uint(v: u64) {
+        intrinsics::itxn_field_global_num_uint(v);
+    }
+
+    #[inline(always)]
+    pub fn field_global_num_byte_slice(v: u64) {
+        intrinsics::itxn_field_global_num_byte_slice(v);
+    }
+
+    #[inline(always)]
+    pub fn field_local_num_uint(v: u64) {
+        intrinsics::itxn_field_local_num_uint(v);
+    }
+
+    #[inline(always)]
+    pub fn field_local_num_byte_slice(v: u64) {
+        intrinsics::itxn_field_local_num_byte_slice(v);
+    }
+
+    #[inline(always)]
+    pub fn field_extra_program_pages(v: u64) {
+        intrinsics::itxn_field_extra_program_pages(v);
+    }
+
+    #[inline(always)]
+    pub fn field_vote_pk(v: Bytes) {
+        intrinsics::itxn_field_vote_pk(v);
+    }
+
+    #[inline(always)]
+    pub fn field_selection_pk(v: Bytes) {
+        intrinsics::itxn_field_selection_pk(v);
+    }
+
+    #[inline(always)]
+    pub fn field_vote_first(v: u64) {
+        intrinsics::itxn_field_vote_first(v);
+    }
+
+    #[inline(always)]
+    pub fn field_vote_last(v: u64) {
+        intrinsics::itxn_field_vote_last(v);
+    }
+
+    #[inline(always)]
+    pub fn field_vote_key_dilution(v: u64) {
+        intrinsics::itxn_field_vote_key_dilution(v);
+    }
+
+    #[inline(always)]
+    pub fn field_state_proof_pk(v: Bytes) {
+        intrinsics::itxn_field_state_proof_pk(v);
+    }
+
+    #[inline(always)]
+    pub fn tx_id() -> Bytes {
+        intrinsics::itxn_tx_id()
+    }
+
+    #[inline(always)]
+    pub fn amount() -> u64 {
+        intrinsics::itxn_amount()
+    }
+
+    #[inline(always)]
+    pub fn receiver() -> Address {
+        intrinsics::itxn_receiver()
+    }
+
+    #[inline(always)]
+    pub fn note() -> Bytes {
+        intrinsics::itxn_note()
+    }
+
+    #[inline(always)]
+    pub fn type_enum() -> u64 {
+        intrinsics::itxn_type_enum()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_name() -> Bytes {
+        intrinsics::itxn_config_asset_name()
+    }
+
+    #[inline(always)]
+    pub fn approval_program() -> Bytes {
+        intrinsics::itxn_approval_program()
+    }
+
+    #[inline(always)]
+    pub fn clear_state_program() -> Bytes {
+        intrinsics::itxn_clear_state_program()
+    }
+
+    #[inline(always)]
+    pub fn extra_program_pages() -> u64 {
+        intrinsics::itxn_extra_program_pages()
+    }
+
+    #[inline(always)]
+    pub fn num_logs() -> u64 {
+        intrinsics::itxn_num_logs()
+    }
+
+    #[inline(always)]
+    pub fn log(index: u64) -> Bytes {
+        intrinsics::itxna_logs(index)
+    }
+
+    #[inline(always)]
+    pub fn num_approval_program_pages() -> u64 {
+        intrinsics::itxn_num_approval_program_pages()
+    }
+
+    #[inline(always)]
+    pub fn num_clear_state_program_pages() -> u64 {
+        intrinsics::itxn_num_clear_state_program_pages()
+    }
+
+    #[inline(always)]
+    pub fn approval_program_page(index: u64) -> Bytes {
+        intrinsics::itxna_approval_program_pages(index)
+    }
+
+    #[inline(always)]
+    pub fn clear_state_program_page(index: u64) -> Bytes {
+        intrinsics::itxna_clear_state_program_pages(index)
+    }
+
+    #[inline(always)]
+    pub fn group_tx_id(group_idx: u64) -> Bytes {
+        intrinsics::gitxn_tx_id(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_amount(group_idx: u64) -> u64 {
+        intrinsics::gitxn_amount(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_note(group_idx: u64) -> Bytes {
+        intrinsics::gitxn_note(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_created_application_id(group_idx: u64) -> AppId {
+        intrinsics::gitxn_created_application_id(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_created_asset_id(group_idx: u64) -> AssetId {
+        intrinsics::gitxn_created_asset_id(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_last_log(group_idx: u64) -> Bytes {
+        intrinsics::gitxn_last_log(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_log(group_idx: u64, log_idx: u64) -> Bytes {
+        intrinsics::gitxna_logs(group_idx, log_idx)
     }
 
     #[inline(always)]
@@ -948,6 +1316,16 @@ pub mod gtxn {
         pub fn from_group_index(idx: u64) -> Self {
             Self(idx)
         }
+
+        #[inline(always)]
+        pub fn created_asset(self) -> AssetId {
+            intrinsics::gtxn_created_asset_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn created_app(self) -> AppId {
+            intrinsics::gtxn_created_application_id(self.0)
+        }
     }
 
     /// Payment group transaction reference (`pay`).
@@ -1078,6 +1456,11 @@ pub mod gtxn {
         #[inline(always)]
         pub fn config_asset(self) -> AssetId {
             intrinsics::gtxn_config_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn created_asset(self) -> AssetId {
+            intrinsics::gtxn_created_asset_id(self.0)
         }
 
         #[inline(always)]
@@ -1254,6 +1637,11 @@ pub mod gtxn {
         #[inline(always)]
         pub fn app_id(self) -> AppId {
             intrinsics::gtxn_application_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn created_app(self) -> AppId {
+            intrinsics::gtxn_created_application_id(self.0)
         }
 
         #[inline(always)]

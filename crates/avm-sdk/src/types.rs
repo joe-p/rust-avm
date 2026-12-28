@@ -247,15 +247,21 @@ pub enum OpUpFeeSource {
     Any,
 }
 
-/// Trait for AVM types loadable via `template_var::<T>("NAME")`.
+/// Trait for AVM types loadable via `template_var::<T>("NAME")` or `template_var_raw::<T>("PRFX_NAME")`.
 pub trait TemplateVarType: Sized {
     fn load_template_var(name: &'static str) -> Self;
+    fn load_template_var_raw(full_name: &'static str) -> Self;
 }
 
 impl TemplateVarType for u64 {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
         intrinsics::template_var_u64(name)
+    }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        intrinsics::template_var_raw_u64(full_name)
     }
 }
 
@@ -264,12 +270,22 @@ impl TemplateVarType for bool {
     fn load_template_var(name: &'static str) -> Self {
         intrinsics::template_var_u64(name) != 0
     }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        intrinsics::template_var_raw_u64(full_name) != 0
+    }
 }
 
 impl TemplateVarType for AppId {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
         AppId(intrinsics::template_var_u64(name))
+    }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        AppId(intrinsics::template_var_raw_u64(full_name))
     }
 }
 
@@ -278,12 +294,22 @@ impl TemplateVarType for AssetId {
     fn load_template_var(name: &'static str) -> Self {
         AssetId(intrinsics::template_var_u64(name))
     }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        AssetId(intrinsics::template_var_raw_u64(full_name))
+    }
 }
 
 impl TemplateVarType for Bytes {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
         intrinsics::template_var_bytes(name)
+    }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        intrinsics::template_var_raw_bytes(full_name)
     }
 }
 
@@ -292,6 +318,11 @@ impl TemplateVarType for Address {
     fn load_template_var(name: &'static str) -> Self {
         Address::from_bytes_unchecked(intrinsics::template_var_bytes(name))
     }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        Address::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
+    }
 }
 
 impl TemplateVarType for String {
@@ -299,12 +330,22 @@ impl TemplateVarType for String {
     fn load_template_var(name: &'static str) -> Self {
         String::from_bytes_unchecked(intrinsics::template_var_bytes(name))
     }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        String::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
+    }
 }
 
 impl TemplateVarType for UInt512 {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
         UInt512::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+    }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        UInt512::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
     }
 }
 

@@ -30,6 +30,18 @@ pub fn clear(_attr: TokenStream, item: TokenStream) -> TokenStream {
     out
 }
 
+/// Marks a function as a standalone AVM LogicSig program (`<crate>.teal`).
+///
+/// Options:
+/// - `name = "..."`
+/// - `avm_version = 11 | 12 | 13`
+/// - `autosalt = true | false` (defaults to `true` for LogicSigs)
+/// - `validate_encoding = "args" | "unsafe_disabled"` (defaults to `"args"`)
+#[proc_macro_attribute]
+pub fn logicsig(attr: TokenStream, item: TokenStream) -> TokenStream {
+    contract::expand_logicsig(attr, item)
+}
+
 /// Marks a stub function as an AVM compiler intrinsic lowered directly to TEAL opcodes
 /// by `rustc_codegen_avm`.
 #[proc_macro_attribute]
@@ -117,6 +129,13 @@ pub fn address_bytes(input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn address(input: TokenStream) -> TokenStream {
     literals::expand_address(input)
+}
+
+/// Computes the 32-byte Algorand LogicSig address (`SHA-512/256("Program" || bytecode)`)
+/// at compile time from a hex string literal (or `base64 = "..."`) and returns an `avm_sdk::Address`.
+#[proc_macro]
+pub fn logicsig_address(input: TokenStream) -> TokenStream {
+    literals::expand_logicsig_address(input)
 }
 
 /// Encodes a compile-time decimal literal into a `&'static [u8; BITS / 8]` ARC-4 `ufixed` byte literal.

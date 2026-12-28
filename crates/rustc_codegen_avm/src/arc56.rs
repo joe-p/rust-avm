@@ -60,7 +60,10 @@ struct StorageMapMeta {
 }
 
 /// Emits an ARC-56 JSON string if the local crate defines a `#[avm_macros::contract]`.
-pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
+pub fn emit_arc56_json<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    template_vars: &BTreeMap<String, &'static str>,
+) -> Option<String> {
     let mut contract_def_id: Option<DefId> = None;
     let mut contract_name_opt: Option<String> = None;
     let mut abi_method_defs: Vec<(DefId, attrs::AbiMethodAttr)> = Vec::new();
@@ -571,7 +574,8 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     // bareActions
     let all_events: Vec<EventMeta> = events_by_name.values().cloned().collect();
     let scratch_slots = contract_def_id.and_then(|did| attrs::contract_scratch_slots(tcx, did));
-    let has_trailing_sections = !all_events.is_empty() || scratch_slots.is_some();
+    let has_tmpl = !template_vars.is_empty();
+    let has_trailing_sections = !all_events.is_empty() || scratch_slots.is_some() || has_tmpl;
     let bare_comma = if has_trailing_sections { "," } else { "" };
     writeln!(
         out,
@@ -581,15 +585,36 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     )
     .unwrap();
     if !all_events.is_empty() {
-        write_events_array(&mut out, "  ", &all_events, scratch_slots.is_some());
+        write_events_array(
+            &mut out,
+            "  ",
+            &all_events,
+            scratch_slots.is_some() || has_tmpl,
+        );
     }
     if let Some(ss) = scratch_slots {
+        let ss_comma = if has_tmpl { "," } else { "" };
         writeln!(
             out,
-            "  \"scratchVariables\": {{ \"reserved\": {{ \"slot\": \"{}\", \"type\": \"AVMUint64\" }} }}",
+            "  \"scratchVariables\": {{ \"reserved\": {{ \"slot\": \"{}\", \"type\": \"AVMUint64\" }} }}{ss_comma}",
             json_escape(&ss)
         )
         .unwrap();
+    }
+    if has_tmpl {
+        writeln!(out, "  \"templateVariables\": {{").unwrap();
+        let tmpl_count = template_vars.len();
+        for (i, (k, ty_name)) in template_vars.iter().enumerate() {
+            let comma = if i + 1 < tmpl_count { "," } else { "" };
+            writeln!(
+                out,
+                "    \"{}\": {{ \"type\": \"{}\" }}{comma}",
+                json_escape(k),
+                json_escape(ty_name)
+            )
+            .unwrap();
+        }
+        writeln!(out, "  }}").unwrap();
     }
     writeln!(out, "}}").unwrap();
 

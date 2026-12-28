@@ -17,6 +17,8 @@ pub struct SourceSpan {
 pub struct TealProgram {
     /// TEAL pragma version (default: 11).
     pub version: u32,
+    /// Optional `#pragma autosalt true|false` directive (AVM v11–v13).
+    pub autosalt: Option<bool>,
     /// Name of the entry-point subroutine called from top-level PC 0.
     pub entry: String,
     /// Frequency-sorted `intcblock` constant pool emitted at program start (if non-empty).
@@ -35,6 +37,7 @@ impl TealProgram {
     pub fn new(entry: impl Into<String>, functions: Vec<TealFn>) -> Self {
         Self {
             version: Self::DEFAULT_VERSION,
+            autosalt: None,
             entry: entry.into(),
             intc_block: Vec::new(),
             bytec_block: Vec::new(),
@@ -316,6 +319,8 @@ pub enum TealOp {
     Gloadss,
     Global(String),
     Block(String),
+    Arg(u8),
+    Args,
 
     // --- Inner transactions ---
     ItxnBegin,
@@ -420,6 +425,7 @@ impl TealOp {
             | TealOp::Gaid(_)
             | TealOp::Gload(_, _)
             | TealOp::Global(_)
+            | TealOp::Arg(_)
             | TealOp::OnlineStake
             | TealOp::Itxn(_)
             | TealOp::Itxna(_, _)
@@ -635,6 +641,7 @@ impl TealOp {
             | TealOp::Gaids
             | TealOp::Gloads(_)
             | TealOp::Block(_)
+            | TealOp::Args
             | TealOp::Sha256
             | TealOp::Sha512_256
             | TealOp::Sha3_256
@@ -788,6 +795,13 @@ impl TealOp {
                         .map(|b| varuint_len(b.len() as u64) + b.len())
                         .sum::<usize>()
             }
+            TealOp::Arg(i) => {
+                if *i <= 3 {
+                    1
+                } else {
+                    2
+                }
+            }
             TealOp::IntC(i) => {
                 if *i <= 3 {
                     1
@@ -898,6 +912,7 @@ impl TealOp {
             | TealOp::BoxSplice
             | TealOp::Gaids
             | TealOp::Gloadss
+            | TealOp::Args
             | TealOp::ItxnBegin
             | TealOp::ItxnNext
             | TealOp::ItxnSubmit

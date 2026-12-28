@@ -137,6 +137,26 @@ impl CodegenBackend for AvmCodegenBackend {
             }
         }
 
+        if let Some(lsig) = &ongoing.compiled.logicsig_teal {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.lsig.teal", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, lsig) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
+        if let Some(lsig_map) = &ongoing.compiled.logicsig_sourcemap {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.lsig.teal.map", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, lsig_map) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
         if let Some(arc56) = &ongoing.compiled.arc56_json {
             let path = ongoing
                 .out_dir
@@ -212,11 +232,15 @@ impl CodegenBackend for AvmCodegenBackend {
                 | CrateType::Cdylib
                 | CrateType::Dylib
                 | CrateType::StaticLib => {
-                    // Copy the generated `<crate>.approval.teal` to Cargo's expected output path.
+                    // Copy the generated `<crate>.approval.teal` (or standalone `<crate>.teal`
+                    // for LogicSigs) to Cargo's expected output path.
                     let approval_path =
                         out_dir.join(format!("{}.approval.teal", crate_name.as_str()));
+                    let lsig_path = out_dir.join(format!("{}.lsig.teal", crate_name.as_str()));
                     let content = if approval_path.exists() {
                         fs::read(&approval_path).unwrap_or_default()
+                    } else if lsig_path.exists() {
+                        fs::read(&lsig_path).unwrap_or_default()
                     } else {
                         b"#pragma version 11\npushint 1\nreturn\n".to_vec()
                     };

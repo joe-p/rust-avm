@@ -1959,3 +1959,467 @@ pub fn poseidon2_bn254t2(_data: Bytes) -> Bytes {
 pub fn poseidon2_bls12_381t2(_data: Bytes) -> Bytes {
     unreachable!()
 }
+
+// --- LogicSig args & raw-prefix template variables ---
+
+#[avm_macros::intrinsic("lsig_arg")]
+pub fn lsig_arg(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("template_var_raw_u64")]
+pub fn template_var_raw_u64(_name: &str) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("template_var_raw_bytes")]
+pub fn template_var_raw_bytes(_name: &str) -> Bytes {
+    unreachable!()
+}
+
+// --- Additional GTxn / ITxn / GITxn fields (Phase F) ---
+
+#[avm_macros::intrinsic("txn_num_assets")]
+pub fn txn_num_assets() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_created_asset_id")]
+pub fn gtxn_created_asset_id(_group_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_created_application_id")]
+pub fn gtxn_created_application_id(_group_idx: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_type")]
+pub fn itxn_field_type(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_sender")]
+pub fn itxn_field_sender(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_rekey_to")]
+pub fn itxn_field_rekey_to(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_lease")]
+pub fn itxn_field_lease(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset")]
+pub fn itxn_field_config_asset(_v: AssetId) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_total")]
+pub fn itxn_field_config_asset_total(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_decimals")]
+pub fn itxn_field_config_asset_decimals(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_unit_name")]
+pub fn itxn_field_config_asset_unit_name(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_name")]
+pub fn itxn_field_config_asset_name(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_url")]
+pub fn itxn_field_config_asset_url(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_metadata_hash")]
+pub fn itxn_field_config_asset_metadata_hash(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_manager")]
+pub fn itxn_field_config_asset_manager(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_reserve")]
+pub fn itxn_field_config_asset_reserve(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_freeze")]
+pub fn itxn_field_config_asset_freeze(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_config_asset_clawback")]
+pub fn itxn_field_config_asset_clawback(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_freeze_asset")]
+pub fn itxn_field_freeze_asset(_v: AssetId) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_freeze_asset_account")]
+pub fn itxn_field_freeze_asset_account(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_freeze_asset_frozen")]
+pub fn itxn_field_freeze_asset_frozen(_v: bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_global_num_uint")]
+pub fn itxn_field_global_num_uint(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_global_num_byte_slice")]
+pub fn itxn_field_global_num_byte_slice(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_local_num_uint")]
+pub fn itxn_field_local_num_uint(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_local_num_byte_slice")]
+pub fn itxn_field_local_num_byte_slice(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_extra_program_pages")]
+pub fn itxn_field_extra_program_pages(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_vote_pk")]
+pub fn itxn_field_vote_pk(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_selection_pk")]
+pub fn itxn_field_selection_pk(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_vote_first")]
+pub fn itxn_field_vote_first(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_vote_last")]
+pub fn itxn_field_vote_last(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_vote_key_dilution")]
+pub fn itxn_field_vote_key_dilution(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_state_proof_pk")]
+pub fn itxn_field_state_proof_pk(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_tx_id")]
+pub fn itxn_tx_id() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_sender")]
+pub fn itxn_sender() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_fee")]
+pub fn itxn_fee() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_type_enum")]
+pub fn itxn_type_enum() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_type")]
+pub fn itxn_type() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_note")]
+pub fn itxn_note() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_amount")]
+pub fn itxn_amount() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_receiver")]
+pub fn itxn_receiver() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_close_remainder_to")]
+pub fn itxn_close_remainder_to() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_xfer_asset")]
+pub fn itxn_xfer_asset() -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_asset_amount")]
+pub fn itxn_asset_amount() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_asset_sender")]
+pub fn itxn_asset_sender() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_asset_receiver")]
+pub fn itxn_asset_receiver() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset")]
+pub fn itxn_config_asset() -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_total")]
+pub fn itxn_config_asset_total() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_decimals")]
+pub fn itxn_config_asset_decimals() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_default_frozen")]
+pub fn itxn_config_asset_default_frozen() -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_unit_name")]
+pub fn itxn_config_asset_unit_name() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_name")]
+pub fn itxn_config_asset_name() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_url")]
+pub fn itxn_config_asset_url() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_manager")]
+pub fn itxn_config_asset_manager() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_reserve")]
+pub fn itxn_config_asset_reserve() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_freeze")]
+pub fn itxn_config_asset_freeze() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_config_asset_clawback")]
+pub fn itxn_config_asset_clawback() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_freeze_asset")]
+pub fn itxn_freeze_asset() -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_freeze_asset_account")]
+pub fn itxn_freeze_asset_account() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_freeze_asset_frozen")]
+pub fn itxn_freeze_asset_frozen() -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_application_id")]
+pub fn itxn_application_id() -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_on_completion")]
+pub fn itxn_on_completion() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_approval_program")]
+pub fn itxn_approval_program() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_clear_state_program")]
+pub fn itxn_clear_state_program() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_extra_program_pages")]
+pub fn itxn_extra_program_pages() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_num_logs")]
+pub fn itxn_num_logs() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_num_approval_program_pages")]
+pub fn itxn_num_approval_program_pages() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_num_clear_state_program_pages")]
+pub fn itxn_num_clear_state_program_pages() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_approval_program_pages")]
+pub fn itxna_approval_program_pages(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_clear_state_program_pages")]
+pub fn itxna_clear_state_program_pages(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_accounts")]
+pub fn itxna_accounts(_index: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_assets")]
+pub fn itxna_assets(_index: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_applications")]
+pub fn itxna_applications(_index: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_tx_id")]
+pub fn gitxn_tx_id(_group_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_sender")]
+pub fn gitxn_sender(_group_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_fee")]
+pub fn gitxn_fee(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_type_enum")]
+pub fn gitxn_type_enum(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_note")]
+pub fn gitxn_note(_group_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_amount")]
+pub fn gitxn_amount(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_receiver")]
+pub fn gitxn_receiver(_group_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_xfer_asset")]
+pub fn gitxn_xfer_asset(_group_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_asset_amount")]
+pub fn gitxn_asset_amount(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_asset_receiver")]
+pub fn gitxn_asset_receiver(_group_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_config_asset")]
+pub fn gitxn_config_asset(_group_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_config_asset_name")]
+pub fn gitxn_config_asset_name(_group_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_application_id")]
+pub fn gitxn_application_id(_group_idx: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_num_logs")]
+pub fn gitxn_num_logs(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxna_logs")]
+pub fn gitxna_logs(_group_idx: u64, _log_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxna_approval_program_pages")]
+pub fn gitxna_approval_program_pages(_group_idx: u64, _page_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxna_clear_state_program_pages")]
+pub fn gitxna_clear_state_program_pages(_group_idx: u64, _page_idx: u64) -> Bytes {
+    unreachable!()
+}

@@ -23,13 +23,15 @@ use crate::layout::{AvmLayout, PackedFieldKind, compute_layout};
 use crate::validate::validate_body;
 
 /// Compiled outputs produced for a crate (approval TEAL + source map, optional clear TEAL
-/// + source map, optional ARC-56 JSON).
+/// + source map, optional standalone LogicSig TEAL + source map, optional ARC-56 JSON).
 #[derive(Clone, Debug, Default)]
 pub struct CompiledAvmCrate {
     pub approval_teal: Option<String>,
     pub approval_sourcemap: Option<String>,
     pub clear_teal: Option<String>,
     pub clear_sourcemap: Option<String>,
+    pub logicsig_teal: Option<String>,
+    pub logicsig_sourcemap: Option<String>,
     pub arc56_json: Option<String>,
 }
 
@@ -37,13 +39,38 @@ pub struct CompiledAvmCrate {
 enum EntryKind {
     Approval,
     Clear,
+    LogicSig,
+}
+
+fn collect_template_vars(
+    program: &TealProgram,
+    out: &mut std::collections::BTreeMap<String, &'static str>,
+) {
+    for func in &program.functions {
+        for block in &func.blocks {
+            for inst in &block.insts {
+                match &inst.op {
+                    TealOp::TemplateInt(name) => {
+                        let key = name.strip_prefix("TMPL_").unwrap_or(name).to_string();
+                        out.insert(key, "AVMUint64");
+                    }
+                    TealOp::TemplateBytes(name) => {
+                        let key = name.strip_prefix("TMPL_").unwrap_or(name).to_string();
+                        out.insert(key, "AVMBytes");
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
 }
 
 /// Discovers AVM entry points in the local crate and lowers each reachable call graph
-/// into a standalone TEAL v11 program, plus optional ARC-56 JSON if a `#[contract]` is present.
+/// into a standalone TEAL v11+ program, plus optional ARC-56 JSON if a `#[contract]` is present.
 pub fn codegen_avm_crate<'tcx>(tcx: TyCtxt<'tcx>) -> CompiledAvmCrate {
     let mut approval_entry: Option<(Instance<'tcx>, String)> = None;
     let mut clear_entry: Option<(Instance<'tcx>, String)> = None;
+    let mut logicsig_entry: Option<(Instance<'tcx>, String)> = None;
 
     for local_def_id in tcx.hir_body_owners() {
         let def_id = local_def_id.to_def_id();
@@ -71,15 +98,32 @@ pub fn codegen_avm_crate<'tcx>(tcx: TyCtxt<'tcx>) -> CompiledAvmCrate {
             EntryKind::Clear => {
                 clear_entry = Some((instance, "clear".to_string()));
             }
+            EntryKind::LogicSig => {
+                logicsig_entry = Some((instance, "main".to_string()));
+            }
         }
     }
 
     let crate_name = tcx.crate_name(rustc_hir::def_id::LOCAL_CRATE).to_string();
     let mut out = CompiledAvmCrate::default();
+    let mut template_vars = std::collections::BTreeMap::new();
+
+    if let Some((entry_instance, entry_label)) = logicsig_entry
+        && let Some(program) =
+            lower_entry_program(tcx, entry_instance, entry_label, EntryKind::LogicSig)
+    {
+        let (teal, map) =
+            avm_teal_ir::emit_teal_with_sourcemap(&program, Some(&format!("{crate_name}.teal")));
+        out.logicsig_teal = Some(teal);
+        out.logicsig_sourcemap = Some(map);
+        return out;
+    }
 
     if let Some((entry_instance, entry_label)) = approval_entry
-        && let Some(program) = lower_entry_program(tcx, entry_instance, entry_label)
+        && let Some(program) =
+            lower_entry_program(tcx, entry_instance, entry_label, EntryKind::Approval)
     {
+        collect_template_vars(&program, &mut template_vars);
         let (teal, map) = avm_teal_ir::emit_teal_with_sourcemap(
             &program,
             Some(&format!("{crate_name}.approval.teal")),
@@ -89,8 +133,10 @@ pub fn codegen_avm_crate<'tcx>(tcx: TyCtxt<'tcx>) -> CompiledAvmCrate {
     }
 
     if let Some((entry_instance, entry_label)) = clear_entry
-        && let Some(program) = lower_entry_program(tcx, entry_instance, entry_label)
+        && let Some(program) =
+            lower_entry_program(tcx, entry_instance, entry_label, EntryKind::Clear)
     {
+        collect_template_vars(&program, &mut template_vars);
         let (teal, map) = avm_teal_ir::emit_teal_with_sourcemap(
             &program,
             Some(&format!("{crate_name}.clear.teal")),
@@ -100,7 +146,7 @@ pub fn codegen_avm_crate<'tcx>(tcx: TyCtxt<'tcx>) -> CompiledAvmCrate {
     }
 
     if tcx.dcx().has_errors().is_none() {
-        out.arc56_json = crate::arc56::emit_arc56_json(tcx);
+        out.arc56_json = crate::arc56::emit_arc56_json(tcx, &template_vars);
     }
 
     out
@@ -112,6 +158,7 @@ fn classify_entry_point<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Option<EntryK
         match symbol_name.as_str() {
             "__avm_approval" | "approval" => return Some(EntryKind::Approval),
             "__avm_clear" | "clear" => return Some(EntryKind::Clear),
+            "__avm_logicsig" | "logicsig" => return Some(EntryKind::LogicSig),
             _ => {}
         }
     }
@@ -121,6 +168,7 @@ fn classify_entry_point<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Option<EntryK
         match item_name.as_str() {
             "approval" => return Some(EntryKind::Approval),
             "clear" => return Some(EntryKind::Clear),
+            "logicsig" => return Some(EntryKind::LogicSig),
             _ => {}
         }
     }
@@ -135,6 +183,7 @@ fn lower_entry_program<'tcx>(
     tcx: TyCtxt<'tcx>,
     entry: Instance<'tcx>,
     entry_label: String,
+    kind: EntryKind,
 ) -> Option<TealProgram> {
     let mut visited: HashSet<Instance<'tcx>> = HashSet::new();
     let mut queue: VecDeque<Instance<'tcx>> = VecDeque::new();
@@ -184,6 +233,15 @@ fn lower_entry_program<'tcx>(
 
     let mut program = TealProgram::new(entry_label, functions);
     program.version = attrs::contract_avm_version(tcx).unwrap_or(TealProgram::DEFAULT_VERSION);
+    let default_autosalt = matches!(kind, EntryKind::LogicSig);
+    let autosalt = attrs::contract_autosalt(tcx).unwrap_or(default_autosalt);
+    program.autosalt = if autosalt {
+        Some(true)
+    } else if program.version >= 13 {
+        Some(false)
+    } else {
+        None
+    };
     program.no_inline_fns = no_inline_fns;
 
     avm_teal_ir::optimize_pre_alloc(&mut program);

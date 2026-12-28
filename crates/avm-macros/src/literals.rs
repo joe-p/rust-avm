@@ -365,6 +365,70 @@ pub fn expand_ufixed(input: TokenStream) -> TokenStream {
     }
 }
 
+pub fn expand_logicsig_address(input: TokenStream) -> TokenStream {
+    let tokens: Vec<TokenTree> = input.into_iter().collect();
+    let bytes = if tokens.len() == 3
+        && let TokenTree::Ident(id) = &tokens[0]
+        && matches!(&tokens[1], TokenTree::Punct(p) if p.as_char() == '=')
+    {
+        let lit_s = match &tokens[2] {
+            TokenTree::Literal(l) => {
+                let raw = l.to_string();
+                if raw.starts_with('"') && raw.ends_with('"') && raw.len() >= 2 {
+                    raw[1..raw.len() - 1].to_string()
+                } else {
+                    return compile_err("logicsig_address! expects a string literal");
+                }
+            }
+            _ => return compile_err("logicsig_address! expects a string literal"),
+        };
+        match id.to_string().as_str() {
+            "hex" => match decode_hex(&lit_s) {
+                Ok(b) => b,
+                Err(e) => return compile_err(&format!("logicsig_address!: {e}")),
+            },
+            "base64" => match decode_base64(&lit_s) {
+                Ok(b) => b,
+                Err(e) => return compile_err(&format!("logicsig_address!: {e}")),
+            },
+            other => {
+                return compile_err(&format!(
+                    "logicsig_address!: unknown format `{other}` (expected `hex` or `base64`)"
+                ));
+            }
+        }
+    } else if tokens.len() == 1 {
+        let lit_s = match &tokens[0] {
+            TokenTree::Literal(l) => {
+                let raw = l.to_string();
+                if raw.starts_with('"') && raw.ends_with('"') && raw.len() >= 2 {
+                    raw[1..raw.len() - 1].to_string()
+                } else {
+                    return compile_err("logicsig_address! expects a hex string literal");
+                }
+            }
+            _ => return compile_err("logicsig_address! expects a hex string literal"),
+        };
+        match decode_hex(&lit_s) {
+            Ok(b) => b,
+            Err(e) => return compile_err(&format!("logicsig_address!: {e}")),
+        }
+    } else {
+        return compile_err(
+            "logicsig_address! expects a hex string literal or `base64 = \"...\"`",
+        );
+    };
+
+    let mut preimage = Vec::with_capacity(7 + bytes.len());
+    preimage.extend_from_slice(b"Program");
+    preimage.extend_from_slice(&bytes);
+    let digest = sha512_256(&preimage);
+    let lit = format_byte_string_lit(&digest);
+    format!("avm_sdk::Address::from_bytes_unchecked(avm_sdk::Bytes::from_slice({lit}))")
+        .parse()
+        .expect("valid logicsig_address expansion")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

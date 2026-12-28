@@ -2341,10 +2341,46 @@ pub fn log_return<T: Arc4Codec>(value: T) {
     prefix.concat(value.arc4_encode()).log();
 }
 
+/// Validates the `0x151f7c75` ARC-4 return prefix on `log` and strictly decodes `T`.
+#[inline(always)]
+pub fn decode_log<T: Arc4Codec>(log: Bytes) -> T {
+    intrinsics::assert(log.extract(0, 4) == Bytes::from_slice(&[0x15, 0x1f, 0x7c, 0x75]));
+    T::arc4_decode(log.extract_from(4))
+}
+
+/// Alias for [`decode_log`] matching Puya's `arc4.<T>.from_log(log)`.
+#[inline(always)]
+pub fn from_log<T: Arc4Codec>(log: Bytes) -> T {
+    decode_log(log)
+}
+
+/// Decodes the ABI return value from `itxn LastLog` (validating the `0x151f7c75` prefix).
+#[inline(always)]
+pub fn abi_return<T: Arc4Codec>() -> T {
+    decode_log(intrinsics::itxn_last_log())
+}
+
+/// Decodes the ABI return value from `gitxn <group_idx> LastLog`.
+#[inline(always)]
+pub fn abi_return_at<T: Arc4Codec>(group_idx: u64) -> T {
+    decode_log(intrinsics::gitxn_last_log(group_idx))
+}
+
 /// Logs an ARC-28 event prefixed with its 4-byte `SHA-512/256("Name(...)")` selector.
 #[inline(always)]
 pub fn emit_raw<T: Arc4Codec>(selector: &[u8; 4], payload: T) {
     Bytes::from_slice(selector).concat(payload.arc4_encode()).log();
+}
+
+/// Issues a zero-argument inner ARC-4 ABI application call with zero fee.
+#[inline(always)]
+pub fn abi_call_0(app_id: AppId, selector: &[u8; 4]) {
+    intrinsics::itxn_begin();
+    intrinsics::itxn_field_application_id(app_id);
+    intrinsics::itxn_field_application_args(Bytes::from_slice(selector));
+    intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
+    intrinsics::itxn_field_fee(0);
+    intrinsics::itxn_submit();
 }
 
 /// Issues a single-argument inner ARC-4 ABI application call with zero fee.
@@ -2357,4 +2393,48 @@ pub fn abi_call_1<A: Arc4Codec>(app_id: AppId, selector: &[u8; 4], arg1: A) {
     intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
     intrinsics::itxn_field_fee(0);
     intrinsics::itxn_submit();
+}
+
+/// Issues a two-argument inner ARC-4 ABI application call with zero fee.
+#[inline(always)]
+pub fn abi_call_2<A: Arc4Codec, B: Arc4Codec>(
+    app_id: AppId,
+    selector: &[u8; 4],
+    arg1: A,
+    arg2: B,
+) {
+    intrinsics::itxn_begin();
+    intrinsics::itxn_field_application_id(app_id);
+    intrinsics::itxn_field_application_args(Bytes::from_slice(selector));
+    intrinsics::itxn_field_application_args(arg1.arc4_encode());
+    intrinsics::itxn_field_application_args(arg2.arc4_encode());
+    intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
+    intrinsics::itxn_field_fee(0);
+    intrinsics::itxn_submit();
+}
+
+/// Issues a zero-argument inner ARC-4 ABI call and decodes its `R` return value from `itxn LastLog`.
+#[inline(always)]
+pub fn abi_call_0_ret<R: Arc4Codec>(app_id: AppId, selector: &[u8; 4]) -> R {
+    abi_call_0(app_id, selector);
+    abi_return::<R>()
+}
+
+/// Issues a 1-argument inner ARC-4 ABI call and decodes its `R` return value from `itxn LastLog`.
+#[inline(always)]
+pub fn abi_call_1_ret<A: Arc4Codec, R: Arc4Codec>(app_id: AppId, selector: &[u8; 4], arg1: A) -> R {
+    abi_call_1(app_id, selector, arg1);
+    abi_return::<R>()
+}
+
+/// Issues a 2-argument inner ARC-4 ABI call and decodes its `R` return value from `itxn LastLog`.
+#[inline(always)]
+pub fn abi_call_2_ret<A: Arc4Codec, B: Arc4Codec, R: Arc4Codec>(
+    app_id: AppId,
+    selector: &[u8; 4],
+    arg1: A,
+    arg2: B,
+) -> R {
+    abi_call_2(app_id, selector, arg1, arg2);
+    abi_return::<R>()
 }

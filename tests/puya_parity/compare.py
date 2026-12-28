@@ -116,10 +116,19 @@ def algod_available() -> bool:
 
 
 def substitute_template_vars(teal_text: str) -> str:
-    """Replaces deploy-time TMPL_* placeholders with valid dummy literals for algod compile checks."""
-    out = re.sub(r"\bpushint\s+TMPL_[A-Za-z0-9_]+\b", "pushint 0", teal_text)
-    out = re.sub(r"\bpushbytes\s+TMPL_[A-Za-z0-9_]+\b", "pushbytes 0x00", out)
-    return out
+    """Replaces deploy-time TMPL_*/PRFX_* placeholders with valid dummy literals for algod compile checks."""
+    out = re.sub(r"\bpushint\s+(?:TMPL|PRFX)_[A-Za-z0-9_]+\b", "pushint 0", teal_text)
+    out = re.sub(r"\bpushbytes\s+(?:TMPL|PRFX)_[A-Za-z0-9_]+\b", "pushbytes 0x00", out)
+    # Also handle Puya's intcblock / bytecblock template variable entries.
+    lines = []
+    for line in out.splitlines():
+        s = line.strip()
+        if s.startswith("intcblock "):
+            line = re.sub(r"\b(?:TMPL|PRFX)_[A-Za-z0-9_]+\b", "0", line)
+        elif s.startswith("bytecblock "):
+            line = re.sub(r"\b(?:TMPL|PRFX)_[A-Za-z0-9_]+\b", "0x00", line)
+        lines.append(line)
+    return "\n".join(lines) + ("\n" if out.endswith("\n") else "")
 
 
 def algod_compile(teal_text: str) -> tuple[bool, Optional[int], Optional[str]]:
@@ -170,8 +179,13 @@ def main() -> int:
         rust_approval_path = out_case_dir / f"{c.id}.approval.teal"
         rust_map_path = out_case_dir / f"{c.id}.approval.teal.map"
         if not rust_approval_path.exists():
-            print(f"MISSING compiled artifact: {rust_approval_path}", file=sys.stderr)
-            return 1
+            lsig_path = out_case_dir / f"{c.id}.lsig.teal"
+            if lsig_path.exists():
+                rust_approval_path = lsig_path
+                rust_map_path = out_case_dir / f"{c.id}.lsig.teal.map"
+            else:
+                print(f"MISSING compiled artifact: {rust_approval_path}", file=sys.stderr)
+                return 1
 
         rust_teal = rust_approval_path.read_text()
         rust_ops = count_teal_ops(rust_teal)
