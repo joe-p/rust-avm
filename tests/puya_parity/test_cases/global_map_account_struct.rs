@@ -18,17 +18,17 @@ pub struct GlobalMapAccountStruct {
 
 #[avm_sdk::contract]
 impl GlobalMapAccountStruct {
-    #[avm_sdk::method(abi = "get(address)(uint64,byte[4])")]
+    #[avm_sdk::method]
     pub fn get(&self, key: Address) -> Data {
         self.map.get(key)
     }
 
-    #[avm_sdk::method(abi = "get_with_default(address,(uint64,byte[4]))(uint64,byte[4])")]
+    #[avm_sdk::method]
     pub fn get_with_default(&self, key: Address, default: Data) -> Data {
         self.map.get_or(key, default)
     }
 
-    #[avm_sdk::method(abi = "set(address,(uint64,byte[4]))void")]
+    #[avm_sdk::method]
     pub fn set(&self, key: Address, value: Data) {
         self.map.set(key, value);
     }
@@ -48,7 +48,7 @@ impl GlobalMapAccountStruct {
         self.map.key_prefix()
     }
 
-    #[avm_sdk::method(abi = "maybe(address)((uint64,byte[4]),bool)")]
+    #[avm_sdk::method]
     pub fn maybe(&self, key: Address) -> (Data, bool) {
         let (mut value, exists) = self.map.maybe(key);
         if !exists {
@@ -60,7 +60,7 @@ impl GlobalMapAccountStruct {
         (value, exists)
     }
 
-    #[avm_sdk::method(abi = "get_via_state(address)(uint64,byte[4])")]
+    #[avm_sdk::method]
     pub fn get_via_state(&self, key: Address) -> Data {
         let state = self.map.state(key);
         state.value()

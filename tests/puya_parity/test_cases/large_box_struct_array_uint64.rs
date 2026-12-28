@@ -40,7 +40,7 @@ impl StructArrayUInt64 {
         self.box_.field_arr().append(value);
     }
 
-    #[avm_sdk::method(abi = "concat(uint64[])void")]
+    #[avm_sdk::method]
     pub fn concat(&self, array: ArrayU64) {
         self.box_.field_arr().extend(array);
     }
@@ -60,7 +60,7 @@ impl StructArrayUInt64 {
         self.box_.field_arr().set_item(idx, value);
     }
 
-    #[avm_sdk::method(abi = "verify(uint64[])void")]
+    #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
         avm_sdk::assert(self.box_.field_arr().read_all() == expected);
         avm_sdk::assert(self.box_.field_a().get() == 1);

@@ -43,7 +43,7 @@ impl Counter {
         self.count.get()
     }
 
-    #[method(abi = "set_user(address,uint64)(uint64,uint64)")]
+    #[method]
     pub fn set_user(&self, user: Address, balance: u64) -> UserInfo {
         avm_sdk::assert(tx::sender() == self.owner.get());
         let info = UserInfo {

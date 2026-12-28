@@ -21,19 +21,17 @@ impl LocalMapAccountStruct {
     #[avm_sdk::method(allow_actions = ["OptIn"], create = "require")]
     pub fn create(&self) {}
 
-    #[avm_sdk::method(abi = "get(address,address)(uint64,byte[4])")]
+    #[avm_sdk::method]
     pub fn get(&self, account: Address, key: Address) -> Data {
         self.map.get(account, key)
     }
 
-    #[avm_sdk::method(
-        abi = "get_with_default(address,address,(uint64,byte[4]))(uint64,byte[4])"
-    )]
+    #[avm_sdk::method]
     pub fn get_with_default(&self, account: Address, key: Address, default: Data) -> Data {
         self.map.get_or(account, key, default)
     }
 
-    #[avm_sdk::method(abi = "set(address,address,(uint64,byte[4]))void")]
+    #[avm_sdk::method]
     pub fn set(&self, account: Address, key: Address, value: Data) {
         self.map.set(account, key, value);
     }
@@ -53,7 +51,7 @@ impl LocalMapAccountStruct {
         self.map.key_prefix()
     }
 
-    #[avm_sdk::method(abi = "maybe(address,address)((uint64,byte[4]),bool)")]
+    #[avm_sdk::method]
     pub fn maybe(&self, account: Address, key: Address) -> (Data, bool) {
         let (mut value, exists) = self.map.maybe(account, key);
         if !exists {
@@ -65,7 +63,7 @@ impl LocalMapAccountStruct {
         (value, exists)
     }
 
-    #[avm_sdk::method(abi = "get_via_state(address,address)(uint64,byte[4])")]
+    #[avm_sdk::method]
     pub fn get_via_state(&self, account: Address, key: Address) -> Data {
         let local_state = self.map.state(key);
         local_state.value(account)

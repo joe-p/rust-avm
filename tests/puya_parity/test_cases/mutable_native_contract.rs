@@ -130,7 +130,7 @@ impl Contract {
         avm_sdk::assert(arr_3 == from_arc4);
     }
 
-    #[method(abi = "add_payment((address,uint64,uint64))void")]
+    #[method]
     pub fn add_payment(&mut self, pay: Payment) {
         let num = self.num_payments.get();
         let mut pays = self.payments.get();
@@ -160,7 +160,7 @@ impl Contract {
             .write_at(box_key, LargeFixedStruct::offset_fixed_a, nested.fixed_a);
     }
 
-    #[method(abi = "local_struct()(address,uint64,uint64)")]
+    #[method]
     pub fn local_struct(&self) -> Payment {
         let mut a = Payment {
             receiver: tx::sender(),
@@ -183,7 +183,7 @@ impl Contract {
         let _ = self.box_map.delete(box_key);
     }
 
-    #[method(abi = "struct_arg(uint64,(uint64,uint64))void")]
+    #[method]
     pub fn struct_arg(&mut self, box_key: u64, a: FixedStruct) {
         let mut n = self.nested.get();
         n.fixed_a = a;
@@ -203,12 +203,12 @@ impl Contract {
             .write_at(box_key, LargeFixedStruct::offset_fixed_a, a);
     }
 
-    #[method(abi = "struct_return()(uint64,uint64)")]
+    #[method]
     pub fn struct_return(&self) -> FixedStruct {
         self.nested.get().fixed_a
     }
 
-    #[method(abi = "tup_return()(uint64,uint64)")]
+    #[method]
     pub fn tup_return(&self) -> NamedTup {
         self.nested.get().tup
     }
@@ -224,7 +224,7 @@ impl Contract {
         result
     }
 
-    #[method(abi = "test_arr((uint64,uint64)[])(uint64,uint64)[]")]
+    #[method]
     pub fn test_arr(&mut self, arr: Array<FixedStruct>) -> Array<FixedStruct> {
         avm_sdk::assert(arr.is_empty());
 
@@ -294,7 +294,7 @@ impl Contract {
         self.arr.get()
     }
 
-    #[method(abi = "test_match_struct((uint64,uint64))bool")]
+    #[method]
     pub fn test_match_struct(&self, arg: FixedStruct) -> bool {
         matches!(arg, FixedStruct { a: 1, b: 2 })
     }

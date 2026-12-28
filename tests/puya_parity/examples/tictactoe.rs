@@ -27,7 +27,7 @@ pub struct TicTacToeContract {
 
 #[contract]
 impl TicTacToeContract {
-    #[method(create = "allow", abi = "new_game((uint64,uint64))void")]
+    #[method(create = "allow")]
     pub fn new_game(&mut self, mv: Move) {
         if tx::application_id() != 0 {
             if self.challenger.exists() {
@@ -47,7 +47,7 @@ impl TicTacToeContract {
         self.turns.set(0);
     }
 
-    #[method(abi = "join_game((uint64,uint64))void")]
+    #[method]
     pub fn join_game(&mut self, mv: Move) {
         avm_sdk::assert(!self.challenger.exists());
         self.challenger.set(tx::sender());
@@ -63,7 +63,7 @@ impl TicTacToeContract {
         }
     }
 
-    #[method(abi = "play((uint64,uint64))void")]
+    #[method]
     pub fn play(&mut self, mv: Move) {
         avm_sdk::assert(!self.winner.exists());
         let player = if self.turns.get() % 2 != 0 {

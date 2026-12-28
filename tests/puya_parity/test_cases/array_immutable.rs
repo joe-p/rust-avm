@@ -417,7 +417,7 @@ impl ImmutableArrayContract {
         self.bool9.set(arr9);
     }
 
-    #[method(abi = "sum_uints_and_lengths_and_trues(uint64[],bool[],(uint64,bool,bool)[],(uint64,string)[])(uint64,uint64,uint64,uint64)")]
+    #[method]
     pub fn sum_uints_and_lengths_and_trues(
         &self,
         arr1: ImmutableArray<u64>,
@@ -480,7 +480,7 @@ impl ImmutableArrayContract {
         arr
     }
 
-    #[method(abi = "test_tuple_return(uint64)(uint64,bool,bool)[]")]
+    #[method]
     pub fn test_tuple_return(&self, append: u64) -> ImmutableArray<MyTuple> {
         let mut arr = ImmutableArray::from((MyTuple {
             foo: 0,
@@ -499,7 +499,7 @@ impl ImmutableArrayContract {
         arr
     }
 
-    #[method(abi = "test_dynamic_tuple_return(uint64)(uint64,string)[]")]
+    #[method]
     pub fn test_dynamic_tuple_return(&self, append: u64) -> ImmutableArray<MyDynamicSizedTuple> {
         let mut arr = ImmutableArray::from((MyDynamicSizedTuple {
             foo: 0,
@@ -516,7 +516,7 @@ impl ImmutableArrayContract {
         arr
     }
 
-    #[method(abi = "test_convert_to_array_and_back((uint64,bool,bool)[],uint64)(uint64,bool,bool)[]")]
+    #[method]
     pub fn test_convert_to_array_and_back(
         &self,
         arr: ImmutableArray<MyTuple>,
@@ -566,7 +566,7 @@ impl ImmutableArrayContract {
         prefix + ImmutableArray::from(arg)
     }
 
-    #[method(abi = "test_concat_immutable_dynamic((uint64,string)[],(uint64,string)[])(uint64,string)[]")]
+    #[method]
     pub fn test_concat_immutable_dynamic(
         &self,
         imm1: ImmutableArray<MyDynamicSizedTuple>,
@@ -575,7 +575,7 @@ impl ImmutableArrayContract {
         imm1 + imm2
     }
 
-    #[method(abi = "test_immutable_arc4((uint64,uint64)[])(uint64,uint64)[]")]
+    #[method]
     pub fn test_immutable_arc4(&self, mut imm: ImmutableArray<MyStruct>) -> ImmutableArray<MyStruct> {
         avm_sdk::assert(!imm.is_empty());
         let last = imm.len() - 1;
@@ -584,7 +584,7 @@ impl ImmutableArrayContract {
         imm
     }
 
-    #[method(abi = "test_imm_fixed_arr()(uint64,uint64)[3]")]
+    #[method]
     pub fn test_imm_fixed_arr(&mut self) -> NativeStruct3 {
         let mut arr1 = NativeStruct3::zeroed();
         let struct12 = NativeStruct {

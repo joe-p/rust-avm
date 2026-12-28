@@ -73,7 +73,7 @@ impl StaticSizeContract {
         path_length(path)
     }
 
-    #[method(abi = "test_extend_from_tuple(((uint64,uint64),(uint64,uint64)))(uint64,uint64)[]")]
+    #[method]
     pub fn test_extend_from_tuple(&self, some_more: (More, More)) -> ImmutableArray<More> {
         let mut arr = ReferenceArray::<More>::new();
         arr.push(some_more.0);
@@ -85,7 +85,7 @@ impl StaticSizeContract {
         result
     }
 
-    #[method(abi = "test_extend_from_arc4_tuple(((uint64,uint64),(uint64,uint64)))(uint64,uint64)[]")]
+    #[method]
     pub fn test_extend_from_arc4_tuple(&self, some_more: (More, More)) -> ImmutableArray<More> {
         let mut arr = ReferenceArray::<More>::new();
         arr.push(some_more.0);

@@ -89,7 +89,7 @@ impl BoxStorage {
         )
     }
 
-    #[avm_sdk::method(abi = "get_box_map_struct(uint64)(string,uint64,uint64)")]
+    #[avm_sdk::method]
     pub fn get_box_map_struct(&self, key: arc4::UInt64) -> UserStruct {
         self.box_map_struct.get(key)
     }
@@ -109,7 +109,7 @@ impl BoxStorage {
         self.box_map.set(key, value);
     }
 
-    #[avm_sdk::method(abi = "set_box_map_struct(uint64,(string,uint64,uint64))bool")]
+    #[avm_sdk::method]
     pub fn set_box_map_struct(&self, key: arc4::UInt64, value: UserStruct) -> bool {
         self.box_map_struct.set(key, value);
         avm_sdk::assert(self.box_map_struct.get(key) == value);

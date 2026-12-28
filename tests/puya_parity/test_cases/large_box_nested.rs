@@ -57,32 +57,32 @@ impl NestedArrayUInt64 {
         self.verify(Array::new());
     }
 
-    #[avm_sdk::method(abi = "append((uint64,(uint64,uint64),uint64))void")]
+    #[avm_sdk::method]
     pub fn append(&self, value: Parent) {
         self.box_.field_nested().field_arr().append(value);
     }
 
-    #[avm_sdk::method(abi = "concat((uint64,(uint64,uint64),uint64)[])void")]
+    #[avm_sdk::method]
     pub fn concat(&self, array: Array<Parent>) {
         self.box_.field_nested().field_arr().extend(array);
     }
 
-    #[avm_sdk::method(abi = "pop()(uint64,(uint64,uint64),uint64)")]
+    #[avm_sdk::method]
     pub fn pop(&self) -> Parent {
         self.box_.field_nested().field_arr().pop()
     }
 
-    #[avm_sdk::method(abi = "get(uint64)(uint64,(uint64,uint64),uint64)")]
+    #[avm_sdk::method]
     pub fn get(&self, idx: u64) -> Parent {
         self.box_.field_nested().field_arr().get_item(idx)
     }
 
-    #[avm_sdk::method(abi = "set(uint64,(uint64,(uint64,uint64),uint64))void")]
+    #[avm_sdk::method]
     pub fn set(&self, idx: u64, value: Parent) {
         self.box_.field_nested().field_arr().set_item(idx, value);
     }
 
-    #[avm_sdk::method(abi = "verify((uint64,(uint64,uint64),uint64)[])void")]
+    #[avm_sdk::method]
     pub fn verify(&self, expected: Array<Parent>) {
         let gp = self.box_.field_nested();
         avm_sdk::assert(gp.field_arr().read_all() == expected);

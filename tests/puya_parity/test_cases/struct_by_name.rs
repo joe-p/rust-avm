@@ -39,17 +39,17 @@ pub struct DemoContract;
 
 #[contract]
 impl DemoContract {
-    #[method(abi = "get_one()(uint8,uint8)")]
+    #[method]
     pub fn get_one(&self) -> StructOne {
         StructOne { x: 1, y: 1 }
     }
 
-    #[method(abi = "get_two()(uint8,uint8)")]
+    #[method]
     pub fn get_two(&self) -> StructTwo {
         StructTwo { x: 1, y: 1 }
     }
 
-    #[method(abi = "get_three()(uint8,uint8)")]
+    #[method]
     pub fn get_three(&self) -> StructThree {
         StructThree { x: 1, y: 1 }
     }

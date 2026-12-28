@@ -57,7 +57,7 @@ impl DynamicOffsetFirst {
         self.verify(ArrayU64::new());
     }
 
-    #[avm_sdk::method(abi = "concat(uint64[])void")]
+    #[avm_sdk::method]
     pub fn concat(&self, array: ArrayU64) {
         self.box_.field_nested().field_nested().field_arr().extend(array);
     }
@@ -72,7 +72,7 @@ impl DynamicOffsetFirst {
         self.box_.field_nested().field_nested().field_arr().pop()
     }
 
-    #[avm_sdk::method(abi = "verify(uint64[])void")]
+    #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
         let p = self.box_.field_nested();
         let c = p.field_nested();

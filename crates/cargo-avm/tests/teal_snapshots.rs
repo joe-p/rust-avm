@@ -449,3 +449,23 @@ fn snapshot_icf_monomorph_folds_appid_and_assetid() {
     );
     assert_teal_snapshot!("icf_monomorph", teal);
 }
+
+#[test]
+fn inferred_nested_method_and_event_selectors() {
+    let (teal, _) = compile_fixture("inferred_nested_selectors", "inferred_nested_selectors", false);
+    // SHA-512/256("emit_nested((uint64,(uint64,uint64),byte[4]))(uint64,(uint64,uint64),byte[4])")[..4]
+    assert!(
+        teal.contains("0xe8360c5e"),
+        "expected inferred method selector 0xe8360c5e in approval TEAL:\n{teal}"
+    );
+    // SHA-512/256("NestedEvent((uint64,(uint64,uint64),byte[4]),byte[4])")[..4]
+    assert!(
+        teal.contains("0xb9ac0ef2"),
+        "expected inferred ARC-28 event selector 0xb9ac0ef2 in approval TEAL:\n{teal}"
+    );
+    // SHA-512/256("get_selector()byte[]")[..4]
+    assert!(
+        teal.contains("0xa51cd0a7"),
+        "expected inferred method selector 0xa51cd0a7 in approval TEAL:\n{teal}"
+    );
+}

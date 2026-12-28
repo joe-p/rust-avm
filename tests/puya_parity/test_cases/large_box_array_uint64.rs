@@ -22,7 +22,7 @@ impl ArrayUInt64 {
         self.box_.as_view().append(value);
     }
 
-    #[avm_sdk::method(abi = "concat(uint64[])void")]
+    #[avm_sdk::method]
     pub fn concat(&self, array: ArrayU64) {
         self.box_.as_view().extend(array);
     }
@@ -42,7 +42,7 @@ impl ArrayUInt64 {
         self.box_.as_view().set_item(idx, value);
     }
 
-    #[avm_sdk::method(abi = "verify(uint64[])void")]
+    #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
         let view = self.box_.as_view();
         let n = expected.len();

@@ -106,7 +106,7 @@ impl DevPortalArc4Types {
         db
     }
 
-    #[method(abi = "add_todo(string)(string,bool)[]")]
+    #[method]
     pub fn add_todo(&self, task: arc4::String) -> DynamicArray<Todo> {
         let mut list = self.todos.get_or(DynamicArray::new());
         list.append(Todo {
@@ -135,7 +135,7 @@ impl DevPortalArc4Types {
         avm_sdk::abort();
     }
 
-    #[method(abi = "add_contact_info((string,string,uint64))uint64")]
+    #[method]
     pub fn add_contact_info(&self, contact: ContactInfo) -> u64 {
         avm_sdk::assert(contact.0 == arc4::String::from_str("Alice"));
         avm_sdk::assert(contact.1 == arc4::String::from_str("alice@something.com"));
@@ -144,7 +144,7 @@ impl DevPortalArc4Types {
         contact.2.as_u64()
     }
 
-    #[method(abi = "return_contact()(string,string,uint64)")]
+    #[method]
     pub fn return_contact(&self) -> ContactInfo {
         self.contact.get()
     }

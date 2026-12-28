@@ -5,7 +5,7 @@
 //! and referenced `#[avm_macros::packed]` structs, then renders a deterministic,
 //! AlgoKit-compatible `<crate>.arc56.json` manifest with zero external dependencies.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use rustc_hir::def::DefKind;
@@ -710,6 +710,7 @@ fn ty_to_arc56<'tcx>(
     structs: &mut BTreeMap<String, Vec<StructFieldMeta>>,
 ) -> String {
     match ty.kind() {
+        ty::Never => "void".to_string(),
         ty::Tuple(elems) if elems.is_empty() => "void".to_string(),
         ty::Tuple(elems) => {
             let parts: Vec<String> = elems
@@ -725,14 +726,10 @@ fn ty_to_arc56<'tcx>(
         ty::Uint(UintTy::U64 | UintTy::Usize) => "uint64".to_string(),
         ty::Array(elem, len_const) => {
             let len = len_const.try_to_target_usize(tcx).unwrap_or(0);
-            if matches!(elem.kind(), ty::Uint(UintTy::U8)) {
-                format!("byte[{len}]")
-            } else {
-                format!(
-                    "{}[{len}]",
-                    ty_to_arc56(tcx, elem, false, contract_parent, struct_names, structs)
-                )
-            }
+            format!(
+                "{}[{len}]",
+                ty_to_arc56(tcx, elem, false, contract_parent, struct_names, structs)
+            )
         }
         ty::Adt(adt_def, args) => {
             let path = crate::lower::canonical_def_path(tcx, adt_def.did());
@@ -860,6 +857,250 @@ fn ty_to_arc56<'tcx>(
             tcx.item_name(adt_def.did()).as_str().to_string()
         }
         _ => "AVMBytes".to_string(),
+    }
+}
+
+/// Computes the 4-byte ARC-4 method selector for `method_def_id` by resolving its Rust
+/// signature (including nested `#[arc4_struct]` / `#[packed]` structs and type aliases)
+/// into canonical ARC-4 tuple notation and hashing with SHA-512/256.
+pub fn compute_method_selector<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    method_def_id: DefId,
+    method_args: ty::GenericArgs<'tcx>,
+) -> Result<[u8; 4], String> {
+    let attr = attrs::abi_method_attr(tcx, method_def_id);
+    let abi_name = attr
+        .as_ref()
+        .map(|a| a.abi_name.clone())
+        .unwrap_or_else(|| tcx.item_name(method_def_id).as_str().to_string());
+    let resource_index = attr.as_ref().is_some_and(|a| a.resource_index);
+
+    let typing_env = TypingEnv::fully_monomorphized();
+    let fn_sig = tcx
+        .instantiate_and_normalize_erasing_regions(
+            method_args,
+            typing_env,
+            tcx.fn_sig(method_def_id),
+        )
+        .skip_binder();
+    let has_self = tcx.is_method(method_def_id);
+
+    let mut visiting = HashSet::new();
+    let mut arg_sigs = Vec::with_capacity(fn_sig.inputs().len());
+    for (idx, &param_ty) in fn_sig.inputs().iter().enumerate() {
+        if idx == 0 && has_self {
+            continue;
+        }
+        arg_sigs.push(ty_to_arc4_inner(
+            tcx,
+            param_ty,
+            resource_index,
+            false,
+            &mut visiting,
+        )?);
+    }
+
+    let ret_sig = ty_to_arc4_inner(tcx, fn_sig.output(), false, true, &mut visiting)?;
+    let sig = format!("{abi_name}({}){ret_sig}", arg_sigs.join(","));
+    Ok(crate::sha512_256::arc4_selector(&sig))
+}
+
+/// Computes the 4-byte ARC-28 event selector for `event_ty` (`EventName(t1,t2,...)`)
+/// by resolving its struct fields through `tcx` and hashing with SHA-512/256.
+pub fn compute_event_selector<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    event_ty: Ty<'tcx>,
+) -> Result<[u8; 4], String> {
+    let typing_env = TypingEnv::fully_monomorphized();
+    let ty::Adt(adt_def, args) = event_ty.kind() else {
+        return Err(format!(
+            "cannot infer ARC-28 event selector for non-struct type `{event_ty:?}`"
+        ));
+    };
+    if !adt_def.is_struct() {
+        return Err(format!(
+            "cannot infer ARC-28 event selector for non-struct type `{}`",
+            crate::lower::canonical_def_path(tcx, adt_def.did())
+        ));
+    }
+
+    let event_name = attrs::event_attr(tcx, adt_def.did())
+        .map(|e| e.name)
+        .unwrap_or_else(|| tcx.item_name(adt_def.did()).as_str().to_string());
+
+    let mut visiting = HashSet::new();
+    visiting.insert(adt_def.did());
+    let variant = adt_def.non_enum_variant();
+    let mut field_sigs = Vec::with_capacity(variant.fields.len());
+    for f in &variant.fields {
+        let f_ty = tcx.normalize_erasing_regions(typing_env, f.ty(tcx, args));
+        if matches!(f_ty.kind(), ty::Adt(f_adt, _) if f_adt.is_phantom_data()) {
+            continue;
+        }
+        field_sigs.push(ty_to_arc4_inner(tcx, f_ty, false, false, &mut visiting)?);
+    }
+    visiting.remove(&adt_def.did());
+
+    let sig = format!("{event_name}({})", field_sigs.join(","));
+    Ok(crate::sha512_256::arc4_selector(&sig))
+}
+
+/// Resolves a `rustc` `Ty` into its canonical ARC-4 ABI signature type string, recursively
+/// expanding `#[arc4_struct]` and `#[packed]` structs into `(t0,t1,...)` tuple notation.
+fn ty_to_arc4_inner<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    ty: Ty<'tcx>,
+    resource_index: bool,
+    is_return: bool,
+    visiting: &mut HashSet<DefId>,
+) -> Result<String, String> {
+    let typing_env = TypingEnv::fully_monomorphized();
+
+    match ty.kind() {
+        ty::Never => Ok("void".to_string()),
+        ty::Tuple(elems) if elems.is_empty() => {
+            Ok(if is_return { "void" } else { "()" }.to_string())
+        }
+        ty::Tuple(elems) => {
+            let mut parts = Vec::with_capacity(elems.len());
+            for elem in elems {
+                parts.push(ty_to_arc4_inner(tcx, elem, false, false, visiting)?);
+            }
+            Ok(format!("({})", parts.join(",")))
+        }
+        ty::Bool => Ok("bool".to_string()),
+        ty::Uint(UintTy::U8) => Ok("uint8".to_string()),
+        ty::Uint(UintTy::U16) => Ok("uint16".to_string()),
+        ty::Uint(UintTy::U32) => Ok("uint32".to_string()),
+        ty::Uint(UintTy::U64 | UintTy::Usize) => Ok("uint64".to_string()),
+        ty::Array(elem, len_const) => {
+            let len = len_const
+                .try_to_target_usize(tcx)
+                .ok_or_else(|| "cannot evaluate fixed array length for ARC-4 type".to_string())?;
+            let elem_arc = ty_to_arc4_inner(tcx, elem, false, false, visiting)?;
+            Ok(format!("{elem_arc}[{len}]"))
+        }
+        ty::Adt(adt_def, args) => {
+            let path = crate::lower::canonical_def_path(tcx, adt_def.did());
+            if attrs::is_opaque_bytes(tcx, adt_def.did()) {
+                if path.ends_with("::Address") {
+                    return Ok(if resource_index { "account" } else { "address" }.to_string());
+                }
+                if path.ends_with("::String") {
+                    return Ok("string".to_string());
+                }
+                if path.ends_with("::UInt512") {
+                    return Ok("uint512".to_string());
+                }
+                if path.ends_with("::Arc4UInt128") {
+                    return Ok("uint128".to_string());
+                }
+                if path.ends_with("::FixedBytes") {
+                    let n = args
+                        .consts()
+                        .next()
+                        .and_then(|c| c.try_to_target_usize(tcx))
+                        .ok_or_else(|| {
+                            "cannot evaluate FixedBytes length for ARC-4 type".to_string()
+                        })?;
+                    return Ok(format!("byte[{n}]"));
+                }
+                return Ok("byte[]".to_string());
+            }
+            if path.ends_with("::arc4::UInt") {
+                let bits = args
+                    .consts()
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .ok_or_else(|| "cannot evaluate arc4::UInt bit width".to_string())?;
+                return Ok(format!("uint{bits}"));
+            }
+            if path.ends_with("::arc4::UFixed") {
+                let mut consts = args.consts();
+                let bits = consts
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .ok_or_else(|| "cannot evaluate arc4::UFixed bit width".to_string())?;
+                let m = consts
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .ok_or_else(|| "cannot evaluate arc4::UFixed precision".to_string())?;
+                return Ok(format!("ufixed{bits}x{m}"));
+            }
+            if path.ends_with("::arc4::Bool") {
+                return Ok("bool".to_string());
+            }
+            if path.ends_with("::arc4::String") {
+                return Ok("string".to_string());
+            }
+            if path.ends_with("::PaymentTxn") {
+                return Ok("pay".to_string());
+            }
+            if path.ends_with("::AppCallTxn") {
+                return Ok("appl".to_string());
+            }
+            if (path.ends_with("::AvmVec")
+                || path.ends_with("::Array")
+                || path.ends_with("::ImmutableArray")
+                || path.ends_with("::ReferenceArray"))
+                && let Some(elem_ty) = args.types().next()
+            {
+                let elem_arc = ty_to_arc4_inner(tcx, elem_ty, false, false, visiting)?;
+                return Ok(format!("{elem_arc}[]"));
+            }
+            if (path.ends_with("::FixedArray") || path.ends_with("::ImmutableFixedArray"))
+                && let Some(elem_ty) = args.types().next()
+            {
+                let n = args
+                    .consts()
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .ok_or_else(|| {
+                        "cannot evaluate FixedArray length for ARC-4 type".to_string()
+                    })?;
+                let elem_arc = ty_to_arc4_inner(tcx, elem_ty, false, false, visiting)?;
+                return Ok(format!("{elem_arc}[{n}]"));
+            }
+            if path.ends_with("::DynamicBytes") {
+                return Ok("byte[]".to_string());
+            }
+            if path.ends_with("::AppId") {
+                return Ok(if resource_index {
+                    "application"
+                } else {
+                    "uint64"
+                }
+                .to_string());
+            }
+            if path.ends_with("::AssetId") {
+                return Ok(if resource_index { "asset" } else { "uint64" }.to_string());
+            }
+            if adt_def.is_struct()
+                && (attrs::is_packed_struct(tcx, adt_def.did())
+                    || attrs::is_arc4_struct(tcx, adt_def.did()))
+            {
+                if !visiting.insert(adt_def.did()) {
+                    return Err(format!("recursive ARC-4 struct `{path}` is not supported"));
+                }
+                let variant = adt_def.non_enum_variant();
+                let mut field_sigs = Vec::with_capacity(variant.fields.len());
+                for f in &variant.fields {
+                    let f_ty = tcx.normalize_erasing_regions(typing_env, f.ty(tcx, args));
+                    if matches!(f_ty.kind(), ty::Adt(f_adt, _) if f_adt.is_phantom_data()) {
+                        continue;
+                    }
+                    field_sigs.push(ty_to_arc4_inner(tcx, f_ty, false, false, visiting)?);
+                }
+                visiting.remove(&adt_def.did());
+                return Ok(format!("({})", field_sigs.join(",")));
+            }
+            Err(format!(
+                "cannot infer ARC-4 ABI type for `{path}`; annotate with `#[arc4_struct]`/`#[packed]` or specify `abi = \"...\"`"
+            ))
+        }
+        _ => Err(format!(
+            "cannot infer ARC-4 ABI type for `{ty:?}`; specify `abi = \"...\"`"
+        )),
     }
 }
 

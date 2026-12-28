@@ -89,6 +89,7 @@ pub fn emit_intrinsic<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
     name: &str,
+    callee_args: ty::GenericArgs<'tcx>,
     args: &[rustc_span::Spanned<Operand<'tcx>>],
     span: Span,
     block: &mut TealBlock,
@@ -339,6 +340,31 @@ pub fn emit_intrinsic<'tcx>(
         }
         "asset_holding_frozen" => {
             block.push(TealOp::AssetHoldingGet("AssetFrozen".to_string()))
+        }
+
+        // --- Compile-time ARC-4 / ARC-28 selector resolution ---
+        "arc4_method_selector" => {
+            let Some(fn_ty) = callee_args.types().next() else {
+                return Err("arc4_method_selector requires a function item type argument".to_string());
+            };
+            let ty::FnDef(method_def_id, method_args) = fn_ty.kind() else {
+                return Err(format!(
+                    "arc4_method_selector expects a method item, found `{fn_ty:?}`"
+                ));
+            };
+            let sel = crate::arc56::compute_method_selector(
+                tcx,
+                method_def_id,
+                method_args.skip_binder(),
+            )?;
+            block.push(TealOp::PushBytes(sel.to_vec()));
+        }
+        "arc28_event_selector" => {
+            let Some(event_ty) = callee_args.types().next() else {
+                return Err("arc28_event_selector requires an event struct type argument".to_string());
+            };
+            let sel = crate::arc56::compute_event_selector(tcx, event_ty)?;
+            block.push(TealOp::PushBytes(sel.to_vec()));
         }
 
         other => return Err(format!("unknown AVM intrinsic `{other}`")),

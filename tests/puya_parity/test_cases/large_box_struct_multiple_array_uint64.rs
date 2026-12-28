@@ -56,7 +56,7 @@ impl StructMultipleArrayUInt64 {
         self.box_.field_arr3().append(value + 2);
     }
 
-    #[avm_sdk::method(abi = "concat(uint64[])void")]
+    #[avm_sdk::method]
     pub fn concat(&self, array: ArrayU64) {
         self.box_.field_arr1().extend(array);
         self.box_.field_arr2().extend(inc_array(array, 1));
@@ -86,7 +86,7 @@ impl StructMultipleArrayUInt64 {
         self.box_.field_arr3().set_item(idx, value + 2);
     }
 
-    #[avm_sdk::method(abi = "verify(uint64[])void")]
+    #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
         avm_sdk::ensure_budget(2000);
         avm_sdk::assert(self.box_.field_arr1().read_all() == expected);

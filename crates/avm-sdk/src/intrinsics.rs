@@ -869,3 +869,15 @@ pub fn asset_holding_balance(_account: Address, _asset: AssetId) -> (u64, bool) 
 pub fn asset_holding_frozen(_account: Address, _asset: AssetId) -> (bool, bool) {
     unreachable!()
 }
+
+// --- Compile-time ARC-4 / ARC-28 selector resolution ---
+
+#[avm_macros::intrinsic("arc4_method_selector")]
+pub fn arc4_method_selector<F>(_method: F) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc28_event_selector")]
+pub fn arc28_event_selector<E>() -> Bytes {
+    unreachable!()
+}

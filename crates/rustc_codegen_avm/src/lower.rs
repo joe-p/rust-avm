@@ -2647,6 +2647,7 @@ fn lower_instance<'tcx>(
                             tcx,
                             instance,
                             &intrin_name,
+                            callee_args.skip_binder(),
                             args,
                             term.source_info.span,
                             &mut block,

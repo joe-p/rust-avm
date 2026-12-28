@@ -90,7 +90,7 @@ impl Contract {
         self.map.set(sender, m);
     }
 
-    #[avm_sdk::method(abi = "get()(uint64,string)[]")]
+    #[avm_sdk::method]
     pub fn get(&self) -> MyArray {
         let sender = tx::sender();
         let a1 = self.glob.value();

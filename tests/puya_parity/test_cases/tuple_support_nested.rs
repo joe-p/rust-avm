@@ -58,17 +58,17 @@ pub struct NestedTuples {
 
 #[contract]
 impl NestedTuples {
-    #[method(abi = "store_tuple(((uint64,uint64,(uint64,byte[],string)),(uint64,byte[],string)[]))void")]
+    #[method]
     pub fn store_tuple(&mut self, pwl: ParentWithList) {
         self.pwl.set(pwl);
     }
 
-    #[method(abi = "load_tuple()((uint64,uint64,(uint64,byte[],string)),(uint64,byte[],string)[])")]
+    #[method]
     pub fn load_tuple(&self) -> ParentWithList {
         self.pwl.get()
     }
 
-    #[method(abi = "store_tuple_in_box((uint64,uint64))void")]
+    #[method]
     pub fn store_tuple_in_box(&mut self, key: SimpleTup) {
         self.box_map.set(
             key,
@@ -79,27 +79,27 @@ impl NestedTuples {
         );
     }
 
-    #[method(abi = "is_tuple_in_box((uint64,uint64))bool")]
+    #[method]
     pub fn is_tuple_in_box(&self, key: SimpleTup) -> bool {
         self.box_map.exists(key)
     }
 
-    #[method(abi = "load_tuple_from_box((uint64,uint64))(uint64,uint64)")]
+    #[method]
     pub fn load_tuple_from_box(&self, key: SimpleTup) -> SimpleTup {
         self.box_map.get(key)
     }
 
-    #[method(abi = "maybe_load_tuple_from_box((uint64,uint64))((uint64,uint64),bool)")]
+    #[method]
     pub fn maybe_load_tuple_from_box(&self, key: SimpleTup) -> (SimpleTup, bool) {
         self.box_map.try_get(key)
     }
 
-    #[method(abi = "load_tuple_from_box_or_default((uint64,uint64))(uint64,uint64)")]
+    #[method]
     pub fn load_tuple_from_box_or_default(&self, key: SimpleTup) -> SimpleTup {
         self.box_map.get_or(key, simple_tup(4, 2))
     }
 
-    #[method(abi = "load_tuple_from_local_state_or_default(string)(uint64,uint64)")]
+    #[method]
     pub fn load_tuple_from_local_state_or_default(&self, key: String) -> SimpleTup {
         let local = LocalState::<SimpleTup>::from_bytes_key(echo(key).as_bytes());
         let sender = get_sender_inefficiently();
@@ -107,7 +107,7 @@ impl NestedTuples {
         local.get_or(sender, def)
     }
 
-    #[method(abi = "mutate_local_tuple()(uint64[],(uint64,byte[],string))")]
+    #[method]
     pub fn mutate_local_tuple(&self) -> TupleWithMutable {
         let mut twm = TupleWithMutable {
             arr: Array::from((0u64,)),
@@ -172,7 +172,7 @@ impl NestedTuples {
         (b, (s, u))
     }
 
-    #[method(abi = "named_tuple((uint64,byte[],string))(uint64,byte[],string)")]
+    #[method]
     pub fn named_tuple(&self, args: Child) -> Child {
         Child {
             a: args.a,
@@ -181,7 +181,7 @@ impl NestedTuples {
         }
     }
 
-    #[method(abi = "nested_named_tuple_params((uint64,uint64,(uint64,byte[],string)))(uint64,uint64,(uint64,byte[],string))")]
+    #[method]
     pub fn nested_named_tuple_params(&self, args: Parent) -> Parent {
         Parent {
             foo: args.foo,

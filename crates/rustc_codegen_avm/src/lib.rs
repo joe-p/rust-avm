@@ -18,6 +18,7 @@ mod attrs;
 mod intrinsics;
 mod layout;
 mod lower;
+mod sha512_256;
 mod validate;
 
 use std::any::Any;

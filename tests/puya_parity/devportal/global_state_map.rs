@@ -43,7 +43,7 @@ impl GlobalStorageMap {
         self.scores.set(name, score);
     }
 
-    #[avm_sdk::method(abi = "set_profile(uint64,(string,uint64))void")]
+    #[avm_sdk::method]
     pub fn set_profile(&self, user_id: u64, profile: Profile) {
         self.profiles.set(user_id, profile);
     }

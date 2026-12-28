@@ -883,9 +883,9 @@ impl<K: avm_sdk::StorageKey> {name_str}BoxExt<K, avm_sdk::RootHook> for avm_sdk:
 }
 
 /// Expands `#[avm_macros::event]` / `#[avm_macros::event(name = "...", abi = "...")]`:
-/// applies full `#[arc4_struct]` codec expansion, computes the compile-time 4-byte ARC-28
-/// event selector `SHA-512/256("EventName(t1,t2,...)")`, implements `avm_sdk::arc4::Arc28Event`,
-/// and attaches `#[doc(alias = "__avm_event:<EventName>:<sig>")]` for ARC-56 emission.
+/// applies full `#[arc4_struct]` codec expansion, implements `avm_sdk::arc4::Arc28Event`
+/// (with the 4-byte ARC-28 selector inferred from `rustc` types unless overridden via `abi`),
+/// and attaches `#[doc(alias = "__avm_event:<EventName>:<abi_override>")]` for ARC-56 emission.
 pub fn expand_event(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
     let mut event_name_override: Option<String> = None;
@@ -910,64 +910,23 @@ pub fn expand_event(attr: TokenStream, item: TokenStream) -> TokenStream {
     };
     let name_str = struct_name.to_string();
     let event_name = event_name_override.unwrap_or_else(|| name_str.clone());
-
-    let Some(body_group) = tokens[struct_pos + 2..].iter().find_map(|tt| match tt {
-        TokenTree::Group(g) if g.delimiter() == Delimiter::Brace => Some(g),
-        _ => None,
-    }) else {
-        return compile_err("#[avm_macros::event] requires a struct with named fields `{ ... }`");
-    };
-
-    let body_tokens: Vec<TokenTree> = body_group.stream().into_iter().collect();
-    let field_chunks = split_top_level_commas(&body_tokens);
-    let mut field_tys: Vec<String> = Vec::new();
-    for chunk in field_chunks {
-        let mut i = 0;
-        while i < chunk.len() {
-            if let Some((_, _, next)) = parse_outer_attr(&chunk, i) {
-                i = next;
-                continue;
-            }
-            if matches!(&chunk[i], TokenTree::Ident(id) if id.to_string() == "pub") {
-                i += 1;
-                if i < chunk.len()
-                    && matches!(&chunk[i], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis)
-                {
-                    i += 1;
-                }
-                continue;
-            }
-            break;
-        }
-        if i + 2 >= chunk.len()
-            || !matches!(&chunk[i], TokenTree::Ident(_))
-            || !matches!(&chunk[i + 1], TokenTree::Punct(p) if p.as_char() == ':')
-        {
-            return compile_err("#[avm_macros::event] could not parse struct field");
-        }
-        field_tys.push(tokens_to_string(&chunk[i + 2..]));
-    }
-
-    let sig = if let Some(s) = abi_override {
-        s
-    } else {
-        let mut arg_sigs = Vec::with_capacity(field_tys.len());
-        for fty in &field_tys {
-            match rust_ty_to_arc4(fty) {
-                Ok(t) => arg_sigs.push(t),
-                Err(unknown) => {
-                    return compile_err(&format!(
-                        "cannot infer ARC-4 type for `{unknown}` on event `{name_str}`; specify `#[event(abi = \"...\")]`"
-                    ));
-                }
-            }
-        }
-        format!("{event_name}({})", arg_sigs.join(","))
-    };
-
-    let [s0, s1, s2, s3] = arc4_selector(&sig);
-    let escaped_sig = sig.replace('\\', "\\\\").replace('"', "\\\"");
     let escaped_name = event_name.replace('\\', "\\\\").replace('"', "\\\"");
+
+    let (escaped_sig, selector_method) = if let Some(sig) = abi_override {
+        let [s0, s1, s2, s3] = arc4_selector(&sig);
+        let escaped = sig.replace('\\', "\\\\").replace('"', "\\\"");
+        let method = format!(
+            r#"
+    #[inline(always)]
+    fn event_selector() -> avm_sdk::Bytes {{
+        avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}])
+    }}
+"#
+        );
+        (escaped, method)
+    } else {
+        (String::new(), String::new())
+    };
 
     let mut out: TokenStream = format!(
         "#[doc(alias = \"__avm_event:{escaped_name}:{escaped_sig}\")]\n"
@@ -978,9 +937,7 @@ pub fn expand_event(attr: TokenStream, item: TokenStream) -> TokenStream {
     let event_impl: TokenStream = format!(
         r#"
 impl avm_sdk::arc4::Arc28Event for {name_str} {{
-    const EVENT_NAME: &'static str = "{escaped_name}";
-    const EVENT_SIG: &'static str = "{escaped_sig}";
-    const EVENT_SELECTOR: [u8; 4] = [0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}];
+    const EVENT_NAME: &'static str = "{escaped_name}";{selector_method}
 }}
 "#
     )
@@ -1477,7 +1434,6 @@ enum ParamKind {
 #[derive(Clone, Debug)]
 struct MethodParam {
     ty_str: String,
-    arc4_ty: Result<String, String>,
     kind: ParamKind,
     resource_kind: Option<&'static str>, // "account" | "asset" | "application"
 }
@@ -1507,8 +1463,7 @@ struct AbiMethodSpec {
     params: Vec<MethodParam>,
     ret_is_unit: bool,
     ret_is_never: bool,
-    abi_sig: String,
-    selector: [u8; 4],
+    explicit_selector: Option<(String, [u8; 4])>,
     validate_encoding: bool,
 }
 
@@ -1542,122 +1497,6 @@ fn classify_resource_kind(ty_str: &str) -> Option<&'static str> {
         "AppId" => Some("application"),
         _ => None,
     }
-}
-
-/// Maps a Rust type string (as parsed from a method signature) into its ARC-4 ABI type string.
-pub(crate) fn rust_ty_to_arc4(ty_str: &str) -> Result<String, String> {
-    rust_ty_to_arc4_inner(ty_str, false)
-}
-
-fn rust_ty_to_arc4_inner(ty_str: &str, resource_index: bool) -> Result<String, String> {
-    let s: String = ty_str.chars().filter(|c| !c.is_whitespace()).collect();
-    if s.is_empty() || s == "()" {
-        return Ok("void".to_string());
-    }
-
-    // Tuple `(A, B, ...)`
-    if s.starts_with('(') && s.ends_with(')') {
-        let inner = &s[1..s.len() - 1];
-        if inner.is_empty() {
-            return Ok("void".to_string());
-        }
-        let elems = split_balanced(inner, ',');
-        let mut mapped = Vec::with_capacity(elems.len());
-        for elem in elems {
-            if !elem.is_empty() {
-                mapped.push(rust_ty_to_arc4_inner(elem, false)?);
-            }
-        }
-        return Ok(format!("({})", mapped.join(",")));
-    }
-
-    // Fixed-size array `[u8; N]` -> `byte[N]`
-    if s.starts_with('[') && s.ends_with(']') {
-        let inner = &s[1..s.len() - 1];
-        if let Some((elem_ty, len_str)) = inner.rsplit_once(';') {
-            if elem_ty == "u8" {
-                return Ok(format!("byte[{len_str}]"));
-            }
-            let mapped = rust_ty_to_arc4_inner(elem_ty, false)?;
-            return Ok(format!("{mapped}[{len_str}]"));
-        }
-    }
-
-    // Strip module path prefix (`avm_sdk::Address` -> `Address`), preserving generic args.
-    let (head, generic_args) = if let Some(lt) = s.find('<')
-        && s.ends_with('>')
-    {
-        (&s[..lt], Some(&s[lt + 1..s.len() - 1]))
-    } else {
-        (s.as_str(), None)
-    };
-    let base = head.rsplit("::").next().unwrap_or(head);
-    if let Some(args_str) = generic_args {
-        match base {
-            "FixedBytes" => return Ok(format!("byte[{args_str}]")),
-            "UInt" | "BigUIntN" => return Ok(format!("uint{args_str}")),
-            "UFixed" | "BigUFixed" => {
-                let parts = split_balanced(args_str, ',');
-                if parts.len() == 2 {
-                    return Ok(format!("ufixed{}x{}", parts[0], parts[1]));
-                }
-            }
-            "AvmVec" | "Arc4Vec" | "Array" | "ImmutableArray" | "ReferenceArray"
-            | "DynamicArray" => {
-                let inner = rust_ty_to_arc4_inner(args_str, false)?;
-                return Ok(format!("{inner}[]"));
-            }
-            "FixedArray" | "ImmutableFixedArray" | "StaticArray" => {
-                let parts = split_balanced(args_str, ',');
-                if parts.len() == 2 {
-                    let elem = rust_ty_to_arc4_inner(parts[0], false)?;
-                    let len = parts[1];
-                    return Ok(format!("{elem}[{len}]"));
-                }
-            }
-            _ => {}
-        }
-    }
-    match base {
-        "u8" | "Byte" | "UInt8" => Ok("uint8".to_string()),
-        "u16" | "UInt16" => Ok("uint16".to_string()),
-        "UInt24" => Ok("uint24".to_string()),
-        "u32" | "UInt32" => Ok("uint32".to_string()),
-        "UInt48" => Ok("uint48".to_string()),
-        "u64" | "usize" | "UInt64" => Ok("uint64".to_string()),
-        "AppId" => Ok(if resource_index { "application" } else { "uint64" }.to_string()),
-        "AssetId" => Ok(if resource_index { "asset" } else { "uint64" }.to_string()),
-        "bool" | "Bool" => Ok("bool".to_string()),
-        "Address" => Ok(if resource_index { "account" } else { "address" }.to_string()),
-        "Bytes" | "DynamicBytes" => Ok("byte[]".to_string()),
-        "String" | "AvmString" => Ok("string".to_string()),
-        "UInt128" | "Arc4UInt128" => Ok("uint128".to_string()),
-        "UInt256" => Ok("uint256".to_string()),
-        "UInt512" | "BigUInt" => Ok("uint512".to_string()),
-        "PaymentTxn" | "PaymentTransaction" => Ok("pay".to_string()),
-        "AppCallTxn" | "ApplicationCallTransaction" => Ok("appl".to_string()),
-        "!" => Ok("void".to_string()),
-        other => Err(other.to_string()),
-    }
-}
-
-fn split_balanced(s: &str, sep: char) -> Vec<&str> {
-    let mut parts = Vec::new();
-    let mut depth: usize = 0;
-    let mut start = 0;
-    for (idx, ch) in s.char_indices() {
-        match ch {
-            '(' | '[' | '<' => depth += 1,
-            ')' | ']' | '>' => depth = depth.saturating_sub(1),
-            c if c == sep && depth == 0 => {
-                parts.push(&s[start..idx]);
-                start = idx + c.len_utf8();
-            }
-            _ => {}
-        }
-    }
-    parts.push(&s[start..]);
-    parts
 }
 
 fn on_completion_const(name: &str) -> Option<&'static str> {
@@ -1981,45 +1820,17 @@ fn expand_contract_impl(
                 } else {
                     None
                 };
-                let arc4_ty = rust_ty_to_arc4_inner(&ty_str, resource_index);
                 params.push(MethodParam {
                     ty_str,
-                    arc4_ty,
                     kind,
                     resource_kind,
                 });
             }
 
-            let abi_sig = if let Some(sig) = abi_override.clone() {
-                sig
-            } else {
-                let mut arg_sigs = Vec::with_capacity(params.len());
-                for p in &params {
-                    match &p.arc4_ty {
-                        Ok(t) => arg_sigs.push(t.clone()),
-                        Err(unknown) => {
-                            return compile_err(&format!(
-                                "cannot infer ARC-4 type for `{unknown}` on method `{rust_name}`; specify `#[method(abi = \"...\")]`"
-                            ));
-                        }
-                    }
-                }
-                let ret_sig = if ret_is_unit {
-                    "void".to_string()
-                } else {
-                    match rust_ty_to_arc4(&ret_ty_str) {
-                        Ok(t) => t,
-                        Err(unknown) => {
-                            return compile_err(&format!(
-                                "cannot infer ARC-4 return type for `{unknown}` on method `{rust_name}`; specify `#[method(abi = \"...\")]`"
-                            ));
-                        }
-                    }
-                };
-                format!("{abi_name}({}){ret_sig}", arg_sigs.join(","))
-            };
-
-            let selector = arc4_selector(&abi_sig);
+            let explicit_selector = abi_override.map(|sig| {
+                let sel = arc4_selector(&sig);
+                (sig, sel)
+            });
             let oc_list = on_completions.join(",");
             let create_str = create_mode.as_str();
             let res_str = if resource_index { "index" } else { "value" };
@@ -2050,8 +1861,7 @@ fn expand_contract_impl(
                 params,
                 ret_is_unit,
                 ret_is_never,
-                abi_sig,
-                selector,
+                explicit_selector,
                 validate_encoding,
             });
         } else if let Some(items) = bare_attr {
@@ -2352,6 +2162,25 @@ fn emit_abi_method_body(
     }
 }
 
+fn emit_selector_expr(contract_name: &str, m: &AbiMethodSpec) -> String {
+    if let Some((_, [s0, s1, s2, s3])) = &m.explicit_selector {
+        format!("avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}])")
+    } else {
+        format!(
+            "avm_sdk::intrinsics::arc4_method_selector({contract_name}::{})",
+            m.rust_name
+        )
+    }
+}
+
+fn emit_selector_comment(code: &mut String, indent: &str, m: &AbiMethodSpec) {
+    if let Some((sig, [s0, s1, s2, s3])) = &m.explicit_selector {
+        code.push_str(&format!(
+            "{indent}// ARC-4 `{sig}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n"
+        ));
+    }
+}
+
 fn emit_abi_dispatch_group(
     code: &mut String,
     contract_name: &str,
@@ -2372,13 +2201,10 @@ fn emit_abi_dispatch_group(
     }
     if methods.len() == 1 && !return_bool {
         let m = methods[0];
-        let [s0, s1, s2, s3] = m.selector;
+        let sel_expr = emit_selector_expr(contract_name, m);
+        emit_selector_comment(code, indent, m);
         code.push_str(&format!(
-            "{indent}// ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
-            m.abi_sig
-        ));
-        code.push_str(&format!(
-            "{indent}avm_sdk::assert(avm_sdk::tx::app_arg(0) == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]));\n"
+            "{indent}avm_sdk::assert(avm_sdk::tx::app_arg(0) == {sel_expr});\n"
         ));
         emit_abi_method_body(
             code,
@@ -2397,13 +2223,10 @@ fn emit_abi_dispatch_group(
     ));
     let inner_indent = format!("{indent}    ");
     for m in methods {
-        let [s0, s1, s2, s3] = m.selector;
+        let sel_expr = emit_selector_expr(contract_name, m);
+        emit_selector_comment(code, indent, m);
         code.push_str(&format!(
-            "{indent}// ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
-            m.abi_sig
-        ));
-        code.push_str(&format!(
-            "{indent}if __avm_selector == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]) {{\n"
+            "{indent}if __avm_selector == {sel_expr} {{\n"
         ));
         emit_abi_method_body(
             code,
@@ -2561,13 +2384,10 @@ fn emit_router_body(
         } else {
             code.push_str("    let __avm_allow_sel = avm_sdk::tx::app_arg(0);\n");
             for m in &allow_abis {
-                let [s0, s1, s2, s3] = m.selector;
+                let sel_expr = emit_selector_expr(contract_name, m);
+                emit_selector_comment(code, "    ", m);
                 code.push_str(&format!(
-                    "    // ARC-4 `{}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n",
-                    m.abi_sig
-                ));
-                code.push_str(&format!(
-                    "    if __avm_allow_sel == avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}]) {{\n"
+                    "    if __avm_allow_sel == {sel_expr} {{\n"
                 ));
                 emit_abi_method_body(
                     code,
@@ -2745,28 +2565,4 @@ pub fn expand_intrinsic(attr: TokenStream, item: TokenStream) -> TokenStream {
     .expect("valid intrinsic attr");
     out.extend(item);
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn maps_rust_types_to_arc4() {
-        assert_eq!(rust_ty_to_arc4("u64").unwrap(), "uint64");
-        assert_eq!(rust_ty_to_arc4("u32").unwrap(), "uint32");
-        assert_eq!(rust_ty_to_arc4("u16").unwrap(), "uint16");
-        assert_eq!(rust_ty_to_arc4("u8").unwrap(), "uint8");
-        assert_eq!(rust_ty_to_arc4("bool").unwrap(), "bool");
-        assert_eq!(rust_ty_to_arc4("avm_sdk::Address").unwrap(), "address");
-        assert_eq!(rust_ty_to_arc4("Bytes").unwrap(), "byte[]");
-        assert_eq!(rust_ty_to_arc4("avm_sdk::String").unwrap(), "string");
-        assert_eq!(rust_ty_to_arc4("UInt512").unwrap(), "uint512");
-        assert_eq!(rust_ty_to_arc4("Arc4UInt128").unwrap(), "uint128");
-        assert_eq!(rust_ty_to_arc4("FixedBytes<32>").unwrap(), "byte[32]");
-        assert_eq!(rust_ty_to_arc4("Arc4Vec<[u8; 32]>").unwrap(), "byte[32][]");
-        assert_eq!(rust_ty_to_arc4("[u8; 32]").unwrap(), "byte[32]");
-        assert_eq!(rust_ty_to_arc4("(u64, Address)").unwrap(), "(uint64,address)");
-        assert_eq!(rust_ty_to_arc4("()").unwrap(), "void");
-    }
 }

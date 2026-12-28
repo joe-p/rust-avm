@@ -19,7 +19,7 @@ pub struct MyContract;
 
 #[contract]
 impl MyContract {
-    #[method(abi = "method((string,string))void")]
+    #[method]
     pub fn method(&self, arg: TextPair) {
         log_val(arg.first);
         log_val(arg.second);

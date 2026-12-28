@@ -2027,19 +2027,29 @@ pub fn validate_bytes<T: Arc4Codec>(bytes: Bytes) {
     T::arc4_validate(bytes);
 }
 
+/// Returns the 4-byte ARC-4 method selector (`SHA-512/256(sig)[..4]`) for a contract
+/// method item (e.g. `arc4::method_selector(MyContract::my_method)`), inferred at
+/// compile time from its Rust signature.
+#[inline(always)]
+pub fn method_selector<F>(method: F) -> Bytes {
+    intrinsics::arc4_method_selector(method)
+}
+
 /// Trait implemented by `#[avm_macros::event]` structs for ARC-28 structured event logging.
 pub trait Arc28Event: Arc4Codec {
     const EVENT_NAME: &'static str;
-    const EVENT_SIG: &'static str;
-    const EVENT_SELECTOR: [u8; 4];
+
+    /// Returns the 4-byte `SHA-512/256` ARC-28 event selector (`EventName(t1,t2,...)`).
+    #[inline(always)]
+    fn event_selector() -> Bytes {
+        intrinsics::arc28_event_selector::<Self>()
+    }
 }
 
 /// Logs an ARC-28 event struct prefixed with its 4-byte `SHA-512/256` event selector.
 #[inline(always)]
 pub fn emit<E: Arc28Event>(event: E) {
-    Bytes::from_slice(&E::EVENT_SELECTOR)
-        .concat(event.arc4_encode())
-        .log();
+    E::event_selector().concat(event.arc4_encode()).log();
 }
 
 // --- ARC-4 Tuple Codecs: (T0,), (T0, T1), (T0, T1, T2), (T0, T1, T2, T3) ---

@@ -77,15 +77,14 @@ impl Contract {
     #[bare(create = "require", allow_actions = ["DeleteApplication"])]
     pub fn transient(&self) {}
 
-    #[method(abi = "struct_arg((uint64,string,(byte[],uint8)),(byte[],uint8))uint64")]
+    #[method]
     pub fn struct_arg(&self, arg: TopLevelStruct, shared: SharedStruct) -> u64 {
         avm_sdk::assert(arg.shared == shared);
         42
     }
 
     #[method(
-        readonly = true,
-        abi = "struct_return((uint64,string,(byte[],uint8)))(byte[],uint8)"
+        readonly = true
     )]
     pub fn struct_return(&self, arg: TopLevelStruct) -> SharedStruct {
         let e = echo(arg.shared);
@@ -95,8 +94,7 @@ impl Contract {
 
     #[method(
         name = "emits_error",
-        readonly = true,
-        abi = "emits_error((uint64,string,(byte[],uint8)))void"
+        readonly = true
     )]
     pub fn errors(&self, arg: TopLevelStruct) {
         avm_sdk::assert(arg.a.as_bytes() == UInt8::from_u64(0).as_bytes());
@@ -140,7 +138,6 @@ impl Contract {
     }
 
     #[method(
-        abi = "with_constant_defaults(uint64,uint64,byte[],(uint64,uint64),(uint64,string),string[2],string[],uint64,uint64)void",
         default_args(
             a = "literal:123",
             b = "literal:234",

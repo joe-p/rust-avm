@@ -49,7 +49,7 @@ impl Case3WithStruct {
         self.tup_bag.read_at::<u64>(TupBag::offset_count)
     }
 
-    #[method(abi = "add_tup((uint64,uint64))void")]
+    #[method]
     pub fn add_tup(&mut self, tup: NamedTup) {
         self.check_owner();
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);
@@ -59,7 +59,7 @@ impl Case3WithStruct {
         self.tup_bag.write_at(TupBag::offset_count, count + 1);
     }
 
-    #[method(abi = "get_tup(uint64)(uint64,uint64)")]
+    #[method]
     pub fn get_tup(&self, index: u64) -> NamedTup {
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);
         avm_sdk::assert(index < count);
@@ -83,7 +83,7 @@ impl Case3WithStruct {
         total
     }
 
-    #[method(abi = "add_many_tups((uint64,uint64)[])void")]
+    #[method]
     pub fn add_many_tups(&mut self, tups: Array<NamedTup>) {
         let n = tups.len();
         let mut i = 0u64;
@@ -93,7 +93,7 @@ impl Case3WithStruct {
         }
     }
 
-    #[method(abi = "add_fixed_tups((uint64,uint64)[3])void")]
+    #[method]
     pub fn add_fixed_tups(&mut self, tups: FixedArray<NamedTup, 3>) {
         let mut i = 0u64;
         while i < 3 {
@@ -126,7 +126,7 @@ impl Case3WithStruct {
         }
     }
 
-    #[method(abi = "get_3_tups(uint64)(uint64,uint64)[3]")]
+    #[method]
     pub fn get_3_tups(&self, start: u64) -> FixedArray<NamedTup, 3> {
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);
         avm_sdk::assert(count >= start + 3);
@@ -136,7 +136,7 @@ impl Case3WithStruct {
         FixedArray::from((items.get(start), items.get(start + 1), items.get(start + 2)))
     }
 
-    #[method(abi = "get_all_tups()(uint64,uint64)[]")]
+    #[method]
     pub fn get_all_tups(&self) -> Array<NamedTup> {
         let mut result = Array::<NamedTup>::new();
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);

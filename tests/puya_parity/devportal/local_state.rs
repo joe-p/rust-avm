@@ -29,13 +29,12 @@ impl LocalStorage {
         self.local_account.set(sender, global::zero_address());
     }
 
-    #[avm_sdk::method(abi = "contains_local_data(account)bool", resource_encoding = "index")]
+    #[avm_sdk::method(resource_encoding = "index")]
     pub fn contains_local_data(&self, for_account: Address) -> bool {
         self.local_int.exists(for_account)
     }
 
     #[avm_sdk::method(
-        abi = "contains_local_data_example(account)bool",
         resource_encoding = "index"
     )]
     pub fn contains_local_data_example(&self, for_account: Address) -> bool {
@@ -49,7 +48,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "get_item_local_data(account)uint64",
         resource_encoding = "index"
     )]
     pub fn get_item_local_data(&self, for_account: Address) -> u64 {
@@ -57,7 +55,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "get_local_data_with_default_int(account)uint64",
         resource_encoding = "index"
     )]
     pub fn get_local_data_with_default_int(&self, for_account: Address) -> u64 {
@@ -65,7 +62,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "maybe_local_data(account)(uint64,bool)",
         resource_encoding = "index"
     )]
     pub fn maybe_local_data(&self, for_account: Address) -> (u64, bool) {
@@ -77,7 +73,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "get_item_local_data_example(account)bool",
         resource_encoding = "index"
     )]
     pub fn get_item_local_data_example(&self, for_account: Address) -> bool {
@@ -91,7 +86,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "get_local_data_with_default(account)bool",
         resource_encoding = "index"
     )]
     pub fn get_local_data_with_default(&self, for_account: Address) -> bool {
@@ -113,7 +107,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "maybe_local_data_example(account)bool",
         resource_encoding = "index"
     )]
     pub fn maybe_local_data_example(&self, for_account: Address) -> bool {
@@ -123,13 +116,12 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(abi = "set_local_int(account,uint64)void", resource_encoding = "index")]
+    #[avm_sdk::method(resource_encoding = "index")]
     pub fn set_local_int(&self, for_account: Address, value: u64) {
         self.local_int.set(for_account, value);
     }
 
     #[avm_sdk::method(
-        abi = "set_local_data_example(account,asset,account,application,byte[],bool)bool",
         resource_encoding = "index"
     )]
     pub fn set_local_data_example(
@@ -154,13 +146,12 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(abi = "delete_local_data(account)void", resource_encoding = "index")]
+    #[avm_sdk::method(resource_encoding = "index")]
     pub fn delete_local_data(&self, for_account: Address) {
         self.local_int.delete(for_account);
     }
 
     #[avm_sdk::method(
-        abi = "delete_local_data_example(account)bool",
         resource_encoding = "index"
     )]
     pub fn delete_local_data_example(&self, for_account: Address) -> bool {
@@ -174,7 +165,6 @@ impl LocalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "pass_proxy_to_subroutine(account)uint64",
         resource_encoding = "index"
     )]
     pub fn pass_proxy_to_subroutine(&self, for_account: Address) -> u64 {

@@ -74,12 +74,12 @@ impl NestedItemArrayUInt64 {
         avm_sdk::assert(self.box_.length_checked() > 4096);
     }
 
-    #[avm_sdk::method(abi = "append(((uint64,bool),uint64))void")]
+    #[avm_sdk::method]
     pub fn append(&self, value: Parent) {
         self.box_.field_grand().field_arr().append(value);
     }
 
-    #[avm_sdk::method(abi = "pop()((uint64,bool),uint64)")]
+    #[avm_sdk::method]
     pub fn pop(&self) -> Parent {
         self.box_.field_grand().field_arr().pop()
     }
@@ -125,14 +125,14 @@ impl NestedItemArrayUInt64 {
         popped
     }
 
-    #[avm_sdk::method(abi = "dynamic_append((uint64[]))void")]
+    #[avm_sdk::method]
     pub fn dynamic_append(&self, item: ItemWithArray) {
         let mut root = self.box_.get();
         root.items.push(item);
         self.box_.set(root);
     }
 
-    #[avm_sdk::method(abi = "dynamic_pop()(uint64[])")]
+    #[avm_sdk::method]
     pub fn dynamic_pop(&self) -> ItemWithArray {
         let mut root = self.box_.get();
         let popped = root.items.pop();

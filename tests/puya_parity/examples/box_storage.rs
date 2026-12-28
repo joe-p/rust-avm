@@ -296,7 +296,7 @@ impl BoxContract {
         arr.len()
     }
 
-    #[avm_sdk::method(abi = "set_nested_struct((uint64,(uint64,uint64[][],uint64),(uint64,uint64[][],uint64)[],uint64))void")]
+    #[avm_sdk::method]
     pub fn set_nested_struct(&self, s: NestedStruct) {
         let b = StateBox::<LargeNestedStruct>::new(b"box");
         avm_sdk::assert(s.a != 0);

@@ -29,7 +29,7 @@ pub struct NamedTuplesContract;
 
 #[contract]
 impl NamedTuplesContract {
-    #[method(abi = "build_tuple(uint64,uint512,string,byte[])(uint64,uint512,string,byte[])")]
+    #[method]
     pub fn build_tuple(&self, a: u64, b: UInt512, c: String, d: Bytes) -> TestTuple {
         let t1 = self.build_tuple_by_name(a, b, c, d);
         let t2 = self.build_tuple_by_position(a, b, c, d);
@@ -45,7 +45,7 @@ impl NamedTuplesContract {
         TestTuple { a, b, c, d }
     }
 
-    #[method(abi = "build_tuple_side_effects()(uint64,uint64,uint64)")]
+    #[method]
     pub fn build_tuple_side_effects(&self) -> UIntTestTuple {
         let c = echo(1);
         let a = echo(2);
@@ -53,7 +53,7 @@ impl NamedTuplesContract {
         UIntTestTuple { a, b, c }
     }
 
-    #[method(abi = "test_tuple((uint64,uint512,string,byte[]))void")]
+    #[method]
     pub fn test_tuple(&self, value: TestTuple) {
         avm_sdk::assert(value.a < 1000);
         let two_pow_65 = UInt512::from_bytes_unchecked(Bytes::from_slice(&[

@@ -54,7 +54,7 @@ impl CheckApp {
         avm_sdk::assert(static_arr.len() == 3);
     }
 
-    #[method(abi = "check_static_arrays((uint64,address)[],(uint64,address)[3])void")]
+    #[method]
     pub fn check_static_arrays(
         &self,
         dyn_arr: DynamicArray<MyStructARC4>,
@@ -64,7 +64,7 @@ impl CheckApp {
         avm_sdk::assert(static_arr.len() == 3);
     }
 
-    #[method(abi = "check_dynamic_arrays((uint64,address,byte[])[],(uint64,address,byte[])[3])void")]
+    #[method]
     pub fn check_dynamic_arrays(
         &self,
         dyn_arr: DynamicArray<MyDynStructARC4>,
@@ -74,7 +74,7 @@ impl CheckApp {
         avm_sdk::assert(static_arr.len() == 3);
     }
 
-    #[method(abi = "check_bytes32(byte[32])void")]
+    #[method]
     pub fn check_bytes32(&self, b: Bytes32) {
         avm_sdk::assert(b.len() == 32);
     }

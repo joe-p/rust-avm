@@ -43,7 +43,7 @@ impl FixedArrayDynamicElements {
         self.data.set(arr);
     }
 
-    #[method(abi = "read_at_index(uint64)(uint64,string)")]
+    #[method]
     pub fn read_at_index(&self, index: u64) -> Data {
         self.data.get().get(index)
     }

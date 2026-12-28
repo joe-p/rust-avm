@@ -101,7 +101,6 @@ impl GlobalStorage {
     }
 
     #[avm_sdk::method(
-        abi = "set_global_state_example(byte[],asset,application,account,bool)void",
         resource_encoding = "index"
     )]
     pub fn set_global_state_example(

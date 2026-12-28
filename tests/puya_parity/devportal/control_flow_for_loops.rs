@@ -12,7 +12,7 @@ pub struct ForLoopsExample;
 
 #[contract]
 impl ForLoopsExample {
-    #[method(abi = "for_loop()uint8[4]")]
+    #[method]
     pub fn for_loop(&self) -> [u8; 4] {
         let mut array = [0u8; 4];
         let mut idx = 0usize;
