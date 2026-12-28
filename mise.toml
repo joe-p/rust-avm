@@ -1,0 +1,63 @@
+# Repository tasks. Run with `mise run <task>` (use `--` to pass arguments).
+
+[tasks.build]
+description = "Build the AVM rustc codegen backend and cargo-avm"
+run = "cargo +nightly-2026-12-27 build --offline"
+
+[tasks.clippy]
+description = "Run clippy across the workspace with warnings denied"
+run = "cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings"
+
+[tasks.test]
+description = "Run the workspace test suite"
+depends = ["build"]
+run = "cargo +nightly-2026-12-27 test --offline"
+
+[tasks."snapshots:update"]
+description = "Regenerate TEAL snapshot fixtures"
+depends = ["build"]
+run = "INSTA_UPDATE=always cargo +nightly-2026-12-27 test --offline -p cargo-avm --test teal_snapshots"
+
+[tasks."parity:compile"]
+description = "Compile and verify Puya parity contracts into target/test-out/puya_parity"
+depends = ["build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+# Optional filter via `PUYA_PARITY_FILTER=<id-or-category> mise run parity:compile`.
+cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture
+"""
+
+[tasks."parity:case"]
+description = "Compile and verify a single Puya parity contract by ID/category"
+depends = ["build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+if [ $# -ne 1 ]; then
+    echo "usage: mise run parity:case -- <contract-id-or-category>" >&2
+    exit 1
+fi
+PUYA_PARITY_FILTER="$1" cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture
+"""
+
+[tasks."parity:compare"]
+description = "Compare rust-avm artifacts against Puya O2 and write BENCHMARKS.md"
+run = "python3 tests/puya_parity/compare.py"
+
+[tasks.parity]
+description = "Build, compile all parity contracts, and generate the comparison report"
+depends = ["parity:compile"]
+depends_post = ["parity:compare"]
+
+[tasks."verify-teal"]
+description = "Verify one TEAL program compiles via algod"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+if [ $# -lt 1 ]; then
+    echo "usage: mise run verify-teal -- <path/to/program.teal>" >&2
+    exit 1
+fi
+tests/localnet/verify_teal.sh "$1"
+"""
