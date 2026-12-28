@@ -3,33 +3,28 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 1
 approval:
     pushbytes 0x636f756e746572
-    pushbytes 0x6465705f
-    swap
     txn Sender
-    cover 2
+    swap
     dup
     app_global_get
-    intc_0
+    pushint 1
     +
     dup
-    cover 3
+    cover 2
     app_global_put
-    dup
-    dig 3
+    pushbytes 0x6465705f
+    dig 2
     concat
+    dup
     box_get
     assert
     btoi
     txn Amount
     +
-    swap
-    dig 3
-    dig 2
-    cover 2
-    concat
+    dup
+    uncover 2
     swap
     itob
     box_put
@@ -44,9 +39,10 @@ approval:
     log
     pushint 1000
     >
-    bz approval_ls0
+    bz approval_bb4
+    dup
     itxn_begin
-    intc_0
+    pushint 1
     itxn_field TypeEnum
     itxn_field Receiver
     pushint 100
@@ -54,9 +50,6 @@ approval:
     pushint 0
     itxn_field Fee
     itxn_submit
-    intc_0
-    return
-approval_ls0:
-    pop
-    intc_0
+approval_bb4:
+    pushint 1
     return

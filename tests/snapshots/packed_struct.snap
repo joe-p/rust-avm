@@ -3,7 +3,7 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 32 40 1 44
+intcblock 1 32 40 44
 approval:
     pushbytes 0x753a
     txn Sender
@@ -15,13 +15,11 @@ approval:
     pushint 250
     callsub update_record_2
     swap
-    dup
     txn Sender
     concat
+    dup
     uncover 2
     box_put
-    txn Sender
-    concat
     box_get
     assert
     dup
@@ -30,10 +28,10 @@ approval:
     ==
     assert
     dup
-    intc_0
+    intc_1
     extract_uint64
     swap
-    intc_1
+    intc_2
     extract_uint32
     +
     return
@@ -45,31 +43,29 @@ update_record_2:
     getbyte
     bz update_record_2_bb2
     frame_dig -2
-    intc_0
+    intc_1
     extract_uint64
     frame_dig -1
     +
     frame_dig -2
-    intc_0
-    uncover 2
+    swap
     itob
-    replace3
+    replace2 32
     dup
     frame_bury -2
-    intc_1
-    extract_uint32
     intc_2
+    extract_uint32
+    intc_0
     +
     frame_dig -2
-    intc_1
-    uncover 2
+    swap
     itob
     extract 4 4
-    replace3
+    replace2 40
     retsub
 update_record_2_bb2:
     frame_dig -2
     intc_3
-    intc_2
+    intc_0
     setbyte
     retsub

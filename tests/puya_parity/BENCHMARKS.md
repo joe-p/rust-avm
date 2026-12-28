@@ -9,8 +9,8 @@
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 36167 B | 40036 B | -3869 (-9.7%) |
-| Total Approval TEAL Ops | 17085 | 18506 | -1421 (-7.7%) |
+| Total Approval Bytecode | 30135 B | 40036 B | -9901 (-24.7%) |
+| Total Approval TEAL Ops | 16572 | 18506 | -1934 (-10.5%) |
 
 ## Per-Contract Comparison
 
@@ -33,7 +33,7 @@
 | `basics_constants_non_utf8` | basics | 8 B | — | — | 4 | — | — | OK |
 | `basics_module_consts` | basics | 46 B | 46 B | 0 (0.0%) | 9 | 9 | 0 (0.0%) | OK |
 | `basics_literals` | basics | 4 B | 80 B | -76 (-95.0%) | 2 | 45 | -43 (-95.6%) | OK |
-| `basics_log` | basics | 126 B | 115 B | +11 (+9.6%) | 89 | 62 | +27 (+43.5%) | OK |
+| `basics_log` | basics | 107 B | 115 B | -8 (-7.0%) | 72 | 62 | +10 (+16.1%) | OK |
 | `basics_unassigned_expression` | basics | 53 B | 53 B | 0 (0.0%) | 19 | 19 | 0 (0.0%) | OK |
 | `basics_size_of` | basics | 35 B | 35 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
 | `primitives_unary` | primitives | 4 B | 53 B | -49 (-92.5%) | 2 | 21 | -19 (-90.5%) | OK |
@@ -41,8 +41,8 @@
 | `primitives_numeric_upcasts` | primitives | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `primitives_biguint_binary_ops` | primitives | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `primitives_bytes_ops` | primitives | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
-| `primitives_bytes_backed_ops` | primitives | 45 B | 106 B | -61 (-57.5%) | 19 | 55 | -36 (-65.5%) | OK |
-| `primitives_fixed_bytes_ops` | primitives | 148 B | 801 B | -653 (-81.5%) | 70 | 353 | -283 (-80.2%) | OK |
+| `primitives_bytes_backed_ops` | primitives | 40 B | 106 B | -66 (-62.3%) | 16 | 55 | -39 (-70.9%) | OK |
+| `primitives_fixed_bytes_ops` | primitives | 143 B | 801 B | -658 (-82.1%) | 66 | 353 | -287 (-81.3%) | OK |
 | `primitives_fixed_bytes_abi` | primitives | 125 B | 264 B | -139 (-52.7%) | 65 | 141 | -76 (-53.9%) | OK |
 | `primitives_string_ops` | primitives | 4 B | 141 B | -137 (-97.2%) | 2 | 49 | -47 (-95.9%) | OK |
 | `primitives_stubs_biguint` | primitives | 18 B | 18 B | 0 (0.0%) | 9 | 8 | +1 (+12.5%) | OK |
@@ -50,13 +50,13 @@
 | `primitives_stubs_string` | primitives | 18 B | 154 B | -136 (-88.3%) | 8 | 48 | -40 (-83.3%) | OK |
 | `primitives_stubs_uint64` | primitives | 12 B | 15 B | -3 (-20.0%) | 7 | 10 | -3 (-30.0%) | OK |
 | `primitives_reinterpret_cast` | primitives | 55 B | 60 B | -5 (-8.3%) | 22 | 25 | -3 (-12.0%) | OK |
-| `primitives_augmented_assignment` | primitives | 214 B | 214 B | 0 (0.0%) | 106 | 125 | -19 (-15.2%) | OK |
+| `primitives_augmented_assignment` | primitives | 210 B | 214 B | -4 (-1.9%) | 107 | 125 | -18 (-14.4%) | OK |
 | `primitives_chained_assignment` | primitives | 54 B | 52 B | +2 (+3.8%) | 15 | 13 | +2 (+15.4%) | OK |
 | `cf_conditional_execution` | control_flow | 114 B | 224 B | -110 (-49.1%) | 66 | 152 | -86 (-56.6%) | OK |
 | `cf_conditional_expressions` | control_flow | 52 B | 53 B | -1 (-1.9%) | 18 | 18 | 0 (0.0%) | OK |
 | `cf_conditional_expressions_literals` | control_flow | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `cf_match_contract` | control_flow | 346 B | 418 B | -72 (-17.2%) | 94 | 81 | +13 (+16.0%) | OK |
-| `cf_match_counter` | control_flow | 40 B | 39 B | +1 (+2.6%) | 19 | 20 | -1 (-5.0%) | OK |
+| `cf_match_counter` | control_flow | 35 B | 39 B | -4 (-10.3%) | 17 | 20 | -3 (-15.0%) | OK |
 | `cf_nested_loops` | control_flow | 192 B | 184 B | +8 (+4.3%) | 112 | 116 | -4 (-3.4%) | OK |
 | `cf_loop_else` | control_flow | 144 B | 148 B | -4 (-2.7%) | 48 | 51 | -3 (-5.9%) | OK |
 | `cf_iteration_indexable` | control_flow | 421 B | 587 B | -166 (-28.3%) | 148 | 251 | -103 (-41.0%) | OK |
@@ -86,7 +86,7 @@
 | `reg_biguint_opt` | regression | 105 B | 101 B | +4 (+4.0%) | 52 | 48 | +4 (+8.3%) | OK |
 | `reg_biguint_triple_overflow_fold` | regression | 46 B | 128 B | -82 (-64.1%) | 32 | 22 | +10 (+45.5%) | OK |
 | `reg_large_biguint` | regression | 18 B | 77 B | -59 (-76.6%) | 13 | 6 | +7 (+116.7%) | OK |
-| `reg_concat_fold_overflow` | regression | 5043 B | 5026 B | +17 (+0.3%) | 27 | 17 | +10 (+58.8%) | OK |
+| `reg_concat_fold_overflow` | regression | 45 B | 5026 B | -4981 (-99.1%) | 29 | 17 | +12 (+70.6%) | OK |
 | `reg_extract_fold_oob` | regression | 15 B | 15 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
 | `reg_replace_fold_oob` | regression | 17 B | 18 B | -1 (-5.6%) | 9 | 9 | 0 (0.0%) | OK |
 | `reg_getbit_fold_oob_bytes` | regression | 12 B | 12 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
@@ -96,72 +96,72 @@
 | `reg_div_identity_fold_uint64` | regression | 33 B | 30 B | +3 (+10.0%) | 19 | 17 | +2 (+11.8%) | OK |
 | `reg_div_identity_fold_biguint` | regression | 33 B | 33 B | 0 (0.0%) | 20 | 17 | +3 (+17.6%) | OK |
 | `reg_xor_identity_fold_biguint` | regression | 32 B | 33 B | -1 (-3.0%) | 18 | 18 | 0 (0.0%) | OK |
-| `examples_tictactoe` | examples | 664 B | 557 B | +107 (+19.2%) | 363 | 319 | +44 (+13.8%) | OK |
+| `examples_tictactoe` | examples | 661 B | 557 B | +104 (+18.7%) | 361 | 319 | +42 (+13.2%) | OK |
 | `tuples_support` | tuples | 206 B | 247 B | -41 (-16.6%) | 76 | 91 | -15 (-16.5%) | OK |
 | `tuples_comparisons` | tuples | 28 B | 28 B | 0 (0.0%) | 20 | 20 | 0 (0.0%) | OK |
-| `tuples_nested` | tuples | 1708 B | 1391 B | +317 (+22.8%) | 951 | 766 | +185 (+24.2%) | OK |
-| `tuples_storage` | tuples | 360 B | 420 B | -60 (-14.3%) | 208 | 237 | -29 (-12.2%) | OK |
-| `tuples_named` | tuples | 321 B | 333 B | -12 (-3.6%) | 195 | 181 | +14 (+7.7%) | OK |
+| `tuples_nested` | tuples | 1660 B | 1391 B | +269 (+19.3%) | 932 | 766 | +166 (+21.7%) | OK |
+| `tuples_storage` | tuples | 359 B | 420 B | -61 (-14.5%) | 206 | 237 | -31 (-13.1%) | OK |
+| `tuples_named` | tuples | 313 B | 333 B | -20 (-6.0%) | 189 | 181 | +8 (+4.4%) | OK |
 | `tuples_struct_by_name` | tuples | 80 B | 80 B | 0 (0.0%) | 25 | 25 | 0 (0.0%) | OK |
-| `arrays_immutable` | arrays | 4849 B | 4235 B | +614 (+14.5%) | 2846 | 2598 | +248 (+9.5%) | OK |
+| `arrays_immutable` | arrays | 4549 B | 4235 B | +314 (+7.4%) | 2685 | 2598 | +87 (+3.3%) | OK |
 | `arrays_immutable_init` | arrays | 60 B | 244 B | -184 (-75.4%) | 19 | 157 | -138 (-87.9%) | OK |
-| `arrays_static_size` | arrays | 1632 B | 1206 B | +426 (+35.3%) | 1030 | 794 | +236 (+29.7%) | OK |
-| `arrays_uint64` | arrays | 1350 B | 1619 B | -269 (-16.6%) | 822 | 1070 | -248 (-23.2%) | OK |
-| `arrays_unused_opt_allowed` | arrays | 201 B | 230 B | -29 (-12.6%) | 111 | 129 | -18 (-14.0%) | OK |
-| `mutable_native_case1` | arrays | 817 B | 814 B | +3 (+0.4%) | 504 | 514 | -10 (-1.9%) | OK |
-| `mutable_native_case2` | arrays | 817 B | 742 B | +75 (+10.1%) | 504 | 465 | +39 (+8.4%) | OK |
-| `mutable_native_case3` | arrays | 783 B | 657 B | +126 (+19.2%) | 484 | 420 | +64 (+15.2%) | OK |
-| `mutable_native_contract` | arrays | 1346 B | 1011 B | +335 (+33.1%) | 774 | 602 | +172 (+28.6%) | OK |
-| `mutable_native_fixed_dyn` | arrays | 386 B | 308 B | +78 (+25.3%) | 237 | 192 | +45 (+23.4%) | OK |
+| `arrays_static_size` | arrays | 1608 B | 1206 B | +402 (+33.3%) | 1013 | 794 | +219 (+27.6%) | OK |
+| `arrays_uint64` | arrays | 1345 B | 1619 B | -274 (-16.9%) | 816 | 1070 | -254 (-23.7%) | OK |
+| `arrays_unused_opt_allowed` | arrays | 175 B | 230 B | -55 (-23.9%) | 101 | 129 | -28 (-21.7%) | OK |
+| `mutable_native_case1` | arrays | 809 B | 814 B | -5 (-0.6%) | 501 | 514 | -13 (-2.5%) | OK |
+| `mutable_native_case2` | arrays | 809 B | 742 B | +67 (+9.0%) | 501 | 465 | +36 (+7.7%) | OK |
+| `mutable_native_case3` | arrays | 768 B | 657 B | +111 (+16.9%) | 488 | 420 | +68 (+16.2%) | OK |
+| `mutable_native_contract` | arrays | 1317 B | 1011 B | +306 (+30.3%) | 765 | 602 | +163 (+27.1%) | OK |
+| `mutable_native_fixed_dyn` | arrays | 375 B | 308 B | +67 (+21.8%) | 231 | 192 | +39 (+20.3%) | OK |
 | `awst_native_array` | awst | 90 B | 93 B | -3 (-3.2%) | 23 | 25 | -2 (-8.0%) | OK |
 | `awst_serialized_references` | awst | 133 B | 107 B | +26 (+24.3%) | 84 | 65 | +19 (+29.2%) | OK |
 | `onchain_tuple_element_mutation` | onchain_inline | 4 B | — | — | 2 | — | — | OK |
 | `reg_tuple_slice_end` | regression | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `reg_return_param_rebind` | regression | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
-| `reg_slot_allocation_inlining` | regression | 93 B | 146 B | -53 (-36.3%) | 53 | 67 | -14 (-20.9%) | OK |
-| `examples_arc_28` | examples | 164 B | 146 B | +18 (+12.3%) | 92 | 82 | +10 (+12.2%) | OK |
+| `reg_slot_allocation_inlining` | regression | 91 B | 146 B | -55 (-37.7%) | 52 | 67 | -15 (-22.4%) | OK |
+| `examples_arc_28` | examples | 147 B | 146 B | +1 (+0.7%) | 83 | 82 | +1 (+1.2%) | OK |
 | `devportal_abimethod_options` | devportal | 433 B | — | — | 217 | — | — | OK |
-| `devportal_arc4_types` | devportal | 1628 B | — | — | 981 | — | — | OK |
+| `devportal_arc4_types` | devportal | 1589 B | — | — | 966 | — | — | OK |
 | `devportal_contract_options_name` | devportal | 49 B | — | — | 21 | — | — | OK |
 | `devportal_contract_options_state` | devportal | 87 B | — | — | 42 | — | — | OK |
 | `devportal_contract_options_scratch` | devportal | 81 B | — | — | 44 | — | — | OK |
 | `devportal_contract_options_avm12` | devportal | 47 B | — | — | 25 | — | — | OK |
-| `devportal_events` | devportal | 225 B | — | — | 121 | — | — | OK |
-| `abi_routing_contract` | arc4 | 1491 B | 1838 B | -347 (-18.9%) | 916 | 1153 | -237 (-20.6%) | OK |
+| `devportal_events` | devportal | 210 B | — | — | 110 | — | — | OK |
+| `abi_routing_contract` | arc4 | 1485 B | 1838 B | -353 (-19.2%) | 912 | 1153 | -241 (-20.9%) | OK |
 | `abi_routing_custom_approval` | arc4 | 137 B | 223 B | -86 (-38.6%) | 59 | 55 | +4 (+7.3%) | OK |
-| `abi_routing_custom_approval2` | arc4 | 16 B | 11 B | +5 (+45.5%) | 9 | 6 | +3 (+50.0%) | OK |
-| `abi_routing_custom_approval3` | arc4 | 4 B | 2 B | +2 (+100.0%) | 2 | 1 | +1 (+100.0%) | OK |
+| `abi_routing_custom_approval2` | arc4 | 10 B | 11 B | -1 (-9.1%) | 7 | 6 | +1 (+16.7%) | OK |
+| `abi_routing_custom_approval3` | arc4 | 2 B | 2 B | 0 (0.0%) | 1 | 1 | 0 (0.0%) | OK |
 | `abi_routing_minimal` | arc4 | 32 B | 29 B | +3 (+10.3%) | 15 | 14 | +1 (+7.1%) | OK |
 | `arc4_contract` | arc4 | 58 B | 60 B | -2 (-3.3%) | 33 | 32 | +1 (+3.1%) | OK |
 | `arc4_signature_one` | arc4 | 68 B | 71 B | -3 (-4.2%) | 27 | 23 | +4 (+17.4%) | OK |
-| `arc4_signature_two` | arc4 | 353 B | 272 B | +81 (+29.8%) | 211 | 147 | +64 (+43.5%) | OK |
+| `arc4_signature_two` | arc4 | 302 B | 272 B | +30 (+11.0%) | 174 | 147 | +27 (+18.4%) | OK |
 | `arc4_types_address` | arc4 | 21 B | 14 B | +7 (+50.0%) | 14 | 9 | +5 (+55.6%) | OK |
-| `arc4_types_array` | arc4 | 395 B | 465 B | -70 (-15.1%) | 225 | 237 | -12 (-5.1%) | OK |
-| `arc4_types_bool` | arc4 | 120 B | 130 B | -10 (-7.7%) | 74 | 80 | -6 (-7.5%) | OK |
+| `arc4_types_array` | arc4 | 341 B | 465 B | -124 (-26.7%) | 207 | 237 | -30 (-12.7%) | OK |
+| `arc4_types_bool` | arc4 | 104 B | 130 B | -26 (-20.0%) | 62 | 80 | -18 (-22.5%) | OK |
 | `arc4_types_bool_eval` | arc4 | 16 B | 10 B | +6 (+60.0%) | 10 | 6 | +4 (+66.7%) | OK |
 | `arc4_types_dynamic_bytes` | arc4 | 108 B | 145 B | -37 (-25.5%) | 66 | 76 | -10 (-13.2%) | OK |
 | `arc4_types_dynamic_string_array` | arc4 | 70 B | 70 B | 0 (0.0%) | 21 | 21 | 0 (0.0%) | OK |
 | `arc4_types_mutable_params` | arc4 | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `arc4_types_mutable_params2` | arc4 | 35 B | 35 B | 0 (0.0%) | 19 | 17 | +2 (+11.8%) | OK |
-| `arc4_types_mutation` | arc4 | 657 B | 1055 B | -398 (-37.7%) | 390 | 462 | -72 (-15.6%) | OK |
-| `arc4_types_numeric` | arc4 | 102 B | 257 B | -155 (-60.3%) | 67 | 32 | +35 (+109.4%) | OK |
-| `arc4_types_reference_types` | arc4 | 53 B | 29 B | +24 (+82.8%) | 14 | 16 | -2 (-12.5%) | OK |
+| `arc4_types_mutation` | arc4 | 649 B | 1055 B | -406 (-38.5%) | 384 | 462 | -78 (-16.9%) | OK |
+| `arc4_types_numeric` | arc4 | 96 B | 257 B | -161 (-62.6%) | 67 | 32 | +35 (+109.4%) | OK |
+| `arc4_types_reference_types` | arc4 | 21 B | 29 B | -8 (-27.6%) | 14 | 16 | -2 (-12.5%) | OK |
 | `arc4_types_string` | arc4 | 29 B | 31 B | -2 (-6.5%) | 12 | 11 | +1 (+9.1%) | OK |
 | `arc4_types_structs` | arc4 | 27 B | 43 B | -16 (-37.2%) | 6 | 14 | -8 (-57.1%) | OK |
 | `arc4_types_structs2` | arc4 | 8 B | 8 B | 0 (0.0%) | 4 | 4 | 0 (0.0%) | OK |
 | `arc4_types_tuples` | arc4 | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `arc4_types_uint_overflow` | arc4 | 170 B | 174 B | -4 (-2.3%) | 92 | 88 | +4 (+4.5%) | OK |
-| `arc4_dynamic_arrays` | arc4 | 885 B | 1064 B | -179 (-16.8%) | 324 | 443 | -119 (-26.9%) | OK |
+| `arc4_dynamic_arrays` | arc4 | 872 B | 1064 B | -192 (-18.0%) | 322 | 443 | -121 (-27.3%) | OK |
 | `arc4_encode_decode` | arc4 | 9 B | 4 B | +5 (+125.0%) | 6 | 2 | +4 (+200.0%) | OK |
-| `arc4_conversions` | arc4 | 681 B | 2382 B | -1701 (-71.4%) | 370 | 894 | -524 (-58.6%) | OK |
+| `arc4_conversions` | arc4 | 524 B | 2382 B | -1858 (-78.0%) | 299 | 894 | -595 (-66.6%) | OK |
 | `arc4_conversions_check` | arc4 | 449 B | 625 B | -176 (-28.2%) | 272 | 386 | -114 (-29.5%) | OK |
 | `arc4_conversions_reference` | arc4 | 293 B | 294 B | -1 (-0.3%) | 140 | 134 | +6 (+4.5%) | OK |
 | `arc4_numeric_comparisons` | arc4 | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `arc4_validation` | arc4 | 900 B | 1220 B | -320 (-26.2%) | 440 | 700 | -260 (-37.1%) | OK |
-| `arc_56` | arc4 | 908 B | 879 B | +29 (+3.3%) | 509 | 492 | +17 (+3.5%) | OK |
-| `avm_types_in_abi` | arc4 | 325 B | 336 B | -11 (-3.3%) | 209 | 209 | 0 (0.0%) | OK |
-| `awst_emit` | awst | 525 B | 361 B | +164 (+45.4%) | 296 | 199 | +97 (+48.7%) | OK |
+| `arc_56` | arc4 | 895 B | 879 B | +16 (+1.8%) | 500 | 492 | +8 (+1.6%) | OK |
+| `avm_types_in_abi` | arc4 | 317 B | 336 B | -19 (-5.7%) | 203 | 209 | -6 (-2.9%) | OK |
+| `awst_emit` | awst | 412 B | 361 B | +51 (+14.1%) | 228 | 199 | +29 (+14.6%) | OK |
 | `onchain_arc4_copy_in_state` | onchain_inline | 49 B | — | — | 25 | — | — | OK |
 | `onchain_arc4_tuple_element_mutation` | onchain_inline | 4 B | — | — | 2 | — | — | OK |
-| `reg_router_override_non_noop_oca` | regression | 93 B | 121 B | -28 (-23.1%) | 44 | 50 | -6 (-12.0%) | OK |
+| `reg_router_override_non_noop_oca` | regression | 87 B | 121 B | -34 (-28.1%) | 40 | 50 | -10 (-20.0%) | OK |
 | `reg_jira_142` | regression | 46 B | 43 B | +3 (+7.0%) | 21 | 22 | -1 (-4.5%) | OK |

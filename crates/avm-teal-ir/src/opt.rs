@@ -73,6 +73,10 @@ pub fn optimize_program(program: &mut TealProgram) {
             round_changed = true;
         }
 
+        if compact_entry_rejects(program) {
+            round_changed = true;
+        }
+
         let before_fns = program.functions.len();
         prune_unreachable_functions(program);
         if program.functions.len() != before_fns {
@@ -315,6 +319,57 @@ fn pack_block(block: &mut TealBlock) {
     }
 }
 
+/// Rewrites `PushInt(0); RetSub` to `Err` inside a non-recursively-called entry function
+/// that returns 1 value (approval/clear status). At program exit, returning `0` and executing
+/// `err` both reject the transaction, while `err` saves 1–2 bytes per reject path.
+fn compact_entry_rejects(program: &mut TealProgram) -> bool {
+    let entry_is_called = program.functions.iter().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.insts
+                .iter()
+                .any(|inst| matches!(&inst.op, TealOp::CallSub(t) if t == &program.entry))
+        })
+    });
+    if entry_is_called {
+        return false;
+    }
+
+    let Some(entry_fn) = program
+        .functions
+        .iter_mut()
+        .find(|f| f.name == program.entry)
+    else {
+        return false;
+    };
+    if entry_fn.returns != 1 {
+        return false;
+    }
+
+    let mut changed = false;
+    for block in &mut entry_fn.blocks {
+        let real: Vec<usize> = block
+            .insts
+            .iter()
+            .enumerate()
+            .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
+            .map(|(i, _)| i)
+            .collect();
+        for w in real.windows(2) {
+            let (i0, i1) = (w[0], w[1]);
+            if matches!(
+                (&block.insts[i0].op, &block.insts[i1].op),
+                (TealOp::PushInt(0), TealOp::RetSub)
+            ) {
+                block.insts[i1].op = TealOp::Err;
+                block.insts.remove(i0);
+                changed = true;
+                break;
+            }
+        }
+    }
+    changed
+}
+
 /// Removes `callsub f` whenever `f` (not the entry point) is a pure 1-arg identity
 /// subroutine (`proto 1 1`, 0 locals, single block `[FrameDig(-1), RetSub]`), such as
 /// monomorphized transparent-newtype `Packable::to_bytes` / `Arc4Codec::arc4_encode` stubs.
@@ -388,6 +443,18 @@ pub(crate) fn optimize_fn_inner(
             changed |= crate::sccp::sccp_fn_with_ipce(func, ipce);
             changed |= peephole_fn_ops(func);
             changed |= eliminate_dead_pure_pushes(func, callee_sigs);
+            if func.locals >= 96 {
+                compact_local_slots(func);
+            }
+            if crate::cse::cse_fn(func, callee_sigs) {
+                any_changed = true;
+                // Clean up popped CSE operand pushes immediately before CFG tail-folding so
+                // consecutive duplicate `log`s stay in the same basic block.
+                let _ = peephole_fn_ops(func);
+                let _ = eliminate_dead_pure_pushes(func, callee_sigs);
+                let _ = liveness_frame_opt(func, callee_sigs);
+                continue;
+            }
             changed |= cfg::fold_diamonds_to_select(func);
             changed |= cfg::reorder_and_clean_blocks(func);
             if !changed {
@@ -423,11 +490,542 @@ pub(crate) fn eliminate_dead_pure_pushes(
     for block in &mut func.blocks {
         while eliminate_dead_pure_pushes_block(block, callee_sigs)
             || eliminate_dead_pure_regions_block(block)
+            || eliminate_dead_permuted_stack_slots_block(block, callee_sigs, None)
         {
             changed = true;
         }
     }
     changed
+}
+
+/// Permutation-aware dead stack-slot elimination within a single straight-line segment.
+///
+/// Tracks stack values through `Swap`, `Cover`, `Uncover`, and `Bury`:
+/// 1. If a pure 0-in 1-out push (or an SCCP-proven non-trapping 1-in 1-out op in
+///    `safe_one_in`) is never read and is discarded by `Pop` or overwritten by `Bury(d)`,
+///    removes the dead slot and adjusts intervening permutation depths.
+/// 2. If a live stack value's ONLY remaining read before being discarded by `Pop`/`Bury(d)`
+///    is a single `Dig(k)` or `Dup`, converts `Dig(k)` -> `Uncover(k)` (or deletes `Dup`),
+///    consuming the slot directly and deleting the dead copy and trailing `Pop`/`Bury`.
+pub(crate) fn eliminate_dead_permuted_stack_slots_block(
+    block: &mut TealBlock,
+    callee_sigs: &HashMap<String, (u8, u8)>,
+    safe_one_in: Option<&HashSet<usize>>,
+) -> bool {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum ProdKind {
+        PureZeroIn,
+        SafeOneIn,
+        NonDeletable,
+    }
+
+    #[derive(Clone, Copy)]
+    struct SlotMeta {
+        prod_idx: usize,
+        prod_kind: ProdKind,
+        reads: usize,
+        /// Most recent `Dig(d)` or `Dup` that copied this slot (if not subsequently read by a
+        /// non-copy op or tainted). Even if earlier reads occurred before `last_copy_read`,
+        /// converting `last_copy_read` to `Uncover(d)`/no-op safely consumes the slot there.
+        last_copy_read: Option<usize>,
+        seg_id: usize,
+        tainted: bool,
+    }
+
+    let mut slots: Vec<SlotMeta> = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+    let mut seg_id: usize = 0;
+
+    let new_slot = |slots: &mut Vec<SlotMeta>,
+                    prod_idx: usize,
+                    prod_kind: ProdKind,
+                    seg_id: usize|
+     -> usize {
+        let id = slots.len();
+        slots.push(SlotMeta {
+            prod_idx,
+            prod_kind,
+            reads: 0,
+            last_copy_read: None,
+            seg_id,
+            tainted: false,
+        });
+        id
+    };
+
+    enum Action {
+        /// Delete `dead_id` created at `start_idx` (`PureZeroIn` or `SafeOneIn`) and killed at `kill_idx`.
+        DeleteProduced {
+            dead_id: usize,
+            start_idx: usize,
+            kind: ProdKind,
+            kill_idx: usize,
+            seg_start: usize,
+        },
+        /// Convert `Dig(k)`/`Dup` at `read_idx` into `Uncover(k)`/no-op so `dead_id` is consumed
+        /// at `read_idx`, then remove `dead_id` across `(read_idx..=kill_idx)`.
+        ConvertLastCopy {
+            dead_id: usize,
+            read_idx: usize,
+            kill_idx: usize,
+            seg_start: usize,
+        },
+    }
+
+    let mut action: Option<Action> = None;
+    let mut seg_start: usize = 0;
+
+    for (i, inst) in block.insts.iter().enumerate() {
+        if matches!(inst.op, TealOp::Comment(_)) {
+            continue;
+        }
+        match &inst.op {
+            TealOp::Pop => {
+                if let Some(dead_id) = stack.pop() {
+                    let meta = slots[dead_id];
+                    if meta.seg_id == seg_id {
+                        if !meta.tainted
+                            && meta.reads == 0
+                            && matches!(meta.prod_kind, ProdKind::PureZeroIn | ProdKind::SafeOneIn)
+                        {
+                            action = Some(Action::DeleteProduced {
+                                dead_id,
+                                start_idx: meta.prod_idx,
+                                kind: meta.prod_kind,
+                                kill_idx: i,
+                                seg_start,
+                            });
+                            break;
+                        } else if let Some(read_idx) = meta.last_copy_read {
+                            action = Some(Action::ConvertLastCopy {
+                                dead_id,
+                                read_idx,
+                                kill_idx: i,
+                                seg_start,
+                            });
+                            break;
+                        }
+                    }
+                } else {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                }
+            }
+            TealOp::Swap => {
+                let len = stack.len();
+                if len < 2 {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                } else {
+                    stack.swap(len - 1, len - 2);
+                }
+            }
+            TealOp::Cover(n) => {
+                let d = usize::from(*n);
+                if stack.len() <= d {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                } else {
+                    let v = stack.pop().unwrap();
+                    let pos = stack.len() - d;
+                    stack.insert(pos, v);
+                }
+            }
+            TealOp::Uncover(n) => {
+                let d = usize::from(*n);
+                if stack.len() <= d {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                } else {
+                    let pos = stack.len() - 1 - d;
+                    let v = stack.remove(pos);
+                    stack.push(v);
+                }
+            }
+            TealOp::Bury(n) if *n >= 1 => {
+                let d = usize::from(*n);
+                if stack.len() <= d {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                } else {
+                    let top_id = stack.pop().unwrap();
+                    // Avoid deleting a value that itself was TOS of a non-kill `Bury`.
+                    slots[top_id].tainted = true;
+                    slots[top_id].last_copy_read = None;
+                    let target = stack.len() - d;
+                    let dead_id = stack[target];
+                    stack[target] = top_id;
+                    let meta = slots[dead_id];
+                    if meta.seg_id == seg_id {
+                        if !meta.tainted
+                            && meta.reads == 0
+                            && matches!(meta.prod_kind, ProdKind::PureZeroIn | ProdKind::SafeOneIn)
+                        {
+                            action = Some(Action::DeleteProduced {
+                                dead_id,
+                                start_idx: meta.prod_idx,
+                                kind: meta.prod_kind,
+                                kill_idx: i,
+                                seg_start,
+                            });
+                            break;
+                        } else if let Some(read_idx) = meta.last_copy_read {
+                            action = Some(Action::ConvertLastCopy {
+                                dead_id,
+                                read_idx,
+                                kill_idx: i,
+                                seg_start,
+                            });
+                            break;
+                        }
+                    }
+                }
+            }
+            TealOp::Dup => {
+                if let Some(&top_id) = stack.last() {
+                    slots[top_id].reads += 1;
+                    slots[top_id].last_copy_read = Some(i);
+                    let copy_id = new_slot(&mut slots, i, ProdKind::PureZeroIn, seg_id);
+                    stack.push(copy_id);
+                } else {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                }
+            }
+            TealOp::Dig(n) => {
+                let d = usize::from(*n);
+                if stack.len() <= d {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                } else {
+                    let src_id = stack[stack.len() - 1 - d];
+                    slots[src_id].reads += 1;
+                    slots[src_id].last_copy_read = Some(i);
+                    let copy_id = new_slot(&mut slots, i, ProdKind::PureZeroIn, seg_id);
+                    stack.push(copy_id);
+                }
+            }
+            TealOp::Dup2 | TealOp::DupN(_) | TealOp::PopN(_) | TealOp::Bury(0) => {
+                // Taint all currently live stack slots so we don't adjust across multi-slot ops.
+                for &id in &stack {
+                    slots[id].tainted = true;
+                    slots[id].last_copy_read = None;
+                }
+                match inst.op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
+                    StackEffect::ControlFlow => {
+                        stack.clear();
+                        seg_id += 1;
+                        seg_start = i + 1;
+                    }
+                    StackEffect::Normal { pops, pushes, .. } => {
+                        if stack.len() < pops {
+                            stack.clear();
+                            seg_id += 1;
+                            seg_start = i + 1;
+                        } else {
+                            for _ in 0..pops {
+                                if let Some(id) = stack.pop() {
+                                    slots[id].reads += 1;
+                                    slots[id].last_copy_read = None;
+                                }
+                            }
+                            for _ in 0..pushes {
+                                let id = new_slot(&mut slots, i, ProdKind::NonDeletable, seg_id);
+                                stack.push(id);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => match inst.op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
+                StackEffect::ControlFlow => {
+                    stack.clear();
+                    seg_id += 1;
+                    seg_start = i + 1;
+                }
+                StackEffect::Normal { pops, pushes, .. } => {
+                    if stack.len() < pops {
+                        stack.clear();
+                        seg_id += 1;
+                        seg_start = i + 1;
+                    } else {
+                        for _ in 0..pops {
+                            if let Some(id) = stack.pop() {
+                                slots[id].reads += 1;
+                                slots[id].last_copy_read = None;
+                            }
+                        }
+                        let kind = if pops == 0 && pushes == 1 && inst.op.is_pure_push() {
+                            ProdKind::PureZeroIn
+                        } else if pops == 1
+                            && pushes == 1
+                            && safe_one_in.is_some_and(|set| set.contains(&i))
+                        {
+                            ProdKind::SafeOneIn
+                        } else {
+                            ProdKind::NonDeletable
+                        };
+                        for _ in 0..pushes {
+                            let id = new_slot(&mut slots, i, kind, seg_id);
+                            stack.push(id);
+                        }
+                    }
+                }
+            },
+        }
+    }
+
+    let Some(act) = action else {
+        return false;
+    };
+
+    let (dead_id, active_from, kill_idx, seg_start) = match act {
+        Action::DeleteProduced {
+            dead_id,
+            start_idx,
+            kill_idx,
+            seg_start,
+            ..
+        } => (dead_id, start_idx, kill_idx, seg_start),
+        Action::ConvertLastCopy {
+            dead_id,
+            read_idx,
+            kill_idx,
+            seg_start,
+        } => (dead_id, read_idx, kill_idx, seg_start),
+    };
+
+    // Re-simulate the exact stack from `seg_start..=kill_idx` to compute `dead_depth` at every
+    // instruction in `(active_from..=kill_idx)` and apply exact depth adjustments.
+    let mut sim: Vec<usize> = Vec::new();
+    let mut next_id: usize = 0;
+    // Note: replay exact ID allocation from `0..=kill_idx` so `dead_id` matches identically!
+    let mut edits: Vec<(usize, Option<TealOp>)> = Vec::new();
+    for (i, inst) in block.insts.iter().enumerate().take(kill_idx + 1) {
+        if matches!(inst.op, TealOp::Comment(_)) {
+            continue;
+        }
+        if i < seg_start {
+            // Replay ID counts before `seg_start`? Even simpler: re-track `dead_pos` directly
+            // by finding when `i == start_idx` or `i == read_idx`!
+            continue;
+        }
+        let dead_depth = if i > active_from {
+            sim.iter().rev().position(|&id| id == dead_id)
+        } else {
+            None
+        };
+
+        if i == active_from {
+            match act {
+                Action::DeleteProduced {
+                    kind: ProdKind::PureZeroIn,
+                    ..
+                } => {
+                    edits.push((i, None));
+                }
+                Action::DeleteProduced {
+                    kind: ProdKind::SafeOneIn,
+                    ..
+                } => {
+                    edits.push((i, Some(TealOp::Pop)));
+                }
+                Action::ConvertLastCopy { .. } => match inst.op {
+                    TealOp::Dup => edits.push((i, None)),
+                    TealOp::Dig(1) => edits.push((i, Some(TealOp::Swap))),
+                    TealOp::Dig(d) => edits.push((i, Some(TealOp::Uncover(d)))),
+                    _ => return false,
+                },
+                _ => return false,
+            }
+        } else if i == kill_idx {
+            let Some(k) = dead_depth else {
+                return false;
+            };
+            match inst.op {
+                TealOp::Pop if k == 0 => edits.push((i, None)),
+                TealOp::Bury(d) if usize::from(d) == k && d >= 1 => {
+                    if d == 1 {
+                        edits.push((i, None));
+                    } else if d == 2 {
+                        edits.push((i, Some(TealOp::Swap)));
+                    } else {
+                        edits.push((i, Some(TealOp::Cover(d - 1))));
+                    }
+                }
+                _ => return false,
+            }
+        } else if let Some(k) = dead_depth {
+            match inst.op {
+                TealOp::Swap => {
+                    if k == 0 || k == 1 {
+                        edits.push((i, None));
+                    }
+                }
+                TealOp::Dig(d) => {
+                    let du = usize::from(d);
+                    if du == k {
+                        return false;
+                    }
+                    if du > k {
+                        let new_op = if d == 1 {
+                            TealOp::Dup
+                        } else {
+                            TealOp::Dig(d - 1)
+                        };
+                        edits.push((i, Some(new_op)));
+                    }
+                }
+                TealOp::Cover(d) if d >= 1 => {
+                    let du = usize::from(d);
+                    if k == 0 {
+                        edits.push((i, None));
+                    } else if k <= du {
+                        let new_op = if d == 1 {
+                            None
+                        } else if d == 2 {
+                            Some(TealOp::Swap)
+                        } else {
+                            Some(TealOp::Cover(d - 1))
+                        };
+                        edits.push((i, new_op));
+                    }
+                }
+                TealOp::Uncover(d) if d >= 1 => {
+                    let du = usize::from(d);
+                    if k == du {
+                        edits.push((i, None));
+                    } else if k < du {
+                        let new_op = if d == 1 {
+                            None
+                        } else if d == 2 {
+                            Some(TealOp::Swap)
+                        } else {
+                            Some(TealOp::Uncover(d - 1))
+                        };
+                        edits.push((i, new_op));
+                    }
+                }
+                TealOp::Bury(d) if d >= 1 => {
+                    let du = usize::from(d);
+                    if k == 0 || k == du {
+                        return false;
+                    }
+                    if k < du {
+                        edits.push((i, Some(TealOp::Bury(d - 1))));
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // Advance `sim` identically to the first pass, marking the target slot with `dead_id`
+        // when created (for `DeleteProduced`) or when copied (for `ConvertLastCopy`).
+        match &inst.op {
+            TealOp::Pop => {
+                sim.pop();
+            }
+            TealOp::Swap => {
+                let len = sim.len();
+                if len >= 2 {
+                    sim.swap(len - 1, len - 2);
+                }
+            }
+            TealOp::Cover(n) => {
+                let d = usize::from(*n);
+                if sim.len() > d {
+                    let v = sim.pop().unwrap();
+                    let pos = sim.len() - d;
+                    sim.insert(pos, v);
+                }
+            }
+            TealOp::Uncover(n) => {
+                let d = usize::from(*n);
+                if sim.len() > d {
+                    let pos = sim.len() - 1 - d;
+                    let v = sim.remove(pos);
+                    sim.push(v);
+                }
+            }
+            TealOp::Bury(n) if *n >= 1 => {
+                let d = usize::from(*n);
+                if sim.len() > d {
+                    let top = sim.pop().unwrap();
+                    let target = sim.len() - d;
+                    sim[target] = top;
+                }
+            }
+            TealOp::Dup => {
+                if let Action::ConvertLastCopy { read_idx, .. } = act
+                    && i == read_idx
+                    && let Some(top) = sim.last_mut()
+                {
+                    *top = dead_id;
+                }
+                next_id += 1;
+                let fresh = if matches!(act, Action::DeleteProduced { start_idx, .. } if i == start_idx) {
+                    dead_id
+                } else {
+                    usize::MAX - next_id
+                };
+                sim.push(fresh);
+            }
+            TealOp::Dig(n) => {
+                let d = usize::from(*n);
+                if let Action::ConvertLastCopy { read_idx, .. } = act
+                    && i == read_idx
+                    && sim.len() > d
+                {
+                    let src_pos = sim.len() - 1 - d;
+                    sim[src_pos] = dead_id;
+                }
+                next_id += 1;
+                let fresh = if matches!(act, Action::DeleteProduced { start_idx, .. } if i == start_idx) {
+                    dead_id
+                } else {
+                    usize::MAX - next_id
+                };
+                sim.push(fresh);
+            }
+            _ => match inst.op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
+                StackEffect::ControlFlow => sim.clear(),
+                StackEffect::Normal { pops, pushes, .. } => {
+                    for _ in 0..pops {
+                        sim.pop();
+                    }
+                    for p in 0..pushes {
+                        next_id += 1;
+                        let fresh = if p == 0
+                            && matches!(act, Action::DeleteProduced { start_idx, .. } if i == start_idx)
+                        {
+                            dead_id
+                        } else {
+                            usize::MAX - next_id
+                        };
+                        sim.push(fresh);
+                    }
+                }
+            },
+        }
+    }
+
+    // Apply edits in reverse index order so earlier indices stay valid.
+    for (idx, maybe_op) in edits.into_iter().rev() {
+        match maybe_op {
+            Some(new_op) => block.insts[idx].op = new_op,
+            None => {
+                block.insts.remove(idx);
+            }
+        }
+    }
+    true
 }
 
 /// Deletes any contiguous slice `[start..=end]` inside `block` consisting exclusively of
@@ -998,6 +1596,49 @@ fn peephole_block(block: &mut TealBlock) -> bool {
             return true;
         }
 
+        // 5d'. `dig k; swap; pop` (`k >= 1`) -> `pop; dig (k - 1)` (with `dig 0` -> `dup`),
+        //      and `uncover k; swap; pop` (`k >= 2`) -> `pop; uncover (k - 1)` (with `uncover 1` -> `swap`).
+        //      Saves 1 B and floats `pop` onto an immediately preceding dead constant push
+        //      (e.g. after folding non-adjacent `extract3` into `extract S L`).
+        if let (TealOp::Dig(k), TealOp::Swap, TealOp::Pop) = (op0, op1, op2)
+            && *k >= 1
+        {
+            let span = block.insts[i0].span.clone();
+            let pop_inst = block.insts[i2].clone();
+            let new_dig = if *k == 1 {
+                TealOp::Dup
+            } else {
+                TealOp::Dig(*k - 1)
+            };
+            block.insts[i0] = pop_inst;
+            block.insts[i1] = TealInst {
+                op: new_dig,
+                span,
+                comment: None,
+            };
+            block.insts.remove(i2);
+            return true;
+        }
+        if let (TealOp::Uncover(k), TealOp::Swap, TealOp::Pop) = (op0, op1, op2)
+            && *k >= 2
+        {
+            let span = block.insts[i0].span.clone();
+            let pop_inst = block.insts[i2].clone();
+            let new_uncover = if *k == 2 {
+                TealOp::Swap
+            } else {
+                TealOp::Uncover(*k - 1)
+            };
+            block.insts[i0] = pop_inst;
+            block.insts[i1] = TealInst {
+                op: new_uncover,
+                span,
+                comment: None,
+            };
+            block.insts.remove(i2);
+            return true;
+        }
+
         // 5e. `<pure_push>; uncover d; pop` (d >= 2) -> `uncover (d-1); pop; <pure_push>`
         //     (shrinks `d`, turns `d == 2` into `swap; pop`, and floats `pop` toward DPE).
         if op0.is_pure_push()
@@ -1388,6 +2029,44 @@ fn peephole_block(block: &mut TealBlock) -> bool {
                 block.insts[i0].op = TealOp::Pop;
                 return true;
             }
+            // `pushint 0; return` -> `err` (unconditional program reject: 3 B -> 1 B).
+            (TealOp::PushInt(0), TealOp::Return) => {
+                block.insts[i1].op = TealOp::Err;
+                block.insts.remove(i0);
+                return true;
+            }
+            // `dig k; bury 1` (`k >= 1`) -> `pop; dig (k - 1)` (floats `pop` onto dead pushes).
+            (TealOp::Dig(k), TealOp::Bury(1)) if *k >= 1 => {
+                let span = block.insts[i0].span.clone();
+                let new_dig = if *k == 1 {
+                    TealOp::Dup
+                } else {
+                    TealOp::Dig(*k - 1)
+                };
+                block.insts[i0].op = TealOp::Pop;
+                block.insts[i1] = TealInst {
+                    op: new_dig,
+                    span,
+                    comment: None,
+                };
+                return true;
+            }
+            // `uncover k; bury 1` (`k >= 2`) -> `pop; uncover (k - 1)`.
+            (TealOp::Uncover(k), TealOp::Bury(1)) if *k >= 2 => {
+                let span = block.insts[i0].span.clone();
+                let new_uncover = if *k == 2 {
+                    TealOp::Swap
+                } else {
+                    TealOp::Uncover(*k - 1)
+                };
+                block.insts[i0].op = TealOp::Pop;
+                block.insts[i1] = TealInst {
+                    op: new_uncover,
+                    span,
+                    comment: None,
+                };
+                return true;
+            }
             // Immediate txn/gtxn selection when index is a constant <= 255.
             (TealOp::PushInt(k), TealOp::Txnas(field)) if *k <= 255 => {
                 let field = field.clone();
@@ -1648,6 +2327,24 @@ fn liveness_frame_opt(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>
             .filter(|(_, inst)| !matches!(inst.op, TealOp::Comment(_)))
             .map(|(i, _)| i)
             .collect();
+
+        for w in real.windows(4) {
+            let (i0, i1, i2, i3) = (w[0], w[1], w[2], w[3]);
+            if let (TealOp::Dup, TealOp::FrameBury(s0), TealOp::Log, TealOp::FrameDig(s3)) = (
+                &block.insts[i0].op,
+                &block.insts[i1].op,
+                &block.insts[i2].op,
+                &block.insts[i3].op,
+            ) && s0 == s3
+                && !live_after[i3].contains(s0)
+            {
+                // `dup; frame_bury s; log; frame_dig s` (dead after) -> `dup; log`
+                // (turns consecutive identical logs directly into `dup; log; log`).
+                block.insts.remove(i3);
+                block.insts.remove(i1);
+                return true;
+            }
+        }
 
         for w in real.windows(3) {
             let (i0, i1, i2) = (w[0], w[1], w[2]);
@@ -2428,6 +3125,101 @@ mod tests {
                 TealOp::PushInt(1),
                 TealOp::RetSub,
             ]
+        );
+    }
+
+    #[test]
+    fn compacts_entry_pushint_zero_return_to_err_but_preserves_subroutine_zero_return() {
+        let mut entry_bb = TealBlock::new("approval_bb0");
+        entry_bb.push(TealOp::CallSub("helper".to_string()));
+        entry_bb.push(TealOp::Pop);
+        entry_bb.push(TealOp::PushInt(0));
+        entry_bb.push(TealOp::RetSub);
+
+        let mut helper_bb = TealBlock::new("helper_bb0");
+        helper_bb.push(TealOp::PushInt(0));
+        helper_bb.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![
+                TealFn {
+                    name: "approval".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![entry_bb],
+                },
+                TealFn {
+                    name: "helper".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![helper_bb],
+                },
+            ],
+        );
+        prog.no_inline_fns.insert("helper".to_string());
+
+        optimize_program(&mut prog);
+
+        let entry_ops: Vec<&TealOp> = prog.functions[0].blocks[0]
+            .insts
+            .iter()
+            .map(|i| &i.op)
+            .collect();
+        assert_eq!(entry_ops.last(), Some(&&TealOp::Err));
+
+        let helper_ops: Vec<&TealOp> = prog.functions[1].blocks[0]
+            .insts
+            .iter()
+            .map(|i| &i.op)
+            .collect();
+        assert_eq!(helper_ops, vec![&TealOp::PushInt(0), &TealOp::RetSub]);
+    }
+
+    #[test]
+    fn eliminates_dead_permuted_stack_slots_and_converts_last_dig_to_uncover() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // Dead pushbytes buried under `cover 2` then popped later.
+        bb0.push(TealOp::Txn("Sender".to_string()));
+        bb0.push(TealOp::Global("ZeroAddress".to_string()));
+        bb0.push(TealOp::PushBytes(vec![0xaa; 32]));
+        bb0.push(TealOp::Cover(2));
+        bb0.push(TealOp::Ne);
+        bb0.push(TealOp::Assert);
+        bb0.push(TealOp::Pop);
+        // `dig 1` is the last read of `a` before `a` is moved by `cover 2` and popped.
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+        bb0.push(TealOp::Dig(1));
+        bb0.push(TealOp::Concat);
+        bb0.push(TealOp::Dup);
+        bb0.push(TealOp::Cover(2));
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        assert!(
+            !ops.iter().any(|op| matches!(op, TealOp::PushBytes(b) if b.len() == 32)),
+            "dead 32-byte literal must be eliminated: {ops:?}"
+        );
+        assert!(
+            !ops.contains(&TealOp::Pop) && !ops.contains(&TealOp::Cover(2)),
+            "dead cover/pop should vanish completely: {ops:?}"
         );
     }
 }

@@ -329,8 +329,8 @@ fn snapshot_packed_struct() {
         "expected packed u32 extract_uint32:\n{teal}"
     );
     assert!(
-        teal.contains("    replace3\n"),
-        "expected packed field mutation replace3:\n{teal}"
+        teal.contains("    replace2 32\n") && teal.contains("    replace2 40\n"),
+        "expected packed field mutation replace2 32 / replace2 40:\n{teal}"
     );
     assert!(
         teal.contains("    setbyte\n"),

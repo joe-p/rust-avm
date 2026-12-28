@@ -7,6 +7,7 @@
 pub mod alloc;
 pub mod cfg;
 pub mod constpool;
+pub mod cse;
 pub mod emit;
 pub mod icf;
 pub mod inline;

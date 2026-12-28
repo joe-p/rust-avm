@@ -12,10 +12,9 @@ approval:
     swap
     callsub bump_1
     pushbytes 0x000000000000006400000000000000c8
-    pushint 0
-    uncover 2
+    swap
     itob
-    replace3
+    replace2 0
     dup
     pushint 0
     extract_uint64

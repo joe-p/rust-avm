@@ -262,6 +262,8 @@ struct SymFacts {
     max_bitlen: BTreeMap<BaseRef, u64>,
     const_u16: BTreeMap<(BaseRef, usize), u16>,
     arc4_byte_arrays: BTreeSet<BaseRef>,
+    /// 1-byte slices guaranteed to be canonical ARC-4 booleans (`0x00` or `0x80`).
+    canonical_bool: BTreeSet<BaseRef>,
 }
 
 impl SymFacts {
@@ -306,6 +308,13 @@ impl SymFacts {
             changed = true;
         }
 
+        let before_bool = self.canonical_bool.len();
+        self.canonical_bool
+            .retain(|k| other.canonical_bool.contains(k));
+        if self.canonical_bool.len() != before_bool {
+            changed = true;
+        }
+
         changed
     }
 
@@ -324,6 +333,9 @@ impl SymFacts {
         }
         for &k in &callee_facts.arc4_byte_arrays {
             self.arc4_byte_arrays.insert(k);
+        }
+        for &k in &callee_facts.canonical_bool {
+            self.canonical_bool.insert(k);
         }
     }
 }
@@ -392,6 +404,8 @@ enum AbsVal {
         base: BaseRef,
         max_val: Option<u64>,
     },
+    /// `getbit(base, 0)` extracted from a canonical 1-byte ARC-4 bool (`0x00`/`0x80`).
+    BitZeroOf(BaseRef),
     /// Boolean condition proving a [`SymCond`] fact when asserted true.
     CondFact(SymCond),
     Unknown,
@@ -446,7 +460,7 @@ impl AbsVal {
             }
             Self::SliceLen { .. } => Some(4096),
             Self::BitLenOf { max_val, .. } => *max_val,
-            Self::CondFact(_) => Some(1),
+            Self::BitZeroOf(_) | Self::CondFact(_) => Some(1),
             _ => None,
         }
     }
@@ -687,6 +701,8 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
         }
     }
 
+    let mut safe_one_in_cands: Vec<(usize, HashSet<usize>)> = Vec::new();
+
     // Rewrite pass using converged `in_states`.
     for b_idx in 0..n {
         let Some(mut state) = in_states[b_idx].clone() else {
@@ -699,6 +715,9 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
         } = state;
         let mut stack: Vec<AbsVal> = Vec::new();
         let mut stack_slot_origin: Vec<Option<i8>> = Vec::new();
+        // Lowest stack height carried across a mid-block branch so immediate extract/replace
+        // rewrites never strand un-cancellable `pop`s across a branch.
+        let mut min_local_height: usize = 0;
         // Earliest instruction index in `b_idx` after which `base` sits at TOS.
         let mut tos_anchor: HashMap<BaseRef, usize> = HashMap::new();
         // Track recent length-equality or bitlen-bound facts for non-base fallback refinement.
@@ -729,6 +748,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
         );
 
         let mut rewrite: Option<Rewrite> = None;
+        let mut safe_one_in_insts: HashSet<usize> = HashSet::new();
 
         for (rpos, &i_idx) in real.iter().enumerate() {
             let op = func.blocks[b_idx].insts[i_idx].op.clone();
@@ -799,6 +819,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                         }
                         break;
                     }
+                    min_local_height = stack.len();
                     if let Some(top) = stack.last()
                         && let Some(base) = top.is_full_base(&facts)
                         && !matches!(base, BaseRef::Synthetic(_))
@@ -824,6 +845,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                         }
                         break;
                     }
+                    min_local_height = stack.len();
                     if let Some(top) = stack.last()
                         && let Some(base) = top.is_full_base(&facts)
                         && !matches!(base, BaseRef::Synthetic(_))
@@ -991,8 +1013,123 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                 break;
             }
 
+            // 2b. ARC-4 canonical bool round-trip folding:
+            //     - `pushint 0; getbit; pushbytes 0x00; pushint 0; uncover 2; setbit`
+            //       on a canonical 1-byte bool (`0x00`/`0x80`) -> no-op!
+            //     - `pushbytes 0x00; pushint 0; uncover 2; setbit; pushint 0; getbit`
+            //       on a `0|1` uint64 (`known_max <= 1`) -> no-op!
+            if matches!(op, TealOp::SetBit)
+                && rpos >= 5
+                && stack.len() >= 3
+                && matches!(&stack[stack.len() - 3], AbsVal::Bytes { data, .. } if data.as_slice() == [0u8])
+                && matches!(stack[stack.len() - 2], AbsVal::Int(0))
+                && let AbsVal::BitZeroOf(src) = stack[stack.len() - 1]
+                && facts.canonical_bool.contains(&src)
+                && matches!(
+                    (
+                        &func.blocks[b_idx].insts[real[rpos - 5]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 4]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 3]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 2]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 1]].op,
+                    ),
+                    (
+                        TealOp::PushInt(0),
+                        TealOp::GetBit,
+                        TealOp::PushBytes(b),
+                        TealOp::PushInt(0),
+                        TealOp::Uncover(2),
+                    ) if b.as_slice() == [0u8]
+                )
+            {
+                let start_idx = real[rpos - 5];
+                rewrite = Some(Rewrite::ReplaceRange(start_idx..=i_idx, vec![]));
+                break;
+            }
+            if matches!(op, TealOp::GetBit)
+                && rpos >= 5
+                && stack.len() >= 2
+                && matches!(stack[stack.len() - 1], AbsVal::Int(0))
+                && let Some(base) = stack[stack.len() - 2].is_full_base(&facts)
+                && facts.canonical_bool.contains(&base)
+                && matches!(
+                    (
+                        &func.blocks[b_idx].insts[real[rpos - 5]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 4]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 3]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 2]].op,
+                        &func.blocks[b_idx].insts[real[rpos - 1]].op,
+                    ),
+                    (
+                        TealOp::PushBytes(b),
+                        TealOp::PushInt(0),
+                        TealOp::Uncover(2),
+                        TealOp::SetBit,
+                        TealOp::PushInt(0),
+                    ) if b.as_slice() == [0u8]
+                )
+            {
+                // Ensure the `setbit` itself cannot trap: only safe if `setbit` produced `base`
+                // from a `0|1` value. Check via `canonical_bool` produced cleanly (non-trapping):
+                // Wait — `setbit` traps if input > 1, so only fold if `setbit` was proven safe!
+                // We check that the `setbit` input was `<= 1` by verifying `base` is in `canonical_bool`
+                // ONLY when `setbit` had `b.known_max() <= Some(1)` (tracked below).
+                let start_idx = real[rpos - 5];
+                rewrite = Some(Rewrite::ReplaceRange(start_idx..=i_idx, vec![]));
+                break;
+            }
+
             // Record operand count & pre-stack before stepping `op`.
             let pre_stack_len = stack.len();
+            // Opt 2: Non-adjacent constant `extract3` / `substring3` / `replace3` -> immediate forms.
+            // Never fold `extract3` with `len == 0` because immediate `extract S 0` extracts to end!
+            let imm_extract_rewrite: Option<Vec<TealOp>> = match &op {
+                TealOp::Extract3
+                    if pre_stack_len >= 3 && pre_stack_len - 2 >= min_local_height =>
+                {
+                    match (&stack[pre_stack_len - 2], &stack[pre_stack_len - 1]) {
+                        (AbsVal::Int(si), AbsVal::Int(li))
+                            if *si <= 255 && *li >= 1 && *li <= 255 =>
+                        {
+                            Some(vec![
+                                TealOp::Pop,
+                                TealOp::Pop,
+                                TealOp::Extract(*si as u8, *li as u8),
+                            ])
+                        }
+                        _ => None,
+                    }
+                }
+                TealOp::Substring3
+                    if pre_stack_len >= 3 && pre_stack_len - 2 >= min_local_height =>
+                {
+                    match (&stack[pre_stack_len - 2], &stack[pre_stack_len - 1]) {
+                        (AbsVal::Int(si), AbsVal::Int(ei))
+                            if *si <= 255 && *ei <= 255 && si <= ei =>
+                        {
+                            Some(vec![
+                                TealOp::Pop,
+                                TealOp::Pop,
+                                TealOp::Substring(*si as u8, *ei as u8),
+                            ])
+                        }
+                        _ => None,
+                    }
+                }
+                TealOp::Replace3
+                    if pre_stack_len >= 3 && pre_stack_len - 2 >= min_local_height =>
+                {
+                    match &stack[pre_stack_len - 2] {
+                        AbsVal::Int(si) if *si <= 255 => Some(vec![
+                            TealOp::Swap,
+                            TealOp::Pop,
+                            TealOp::Replace2(*si as u8),
+                        ]),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
             let inline_min_len_req = extract_min_len_req(&op, &stack);
             let mut call_min_len_trap: Option<(BaseRef, usize)> = None;
             let mut op_outcome = step_op(
@@ -1008,6 +1145,7 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                 0,
                 Some(&mut call_min_len_trap),
             );
+            min_local_height = min_local_height.min(stack.len());
 
             // Forward min-length trap subsumption: if an extract op's ONLY trap is
             // `len(base) < req` and a strictly later instruction in the same straight-line
@@ -1019,6 +1157,22 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                     .is_some_and(|&later_req| later_req >= req)
             {
                 op_outcome.pure_and_non_trapping = true;
+            }
+
+            if op_outcome.pure_and_non_trapping
+                && op_outcome.pops == 1
+                && op_outcome.pushes == 1
+                && !matches!(
+                    op,
+                    TealOp::Dup
+                        | TealOp::Swap
+                        | TealOp::Dig(_)
+                        | TealOp::Bury(_)
+                        | TealOp::Cover(_)
+                        | TealOp::Uncover(_)
+                )
+            {
+                safe_one_in_insts.insert(i_idx);
             }
 
             // Dead-output pure `CallSub` whose ONLY trap is `len(base) < req`, followed
@@ -1143,16 +1297,17 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
             }
 
             // 5b. Symbolic byte-slice reconstruction (`arc4_decode -> arc4_encode` fusion):
-            //     If `CallSub`, `Concat`, or `Itob` reconstructed a validated full `base`
+            //     If `CallSub`, `Concat`, `SetBit`, or `Itob` reconstructed a validated full `base`
             //     (or `CallSub`/`Concat` reconstructed a contiguous sub-slice `base[s..e]`),
             //     replace it with `[Pop; pops]` + load of `base` (+ optional `Extract(s, l)`).
-            let eligible_for_slice_mat = matches!(op, TealOp::CallSub(_) | TealOp::Concat)
-                || (matches!(op, TealOp::Itob)
-                    && rpos >= 1
-                    && matches!(
-                        func.blocks[b_idx].insts[real[rpos - 1]].op,
-                        TealOp::ExtractUint64 | TealOp::Btoi
-                    ));
+            let eligible_for_slice_mat =
+                matches!(op, TealOp::CallSub(_) | TealOp::Concat | TealOp::SetBit)
+                    || (matches!(op, TealOp::Itob)
+                        && rpos >= 1
+                        && matches!(
+                            func.blocks[b_idx].insts[real[rpos - 1]].op,
+                            TealOp::ExtractUint64 | TealOp::Btoi
+                        ));
             if op_outcome.pure_and_non_trapping
                 && op_outcome.pushes == 1
                 && pre_stack_len >= op_outcome.pops
@@ -1251,6 +1406,12 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
                 }
             }
 
+            // 5c. Fold non-adjacent constant `extract3`/`substring3`/`replace3` to immediate form.
+            if let Some(repl) = imm_extract_rewrite {
+                rewrite = Some(Rewrite::ReplaceRange(i_idx..=i_idx, repl));
+                break;
+            }
+
             // Record TOS anchor for any newly produced/exposed full base in this block.
             if let Some(top) = stack.last()
                 && let Some(base) = top.is_full_base(&facts)
@@ -1293,6 +1454,35 @@ pub(crate) fn sccp_fn_with_ipce(func: &mut TealFn, ipce: Option<&IpceContext<'_>
             apply_rewrite(&mut func.blocks[b_idx].insts, rw);
             // Re-run from scratch on next outer iteration so CFG & liveness stay in sync.
             return true;
+        }
+
+        if !safe_one_in_insts.is_empty() {
+            safe_one_in_cands.push((b_idx, safe_one_in_insts));
+        }
+    }
+
+    drop(bytes_counts);
+
+    // If no local SCCP rewrite fired, eliminate any dead SCCP-proven non-trapping 1-in 1-out op
+    // (such as subsumed `extract 0 8` / `extract 8 8` whose result was only permuted via
+    // `cover`/`uncover` and later popped).
+    if !safe_one_in_cands.is_empty() {
+        let sigs: HashMap<String, (u8, u8)> = ipce
+            .map(|c| {
+                c.fns
+                    .iter()
+                    .map(|(&name, f)| (name.to_string(), (f.args, f.returns)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for (b_idx, safe_set) in safe_one_in_cands {
+            if crate::opt::eliminate_dead_permuted_stack_slots_block(
+                &mut func.blocks[b_idx],
+                &sigs,
+                Some(&safe_set),
+            ) {
+                return true;
+            }
         }
     }
 
@@ -2585,6 +2775,13 @@ fn step_op(
                     let bit = (data[u / 8] >> (7 - (u % 8))) & 1;
                     (AbsVal::Int(u64::from(bit)), true)
                 }
+                (_, AbsVal::Int(0))
+                    if a.is_full_base(facts)
+                        .is_some_and(|base| facts.canonical_bool.contains(&base)) =>
+                {
+                    let base = a.is_full_base(facts).unwrap();
+                    (AbsVal::BitZeroOf(base), true)
+                }
                 _ => (AbsVal::MaxVal(1), false),
             };
             push_val(stack, origins, res, None);
@@ -2615,6 +2812,24 @@ fn step_op(
                         out[u / 8] &= !mask;
                     }
                     (AbsVal::lit_bytes(out), true)
+                }
+                (AbsVal::Bytes { data, .. }, AbsVal::Int(0), AbsVal::BitZeroOf(src))
+                    if data.as_slice() == [0u8] && facts.canonical_bool.contains(&src) =>
+                {
+                    (AbsVal::full_base(src, Some(1)), true)
+                }
+                (AbsVal::Bytes { data, .. }, AbsVal::Int(0), b)
+                    if data.as_slice() == [0u8]
+                        && b.known_max_with_facts(facts).is_some_and(|m| m <= 1) =>
+                {
+                    if let Some((block, inst)) = inst_loc {
+                        let base = BaseRef::Inst { block, inst };
+                        facts.known_len.insert(base, 1);
+                        facts.canonical_bool.insert(base);
+                        (AbsVal::full_base(base, Some(1)), true)
+                    } else {
+                        (AbsVal::KnownLen(1), true)
+                    }
                 }
                 _ => match a.known_len() {
                     Some(n) => (AbsVal::KnownLen(n), false),
@@ -6147,5 +6362,98 @@ mod tests {
             all_ops.contains(&&TealOp::Load(200)),
             "exit block must remain reachable: {all_ops:?}"
         );
+    }
+
+    #[test]
+    fn folds_non_adjacent_extract3_substring3_replace3_and_preserves_len_zero_extract3() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        // Non-adjacent `extract3`: `pushint 16; dig 1; swap; pushint 24; extract3` -> `dup; extract 16 24`
+        bb0.push(TealOp::PushInt(16));
+        bb0.push(TealOp::Dig(1));
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::PushInt(24));
+        bb0.push(TealOp::Extract3);
+        bb0.push(TealOp::Log);
+        // `len == 0` MUST NOT fold to `extract 4 0` (which extracts to end of slice!).
+        bb0.push(TealOp::PushInt(4));
+        bb0.push(TealOp::Dig(1));
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::Extract3);
+        bb0.push(TealOp::Log);
+        // Non-adjacent `substring3` -> `substring 2 10`
+        bb0.push(TealOp::PushInt(2));
+        bb0.push(TealOp::Dig(1));
+        bb0.push(TealOp::Swap);
+        bb0.push(TealOp::PushInt(10));
+        bb0.push(TealOp::Substring3);
+        bb0.push(TealOp::Log);
+        // Non-adjacent `replace3` -> `replace2 8`
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+        bb0.push(TealOp::Replace3);
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        crate::opt::optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        assert!(ops.contains(&TealOp::Extract(16, 24)), "{ops:?}");
+        assert!(ops.contains(&TealOp::Substring(2, 10)), "{ops:?}");
+        assert!(ops.contains(&TealOp::Replace2(8)), "{ops:?}");
+        assert!(
+            !ops.contains(&TealOp::Extract(4, 0)),
+            "extract3 with len == 0 must never fold to extract 4 0: {ops:?}"
+        );
+        assert!(ops.contains(&TealOp::Extract3), "{ops:?}");
+    }
+
+    #[test]
+    fn folds_canonical_arc4_bool_setbit_getbit_round_trips() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // Produce canonical ARC-4 bool via `getbit` -> `setbit(0x00, 0, bit)`
+        bb0.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        bb0.push(TealOp::PushInt(336));
+        bb0.push(TealOp::GetBit);
+        bb0.push(TealOp::PushBytes(vec![0x00]));
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::Uncover(2));
+        bb0.push(TealOp::SetBit);
+        // Immediately re-decode and re-encode via `getbit 0; setbit(0x00, 0, bit)` -> elided!
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::GetBit);
+        bb0.push(TealOp::PushBytes(vec![0x00]));
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::Uncover(2));
+        bb0.push(TealOp::SetBit);
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        crate::opt::optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        let setbit_count = ops.iter().filter(|op| matches!(op, TealOp::SetBit)).count();
+        let getbit_count = ops.iter().filter(|op| matches!(op, TealOp::GetBit)).count();
+        assert_eq!(setbit_count, 1, "redundant setbit should fold away: {ops:?}");
+        assert_eq!(getbit_count, 1, "redundant getbit should fold away: {ops:?}");
     }
 }

@@ -136,8 +136,13 @@ fn inline_round(program: &mut TealProgram, inline_seq: &mut usize) -> usize {
 
                 // Single-callsite inlining strictly shrinks bytecode (eliminates proto + callsub
                 // + retsub and unlocks cross-boundary folding), so never gate it on MAX_CALLER_INSTS.
-                let always_shrink =
-                    info.is_empty_void || info.is_identity || info.is_const_only || calls == 1;
+                // Ultra-tiny callees (`net_body_bytes <= 3`) with exact-order single-use args
+                // are at most the size of a single `callsub` (3 B) at every callsite.
+                let always_shrink = info.is_empty_void
+                    || info.is_identity
+                    || info.is_const_only
+                    || calls == 1
+                    || (info.exact_order_leading_args && info.net_body_bytes <= 3);
                 let multi_call_ok = allow_multi_call_inline
                     && (info.body_bytes <= 10
                         || (calls == 2 && info.body_bytes <= 32)
@@ -189,20 +194,117 @@ struct CalleeInfo {
     is_identity: bool,
     is_const_only: bool,
     body_bytes: usize,
+    net_body_bytes: usize,
+    exact_order_leading_args: bool,
+}
+
+/// Checks if a single-block, branch-free callee's negative argument slots `-A..-1` are each
+/// read at most once, never written, and either:
+/// - `exact_order_leading`: the first `A` real ops are `FrameDig(-A), ..., FrameDig(-1)` (or `A == 0`)
+/// - `in_order`: every arg `-A..-1` is read once in ascending order `-A..-1`.
+fn analyze_single_use_params(func: &TealFn, real_ops: &[&TealOp]) -> (bool, bool, usize) {
+    let a = usize::from(func.args);
+    let single_block_no_branch = func.blocks.len() == 1
+        && !real_ops.iter().any(|op| {
+            matches!(
+                op,
+                TealOp::Branch(_)
+                    | TealOp::BranchZero(_)
+                    | TealOp::BranchNonZero(_)
+                    | TealOp::Switch(_)
+                    | TealOp::Match(_)
+            )
+        });
+    if !single_block_no_branch {
+        return (false, false, 0);
+    }
+    if a == 0 {
+        return (true, true, 0);
+    }
+
+    let mut read_counts = vec![0usize; a];
+    let mut read_order: Vec<usize> = Vec::with_capacity(a);
+    let mut any_param_write = false;
+    for op in real_ops {
+        match **op {
+            TealOp::FrameDig(s) if s < 0 => {
+                let idx = (func.args as i8 + s) as usize;
+                if idx < a {
+                    read_counts[idx] += 1;
+                    read_order.push(idx);
+                }
+            }
+            TealOp::FrameBury(s) if s < 0 => {
+                any_param_write = true;
+            }
+            _ => {}
+        }
+    }
+
+    if any_param_write {
+        return (false, false, 0);
+    }
+
+    let single_use_dig_bytes = read_counts.iter().filter(|&&c| c == 1).count() * 2;
+    let all_read_once = read_counts.iter().all(|&c| c == 1);
+    if !all_read_once {
+        return (false, false, single_use_dig_bytes);
+    }
+
+    let in_order = read_order.iter().enumerate().all(|(pos, &idx)| pos == idx);
+    let exact_order_leading = in_order
+        && real_ops.len() >= a
+        && (0..a).all(|i| {
+            let expected = -(func.args as i8) + i as i8;
+            matches!(real_ops[i], TealOp::FrameDig(s) if *s == expected)
+        });
+
+    (exact_order_leading, in_order, single_use_dig_bytes)
 }
 
 fn classify_callee(func: &TealFn) -> CalleeInfo {
     let mut body_bytes = 0usize;
     let mut real_ops: Vec<&TealOp> = Vec::new();
+    let mut vreg_sets: HashMap<u32, usize> = HashMap::new();
+    let mut vreg_gets: HashMap<u32, usize> = HashMap::new();
 
     for block in &func.blocks {
         for inst in &block.insts {
             if !matches!(inst.op, TealOp::Comment(_)) {
                 body_bytes += inst.op.encoded_len();
                 real_ops.push(&inst.op);
+                match inst.op {
+                    TealOp::LocalSet(v) => *vreg_sets.entry(v).or_insert(0) += 1,
+                    TealOp::LocalGet(v) => *vreg_gets.entry(v).or_insert(0) += 1,
+                    _ => {}
+                }
             }
         }
     }
+
+    let (exact_order_leading_args, _, single_use_dig_bytes) =
+        analyze_single_use_params(func, &real_ops);
+
+    // Compute post-argument-elision, post-stackification body size (excluding `retsub`,
+    // single-use param `frame_dig -k`, and single-def-single-use virtual local pairs).
+    let mut net_body_bytes = 0usize;
+    for op in &real_ops {
+        match **op {
+            TealOp::RetSub => continue,
+            TealOp::LocalSet(v) | TealOp::LocalGet(v)
+                if vreg_sets.get(&v).copied().unwrap_or(0) == 1
+                    && vreg_gets.get(&v).copied().unwrap_or(0) == 1 =>
+            {
+                continue;
+            }
+            TealOp::PushBytes(ref b) if b.len() >= 2 => {
+                // Multi-byte literals (`>= 2` B, encoded >= 4 B) pool to <= 2 B when repeated.
+                net_body_bytes += 2;
+            }
+            _ => net_body_bytes += op.encoded_len(),
+        }
+    }
+    net_body_bytes = net_body_bytes.saturating_sub(single_use_dig_bytes);
 
     let is_empty_void = func.args == 0
         && func.returns == 0
@@ -234,6 +336,8 @@ fn classify_callee(func: &TealFn) -> CalleeInfo {
         is_identity,
         is_const_only,
         body_bytes,
+        net_body_bytes,
+        exact_order_leading_args,
     }
 }
 
@@ -522,6 +626,8 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
         is_empty_void: bool,
         is_identity: bool,
         is_const_only: bool,
+        always_tiny: bool,
+        exact_order_leading_args: bool,
         out_of_line_def_bytes: usize,
         inlined_per_call_bytes: usize,
         live_in_locals: Vec<i8>,
@@ -557,7 +663,7 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
 
                 let eff_len = match &inst.op {
                     TealOp::PushBytes(b)
-                        if b.len() > 2
+                        if b.len() >= 2
                             && (calls >= 2
                                 || byte_lit_counts.get(b).copied().unwrap_or(0) >= 2) =>
                     {
@@ -624,22 +730,33 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
         } else {
             2 * retsub_count.saturating_sub(1)
         };
-        // If a 1-arg callee's first real op reads `frame_dig -1` and it's the only read of `-1`,
-        // `frame_bury arg; frame_dig arg` elides completely (-2 B relative to raw body).
+        let (exact_order_leading_args, single_use_in_order_args, single_use_dig_bytes) =
+            analyze_single_use_params(func, &real_ops);
+
+        // Accurate post-argument-elision per-call cost:
+        // - If all `A` args are single-use and appear first in exact order `-A..-1`,
+        //   both `frame_bury` and `frame_dig` elide completely (`0 B` arg overhead!).
+        // - If a 1-arg callee's first real op reads `frame_dig -1` once, same (-2 B).
+        // - If a single-block, 0-local callee reads all `A` args once in ascending order
+        //   (interleaved with constants/ops like `bytec; frame_dig -2; concat; frame_dig -1; concat`),
+        //   `lstack` replaces `frame_bury`/`frame_dig` with ~1 B per arg (`swap`/`uncover`).
         let top_arg_elides = func.args == 1
             && arg_neg1_reads == 1
             && matches!(real_ops.first(), Some(TealOp::FrameDig(-1)));
-        let arg_shuffle = if top_arg_elides {
-            0
-        } else {
-            2 * usize::from(func.args)
-        };
         let body_no_retsub = eff_body_bytes.saturating_sub(1);
-        let inlined_per_call_bytes = if top_arg_elides {
+        let net_body_bytes = body_no_retsub.saturating_sub(single_use_dig_bytes);
+        let inlined_per_call_bytes = if exact_order_leading_args {
+            net_body_bytes + branch_overhead
+        } else if top_arg_elides {
             body_no_retsub.saturating_sub(2) + branch_overhead
+        } else if single_use_in_order_args && func.locals == 0 {
+            let stack_shuffle = usize::from(func.args);
+            net_body_bytes + stack_shuffle + branch_overhead
         } else {
+            let arg_shuffle = 2 * usize::from(func.args);
             body_no_retsub + arg_shuffle + branch_overhead
         };
+        let always_tiny = exact_order_leading_args && net_body_bytes <= 3;
 
         let live_in = crate::opt::compute_frame_liveness(func);
         let live_in_locals: Vec<i8> = live_in
@@ -655,6 +772,8 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
                     is_empty_void,
                     is_identity,
                     is_const_only,
+                    always_tiny,
+                    exact_order_leading_args,
                     out_of_line_def_bytes,
                     inlined_per_call_bytes,
                     live_in_locals,
@@ -704,6 +823,7 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
                 let should_inline = info.is_empty_void
                     || info.is_identity
                     || info.is_const_only
+                    || info.always_tiny
                     || calls == 1
                     || inlined_total <= out_of_line_total;
 
@@ -720,8 +840,13 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
                     continue;
                 }
 
+                let arg_slots_needed = if info.exact_order_leading_args {
+                    0
+                } else {
+                    usize::from(callee.args)
+                };
                 let needed_slots = usize::from(program.functions[caller_idx].locals)
-                    + usize::from(callee.args)
+                    + arg_slots_needed
                     + usize::from(callee.locals);
                 if needed_slots > MAX_LOCAL_SLOTS {
                     i_idx += 1;
@@ -735,6 +860,7 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
                     i_idx,
                     callee,
                     &info.live_in_locals,
+                    info.exact_order_leading_args,
                     seq,
                 );
                 inlined += 1;
@@ -787,22 +913,30 @@ fn splice_callee_post_alloc(
     call_idx: usize,
     callee: &TealFn,
     live_in_locals: &[i8],
+    exact_order_leading_args: bool,
     seq: usize,
 ) -> bool {
     let call_span = caller.blocks[b_idx].insts[call_idx].span.clone();
     let arg_base = caller.locals as i8;
-    let local_base = arg_base + callee.args as i8;
+    let arg_slots = if exact_order_leading_args {
+        0
+    } else {
+        callee.args as i8
+    };
+    let local_base = arg_base + arg_slots;
     caller.locals = (local_base + callee.locals as i8) as u8;
 
     let mut prologue: Vec<TealInst> =
-        Vec::with_capacity(usize::from(callee.args) + live_in_locals.len() * 2);
+        Vec::with_capacity(usize::from(arg_slots as u8) + live_in_locals.len() * 2);
     // Pop stack arguments in reverse order (top of stack is arg `A-1`, deepest is arg `0`).
-    for arg_i in (0..callee.args).rev() {
-        prologue.push(TealInst {
-            op: TealOp::FrameBury(arg_base + arg_i as i8),
-            span: call_span.clone(),
-            comment: None,
-        });
+    if !exact_order_leading_args {
+        for arg_i in (0..callee.args).rev() {
+            prologue.push(TealInst {
+                op: TealOp::FrameBury(arg_base + arg_i as i8),
+                span: call_span.clone(),
+                comment: None,
+            });
+        }
     }
     // Zero-initialize any callee local slot that was live-in at callee entry (loop-safe).
     for &s in live_in_locals {
@@ -905,8 +1039,17 @@ fn splice_callee_post_alloc(
             && ((retsub_count == 1 && ends_in_retsub) || (retsub_count == 0 && ends_in_err))
         {
             let mut spliced = prologue;
+            let mut leading_to_skip = if exact_order_leading_args {
+                usize::from(callee.args)
+            } else {
+                0
+            };
             for (idx, inst) in cb.insts.iter().enumerate() {
                 if ends_in_retsub && Some(idx) == last_real_idx {
+                    continue;
+                }
+                if leading_to_skip > 0 && !matches!(inst.op, TealOp::Comment(_)) {
+                    leading_to_skip -= 1;
                     continue;
                 }
                 spliced.push(TealInst {
@@ -1107,6 +1250,61 @@ mod tests {
         assert_eq!(prog.functions.len(), 1);
         // After post-alloc optimization, `0 + round` folds to `round` and locals compact to 0!
         crate::opt::optimize_program(&mut prog);
+        assert_eq!(prog.functions[0].locals, 0);
+    }
+
+    #[test]
+    fn inlines_ultra_tiny_exact_order_callee_across_many_callsites_and_respects_no_inline() {
+        let mut entry_bb = TealBlock::new("approval_bb0");
+        for _ in 0..7 {
+            entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+            entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+            entry_bb.push(TealOp::CallSub("tiny_concat".to_string()));
+            entry_bb.push(TealOp::Log);
+        }
+        entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        entry_bb.push(TealOp::Txna("ApplicationArgs".to_string(), 2));
+        entry_bb.push(TealOp::CallSub("pinned_concat".to_string()));
+        entry_bb.push(TealOp::Log);
+        entry_bb.push(TealOp::PushInt(1));
+        entry_bb.push(TealOp::RetSub);
+
+        let make_concat = |name: &str| {
+            let mut bb = TealBlock::new(format!("{name}_bb0"));
+            bb.push(TealOp::FrameDig(-2));
+            bb.push(TealOp::FrameDig(-1));
+            bb.push(TealOp::Concat);
+            bb.push(TealOp::RetSub);
+            TealFn {
+                name: name.to_string(),
+                args: 2,
+                returns: 1,
+                locals: 0,
+                blocks: vec![bb],
+            }
+        };
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![
+                TealFn {
+                    name: "approval".to_string(),
+                    args: 0,
+                    returns: 1,
+                    locals: 0,
+                    blocks: vec![entry_bb],
+                },
+                make_concat("tiny_concat"),
+                make_concat("pinned_concat"),
+            ],
+        );
+        prog.no_inline_fns.insert("pinned_concat".to_string());
+
+        let inlined = inline_post_alloc(&mut prog);
+        assert_eq!(inlined, 7);
+        assert_eq!(prog.functions.len(), 2);
+        assert_eq!(prog.functions[1].name, "pinned_concat");
+        // Exact-order leading arg elision should allocate 0 extra locals in caller!
         assert_eq!(prog.functions[0].locals, 0);
     }
 }

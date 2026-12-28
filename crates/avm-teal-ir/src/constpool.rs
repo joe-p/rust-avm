@@ -17,9 +17,99 @@ const MAX_POOL_ENTRIES: usize = 255;
 /// size-profitable constants and rewrites matching `PushInt`/`PushBytes` ops to
 /// `IntC`/`ByteC`.
 pub fn pool_constants(program: &mut TealProgram) {
+    compact_zero_bytes(program);
     fold_repeated_itob_concats(program);
     pool_ints(program);
     pool_bytes(program);
+}
+
+/// Compacts all-zero `PushBytes([0; N])` literals (`3 <= N <= 4096`):
+/// - `N == 32` -> `Global("ZeroAddress")` (2 B vs 34 B inline, or `33 + count` pooled).
+/// - Other `N` -> `PushInt(N); BZero` (3-4 B, or 2 B if `N` pools into `intc_0..3`) whenever
+///   cheaper than or equal to inline/pooled `PushBytes`.
+fn compact_zero_bytes(program: &mut TealProgram) {
+    if !program.bytec_block.is_empty() || !program.intc_block.is_empty() {
+        return;
+    }
+
+    let mut zero_counts: HashMap<usize, usize> = HashMap::new();
+    for func in &program.functions {
+        for block in &func.blocks {
+            for inst in &block.insts {
+                if let TealOp::PushBytes(bytes) = &inst.op
+                    && bytes.len() >= 3
+                    && bytes.len() <= 4096
+                    && bytes.iter().all(|&b| b == 0)
+                {
+                    *zero_counts.entry(bytes.len()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+
+    if zero_counts.is_empty() {
+        return;
+    }
+
+    for func in &mut program.functions {
+        for block in &mut func.blocks {
+            let mut i = 0;
+            while i < block.insts.len() {
+                let zero_len = match &block.insts[i].op {
+                    TealOp::PushBytes(bytes)
+                        if bytes.len() >= 3
+                            && bytes.len() <= 4096
+                            && bytes.iter().all(|&b| b == 0) =>
+                    {
+                        Some(bytes.len())
+                    }
+                    _ => None,
+                };
+                let Some(len) = zero_len else {
+                    i += 1;
+                    continue;
+                };
+                let count = zero_counts.get(&len).copied().unwrap_or(1);
+                let span = block.insts[i].span.clone();
+                if len == 32 && count < 34 {
+                    block.insts[i] = TealInst {
+                        op: TealOp::Global("ZeroAddress".to_string()),
+                        span,
+                        comment: None,
+                    };
+                    i += 1;
+                    continue;
+                }
+                let bzero_cost = (if len < 128 { 3 } else { 4 }) * count;
+                let entry_len = varuint_len(len as u64) + len;
+                let lit_or_pooled_cost = if count == 1 {
+                    1 + entry_len
+                } else {
+                    entry_len + count
+                };
+                if bzero_cost <= lit_or_pooled_cost {
+                    block.insts.splice(
+                        i..=i,
+                        [
+                            TealInst {
+                                op: TealOp::PushInt(len as u64),
+                                span: span.clone(),
+                                comment: None,
+                            },
+                            TealInst {
+                                op: TealOp::BZero,
+                                span,
+                                comment: None,
+                            },
+                        ],
+                    );
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+        }
+    }
 }
 
 /// Folds repeated constant `PushBytes(a); PushInt(x); Itob; Concat` (plus any trailing
@@ -485,5 +575,48 @@ mod tests {
         let teal = emit_teal(&program);
         assert!(teal.contains("bytecblock 0x151f7c75\n"));
         assert!(teal.contains("    bytec_0\n"));
+    }
+
+    #[test]
+    fn compacts_zero_address_and_zero_buffers_while_respecting_pooling_threshold() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // 32 zero bytes -> `global ZeroAddress` (2 B instead of 34 B)
+        bb0.push(TealOp::PushBytes(vec![0u8; 32]));
+        bb0.push(TealOp::Log);
+        // Single 16-byte zero buffer -> `pushint 16; bzero` (3 B instead of 18 B)
+        bb0.push(TealOp::PushBytes(vec![0u8; 16]));
+        bb0.push(TealOp::Log);
+        // Repeated 4-byte zero buffer (6x): pooled `bytec_0` costs `5 + 6 = 11 B` < `3 * 6 = 18 B`!
+        for _ in 0..6 {
+            bb0.push(TealOp::PushBytes(vec![0u8; 4]));
+            bb0.push(TealOp::Log);
+        }
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut program = TealProgram::new(
+            "approval",
+            vec![TealFn {
+                name: "approval".to_string(),
+                args: 0,
+                returns: 1,
+                locals: 0,
+                blocks: vec![bb0],
+            }],
+        );
+
+        let before = estimate_bytecode_size(&program);
+        pool_constants(&mut program);
+        let after = estimate_bytecode_size(&program);
+
+        assert!(after < before);
+        let teal = emit_teal(&program);
+        assert!(teal.contains("    global ZeroAddress\n"), "{teal}");
+        assert!(teal.contains("    pushint 16\n    bzero\n"), "{teal}");
+        assert!(
+            program.bytec_block.contains(&vec![0u8; 4]),
+            "repeated 4-byte zeros should stay pooled: {:?}",
+            program.bytec_block
+        );
     }
 }
