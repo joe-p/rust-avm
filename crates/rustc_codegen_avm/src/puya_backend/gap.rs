@@ -693,28 +693,36 @@ fn canonical_subroutine_key(sub: &Subroutine) -> String {
 // Crypto constant folding
 // ---------------------------------------------------------------------------
 
-/// Constant-folds `Sha256`, `Sha512_256`, `Sha3_256` and `Keccak256`
-/// intrinsics whose argument resolves to constant bytes (including `Itob`,
-/// `BZero`, literal `Concat` chains and SSA register aliases).
+/// Runs pure, sound constant folding over `program`: materialized hash
+/// intrinsics, deterministic AVM byte/integer operations, constant numeric and
+/// byte comparisons, and bounded bitwise-mask elimination for known-bounded
+/// producers.
 ///
 /// Standalone `Sha512` calls are intentionally left in place (a 64-byte
 /// literal is usually larger than the opcode); comparisons whose operands
 /// resolve to constant bytes (including `Sha512` digests) are folded directly
-/// to boolean constants. `Itob`/`BZero`/`Concat` nodes themselves are not
-/// materialized as wide literals.
+/// to boolean constants. `Itob`/`Bzero`/`Concat` nodes themselves are not
+/// materialized as wide literals when an operand has a symbolic origin.
+#[allow(dead_code)]
+pub fn fold_constant_avm_ops(program: &mut Program) {
+    fold_constant_subroutine(&mut program.main);
+    for sub in &mut program.subroutines {
+        fold_constant_subroutine(sub);
+    }
+}
+
+/// Backwards-compatible name for the constant-folding prepass (historically
+/// crypto-focused; now covers all pure constant AVM ops).
 #[allow(dead_code)]
 pub fn fold_crypto_intrinsics(program: &mut Program) {
-    fold_crypto_subroutine(&mut program.main);
-    for sub in &mut program.subroutines {
-        fold_crypto_subroutine(sub);
-    }
+    fold_constant_avm_ops(program);
 }
 
 /// Runs all rust-avm Puya IR gap prepasses (constant folding, zero-byte
 /// `bzero` recovery, equality-chain match folding, then ICF).
 #[allow(dead_code)]
 pub fn run_gap_passes(program: &mut Program) {
-    fold_crypto_intrinsics(program);
+    fold_constant_avm_ops(program);
     rewrite_zero_constants_to_bzero(program);
     fold_eq_chains_to_match(program);
     fold_identical_subroutines(program);
@@ -772,21 +780,46 @@ fn collect_unique_defs(sub: &Subroutine) -> HashMap<Register, IrNode> {
         .collect()
 }
 
-fn fold_crypto_subroutine(sub: &mut Subroutine) {
-    let defs = collect_unique_defs(sub);
-
-    for block in &mut sub.body {
-        for op in &mut block.ops {
-            fold_crypto_node(op, &defs);
+fn fold_constant_subroutine(sub: &mut Subroutine) {
+    // Constant folding can expose further folds (for example a bounded mask
+    // after an inner mask folds to its producer), so iterate to a fixed point.
+    // Every replacement removes at least one intrinsic node, guaranteeing
+    // termination.
+    loop {
+        let defs = collect_unique_defs(sub);
+        let mut key_regs: HashSet<Register> = HashSet::new();
+        {
+            let mut collector = KeyRegCollector {
+                defs: &defs,
+                key_regs: &mut key_regs,
+            };
+            collector.visit_all_blocks(&sub.body);
         }
-        if let Some(terminator) = &mut block.terminator {
-            fold_crypto_node(terminator, &defs);
+        let mut changed = false;
+        for block in &mut sub.body {
+            for op in &mut block.ops {
+                changed |= fold_constant_node(op, &defs, &key_regs, false);
+            }
+            if let Some(terminator) = &mut block.terminator {
+                changed |= fold_constant_node(terminator, &defs, &key_regs, false);
+            }
+        }
+        if !changed {
+            break;
         }
     }
 }
 
-fn fold_crypto_node(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
-    fold_crypto_children(node, defs);
+fn fold_constant_node(
+    node: &mut IrNode,
+    defs: &HashMap<Register, IrNode>,
+    key_regs: &HashSet<Register>,
+    is_key_context: bool,
+) -> bool {
+    if is_key_context {
+        return false;
+    }
+    let mut changed = fold_constant_children(node, defs, key_regs);
 
     let replacement = match &node.kind {
         IrNodeKind::Intrinsic { op, args, .. }
@@ -801,7 +834,7 @@ fn fold_crypto_node(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
         IrNodeKind::Intrinsic { op, args, .. } if args.len() == 2 && is_comparison_op(*op) => {
             try_fold_comparison(*op, args, node.source_location.clone(), defs)
         }
-        IrNodeKind::Intrinsic { op, .. } if is_foldable_byte_or_int_op(*op) => {
+        IrNodeKind::Intrinsic { op, .. } if is_foldable_intrinsic_op(*op) => {
             let mut evaluator = ConstEvaluator::new(defs);
             match evaluator.eval(node) {
                 Some(ConstVal::Bytes(ConstBytes {
@@ -817,12 +850,19 @@ fn fold_crypto_node(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
         _ => None,
     };
 
-    if let Some(replacement) = replacement {
+    let replacement =
+        replacement.or_else(|| try_fold_bounded_mask(node, defs, node.source_location.as_ref()));
+
+    if let Some(replacement) = replacement
+        && replacement != *node
+    {
         *node = replacement;
+        changed = true;
     }
+    changed
 }
 
-fn is_foldable_byte_or_int_op(op: AVMOp) -> bool {
+fn is_foldable_intrinsic_op(op: AVMOp) -> bool {
     matches!(
         op,
         AVMOp::Concat
@@ -833,12 +873,27 @@ fn is_foldable_byte_or_int_op(op: AVMOp) -> bool {
             | AVMOp::ExtractUint64
             | AVMOp::Getbit
             | AVMOp::Getbyte
+            | AVMOp::Setbit
+            | AVMOp::Setbyte
             | AVMOp::Len
             | AVMOp::Replace2
             | AVMOp::Replace3
             | AVMOp::Substring
             | AVMOp::Substring3
             | AVMOp::Btoi
+            | AVMOp::Add
+            | AVMOp::Sub
+            | AVMOp::Mul
+            | AVMOp::DivFloor
+            | AVMOp::Mod
+            | AVMOp::Exp
+            | AVMOp::Shl
+            | AVMOp::Shr
+            | AVMOp::BitwiseAnd
+            | AVMOp::BitwiseOr
+            | AVMOp::BitwiseXor
+            | AVMOp::BitwiseNot
+            | AVMOp::Bitlen
     )
 }
 
@@ -849,6 +904,10 @@ fn is_comparison_op(op: AVMOp) -> bool {
             | AVMOp::Neq
             | AVMOp::EqBytes
             | AVMOp::NeqBytes
+            | AVMOp::Lt
+            | AVMOp::Lte
+            | AVMOp::Gt
+            | AVMOp::Gte
             | AVMOp::LtBytes
             | AVMOp::LteBytes
             | AVMOp::GtBytes
@@ -880,34 +939,177 @@ fn try_fold_comparison(
         return None;
     }
     let mut evaluator = ConstEvaluator::new(defs);
-    let lhs = evaluator.eval_bytes(&args[0])?;
-    let rhs = evaluator.eval_bytes(&args[1])?;
+    let lhs = evaluator.eval(&args[0])?;
+    let rhs = evaluator.eval(&args[1])?;
 
-    let bigint_comparison = matches!(
-        op,
+    let result = match op {
+        AVMOp::Eq | AVMOp::Neq => {
+            let equal = match (lhs, rhs) {
+                (ConstVal::Uint(a), ConstVal::Uint(b)) => a == b,
+                (ConstVal::Bytes(a), ConstVal::Bytes(b)) => a.value == b.value,
+                _ => return None,
+            };
+            if op == AVMOp::Eq { equal } else { !equal }
+        }
+        AVMOp::Lt | AVMOp::Lte | AVMOp::Gt | AVMOp::Gte => {
+            let (ConstVal::Uint(a), ConstVal::Uint(b)) = (lhs, rhs) else {
+                return None;
+            };
+            match op {
+                AVMOp::Lt => a < b,
+                AVMOp::Lte => a <= b,
+                AVMOp::Gt => a > b,
+                AVMOp::Gte => a >= b,
+                _ => return None,
+            }
+        }
         AVMOp::EqBytes
+        | AVMOp::NeqBytes
+        | AVMOp::LtBytes
+        | AVMOp::LteBytes
+        | AVMOp::GtBytes
+        | AVMOp::GteBytes => {
+            let (ConstVal::Bytes(a), ConstVal::Bytes(b)) = (lhs, rhs) else {
+                return None;
+            };
+            if a.value.len() > 64 || b.value.len() > 64 {
+                return None;
+            }
+            let ordering = bytes_numeric_cmp(&a.value, &b.value);
+            match op {
+                AVMOp::EqBytes => ordering == Ordering::Equal,
+                AVMOp::NeqBytes => ordering != Ordering::Equal,
+                AVMOp::LtBytes => ordering == Ordering::Less,
+                AVMOp::LteBytes => ordering != Ordering::Greater,
+                AVMOp::GtBytes => ordering == Ordering::Greater,
+                AVMOp::GteBytes => ordering != Ordering::Less,
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    Some(bool_constant_node(result, location))
+}
+
+/// Returns a conservative upper bound for a non-trapping constant or bounded
+/// producer node. Only uses unique definition sites for registers.
+fn known_upper_bound(
+    node: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+    visiting: &mut HashSet<Register>,
+) -> Option<u64> {
+    let mut evaluator = ConstEvaluator::new(defs);
+    if let Some(value) = evaluator.eval_uint(node) {
+        return Some(value);
+    }
+    match &node.kind {
+        IrNodeKind::Register(reg) => {
+            if !visiting.insert(reg.clone()) {
+                return None;
+            }
+            let result = match defs.get(reg) {
+                Some(source) => known_upper_bound(source, defs, visiting),
+                None => None,
+            };
+            visiting.remove(reg);
+            result
+        }
+        IrNodeKind::Intrinsic { op, args, .. } => match op {
+            AVMOp::ExtractUint16 if args.len() == 2 => Some(0xffff),
+            AVMOp::ExtractUint32 if args.len() == 2 => Some(0xffff_ffff),
+            AVMOp::ExtractUint64 if args.len() == 2 => Some(u64::MAX),
+            AVMOp::Getbyte if args.len() == 2 => Some(0xff),
+            AVMOp::Getbit if args.len() == 2 => Some(1),
+            AVMOp::Eq
+            | AVMOp::Neq
+            | AVMOp::EqBytes
             | AVMOp::NeqBytes
+            | AVMOp::Lt
+            | AVMOp::Lte
+            | AVMOp::Gt
+            | AVMOp::Gte
             | AVMOp::LtBytes
             | AVMOp::LteBytes
             | AVMOp::GtBytes
             | AVMOp::GteBytes
-    );
-    if bigint_comparison && (lhs.len() > 64 || rhs.len() > 64) {
+            | AVMOp::And
+            | AVMOp::Or
+            | AVMOp::Not => Some(1),
+            AVMOp::Len if args.len() == 1 => Some(MAX_FOLD_BYTES as u64),
+            AVMOp::Bitlen if args.len() == 1 => Some(MAX_FOLD_BYTES as u64 * 8),
+            AVMOp::BitwiseAnd if args.len() == 2 => {
+                let lhs = known_upper_bound(&args[0], defs, visiting);
+                let rhs = known_upper_bound(&args[1], defs, visiting);
+                match (lhs, rhs) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (Some(bound), None) | (None, Some(bound)) => Some(bound),
+                    (None, None) => None,
+                }
+            }
+            AVMOp::Mod if args.len() == 2 => {
+                let mut evaluator = ConstEvaluator::new(defs);
+                match evaluator.eval_uint(&args[1]) {
+                    Some(divisor) if divisor != 0 => Some(divisor - 1),
+                    _ => None,
+                }
+            }
+            AVMOp::Shr if args.len() == 2 => {
+                let mut evaluator = ConstEvaluator::new(defs);
+                match evaluator.eval_uint(&args[1]) {
+                    Some(shift) if shift < 64 => Some(u64::MAX >> (shift as u32)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn try_fold_bounded_mask(
+    node: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+    location: Option<&puya_common::SourceLocation>,
+) -> Option<IrNode> {
+    let IrNodeKind::Intrinsic {
+        op: AVMOp::BitwiseAnd,
+        args,
+        ..
+    } = &node.kind
+    else {
+        return None;
+    };
+    if args.len() != 2 {
         return None;
     }
-
-    let result = match op {
-        AVMOp::Eq => lhs == rhs,
-        AVMOp::Neq => lhs != rhs,
-        AVMOp::EqBytes => bytes_numeric_cmp(&lhs, &rhs) == Ordering::Equal,
-        AVMOp::NeqBytes => bytes_numeric_cmp(&lhs, &rhs) != Ordering::Equal,
-        AVMOp::LtBytes => bytes_numeric_cmp(&lhs, &rhs) == Ordering::Less,
-        AVMOp::LteBytes => bytes_numeric_cmp(&lhs, &rhs) != Ordering::Greater,
-        AVMOp::GtBytes => bytes_numeric_cmp(&lhs, &rhs) == Ordering::Greater,
-        AVMOp::GteBytes => bytes_numeric_cmp(&lhs, &rhs) != Ordering::Less,
-        _ => return None,
+    let mut evaluator = ConstEvaluator::new(defs);
+    let (mask, value_arg) = if let Some(mask) = evaluator.eval_uint(&args[1]) {
+        (mask, &args[0])
+    } else {
+        let mask = evaluator.eval_uint(&args[0])?;
+        (mask, &args[1])
     };
-    Some(bool_constant_node(result, location))
+    if value_arg.value_types != node.value_types {
+        return None;
+    }
+    let mut visiting = HashSet::new();
+    let bound = known_upper_bound(value_arg, defs, &mut visiting)?;
+    // All possible values of `value_arg` are <= `bound`, so every bit up to
+    // the highest bit of `bound` may be set. Only drop the mask when it covers
+    // all of those bits.
+    let required_bits = if bound == 0 {
+        0
+    } else if bound == u64::MAX {
+        u64::MAX
+    } else {
+        (1u64 << (64 - bound.leading_zeros())) - 1
+    };
+    if required_bits & !mask != 0 {
+        return None;
+    }
+    let mut replacement = value_arg.clone();
+    replacement.source_location = location.cloned();
+    Some(replacement)
 }
 
 fn bytes_constant_node(
@@ -948,18 +1150,27 @@ fn uint64_constant_node(value: u64, location: Option<puya_common::SourceLocation
     )
 }
 
-fn fold_crypto_children(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
+fn fold_constant_children(
+    node: &mut IrNode,
+    defs: &HashMap<Register, IrNode>,
+    key_regs: &HashSet<Register>,
+) -> bool {
     match &mut node.kind {
-        IrNodeKind::Assignment { source, .. } => fold_crypto_node(source, defs),
+        IrNodeKind::Assignment { targets, source } => {
+            let target_is_key = targets.iter().any(|target| key_regs.contains(target));
+            fold_constant_node(source, defs, key_regs, target_is_key)
+        }
         IrNodeKind::CompiledContractReference {
             template_variables, ..
         }
         | IrNodeKind::CompiledLogicSigReference {
             template_variables, ..
         } => {
+            let mut changed = false;
             for (_, value) in template_variables {
-                fold_crypto_node(value, defs);
+                changed |= fold_constant_node(value, defs, key_regs, false);
             }
+            changed
         }
         IrNodeKind::InnerTransactionField {
             group_index,
@@ -967,31 +1178,38 @@ fn fold_crypto_children(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
             array_index,
             ..
         } => {
-            fold_crypto_node(group_index, defs);
-            fold_crypto_node(is_last_in_group, defs);
+            let mut changed = false;
+            changed |= fold_constant_node(group_index, defs, key_regs, false);
+            changed |= fold_constant_node(is_last_in_group, defs, key_regs, false);
             if let Some(index) = array_index {
-                fold_crypto_node(index, defs);
+                changed |= fold_constant_node(index, defs, key_regs, false);
             }
+            changed
         }
-        IrNodeKind::ArrayLength { base, .. } => fold_crypto_node(base, defs),
-        IrNodeKind::ArrayPop { base, .. } => fold_crypto_node(base, defs),
+        IrNodeKind::ArrayLength { base, .. } => {
+            fold_constant_node(base, defs, key_regs, false)
+        }
+        IrNodeKind::ArrayPop { base, .. } => fold_constant_node(base, defs, key_regs, false),
         IrNodeKind::ArrayConcat {
             base,
             items,
             num_items,
             ..
         } => {
-            fold_crypto_node(base, defs);
-            fold_crypto_node(items, defs);
-            fold_crypto_node(num_items, defs);
+            let mut changed = false;
+            changed |= fold_constant_node(base, defs, key_regs, false);
+            changed |= fold_constant_node(items, defs, key_regs, false);
+            changed |= fold_constant_node(num_items, defs, key_regs, false);
+            changed
         }
         IrNodeKind::ExtractValue { base, indexes, .. } => {
-            fold_crypto_node(base, defs);
+            let mut changed = fold_constant_node(base, defs, key_regs, false);
             for index in indexes {
                 if let puya_ir::IndexValue::Value(value) = index {
-                    fold_crypto_node(value, defs);
+                    changed |= fold_constant_node(value, defs, key_regs, false);
                 }
             }
+            changed
         }
         IrNodeKind::ReplaceValue {
             base,
@@ -999,55 +1217,95 @@ fn fold_crypto_children(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
             value,
             ..
         } => {
-            fold_crypto_node(base, defs);
+            let mut changed = fold_constant_node(base, defs, key_regs, false);
             for index in indexes {
                 if let puya_ir::IndexValue::Value(index) = index {
-                    fold_crypto_node(index, defs);
+                    changed |= fold_constant_node(index, defs, key_regs, false);
                 }
             }
-            fold_crypto_node(value, defs);
+            changed |= fold_constant_node(value, defs, key_regs, false);
+            changed
         }
-        IrNodeKind::BoxRead { key, .. } => fold_crypto_node(key, defs),
+        IrNodeKind::BoxRead { key, .. } => fold_constant_node(key, defs, key_regs, true),
         IrNodeKind::BoxWrite { key, value, .. } => {
-            fold_crypto_node(key, defs);
-            fold_crypto_node(value, defs);
+            let mut changed = fold_constant_node(key, defs, key_regs, true);
+            changed |= fold_constant_node(value, defs, key_regs, false);
+            changed
         }
         IrNodeKind::BytesEncode { values, .. } => {
+            let mut changed = false;
             for value in values {
-                fold_crypto_node(value, defs);
+                changed |= fold_constant_node(value, defs, key_regs, false);
             }
+            changed
         }
-        IrNodeKind::DecodeBytes { value, .. } => fold_crypto_node(value, defs),
-        IrNodeKind::ReadSlot { slot } => fold_crypto_node(slot, defs),
+        IrNodeKind::DecodeBytes { value, .. } => {
+            fold_constant_node(value, defs, key_regs, false)
+        }
+        IrNodeKind::ReadSlot { slot } => fold_constant_node(slot, defs, key_regs, false),
         IrNodeKind::WriteSlot { slot, value } => {
-            fold_crypto_node(slot, defs);
-            fold_crypto_node(value, defs);
+            let mut changed = fold_constant_node(slot, defs, key_regs, false);
+            changed |= fold_constant_node(value, defs, key_regs, false);
+            changed
         }
-        IrNodeKind::Assert { condition, .. } => fold_crypto_node(condition, defs),
-        IrNodeKind::Intrinsic { args, .. } | IrNodeKind::InvokeSubroutine { args, .. } => {
-            for arg in args {
-                fold_crypto_node(arg, defs);
+        IrNodeKind::Assert { condition, .. } => {
+            fold_constant_node(condition, defs, key_regs, false)
+        }
+        IrNodeKind::Intrinsic {
+            op,
+            immediates,
+            args,
+            ..
+        } => {
+            let expected = op
+                .get_variant(immediates)
+                .ok()
+                .map(|variant| variant.signature.args);
+            let mut changed = false;
+            for (idx, arg) in args.iter_mut().enumerate() {
+                let arg_is_key = expected
+                    .as_ref()
+                    .and_then(|expected| expected.get(idx))
+                    .is_some_and(is_key_type);
+                changed |= fold_constant_node(arg, defs, key_regs, arg_is_key);
             }
+            changed
+        }
+        IrNodeKind::InvokeSubroutine { args, .. } => {
+            let mut changed = false;
+            for arg in args {
+                changed |= fold_constant_node(arg, defs, key_regs, false);
+            }
+            changed
         }
         IrNodeKind::ValueTuple { values, .. } => {
+            let mut changed = false;
             for value in values {
-                fold_crypto_node(value, defs);
+                changed |= fold_constant_node(value, defs, key_regs, false);
             }
+            changed
         }
-        IrNodeKind::ConditionalBranch { condition, .. } => fold_crypto_node(condition, defs),
-        IrNodeKind::GotoNth { value, .. } => fold_crypto_node(value, defs),
+        IrNodeKind::ConditionalBranch { condition, .. } => {
+            fold_constant_node(condition, defs, key_regs, false)
+        }
+        IrNodeKind::GotoNth { value, .. } => fold_constant_node(value, defs, key_regs, false),
         IrNodeKind::Switch { value, cases, .. } => {
-            fold_crypto_node(value, defs);
+            let mut changed = fold_constant_node(value, defs, key_regs, false);
             for (case, _) in cases {
-                fold_crypto_node(case, defs);
+                changed |= fold_constant_node(case, defs, key_regs, false);
             }
+            changed
         }
         IrNodeKind::SubroutineReturn { result } => {
+            let mut changed = false;
             for value in result {
-                fold_crypto_node(value, defs);
+                changed |= fold_constant_node(value, defs, key_regs, false);
             }
+            changed
         }
-        IrNodeKind::ProgramExit { result } => fold_crypto_node(result, defs),
+        IrNodeKind::ProgramExit { result } => {
+            fold_constant_node(result, defs, key_regs, false)
+        }
         IrNodeKind::Register(_)
         | IrNodeKind::Undefined { .. }
         | IrNodeKind::UInt64Constant { .. }
@@ -1063,7 +1321,7 @@ fn fold_crypto_children(node: &mut IrNode, defs: &HashMap<Register, IrNode>) {
         | IrNodeKind::Fail { .. }
         | IrNodeKind::Phi
         | IrNodeKind::PhiArgument
-        | IrNodeKind::Unexpected => {}
+        | IrNodeKind::Unexpected => false,
     }
 }
 
@@ -2156,6 +2414,144 @@ impl<'a> ConstEvaluator<'a> {
                 }
                 Some(ConstVal::Uint(value))
             }
+            AVMOp::Setbyte if args.len() == 3 => {
+                let base = self.eval_const_bytes(&args[0])?;
+                let index = usize::try_from(self.eval_uint(&args[1])?).ok()?;
+                let byte = self.eval_uint(&args[2])?;
+                if byte > 255 || index >= base.value.len() {
+                    return None;
+                }
+                let mut value = base.value;
+                value[index] = byte as u8;
+                Some(ConstVal::Bytes(ConstBytes {
+                    value,
+                    literal: base.literal,
+                }))
+            }
+            AVMOp::Setbit if args.len() == 3 => {
+                let index = self.eval_uint(&args[1])?;
+                let bit = self.eval_uint(&args[2])?;
+                if bit > 1 {
+                    return None;
+                }
+                match self.eval(&args[0])? {
+                    ConstVal::Uint(value) => {
+                        if index >= 64 {
+                            return None;
+                        }
+                        let mask = 1u64 << index;
+                        let result = if bit == 0 { value & !mask } else { value | mask };
+                        Some(ConstVal::Uint(result))
+                    }
+                    ConstVal::Bytes(base) => {
+                        let index = usize::try_from(index).ok()?;
+                        if index >= base.value.len().saturating_mul(8) {
+                            return None;
+                        }
+                        let mut value = base.value;
+                        let byte_index = index / 8;
+                        let bit_index = 7 - (index % 8);
+                        let mask = 1u8 << bit_index;
+                        if bit == 0 {
+                            value[byte_index] &= !mask;
+                        } else {
+                            value[byte_index] |= mask;
+                        }
+                        Some(ConstVal::Bytes(ConstBytes {
+                            value,
+                            literal: base.literal,
+                        }))
+                    }
+                }
+            }
+            AVMOp::Add if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                Some(ConstVal::Uint(lhs.checked_add(rhs)?))
+            }
+            AVMOp::Sub if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                Some(ConstVal::Uint(lhs.checked_sub(rhs)?))
+            }
+            AVMOp::Mul if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                Some(ConstVal::Uint(lhs.checked_mul(rhs)?))
+            }
+            AVMOp::DivFloor if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                if rhs == 0 {
+                    return None;
+                }
+                Some(ConstVal::Uint(lhs / rhs))
+            }
+            AVMOp::Mod if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                if rhs == 0 {
+                    return None;
+                }
+                Some(ConstVal::Uint(lhs % rhs))
+            }
+            AVMOp::Exp if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                if lhs == 0 && rhs == 0 {
+                    return None;
+                }
+                let exponent = u32::try_from(rhs).ok()?;
+                Some(ConstVal::Uint(lhs.checked_pow(exponent)?))
+            }
+            AVMOp::Shl | AVMOp::Shr if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let shift = self.eval_uint(&args[1])?;
+                if shift >= 64 {
+                    return None;
+                }
+                let result = if op == AVMOp::Shl {
+                    lhs.wrapping_shl(shift as u32)
+                } else {
+                    lhs >> (shift as u32)
+                };
+                Some(ConstVal::Uint(result))
+            }
+            AVMOp::BitwiseAnd if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                Some(ConstVal::Uint(lhs & rhs))
+            }
+            AVMOp::BitwiseOr if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                Some(ConstVal::Uint(lhs | rhs))
+            }
+            AVMOp::BitwiseXor if args.len() == 2 => {
+                let lhs = self.eval_uint(&args[0])?;
+                let rhs = self.eval_uint(&args[1])?;
+                Some(ConstVal::Uint(lhs ^ rhs))
+            }
+            AVMOp::BitwiseNot if args.len() == 1 => {
+                let value = self.eval_uint(&args[0])?;
+                Some(ConstVal::Uint(!value))
+            }
+            AVMOp::Bitlen if args.len() == 1 => match self.eval(&args[0])? {
+                ConstVal::Uint(value) => Some(ConstVal::Uint(if value == 0 {
+                    0
+                } else {
+                    64 - u64::from(value.leading_zeros())
+                })),
+                ConstVal::Bytes(base) => {
+                    let Some(first_nonzero) = base.value.iter().position(|&b| b != 0) else {
+                        return Some(ConstVal::Uint(0));
+                    };
+                    let first = base.value[first_nonzero];
+                    let bits_in_first = 8 - u64::from(first.leading_zeros());
+                    let remaining = (base.value.len() - first_nonzero - 1) as u64;
+                    Some(ConstVal::Uint(remaining * 8 + bits_in_first))
+                }
+            },
             _ => None,
         }
     }
@@ -3782,5 +4178,1004 @@ mod tests {
         }
         // Running again is a no-op.
         assert_eq!(fold_eq_chains_to_match(&mut program), 0);
+    }
+
+
+    fn fold_ops(ops: Vec<IrNode>) -> Program {
+        let main = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![],
+            vec![IrType::bytes()],
+            vec![BasicBlock {
+                id: 0,
+                label: None,
+                comment: None,
+                source_location: None,
+                predecessors: vec![],
+                phis: vec![],
+                ops,
+                terminator: Some(IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn { result: vec![] },
+                )),
+            }],
+            Some(false),
+        );
+        make_program(main, vec![])
+    }
+
+    fn assert_uint_source(program: &Program, target: &Register, expected: u64) {
+        match &source_of(program, target).kind {
+            IrNodeKind::UInt64Constant { value, .. } => assert_eq!(*value, expected),
+            other => panic!("expected folded uint constant {expected}, got {other:?}"),
+        }
+    }
+
+    fn assert_bytes_source(program: &Program, target: &Register, expected: &[u8]) {
+        match &source_of(program, target).kind {
+            IrNodeKind::BytesConstant { value, .. } => assert_eq!(value.as_slice(), expected),
+            other => panic!("expected folded bytes constant {expected:?}, got {other:?}"),
+        }
+    }
+
+    fn assert_stays_intrinsic(program: &Program, target: &Register, op: AVMOp) {
+        match &source_of(program, target).kind {
+            IrNodeKind::Intrinsic { op: actual, .. } => assert_eq!(*actual, op),
+            other => panic!("expected preserved {op:?} intrinsic, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn folds_setbyte_and_setbit_within_bounds() {
+        let uint64 = IrType::uint64();
+        let bytes = IrType::bytes();
+        let bool_t = IrType::bool_();
+        let setbyte = Register::new("setbyte", 0, bytes.clone(), None);
+        let setbit_bytes = Register::new("setbit_bytes", 0, bytes.clone(), None);
+        let setbit_uint = Register::new("setbit_uint", 0, uint64.clone(), None);
+        let clear_bit = Register::new("clear_bit", 0, uint64.clone(), None);
+        let top_bit = Register::new("top_bit", 0, uint64.clone(), None);
+        let ops = vec![
+            assign(
+                &setbyte,
+                intrinsic(
+                    AVMOp::Setbyte,
+                    vec![
+                        bytes_const(&[0x12, 0x34, 0x56]),
+                        uint_const(1, uint64.clone()),
+                        uint_const(0xab, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &setbit_bytes,
+                intrinsic(
+                    AVMOp::Setbit,
+                    vec![
+                        bytes_const(&[0x00, 0xff]),
+                        uint_const(8, uint64.clone()),
+                        uint_const(0, bool_t.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &setbit_uint,
+                intrinsic(
+                    AVMOp::Setbit,
+                    vec![
+                        uint_const(0, uint64.clone()),
+                        uint_const(3, uint64.clone()),
+                        uint_const(1, bool_t.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &clear_bit,
+                intrinsic(
+                    AVMOp::Setbit,
+                    vec![
+                        uint_const(u64::MAX, uint64.clone()),
+                        uint_const(0, uint64.clone()),
+                        uint_const(0, bool_t.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &top_bit,
+                intrinsic(
+                    AVMOp::Setbit,
+                    vec![
+                        uint_const(0, uint64.clone()),
+                        uint_const(63, uint64.clone()),
+                        uint_const(1, bool_t),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+        ];
+        let mut program = fold_ops(ops);
+        validate(&program);
+        fold_constant_avm_ops(&mut program);
+        validate(&program);
+        assert_bytes_source(&program, &setbyte, &[0x12, 0xab, 0x56]);
+        assert_bytes_source(&program, &setbit_bytes, &[0x00, 0x7f]);
+        assert_uint_source(&program, &setbit_uint, 1 << 3);
+        assert_uint_source(&program, &clear_bit, u64::MAX ^ 1);
+        assert_uint_source(&program, &top_bit, 1 << 63);
+    }
+
+    #[test]
+    fn folds_extract_and_index_ops_but_not_out_of_bounds() {
+        let uint64 = IrType::uint64();
+        let bytes = IrType::bytes();
+        let bool_t = IrType::bool_();
+        let base = Register::new("base", 0, bytes.clone(), None);
+        let extract_end = Register::new("extract_end", 0, bytes.clone(), None);
+        let extract_oob = Register::new("extract_oob", 0, bytes.clone(), None);
+        let extract3_empty = Register::new("extract3_empty", 0, bytes.clone(), None);
+        let extract3_oob = Register::new("extract3_oob", 0, bytes.clone(), None);
+        let substring_bad = Register::new("substring_bad", 0, bytes.clone(), None);
+        let substring_oob = Register::new("substring_oob", 0, bytes.clone(), None);
+        let extract_u16 = Register::new("extract_u16", 0, uint64.clone(), None);
+        let extract_u16_short = Register::new("extract_u16_short", 0, uint64.clone(), None);
+        let extract_u64_short = Register::new("extract_u64_short", 0, uint64.clone(), None);
+        let getbyte = Register::new("getbyte", 0, uint64.clone(), None);
+        let getbyte_oob = Register::new("getbyte_oob", 0, uint64.clone(), None);
+        let getbit = Register::new("getbit", 0, bool_t.clone(), None);
+        let getbit_oob = Register::new("getbit_oob", 0, bool_t.clone(), None);
+        let setbyte_bad_value = Register::new("setbyte_bad_value", 0, bytes.clone(), None);
+        let setbyte_oob = Register::new("setbyte_oob", 0, bytes.clone(), None);
+        let setbit_bad_value = Register::new("setbit_bad_value", 0, bytes.clone(), None);
+        let setbit_oob = Register::new("setbit_oob", 0, bytes.clone(), None);
+        let ops = vec![
+            assign(&base, bytes_const(&[1, 2, 3, 4])),
+            assign(
+                &extract_end,
+                IrNode::intrinsic(
+                    None,
+                    AVMOp::Extract,
+                    vec![IntrinsicImmediate::Int(4), IntrinsicImmediate::Int(0)],
+                    vec![reg_node(&base)],
+                    None,
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &extract_oob,
+                IrNode::intrinsic(
+                    None,
+                    AVMOp::Extract,
+                    vec![IntrinsicImmediate::Int(5), IntrinsicImmediate::Int(0)],
+                    vec![reg_node(&base)],
+                    None,
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &extract3_empty,
+                intrinsic(
+                    AVMOp::Extract3,
+                    vec![
+                        reg_node(&base),
+                        uint_const(2, uint64.clone()),
+                        uint_const(0, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &extract3_oob,
+                intrinsic(
+                    AVMOp::Extract3,
+                    vec![
+                        reg_node(&base),
+                        uint_const(5, uint64.clone()),
+                        uint_const(0, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &substring_bad,
+                intrinsic(
+                    AVMOp::Substring3,
+                    vec![
+                        reg_node(&base),
+                        uint_const(2, uint64.clone()),
+                        uint_const(1, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &substring_oob,
+                intrinsic(
+                    AVMOp::Substring3,
+                    vec![
+                        reg_node(&base),
+                        uint_const(1, uint64.clone()),
+                        uint_const(5, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &extract_u16,
+                intrinsic(
+                    AVMOp::ExtractUint16,
+                    vec![reg_node(&base), uint_const(2, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &extract_u16_short,
+                intrinsic(
+                    AVMOp::ExtractUint16,
+                    vec![reg_node(&base), uint_const(3, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &extract_u64_short,
+                intrinsic(
+                    AVMOp::ExtractUint64,
+                    vec![reg_node(&base), uint_const(0, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &getbyte,
+                intrinsic(
+                    AVMOp::Getbyte,
+                    vec![reg_node(&base), uint_const(3, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &getbyte_oob,
+                intrinsic(
+                    AVMOp::Getbyte,
+                    vec![reg_node(&base), uint_const(4, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &getbit,
+                intrinsic(
+                    AVMOp::Getbit,
+                    vec![
+                        bytes_const(&[0x80]),
+                        uint_const(0, uint64.clone()),
+                    ],
+                    Some(vec![bool_t.clone()]),
+                ),
+            ),
+            assign(
+                &getbit_oob,
+                intrinsic(
+                    AVMOp::Getbit,
+                    vec![
+                        bytes_const(&[0x80]),
+                        uint_const(8, uint64.clone()),
+                    ],
+                    Some(vec![bool_t]),
+                ),
+            ),
+            assign(
+                &setbyte_bad_value,
+                intrinsic(
+                    AVMOp::Setbyte,
+                    vec![
+                        reg_node(&base),
+                        uint_const(0, uint64.clone()),
+                        uint_const(256, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &setbyte_oob,
+                intrinsic(
+                    AVMOp::Setbyte,
+                    vec![
+                        reg_node(&base),
+                        uint_const(4, uint64.clone()),
+                        uint_const(1, uint64.clone()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &setbit_bad_value,
+                intrinsic(
+                    AVMOp::Setbit,
+                    vec![
+                        reg_node(&base),
+                        uint_const(0, uint64.clone()),
+                        uint_const(2, IrType::bool_()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &setbit_oob,
+                intrinsic(
+                    AVMOp::Setbit,
+                    vec![
+                        reg_node(&base),
+                        uint_const(32, uint64.clone()),
+                        uint_const(1, IrType::bool_()),
+                    ],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+        ];
+        let mut program = fold_ops(ops);
+        fold_constant_avm_ops(&mut program);
+        assert_bytes_source(&program, &extract_end, &[]);
+        assert_bytes_source(&program, &extract3_empty, &[]);
+        assert_uint_source(&program, &extract_u16, 0x0304);
+        assert_uint_source(&program, &getbyte, 4);
+        assert_uint_source(&program, &getbit, 1);
+        for (target, op) in [
+            (&extract_oob, AVMOp::Extract),
+            (&extract3_oob, AVMOp::Extract3),
+            (&substring_bad, AVMOp::Substring3),
+            (&substring_oob, AVMOp::Substring3),
+            (&extract_u16_short, AVMOp::ExtractUint16),
+            (&extract_u64_short, AVMOp::ExtractUint64),
+            (&getbyte_oob, AVMOp::Getbyte),
+            (&getbit_oob, AVMOp::Getbit),
+            (&setbyte_bad_value, AVMOp::Setbyte),
+            (&setbyte_oob, AVMOp::Setbyte),
+            (&setbit_bad_value, AVMOp::Setbit),
+            (&setbit_oob, AVMOp::Setbit),
+        ] {
+            assert_stays_intrinsic(&program, target, op);
+        }
+    }
+
+    #[test]
+    fn folds_constant_comparisons_and_rejects_oversized_biguint() {
+        let uint64 = IrType::uint64();
+        let bool_t = IrType::bool_();
+        let mk_cmp = |name: &str, op: AVMOp, args: Vec<IrNode>| -> (Register, IrNode) {
+            let reg = Register::new(name, 0, bool_t.clone(), None);
+            let node = assign(&reg, intrinsic(op, args, Some(vec![bool_t.clone()])));
+            (reg, node)
+        };
+        let (eq_u, n_eq_u) = mk_cmp(
+            "eq_u",
+            AVMOp::Eq,
+            vec![uint_const(5, uint64.clone()), uint_const(5, uint64.clone())],
+        );
+        let (neq_u, n_neq_u) = mk_cmp(
+            "neq_u",
+            AVMOp::Neq,
+            vec![uint_const(5, uint64.clone()), uint_const(5, uint64.clone())],
+        );
+        let (lt_u, n_lt_u) = mk_cmp(
+            "lt_u",
+            AVMOp::Lt,
+            vec![uint_const(4, uint64.clone()), uint_const(5, uint64.clone())],
+        );
+        let (lte_u, n_lte_u) = mk_cmp(
+            "lte_u",
+            AVMOp::Lte,
+            vec![uint_const(5, uint64.clone()), uint_const(5, uint64.clone())],
+        );
+        let (gt_u, n_gt_u) = mk_cmp(
+            "gt_u",
+            AVMOp::Gt,
+            vec![uint_const(5, uint64.clone()), uint_const(4, uint64.clone())],
+        );
+        let (gte_u, n_gte_u) = mk_cmp(
+            "gte_u",
+            AVMOp::Gte,
+            vec![uint_const(4, uint64.clone()), uint_const(5, uint64.clone())],
+        );
+        let (eq_bytes, n_eq_bytes) = mk_cmp(
+            "eq_bytes",
+            AVMOp::Eq,
+            vec![bytes_const(&[0, 1]), bytes_const(&[0, 1])],
+        );
+        let (neq_bytes, n_neq_bytes) = mk_cmp(
+            "neq_bytes",
+            AVMOp::Neq,
+            vec![bytes_const(&[0, 1]), bytes_const(&[1])],
+        );
+        let (eq_numeric, n_eq_numeric) = mk_cmp(
+            "eq_numeric",
+            AVMOp::EqBytes,
+            vec![bytes_const(&[0, 1]), bytes_const(&[1])],
+        );
+        let (lt_numeric, n_lt_numeric) = mk_cmp(
+            "lt_numeric",
+            AVMOp::LtBytes,
+            vec![bytes_const(&[1]), bytes_const(&[2])],
+        );
+        let huge = vec![0x7fu8; 65];
+        let (huge_eq, n_huge_eq) = mk_cmp(
+            "huge_eq",
+            AVMOp::EqBytes,
+            vec![bytes_const(&huge), bytes_const(&huge)],
+        );
+        let (huge_lt, n_huge_lt) = mk_cmp(
+            "huge_lt",
+            AVMOp::LtBytes,
+            vec![bytes_const(&huge), bytes_const(&huge)],
+        );
+        let ops = vec![
+            n_eq_u, n_neq_u, n_lt_u, n_lte_u, n_gt_u, n_gte_u, n_eq_bytes, n_neq_bytes,
+            n_eq_numeric, n_lt_numeric, n_huge_eq, n_huge_lt,
+        ];
+        let mut program = fold_ops(ops);
+        fold_constant_avm_ops(&mut program);
+        for (reg, expected) in [
+            (&eq_u, 1),
+            (&neq_u, 0),
+            (&lt_u, 1),
+            (&lte_u, 1),
+            (&gt_u, 1),
+            (&gte_u, 0),
+            (&eq_bytes, 1),
+            (&neq_bytes, 1),
+            (&eq_numeric, 1),
+            (&lt_numeric, 1),
+        ] {
+            assert_uint_source(&program, reg, expected);
+        }
+        assert_stays_intrinsic(&program, &huge_eq, AVMOp::EqBytes);
+        assert_stays_intrinsic(&program, &huge_lt, AVMOp::LtBytes);
+    }
+
+    #[test]
+    fn folds_btoi_and_rejects_trapping_or_oversized_arithmetic() {
+        let uint64 = IrType::uint64();
+        let bytes = IrType::bytes();
+        let btoi = Register::new("btoi", 0, uint64.clone(), None);
+        let btoi_empty = Register::new("btoi_empty", 0, uint64.clone(), None);
+        let btoi_long = Register::new("btoi_long", 0, uint64.clone(), None);
+        let add_ok = Register::new("add_ok", 0, uint64.clone(), None);
+        let add_overflow = Register::new("add_overflow", 0, uint64.clone(), None);
+        let sub_underflow = Register::new("sub_underflow", 0, uint64.clone(), None);
+        let mul_overflow = Register::new("mul_overflow", 0, uint64.clone(), None);
+        let div_zero = Register::new("div_zero", 0, uint64.clone(), None);
+        let mod_zero = Register::new("mod_zero", 0, uint64.clone(), None);
+        let shl_ok = Register::new("shl_ok", 0, uint64.clone(), None);
+        let shr_ok = Register::new("shr_ok", 0, uint64.clone(), None);
+        let shl_bad = Register::new("shl_bad", 0, uint64.clone(), None);
+        let shr_bad = Register::new("shr_bad", 0, uint64.clone(), None);
+        let exp_undefined = Register::new("exp_undefined", 0, uint64.clone(), None);
+        let exp_ok = Register::new("exp_ok", 0, uint64.clone(), None);
+        let bitlen_uint = Register::new("bitlen_uint", 0, uint64.clone(), None);
+        let bitlen_bytes = Register::new("bitlen_bytes", 0, uint64.clone(), None);
+        let bitnot = Register::new("bitnot", 0, uint64.clone(), None);
+        let ops = vec![
+            assign(
+                &btoi,
+                intrinsic(
+                    AVMOp::Btoi,
+                    vec![bytes_const(&[1, 2, 3, 4])],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &btoi_empty,
+                intrinsic(
+                    AVMOp::Btoi,
+                    vec![bytes_const(&[])],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &btoi_long,
+                intrinsic(
+                    AVMOp::Btoi,
+                    vec![bytes_const(&[0; 9])],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &add_ok,
+                intrinsic(
+                    AVMOp::Add,
+                    vec![uint_const(2, uint64.clone()), uint_const(3, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &add_overflow,
+                intrinsic(
+                    AVMOp::Add,
+                    vec![
+                        uint_const(u64::MAX, uint64.clone()),
+                        uint_const(1, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &sub_underflow,
+                intrinsic(
+                    AVMOp::Sub,
+                    vec![
+                        uint_const(0, uint64.clone()),
+                        uint_const(1, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &mul_overflow,
+                intrinsic(
+                    AVMOp::Mul,
+                    vec![
+                        uint_const(u64::MAX, uint64.clone()),
+                        uint_const(2, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &div_zero,
+                intrinsic(
+                    AVMOp::DivFloor,
+                    vec![
+                        uint_const(5, uint64.clone()),
+                        uint_const(0, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &mod_zero,
+                intrinsic(
+                    AVMOp::Mod,
+                    vec![
+                        uint_const(5, uint64.clone()),
+                        uint_const(0, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &shl_ok,
+                intrinsic(
+                    AVMOp::Shl,
+                    vec![
+                        uint_const(1, uint64.clone()),
+                        uint_const(63, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &shr_ok,
+                intrinsic(
+                    AVMOp::Shr,
+                    vec![
+                        uint_const(0xff, uint64.clone()),
+                        uint_const(4, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &shl_bad,
+                intrinsic(
+                    AVMOp::Shl,
+                    vec![
+                        uint_const(1, uint64.clone()),
+                        uint_const(64, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &shr_bad,
+                intrinsic(
+                    AVMOp::Shr,
+                    vec![
+                        uint_const(1, uint64.clone()),
+                        uint_const(64, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &exp_undefined,
+                intrinsic(
+                    AVMOp::Exp,
+                    vec![
+                        uint_const(0, uint64.clone()),
+                        uint_const(0, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &exp_ok,
+                intrinsic(
+                    AVMOp::Exp,
+                    vec![
+                        uint_const(2, uint64.clone()),
+                        uint_const(10, uint64.clone()),
+                    ],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &bitlen_uint,
+                intrinsic(
+                    AVMOp::Bitlen,
+                    vec![uint_const(8, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &bitlen_bytes,
+                intrinsic(
+                    AVMOp::Bitlen,
+                    vec![bytes_const(&[0, 0, 1, 0])],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &bitnot,
+                intrinsic(
+                    AVMOp::BitwiseNot,
+                    vec![uint_const(0, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &Register::new("ignored", 0, bytes.clone(), None),
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![bytes_const(&[9]), bytes_const(&[8])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+        ];
+        let mut program = fold_ops(ops);
+        fold_constant_avm_ops(&mut program);
+        for (reg, expected) in [
+            (&btoi, 0x0102_0304),
+            (&btoi_empty, 0),
+            (&add_ok, 5),
+            (&shl_ok, 1 << 63),
+            (&shr_ok, 0x0f),
+            (&exp_ok, 1024),
+            (&bitlen_uint, 4),
+            (&bitlen_bytes, 9),
+            (&bitnot, u64::MAX),
+        ] {
+            assert_uint_source(&program, reg, expected);
+        }
+        for (target, op) in [
+            (&btoi_long, AVMOp::Btoi),
+            (&add_overflow, AVMOp::Add),
+            (&sub_underflow, AVMOp::Sub),
+            (&mul_overflow, AVMOp::Mul),
+            (&div_zero, AVMOp::DivFloor),
+            (&mod_zero, AVMOp::Mod),
+            (&shl_bad, AVMOp::Shl),
+            (&shr_bad, AVMOp::Shr),
+            (&exp_undefined, AVMOp::Exp),
+        ] {
+            assert_stays_intrinsic(&program, target, op);
+        }
+    }
+
+    #[test]
+    fn folds_literal_concat_only_up_to_cap_and_not_through_origins() {
+        let bytes = IrType::bytes();
+        let uint64 = IrType::uint64();
+        let small = Register::new("small", 0, bytes.clone(), None);
+        let exact_cap = Register::new("exact_cap", 0, bytes.clone(), None);
+        let over_cap = Register::new("over_cap", 0, bytes.clone(), None);
+        let origin_concat = Register::new("origin_concat", 0, bytes.clone(), None);
+        let bzero_len = Register::new("bzero_len", 0, uint64.clone(), None);
+        let bzero_huge = Register::new("bzero_huge", 0, bytes.clone(), None);
+        let bzero_getbyte = Register::new("bzero_getbyte", 0, uint64.clone(), None);
+        let ops = vec![
+            assign(
+                &small,
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![bytes_const(&[1]), bytes_const(&[2, 3])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &exact_cap,
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![bytes_const(&[1; 2048]), bytes_const(&[2; 2048])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &over_cap,
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![bytes_const(&[1; 2048]), bytes_const(&[2; 2049])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &bzero_len,
+                uint_const(4, uint64.clone()),
+            ),
+            assign(
+                &bzero_huge,
+                intrinsic(
+                    AVMOp::Bzero,
+                    vec![uint_const(5000, uint64.clone())],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &bzero_getbyte,
+                intrinsic(
+                    AVMOp::Getbyte,
+                    vec![reg_node(&bzero_huge), uint_const(0, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &origin_concat,
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![reg_node(&bzero_huge), bytes_const(&[1])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+        ];
+        // bzero_huge is out of AVM bounds, so do not validate this malformed test IR.
+        let mut program = fold_ops(ops);
+        fold_constant_avm_ops(&mut program);
+        assert_bytes_source(&program, &small, &[1, 2, 3]);
+        match &source_of(&program, &exact_cap).kind {
+            IrNodeKind::BytesConstant { value, .. } => {
+                assert_eq!(value.len(), 4096);
+            }
+            other => panic!("expected folded 4096-byte concat, got {other:?}"),
+        }
+        assert_stays_intrinsic(&program, &over_cap, AVMOp::Concat);
+        assert_stays_intrinsic(&program, &bzero_huge, AVMOp::Bzero);
+        assert_stays_intrinsic(&program, &bzero_getbyte, AVMOp::Getbyte);
+        assert_stays_intrinsic(&program, &origin_concat, AVMOp::Concat);
+    }
+
+    #[test]
+    fn folds_bounded_masks_and_skips_unbounded_or_non_unique_sources() {
+        let uint64 = IrType::uint64();
+        let bytes = IrType::bytes();
+        let param_x = Register::new("x", 0, uint64.clone(), None);
+        let param_b = Register::new("b", 0, bytes.clone(), None);
+        let extracted = Register::new("extracted", 0, uint64.clone(), None);
+        let masked16 = Register::new("masked16", 0, uint64.clone(), None);
+        let masked32 = Register::new("masked32", 0, uint64.clone(), None);
+        let masked_narrow = Register::new("masked_narrow", 0, uint64.clone(), None);
+        let getbyte = Register::new("getbyte", 0, uint64.clone(), None);
+        let masked_getbyte = Register::new("masked_getbyte", 0, uint64.clone(), None);
+        let masked_getbyte_narrow = Register::new("masked_getbyte_narrow", 0, uint64.clone(), None);
+        let bounded_by_mask = Register::new("bounded_by_mask", 0, uint64.clone(), None);
+        let masked_nested = Register::new("masked_nested", 0, uint64.clone(), None);
+        let unbounded_nested = Register::new("unbounded_nested", 0, uint64.clone(), None);
+        let ambiguous = Register::new("ambiguous", 0, uint64.clone(), None);
+        let masked_ambiguous = Register::new("masked_ambiguous", 0, uint64.clone(), None);
+        let ops = vec![
+            assign(
+                &extracted,
+                intrinsic(
+                    AVMOp::ExtractUint16,
+                    vec![reg_node(&param_x), uint_const(0, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked16,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&extracted), uint_const(0xffff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked32,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&extracted), uint_const(0xffff_ffff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked_narrow,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&extracted), uint_const(0x00ff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &getbyte,
+                intrinsic(
+                    AVMOp::Getbyte,
+                    vec![reg_node(&param_b), uint_const(0, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked_getbyte,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&getbyte), uint_const(0xffff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked_getbyte_narrow,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&getbyte), uint_const(0x0f, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &bounded_by_mask,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&param_x), uint_const(0xff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked_nested,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&bounded_by_mask), uint_const(0xffff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &unbounded_nested,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&param_x), uint_const(0xffff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            // Non-unique definition: must not be treated as a bounded producer.
+            assign(
+                &ambiguous,
+                intrinsic(
+                    AVMOp::ExtractUint16,
+                    vec![reg_node(&param_x), uint_const(0, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &ambiguous,
+                intrinsic(
+                    AVMOp::BitwiseOr,
+                    vec![reg_node(&param_x), uint_const(1, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+            assign(
+                &masked_ambiguous,
+                intrinsic(
+                    AVMOp::BitwiseAnd,
+                    vec![reg_node(&ambiguous), uint_const(0xffff, uint64.clone())],
+                    Some(vec![uint64.clone()]),
+                ),
+            ),
+        ];
+        let main = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![param_x, param_b],
+            vec![uint64],
+            vec![BasicBlock {
+                id: 0,
+                label: None,
+                comment: None,
+                source_location: None,
+                predecessors: vec![],
+                phis: vec![],
+                ops,
+                terminator: Some(IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn { result: vec![] },
+                )),
+            }],
+            Some(false),
+        );
+        let mut program = make_program(main, vec![]);
+        fold_constant_avm_ops(&mut program);
+        assert!(matches!(&source_of(&program, &masked16).kind, IrNodeKind::Register(r) if *r == extracted));
+        assert!(matches!(&source_of(&program, &masked32).kind, IrNodeKind::Register(r) if *r == extracted));
+        assert_stays_intrinsic(&program, &masked_narrow, AVMOp::BitwiseAnd);
+        assert!(matches!(&source_of(&program, &masked_getbyte).kind, IrNodeKind::Register(r) if *r == getbyte));
+        assert_stays_intrinsic(&program, &masked_getbyte_narrow, AVMOp::BitwiseAnd);
+        assert!(matches!(&source_of(&program, &masked_nested).kind, IrNodeKind::Register(r) if *r == bounded_by_mask));
+        assert_stays_intrinsic(&program, &bounded_by_mask, AVMOp::BitwiseAnd);
+        assert_stays_intrinsic(&program, &unbounded_nested, AVMOp::BitwiseAnd);
+        assert_stays_intrinsic(&program, &masked_ambiguous, AVMOp::BitwiseAnd);
+    }
+
+    #[test]
+    fn skips_constant_folding_in_key_positions_and_key_definitions() {
+        let bytes = IrType::bytes();
+        let key = Register::new("key", 0, bytes.clone(), None);
+        let value = Register::new("value", 0, bytes.clone(), None);
+        let ops = vec![
+            assign(
+                &key,
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![bytes_const(&[0x01]), bytes_const(&[0x02])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            assign(
+                &value,
+                intrinsic(
+                    AVMOp::Concat,
+                    vec![bytes_const(&[0x03]), bytes_const(&[0x04])],
+                    Some(vec![bytes.clone()]),
+                ),
+            ),
+            IrNode::new(
+                None,
+                IrNodeKind::BoxWrite {
+                    key: Box::new(reg_node(&key)),
+                    value: Box::new(reg_node(&value)),
+                    delete_first: false,
+                },
+            ),
+            IrNode::new(
+                None,
+                IrNodeKind::BoxRead {
+                    key: Box::new(intrinsic(
+                        AVMOp::Concat,
+                        vec![bytes_const(&[0x05]), bytes_const(&[0x06])],
+                        Some(vec![bytes.clone()]),
+                    )),
+                    value_type: bytes,
+                    exists_assertion_message: String::new(),
+                    declared_num_bytes: None,
+                },
+            ),
+        ];
+        let mut program = fold_ops(ops);
+        fold_constant_avm_ops(&mut program);
+        assert_stays_intrinsic(&program, &key, AVMOp::Concat);
+        assert_bytes_source(&program, &value, &[0x03, 0x04]);
+        let box_read = program.main.body[0]
+            .ops
+            .iter()
+            .find_map(|op| match &op.kind {
+                IrNodeKind::BoxRead { key, .. } => Some(key.as_ref()),
+                _ => None,
+            })
+            .expect("box read");
+        assert!(matches!(
+            box_read.kind,
+            IrNodeKind::Intrinsic {
+                op: AVMOp::Concat,
+                ..
+            }
+        ));
     }
 }
