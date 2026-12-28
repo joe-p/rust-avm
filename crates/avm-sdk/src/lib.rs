@@ -184,6 +184,24 @@ pub mod ops {
         intrinsics::addw(a, b)
     }
 
+    /// 64-bit widening multiplication returning `(hi, lo)`.
+    #[inline(always)]
+    pub fn mulw(a: u64, b: u64) -> (u64, u64) {
+        intrinsics::mulw(a, b)
+    }
+
+    /// 128-bit widening exponentiation `base ** pow` returning `(hi, lo)`.
+    #[inline(always)]
+    pub fn expw(base: u64, pow: u64) -> (u64, u64) {
+        intrinsics::expw(base, pow)
+    }
+
+    /// 128-bit division/modulo `(a_hi:a_lo) / (b_hi:b_lo)` returning `(q_hi, q_lo, r_hi, r_lo)`.
+    #[inline(always)]
+    pub fn divmodw(a_hi: u64, a_lo: u64, b_hi: u64, b_lo: u64) -> (u64, u64, u64, u64) {
+        intrinsics::divmodw(a_hi, a_lo, b_hi, b_lo)
+    }
+
     #[inline(always)]
     pub fn shl(a: u64, b: u64) -> u64 {
         intrinsics::shl(a, b)

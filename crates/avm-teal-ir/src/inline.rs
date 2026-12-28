@@ -627,6 +627,7 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
         is_identity: bool,
         is_const_only: bool,
         always_tiny: bool,
+        const_top_arg_folds: bool,
         exact_order_leading_args: bool,
         out_of_line_def_bytes: usize,
         inlined_per_call_bytes: usize,
@@ -757,6 +758,22 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
             body_no_retsub + arg_shuffle + branch_overhead
         };
         let always_tiny = exact_order_leading_args && net_body_bytes <= 3;
+        let const_top_arg_folds = single_block_no_branch
+            && func.locals == 0
+            && func.args == 1
+            && out_of_line_def_bytes <= 40
+            && arg_neg1_reads >= 1
+            && real_ops.iter().any(|op| {
+                matches!(
+                    op,
+                    TealOp::Select
+                        | TealOp::Extract3
+                        | TealOp::Substring3
+                        | TealOp::Mul
+                        | TealOp::Add
+                        | TealOp::Sub
+                )
+            });
 
         let live_in = crate::opt::compute_frame_liveness(func);
         let live_in_locals: Vec<i8> = live_in
@@ -773,6 +790,7 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
                     is_identity,
                     is_const_only,
                     always_tiny,
+                    const_top_arg_folds,
                     exact_order_leading_args,
                     out_of_line_def_bytes,
                     inlined_per_call_bytes,
@@ -820,12 +838,20 @@ pub(crate) fn inline_post_alloc(program: &mut TealProgram) -> usize {
                 let out_of_line_total = calls * 3 + info.out_of_line_def_bytes;
                 let inlined_total = calls * info.inlined_per_call_bytes;
 
+                let prev_is_const_int = i_idx > 0
+                    && program.functions[caller_idx].blocks[b_idx].insts[..i_idx]
+                        .iter()
+                        .rev()
+                        .find(|inst| !matches!(inst.op, TealOp::Comment(_)))
+                        .is_some_and(|inst| matches!(inst.op, TealOp::PushInt(_)));
+
                 let should_inline = info.is_empty_void
                     || info.is_identity
                     || info.is_const_only
                     || info.always_tiny
                     || calls == 1
-                    || inlined_total <= out_of_line_total;
+                    || inlined_total <= out_of_line_total
+                    || (info.const_top_arg_folds && calls <= 2 && prev_is_const_int);
 
                 if !should_inline {
                     i_idx += 1;

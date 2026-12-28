@@ -296,6 +296,77 @@ impl BoxCache {
     }
 }
 
+/// Intra-block global-state write/read forwarding and dead-store cache.
+struct GlobalStateCache {
+    /// Known `(value, exists)` for current-app global keys (`app_id == 0`).
+    vals: HashMap<ValId, (ValId, ValId)>,
+    /// Most recent unobserved `app_global_put(key, val)` in this block:
+    /// `key -> (put_inst_idx, branch_epoch, val_id)`.
+    unobserved_puts: HashMap<ValId, (usize, usize, ValId)>,
+}
+
+impl GlobalStateCache {
+    fn new() -> Self {
+        Self {
+            vals: HashMap::new(),
+            unobserved_puts: HashMap::new(),
+        }
+    }
+
+    fn observe_key(&mut self, table: &ExprTable, key: ValId) {
+        self.unobserved_puts
+            .retain(|k, _| keys_definitely_distinct(table, *k, key));
+    }
+
+    fn invalidate_key(&mut self, table: &ExprTable, mutated_key: ValId) {
+        self.vals
+            .retain(|k, _| keys_definitely_distinct(table, *k, mutated_key));
+        self.unobserved_puts
+            .retain(|k, _| keys_definitely_distinct(table, *k, mutated_key));
+    }
+
+    fn invalidate_all(&mut self) {
+        self.vals.clear();
+        self.unobserved_puts.clear();
+    }
+}
+
+/// Returns `Some(true)` if `expr` definitely evaluates to a `uint64`,
+/// `Some(false)` if it definitely evaluates to `bytes`, or `None` if unknown.
+fn expr_is_uint(expr: &Expr) -> Option<bool> {
+    match expr {
+        Expr::ConstInt(_)
+        | Expr::Btoi(_)
+        | Expr::Len(_)
+        | Expr::BitLen(_)
+        | Expr::GetByte(..)
+        | Expr::GetBit(..)
+        | Expr::ExtractUint16(..)
+        | Expr::ExtractUint32(..)
+        | Expr::ExtractUint64(..)
+        | Expr::LogicalNot(_)
+        | Expr::BitwiseNot(_)
+        | Expr::BinOp(..) => Some(true),
+        Expr::ConstBytes(_)
+        | Expr::Concat(_)
+        | Expr::SetBit(..)
+        | Expr::Extract(..)
+        | Expr::Substring(..)
+        | Expr::Itob(_)
+        | Expr::BZero(_)
+        | Expr::BoxExtract(..) => Some(false),
+        _ => None,
+    }
+}
+
+fn is_current_app_id(table: &ExprTable, app_id: ValId) -> bool {
+    match table.expr(app_id) {
+        Expr::ConstInt(0) => true,
+        Expr::Global(name) if name == "CurrentApplicationID" => true,
+        _ => false,
+    }
+}
+
 fn cse_block(
     func: &mut TealFn,
     b_idx: usize,
@@ -319,6 +390,8 @@ fn cse_block(
     let mut branch_epoch: usize = 0;
     let mut box_cache = BoxCache::new();
     let mut last_box_check: Option<(ValId, ValId, bool)> = None; // (key, exists_id, is_get)
+    let mut global_cache = GlobalStateCache::new();
+    let mut last_global_check: Option<(ValId, ValId)> = None; // (key, exists_id)
 
     // Preserve first-seen order of candidate ValIds so bottom-up (innermost) CSE runs first.
     let mut cand_order: Vec<ValId> = Vec::new();
@@ -654,9 +727,11 @@ fn cse_block(
                 break;
             }
             TealOp::CallSub(target) => {
-                // Any subroutine call may mutate boxes or submit an inner transaction.
+                // Any subroutine call may mutate boxes, global state, or submit an inner txn.
                 box_cache.invalidate_all();
                 last_box_check = None;
+                global_cache.invalidate_all();
+                last_global_check = None;
                 let Some(&(args, rets)) = callee_sigs.get(target) else {
                     break;
                 };
@@ -666,6 +741,122 @@ fn cse_block(
                 for _ in 0..rets {
                     let id = table.fresh_opaque();
                     stack.push(id);
+                }
+            }
+            TealOp::AppGlobalPut => {
+                last_box_check = None;
+                last_global_check = None;
+                let val = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                // Dead-store elimination: an earlier unobserved put to the exact same valid
+                // constant key with the same AVM slot type in the same branch epoch is dead.
+                if let Expr::ConstBytes(kb) = table.expr(key)
+                    && kb.len() <= 64
+                    && let Some(&(prev_idx, prev_epoch, prev_val)) =
+                        global_cache.unobserved_puts.get(&key)
+                    && prev_epoch == branch_epoch
+                    && let (Some(t1), Some(t2)) = (
+                        expr_is_uint(table.expr(prev_val)),
+                        expr_is_uint(table.expr(val)),
+                    )
+                    && t1 == t2
+                {
+                    let span = func.blocks[b_idx].insts[prev_idx].span.clone();
+                    let repl = vec![
+                        TealInst {
+                            op: TealOp::Pop,
+                            span: span.clone(),
+                            comment: None,
+                        },
+                        TealInst {
+                            op: TealOp::Pop,
+                            span,
+                            comment: None,
+                        },
+                    ];
+                    func.blocks[b_idx].insts.splice(prev_idx..=prev_idx, repl);
+                    return true;
+                }
+                global_cache.invalidate_key(&table, key);
+                let const_one = table.intern(Expr::ConstInt(1));
+                global_cache.vals.insert(key, (val, const_one));
+                global_cache
+                    .unobserved_puts
+                    .insert(key, (i_idx, branch_epoch, val));
+            }
+            TealOp::AppGlobalDel => {
+                last_box_check = None;
+                last_global_check = None;
+                let key = pop_or_fresh(&mut stack, &mut table);
+                global_cache.invalidate_key(&table, key);
+            }
+            TealOp::AppGlobalGet => {
+                last_box_check = None;
+                last_global_check = None;
+                let key = pop_or_fresh(&mut stack, &mut table);
+                if let Some(&(val_id, exists_id)) = global_cache.vals.get(&key)
+                    && matches!(table.expr(exists_id), Expr::ConstInt(1))
+                    && let Some(v_mat) = find_materialize(&table, val_id, &stack, &slot_vals)
+                {
+                    let span = func.blocks[b_idx].insts[i_idx].span.clone();
+                    let repl = vec![
+                        TealInst {
+                            op: TealOp::Pop,
+                            span: span.clone(),
+                            comment: None,
+                        },
+                        emit_materialize(v_mat, &table, 0, span),
+                    ];
+                    func.blocks[b_idx].insts.splice(i_idx..=i_idx, repl);
+                    return true;
+                }
+                global_cache.observe_key(&table, key);
+                let val_id = table.fresh_opaque();
+                stack.push(val_id);
+            }
+            TealOp::AppGlobalGetEx => {
+                last_box_check = None;
+                last_global_check = None;
+                let key = pop_or_fresh(&mut stack, &mut table);
+                let app_id = pop_or_fresh(&mut stack, &mut table);
+                if is_current_app_id(&table, app_id) {
+                    if let Some(&(val_id, exists_id)) = global_cache.vals.get(&key)
+                        && let (Some(v_mat), Some(e_mat)) = (
+                            find_materialize(&table, val_id, &stack, &slot_vals),
+                            find_materialize(&table, exists_id, &stack, &slot_vals),
+                        )
+                    {
+                        let span = func.blocks[b_idx].insts[i_idx].span.clone();
+                        let repl = vec![
+                            TealInst {
+                                op: TealOp::Pop,
+                                span: span.clone(),
+                                comment: None,
+                            },
+                            TealInst {
+                                op: TealOp::Pop,
+                                span: span.clone(),
+                                comment: None,
+                            },
+                            emit_materialize(v_mat, &table, 0, span.clone()),
+                            emit_materialize(e_mat, &table, 1, span),
+                        ];
+                        func.blocks[b_idx].insts.splice(i_idx..=i_idx, repl);
+                        return true;
+                    }
+                    global_cache.observe_key(&table, key);
+                    let val_id = table.fresh_opaque();
+                    let exists_id = table.fresh_opaque();
+                    global_cache.vals.insert(key, (val_id, exists_id));
+                    last_global_check = Some((key, exists_id));
+                    stack.push(val_id);
+                    stack.push(exists_id);
+                } else {
+                    global_cache.observe_key(&table, key);
+                    let val_id = table.fresh_opaque();
+                    let exists_id = table.fresh_opaque();
+                    stack.push(val_id);
+                    stack.push(exists_id);
                 }
             }
             TealOp::BoxExtract => {
@@ -753,6 +944,14 @@ fn cse_block(
                         entry.1 = const_one;
                     }
                 }
+                if let Some((key, exists_id)) = last_global_check.take()
+                    && cond == exists_id
+                {
+                    let const_one = table.intern(Expr::ConstInt(1));
+                    if let Some(entry) = global_cache.vals.get_mut(&key) {
+                        entry.1 = const_one;
+                    }
+                }
             }
             TealOp::BoxPut => {
                 last_box_check = None;
@@ -828,10 +1027,13 @@ fn cse_block(
             }
             TealOp::ItxnSubmit => {
                 last_box_check = None;
+                last_global_check = None;
                 box_cache.invalidate_all();
+                global_cache.invalidate_all();
             }
             _ => {
                 last_box_check = None;
+                last_global_check = None;
                 match op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
                     StackEffect::ControlFlow => break,
                     StackEffect::Normal { pops, pushes, .. } => {
@@ -1186,18 +1388,17 @@ mod tests {
 
     #[test]
     fn cse_does_not_deduplicate_across_mutating_state_writes() {
+        // 1. After `AppGlobalPut("k", "new")`, the second read may forward `"new"` (never
+        //    reusing the pre-mutation value of `"k"`).
         let mut bb0 = TealBlock::new("approval_bb0");
-        // Read global "k", concat with "x", log.
         bb0.push(TealOp::PushBytes(b"k".to_vec()));
         bb0.push(TealOp::AppGlobalGet);
         bb0.push(TealOp::PushBytes(b"x".to_vec()));
         bb0.push(TealOp::Concat);
         bb0.push(TealOp::Log);
-        // Mutate global "k".
         bb0.push(TealOp::PushBytes(b"k".to_vec()));
         bb0.push(TealOp::PushBytes(b"new".to_vec()));
         bb0.push(TealOp::AppGlobalPut);
-        // Read global "k" again, concat with "x", log — MUST NOT reuse the first concat!
         bb0.push(TealOp::PushBytes(b"k".to_vec()));
         bb0.push(TealOp::AppGlobalGet);
         bb0.push(TealOp::PushBytes(b"x".to_vec()));
@@ -1224,15 +1425,56 @@ mod tests {
             .iter()
             .map(|i| &i.op)
             .collect();
-        let get_count = ops
+        assert!(
+            ops.iter()
+                .any(|op| matches!(op, TealOp::PushBytes(b) if b == b"newx")),
+            "post-put read should forward \"new\" rather than reusing pre-put value: {ops:?}"
+        );
+
+        // 2. Across an unknown mutation (`AppGlobalDel("k")`), both reads & concats MUST stay.
+        let mut bb1 = TealBlock::new("approval_bb0");
+        bb1.push(TealOp::PushBytes(b"k".to_vec()));
+        bb1.push(TealOp::AppGlobalGet);
+        bb1.push(TealOp::PushBytes(b"x".to_vec()));
+        bb1.push(TealOp::Concat);
+        bb1.push(TealOp::Log);
+        bb1.push(TealOp::PushBytes(b"k".to_vec()));
+        bb1.push(TealOp::AppGlobalDel);
+        bb1.push(TealOp::PushBytes(b"k".to_vec()));
+        bb1.push(TealOp::AppGlobalGet);
+        bb1.push(TealOp::PushBytes(b"x".to_vec()));
+        bb1.push(TealOp::Concat);
+        bb1.push(TealOp::Log);
+        bb1.push(TealOp::PushInt(1));
+        bb1.push(TealOp::RetSub);
+
+        let mut prog2 = TealProgram::new(
+            "approval",
+            vec![TealFn {
+                name: "approval".to_string(),
+                args: 0,
+                returns: 1,
+                locals: 0,
+                blocks: vec![bb1],
+            }],
+        );
+        optimize_program(&mut prog2);
+        let ops2: Vec<&TealOp> = prog2.functions[0].blocks[0]
+            .insts
             .iter()
-            .filter(|op| matches!(op, TealOp::AppGlobalGet))
-            .count();
-        let concat_count = ops.iter().filter(|op| matches!(op, TealOp::Concat)).count();
-        assert_eq!(get_count, 2, "both AppGlobalGet reads must stay: {ops:?}");
+            .map(|i| &i.op)
+            .collect();
         assert_eq!(
-            concat_count, 2,
-            "concat on mutable state must not be CSE'd across AppGlobalPut: {ops:?}"
+            ops2.iter()
+                .filter(|op| matches!(op, TealOp::AppGlobalGet))
+                .count(),
+            2,
+            "both AppGlobalGet reads across AppGlobalDel must stay: {ops2:?}"
+        );
+        assert_eq!(
+            ops2.iter().filter(|op| matches!(op, TealOp::Concat)).count(),
+            2,
+            "concat on mutable state must not be CSE'd across AppGlobalDel: {ops2:?}"
         );
     }
 
@@ -1335,6 +1577,62 @@ mod tests {
         assert_eq!(
             get_count, 3,
             "all 3 box_get reads across itxn_submit and app_box_put barriers must be kept: {ops2:?}"
+        );
+    }
+
+    #[test]
+    fn cse_eliminates_dead_global_puts_and_forwards_final_write() {
+        let mut bb = TealBlock::new("approval_bb0");
+        // Three consecutive writes to "stored": 33 (dead), 22 (dead), 11 (live).
+        bb.push(TealOp::PushBytes(b"stored".to_vec()));
+        bb.push(TealOp::PushInt(33));
+        bb.push(TealOp::AppGlobalPut);
+        bb.push(TealOp::PushBytes(b"stored".to_vec()));
+        bb.push(TealOp::PushInt(22));
+        bb.push(TealOp::AppGlobalPut);
+        bb.push(TealOp::PushBytes(b"stored".to_vec()));
+        bb.push(TealOp::PushInt(11));
+        bb.push(TealOp::AppGlobalPut);
+        // Read back "stored" and assert == 11 (must forward 11, not stale 22!).
+        bb.push(TealOp::PushInt(0));
+        bb.push(TealOp::PushBytes(b"stored".to_vec()));
+        bb.push(TealOp::AppGlobalGetEx);
+        bb.push(TealOp::Assert);
+        bb.push(TealOp::PushInt(11));
+        bb.push(TealOp::Eq);
+        bb.push(TealOp::Assert);
+        bb.push(TealOp::PushInt(1));
+        bb.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![TealFn {
+                name: "approval".to_string(),
+                args: 0,
+                returns: 1,
+                locals: 0,
+                blocks: vec![bb],
+            }],
+        );
+        optimize_program(&mut prog);
+        let ops: Vec<&TealOp> = prog.functions[0].blocks[0]
+            .insts
+            .iter()
+            .map(|i| &i.op)
+            .collect();
+        let put_count = ops
+            .iter()
+            .filter(|op| matches!(op, TealOp::AppGlobalPut))
+            .count();
+        let get_ex_count = ops
+            .iter()
+            .filter(|op| matches!(op, TealOp::AppGlobalGetEx))
+            .count();
+        assert_eq!(put_count, 1, "only final write should survive: {ops:?}");
+        assert_eq!(get_ex_count, 0, "read should be forwarded and folded: {ops:?}");
+        assert!(
+            ops.iter().any(|op| matches!(op, TealOp::PushInt(11))),
+            "final value 11 must be written: {ops:?}"
         );
     }
 }

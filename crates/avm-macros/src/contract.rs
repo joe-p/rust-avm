@@ -2718,9 +2718,9 @@ fn format_logged_error_payload(chunks: &[Vec<TokenTree>]) -> Result<String, Toke
         }
     }
 
-    if prefix.is_empty() || prefix.contains(':') {
+    if prefix != "ERR" && prefix != "AER" {
         return Err(compile_err(
-            "logged error prefix cannot be empty or contain ':' (ARC-65 delimiter)",
+            "logged error prefix must be \"ERR\" or \"AER\"",
         ));
     }
     if let Some(ref msg) = message

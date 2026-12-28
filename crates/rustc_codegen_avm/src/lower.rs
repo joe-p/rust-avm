@@ -258,6 +258,21 @@ fn lower_entry_program<'tcx>(
     }
     avm_teal_ir::optimize_program(&mut program);
 
+    let mode = match kind {
+        EntryKind::LogicSig => avm_teal_ir::ProgramMode::LogicSig,
+        EntryKind::Approval | EntryKind::Clear => avm_teal_ir::ProgramMode::Contract,
+    };
+    if let Err(errs) = avm_teal_ir::validate_program(&program, mode) {
+        for err in errs {
+            let span = fn_spans
+                .get(&err.fn_name)
+                .copied()
+                .unwrap_or(rustc_span::DUMMY_SP);
+            tcx.dcx().span_err(span, err.message);
+        }
+        return None;
+    }
+
     Some(program)
 }
 

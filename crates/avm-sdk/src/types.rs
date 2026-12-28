@@ -457,42 +457,34 @@ impl Bytes {
     #[inline(always)]
     pub fn slice_clamped(self, start: u64, end: u64) -> Self {
         let len = self.len();
-        let s = if start > len { len } else { start };
-        let e = if end > len { len } else { end };
-        if e <= s {
-            Bytes::empty()
-        } else {
-            self.substring(s, e)
-        }
+        let s = intrinsics::select_u64(start, len, start >= len);
+        let e1 = intrinsics::select_u64(end, len, end >= len);
+        let e = intrinsics::select_u64(e1, s, e1 < s);
+        self.substring(s, e)
     }
 
     /// Clamped substring with a start offset measured backward from the end (`len - neg_start`),
     /// matching Python/Puya `b[-neg_start:end]` semantics.
     #[inline(always)]
-    #[allow(clippy::implicit_saturating_sub)]
     pub fn slice_from_end(self, neg_start: u64, end: u64) -> Self {
         let len = self.len();
-        let s = if neg_start >= len { 0 } else { len - neg_start };
-        let e = if end > len { len } else { end };
-        if e <= s {
-            Bytes::empty()
-        } else {
-            self.substring(s, e)
-        }
+        let clamped_neg = intrinsics::select_u64(neg_start, len, neg_start >= len);
+        let s = len - clamped_neg;
+        let e1 = intrinsics::select_u64(end, len, end >= len);
+        let e = intrinsics::select_u64(e1, s, e1 < s);
+        self.substring(s, e)
     }
 
     /// Clamped substring with both offsets measured backward from the end (`b[-neg_start:-neg_end]`).
     #[inline(always)]
-    #[allow(clippy::implicit_saturating_sub)]
     pub fn slice_both_from_end(self, neg_start: u64, neg_end: u64) -> Self {
         let len = self.len();
-        let s = if neg_start >= len { 0 } else { len - neg_start };
-        let e = if neg_end >= len { 0 } else { len - neg_end };
-        if e <= s {
-            Bytes::empty()
-        } else {
-            self.substring(s, e)
-        }
+        let clamped_neg_s = intrinsics::select_u64(neg_start, len, neg_start >= len);
+        let s = len - clamped_neg_s;
+        let clamped_neg_e = intrinsics::select_u64(neg_end, len, neg_end >= len);
+        let e1 = len - clamped_neg_e;
+        let e = intrinsics::select_u64(e1, s, e1 < s);
+        self.substring(s, e)
     }
 
     #[inline(always)]

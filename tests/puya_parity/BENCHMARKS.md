@@ -1,16 +1,16 @@
 # Puya Parity Benchmarks (`rust-avm` vs. Puya `O2`)
 
-- **Contracts tracked:** 295
-- **Contracts with Puya `out_O2` baseline:** 251
+- **Contracts tracked:** 340
+- **Contracts with Puya `out_O2` baseline:** 296
 - **Size source:** `algod /v2/teal/compile` (https://testnet-api.algonode.cloud)
-- **Algod verification:** 295/295 compiled cleanly
+- **Algod verification:** 340/340 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 70718 B | 88164 B | -17446 (-19.8%) |
-| Total Approval TEAL Ops | 38959 | 43959 | -5000 (-11.4%) |
+| Total Approval Bytecode | 84447 B | 101655 B | -17208 (-16.9%) |
+| Total Approval TEAL Ops | 44394 | 49338 | -4944 (-10.0%) |
 
 ## Per-Contract Comparison
 
@@ -52,7 +52,7 @@
 | `primitives_reinterpret_cast` | primitives | 55 B | 60 B | -5 (-8.3%) | 22 | 25 | -3 (-12.0%) | OK |
 | `primitives_augmented_assignment` | primitives | 210 B | 214 B | -4 (-1.9%) | 107 | 125 | -18 (-14.4%) | OK |
 | `primitives_chained_assignment` | primitives | 54 B | 52 B | +2 (+3.8%) | 15 | 13 | +2 (+15.4%) | OK |
-| `cf_conditional_execution` | control_flow | 114 B | 224 B | -110 (-49.1%) | 66 | 152 | -86 (-56.6%) | OK |
+| `cf_conditional_execution` | control_flow | 110 B | 224 B | -114 (-50.9%) | 62 | 152 | -90 (-59.2%) | OK |
 | `cf_conditional_expressions` | control_flow | 52 B | 53 B | -1 (-1.9%) | 18 | 18 | 0 (0.0%) | OK |
 | `cf_conditional_expressions_literals` | control_flow | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `cf_match_contract` | control_flow | 346 B | 418 B | -72 (-17.2%) | 94 | 81 | +13 (+16.0%) | OK |
@@ -75,7 +75,7 @@
 | `onchain_bytes_validation` | onchain_inline | 6 B | — | — | 4 | — | — | OK |
 | `onchain_subroutine_param_overwrite` | onchain_inline | 27 B | — | — | 14 | — | — | OK |
 | `reg_bool_only` | regression | 164 B | 157 B | +7 (+4.5%) | 92 | 91 | +1 (+1.1%) | OK |
-| `reg_bytes_slice_negative_start` | regression | 84 B | 36 B | +48 (+133.3%) | 48 | 24 | +24 (+100.0%) | OK |
+| `reg_bytes_slice_negative_start` | regression | 39 B | 36 B | +3 (+8.3%) | 24 | 24 | 0 (0.0%) | OK |
 | `reg_conditional_expression_order` | regression | 20 B | 17 B | +3 (+17.6%) | 11 | 10 | +1 (+10.0%) | OK |
 | `reg_never_returns_inlining` | regression | 33 B | 36 B | -3 (-8.3%) | 18 | 18 | 0 (0.0%) | OK |
 | `reg_never_returns_fstack` | regression | 109 B | 112 B | -3 (-2.7%) | 54 | 52 | +2 (+3.8%) | OK |
@@ -96,14 +96,14 @@
 | `reg_div_identity_fold_uint64` | regression | 33 B | 30 B | +3 (+10.0%) | 19 | 17 | +2 (+11.8%) | OK |
 | `reg_div_identity_fold_biguint` | regression | 33 B | 33 B | 0 (0.0%) | 20 | 17 | +3 (+17.6%) | OK |
 | `reg_xor_identity_fold_biguint` | regression | 32 B | 33 B | -1 (-3.0%) | 18 | 18 | 0 (0.0%) | OK |
-| `examples_tictactoe` | examples | 654 B | 557 B | +97 (+17.4%) | 360 | 319 | +41 (+12.9%) | OK |
+| `examples_tictactoe` | examples | 646 B | 557 B | +89 (+16.0%) | 352 | 319 | +33 (+10.3%) | OK |
 | `tuples_support` | tuples | 206 B | 247 B | -41 (-16.6%) | 76 | 91 | -15 (-16.5%) | OK |
 | `tuples_comparisons` | tuples | 28 B | 28 B | 0 (0.0%) | 20 | 20 | 0 (0.0%) | OK |
-| `tuples_nested` | tuples | 1669 B | 1391 B | +278 (+20.0%) | 937 | 766 | +171 (+22.3%) | OK |
+| `tuples_nested` | tuples | 1656 B | 1391 B | +265 (+19.1%) | 926 | 766 | +160 (+20.9%) | OK |
 | `tuples_storage` | tuples | 359 B | 420 B | -61 (-14.5%) | 206 | 237 | -31 (-13.1%) | OK |
 | `tuples_named` | tuples | 313 B | 333 B | -20 (-6.0%) | 189 | 181 | +8 (+4.4%) | OK |
 | `tuples_struct_by_name` | tuples | 80 B | 80 B | 0 (0.0%) | 25 | 25 | 0 (0.0%) | OK |
-| `arrays_immutable` | arrays | 4549 B | 4235 B | +314 (+7.4%) | 2685 | 2598 | +87 (+3.3%) | OK |
+| `arrays_immutable` | arrays | 4549 B | 4235 B | +314 (+7.4%) | 2684 | 2598 | +86 (+3.3%) | OK |
 | `arrays_immutable_init` | arrays | 60 B | 244 B | -184 (-75.4%) | 19 | 157 | -138 (-87.9%) | OK |
 | `arrays_static_size` | arrays | 1608 B | 1206 B | +402 (+33.3%) | 1013 | 794 | +219 (+27.6%) | OK |
 | `arrays_uint64` | arrays | 1345 B | 1619 B | -274 (-16.9%) | 816 | 1070 | -254 (-23.7%) | OK |
@@ -111,7 +111,7 @@
 | `mutable_native_case1` | arrays | 809 B | 814 B | -5 (-0.6%) | 501 | 514 | -13 (-2.5%) | OK |
 | `mutable_native_case2` | arrays | 809 B | 742 B | +67 (+9.0%) | 501 | 465 | +36 (+7.7%) | OK |
 | `mutable_native_case3` | arrays | 768 B | 657 B | +111 (+16.9%) | 488 | 420 | +68 (+16.2%) | OK |
-| `mutable_native_contract` | arrays | 1317 B | 1011 B | +306 (+30.3%) | 765 | 602 | +163 (+27.1%) | OK |
+| `mutable_native_contract` | arrays | 1300 B | 1011 B | +289 (+28.6%) | 768 | 602 | +166 (+27.6%) | OK |
 | `mutable_native_fixed_dyn` | arrays | 375 B | 308 B | +67 (+21.8%) | 231 | 192 | +39 (+20.3%) | OK |
 | `awst_native_array` | awst | 90 B | 93 B | -3 (-3.2%) | 23 | 25 | -2 (-8.0%) | OK |
 | `awst_serialized_references` | awst | 133 B | 107 B | +26 (+24.3%) | 84 | 65 | +19 (+29.2%) | OK |
@@ -153,11 +153,11 @@
 | `arc4_types_uint_overflow` | arc4 | 170 B | 174 B | -4 (-2.3%) | 92 | 88 | +4 (+4.5%) | OK |
 | `arc4_dynamic_arrays` | arc4 | 872 B | 1064 B | -192 (-18.0%) | 322 | 443 | -121 (-27.3%) | OK |
 | `arc4_encode_decode` | arc4 | 9 B | 4 B | +5 (+125.0%) | 6 | 2 | +4 (+200.0%) | OK |
-| `arc4_conversions` | arc4 | 524 B | 2382 B | -1858 (-78.0%) | 299 | 894 | -595 (-66.6%) | OK |
+| `arc4_conversions` | arc4 | 497 B | 2382 B | -1885 (-79.1%) | 282 | 894 | -612 (-68.5%) | OK |
 | `arc4_conversions_check` | arc4 | 449 B | 625 B | -176 (-28.2%) | 272 | 386 | -114 (-29.5%) | OK |
 | `arc4_conversions_reference` | arc4 | 293 B | 294 B | -1 (-0.3%) | 140 | 134 | +6 (+4.5%) | OK |
 | `arc4_numeric_comparisons` | arc4 | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
-| `arc4_validation` | arc4 | 900 B | 1220 B | -320 (-26.2%) | 440 | 700 | -260 (-37.1%) | OK |
+| `arc4_validation` | arc4 | 884 B | 1220 B | -336 (-27.5%) | 439 | 700 | -261 (-37.3%) | OK |
 | `arc_56` | arc4 | 895 B | 869 B | +26 (+3.0%) | 500 | 492 | +8 (+1.6%) | OK |
 | `avm_types_in_abi` | arc4 | 317 B | 336 B | -19 (-5.7%) | 203 | 209 | -6 (-2.9%) | OK |
 | `awst_emit` | awst | 413 B | 361 B | +52 (+14.4%) | 228 | 199 | +29 (+14.6%) | OK |
@@ -165,29 +165,29 @@
 | `onchain_arc4_tuple_element_mutation` | onchain_inline | 4 B | — | — | 2 | — | — | OK |
 | `reg_router_override_non_noop_oca` | regression | 87 B | 121 B | -34 (-28.1%) | 40 | 50 | -10 (-20.0%) | OK |
 | `reg_jira_142` | regression | 46 B | 43 B | +3 (+7.0%) | 21 | 22 | -1 (-4.5%) | OK |
-| `examples_global_state` | examples | 454 B | 365 B | +89 (+24.4%) | 209 | 124 | +85 (+68.5%) | OK |
+| `examples_global_state` | examples | 405 B | 365 B | +40 (+11.0%) | 158 | 124 | +34 (+27.4%) | OK |
 | `examples_local_state` | examples | 250 B | 240 B | +10 (+4.2%) | 102 | 82 | +20 (+24.4%) | OK |
 | `examples_local_state_with_offsets` | examples | 210 B | 250 B | -40 (-16.0%) | 69 | 89 | -20 (-22.5%) | OK |
 | `examples_struct_in_box` | examples | 224 B | 152 B | +72 (+47.4%) | 135 | 91 | +44 (+48.4%) | OK |
 | `examples_box_storage` | examples | 3579 B | 3292 B | +287 (+8.7%) | 2173 | 2051 | +122 (+5.9%) | OK |
-| `devportal_global_state` | devportal | 823 B | — | — | 387 | — | — | OK |
+| `devportal_global_state` | devportal | 789 B | — | — | 348 | — | — | OK |
 | `devportal_global_state_map` | devportal | 350 B | — | — | 216 | — | — | OK |
 | `devportal_local_state` | devportal | 1011 B | — | — | 622 | — | — | OK |
 | `devportal_local_state_map` | devportal | 462 B | — | — | 289 | — | — | OK |
 | `devportal_box_storage` | devportal | 1603 B | — | — | 879 | — | — | OK |
 | `storage_global_map_account_struct` | storage | 363 B | 296 B | +67 (+22.6%) | 201 | 159 | +42 (+26.4%) | OK |
 | `storage_global_map_bytes` | storage | 337 B | 393 B | -56 (-14.2%) | 172 | 231 | -59 (-25.5%) | OK |
-| `storage_global_map_uint64` | storage | 301 B | 287 B | +14 (+4.9%) | 185 | 172 | +13 (+7.6%) | OK |
+| `storage_global_map_uint64` | storage | 295 B | 287 B | +8 (+2.8%) | 180 | 172 | +8 (+4.7%) | OK |
 | `storage_local_map_account_struct` | storage | 445 B | 364 B | +81 (+22.3%) | 258 | 204 | +54 (+26.5%) | OK |
 | `storage_local_map_bytes` | storage | 438 B | 462 B | -24 (-5.2%) | 242 | 276 | -34 (-12.3%) | OK |
 | `storage_local_map_uint64` | storage | 411 B | 356 B | +55 (+15.4%) | 261 | 217 | +44 (+20.3%) | OK |
 | `storage_state_totals` | storage | 16 B | 13 B | +3 (+23.1%) | 11 | 9 | +2 (+22.2%) | OK |
 | `storage_state_proxies` | storage | 266 B | 240 B | +26 (+10.8%) | 123 | 108 | +15 (+13.9%) | OK |
-| `storage_state_mutations` | storage | 716 B | 650 B | +66 (+10.2%) | 445 | 398 | +47 (+11.8%) | OK |
+| `storage_state_mutations` | storage | 718 B | 650 B | +68 (+10.5%) | 435 | 398 | +37 (+9.3%) | OK |
 | `large_box_array_uint64` | large_box | 381 B | 372 B | +9 (+2.4%) | 250 | 234 | +16 (+6.8%) | OK |
-| `large_box_dynamic_offset_first` | large_box | 641 B | 630 B | +11 (+1.7%) | 424 | 383 | +41 (+10.7%) | OK |
+| `large_box_dynamic_offset_first` | large_box | 644 B | 630 B | +14 (+2.2%) | 431 | 383 | +48 (+12.5%) | OK |
 | `large_box_dynamic_offset_middle` | large_box | 690 B | 661 B | +29 (+4.4%) | 467 | 419 | +48 (+11.5%) | OK |
-| `large_box_dynamic_offset_last` | large_box | 624 B | 618 B | +6 (+1.0%) | 419 | 384 | +35 (+9.1%) | OK |
+| `large_box_dynamic_offset_last` | large_box | 628 B | 618 B | +10 (+1.6%) | 426 | 384 | +42 (+10.9%) | OK |
 | `large_box_nested` | large_box | 531 B | 533 B | -2 (-0.4%) | 357 | 330 | +27 (+8.2%) | OK |
 | `large_box_nested_item` | large_box | 1910 B | 1393 B | +517 (+37.1%) | 1174 | 852 | +322 (+37.8%) | OK |
 | `large_box_struct_array_bool` | large_box | 942 B | 890 B | +52 (+5.8%) | 616 | 573 | +43 (+7.5%) | OK |
@@ -196,7 +196,7 @@
 | `reg_box_bool_array_append_read` | regression | 614 B | 776 B | -162 (-20.9%) | 394 | 527 | -133 (-25.2%) | OK |
 | `reg_box_read_box_len_existence_check` | regression | 50 B | 52 B | -2 (-3.8%) | 27 | 25 | +2 (+8.0%) | OK |
 | `reg_box_read_cache` | regression | 99 B | 97 B | +2 (+2.1%) | 60 | 57 | +3 (+5.3%) | OK |
-| `reg_box_read_forwarding` | regression | 1207 B | 923 B | +284 (+30.8%) | 667 | 538 | +129 (+24.0%) | OK |
+| `reg_box_read_forwarding` | regression | 1186 B | 923 B | +263 (+28.5%) | 678 | 538 | +140 (+26.0%) | OK |
 | `reg_itxn_box_optimization_barrier` | regression | 31 B | 33 B | -2 (-6.1%) | 22 | 21 | +1 (+4.8%) | OK |
 | `devportal_crypto_ops` | devportal | 449 B | — | — | 216 | — | — | OK |
 | `devportal_op_budget` | devportal | 378 B | — | — | 200 | — | — | OK |
@@ -271,7 +271,7 @@
 | `itxn_array_access` | txns_f | 181 B | 183 B | -2 (-1.1%) | 91 | 86 | +5 (+5.8%) | OK |
 | `itxn_asset_transfer` | txns_f | 103 B | 107 B | -4 (-3.7%) | 55 | 55 | 0 (0.0%) | OK |
 | `itxn_c2c_greeter` | txns_f | 292 B | 285 B | +7 (+2.5%) | 102 | 97 | +5 (+5.2%) | OK |
-| `itxn_contract` | txns_f | 924 B | 1117 B | -193 (-17.3%) | 448 | 583 | -135 (-23.2%) | OK |
+| `itxn_contract` | txns_f | 918 B | 1117 B | -199 (-17.8%) | 442 | 583 | -141 (-24.2%) | OK |
 | `itxn_field_tuple_assignment` | txns_f | 511 B | 509 B | +2 (+0.4%) | 246 | 245 | +1 (+0.4%) | OK |
 | `itxn_loop` | txns_f | 183 B | 175 B | +8 (+4.6%) | 87 | 86 | +1 (+1.2%) | OK |
 | `itxn_named_tuple` | txns_f | 83 B | 142 B | -59 (-41.5%) | 38 | 81 | -43 (-53.1%) | OK |
@@ -279,7 +279,7 @@
 | `dynamic_itxn_group` | txns_f | 649 B | 611 B | +38 (+6.2%) | 401 | 377 | +24 (+6.4%) | OK |
 | `dynamic_itxn_verifier` | txns_f | 63 B | 62 B | +1 (+1.6%) | 35 | 33 | +2 (+6.1%) | OK |
 | `typed_abi_call_logger` | c2c_f | 1425 B | 1430 B | -5 (-0.3%) | 865 | 878 | -13 (-1.5%) | OK |
-| `typed_abi_call_greeter` | c2c_f | 3010 B | 5049 B | -2039 (-40.4%) | 1411 | 2806 | -1395 (-49.7%) | OK |
+| `typed_abi_call_greeter` | c2c_f | 3006 B | 5049 B | -2043 (-40.5%) | 1409 | 2806 | -1397 (-49.8%) | OK |
 | `typed_abi_call_txn_contract` | c2c_f | 219 B | 242 B | -23 (-9.5%) | 125 | 152 | -27 (-17.8%) | OK |
 | `typed_abi_call_txn_caller` | c2c_f | 350 B | 453 B | -103 (-22.7%) | 168 | 271 | -103 (-38.0%) | OK |
 | `typed_itxn_abi_call_greeter` | c2c_f | 1076 B | 5199 B | -4123 (-79.3%) | 445 | 2814 | -2369 (-84.2%) | OK |
@@ -295,7 +295,7 @@
 | `compile_hello_other_constants` | compile_f | 239 B | 212 B | +27 (+12.7%) | 129 | 96 | +33 (+34.4%) | OK |
 | `compile_factory` | compile_f | 1027 B | 2511 B | -1484 (-59.1%) | 446 | 827 | -381 (-46.1%) | OK |
 | `awst_itxn_compose_hello` | txns_f | 272 B | 260 B | +12 (+4.6%) | 153 | 144 | +9 (+6.2%) | OK |
-| `awst_itxn_compose_algo` | txns_f | 356 B | 635 B | -279 (-43.9%) | 199 | 210 | -11 (-5.2%) | OK |
+| `awst_itxn_compose_algo` | txns_f | 350 B | 635 B | -285 (-44.9%) | 199 | 210 | -11 (-5.2%) | OK |
 | `reg_itxn_aliasing_fields` | regression | 92 B | 88 B | +4 (+4.5%) | 52 | 48 | +4 (+8.3%) | OK |
 | `comp_inheritance_ggp` | composition | 40 B | 40 B | 0 (0.0%) | 4 | 4 | 0 (0.0%) | OK |
 | `comp_inheritance_gp` | composition | 40 B | 40 B | 0 (0.0%) | 4 | 4 | 0 (0.0%) | OK |
@@ -311,3 +311,48 @@
 | `comp_simplish` | composition | 612 B | 617 B | -5 (-0.8%) | 184 | 186 | -2 (-1.1%) | OK |
 | `comp_everything` | composition | 334 B | 343 B | -9 (-2.6%) | 156 | 160 | -4 (-2.5%) | OK |
 | `reg_wrong_import_location` | regression | 47 B | 53 B | -6 (-11.3%) | 25 | 21 | +4 (+19.0%) | OK |
+| `examples_auction` | examples_g | 438 B | 420 B | +18 (+4.3%) | 247 | 232 | +15 (+6.5%) | OK |
+| `examples_voting` | examples_g | 1522 B | 1397 B | +125 (+8.9%) | 704 | 644 | +60 (+9.3%) | OK |
+| `examples_amm` | examples_g | 1089 B | 974 B | +115 (+11.8%) | 714 | 602 | +112 (+18.6%) | OK |
+| `marketplace_imm_struct` | examples_g | 1203 B | 1196 B | +7 (+0.6%) | 720 | 772 | -52 (-6.7%) | OK |
+| `marketplace_mut_struct` | examples_g | 1191 B | 1196 B | -5 (-0.4%) | 715 | 772 | -57 (-7.4%) | OK |
+| `marketplace_tups` | examples_g | 1211 B | 1222 B | -11 (-0.9%) | 727 | 785 | -58 (-7.4%) | OK |
+| `stress_ssa` | stress_g | 109 B | 142 B | -33 (-23.2%) | 66 | 84 | -18 (-21.4%) | OK |
+| `stress_ssa2` | stress_g | 38 B | 34 B | +4 (+11.8%) | 21 | 19 | +2 (+10.5%) | OK |
+| `stress_unssa` | stress_g | 202 B | 238 B | -36 (-15.1%) | 134 | 142 | -8 (-5.6%) | OK |
+| `stress_unssa_no_inlining` | stress_g | 319 B | 319 B | 0 (0.0%) | 190 | 182 | +8 (+4.4%) | OK |
+| `stress_undefined_phi_args` | stress_g | 48 B | 88 B | -40 (-45.5%) | 17 | 45 | -28 (-62.2%) | OK |
+| `stress_sched_op_prefix` | stress_g | 12 B | 12 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
+| `stress_sched_const_prefix` | stress_g | 16 B | 15 B | +1 (+6.7%) | 8 | 7 | +1 (+14.3%) | OK |
+| `stress_sched_local_var` | stress_g | 16 B | 16 B | 0 (0.0%) | 8 | 8 | 0 (0.0%) | OK |
+| `stress_sched_var_right` | stress_g | 17 B | 16 B | +1 (+6.2%) | 9 | 8 | +1 (+12.5%) | OK |
+| `stress_sched_frame_mut` | stress_g | 16 B | 15 B | +1 (+6.7%) | 9 | 8 | +1 (+12.5%) | OK |
+| `stress_sched_loop_mut` | stress_g | 42 B | 36 B | +6 (+16.7%) | 23 | 21 | +2 (+9.5%) | OK |
+| `stress_sched_deep_shuffle` | stress_g | 39 B | 32 B | +7 (+21.9%) | 17 | 13 | +4 (+30.8%) | OK |
+| `stress_sched_duped_local` | stress_g | 20 B | 18 B | +2 (+11.1%) | 13 | 11 | +2 (+18.2%) | OK |
+| `stress_sched_int_local` | stress_g | 42 B | 44 B | -2 (-4.5%) | 27 | 25 | +2 (+8.0%) | OK |
+| `stress_sched_scratch_shuffle` | stress_g | 17 B | 16 B | +1 (+6.2%) | 10 | 9 | +1 (+11.1%) | OK |
+| `stress_sched_scratch_barrier` | stress_g | 22 B | 22 B | 0 (0.0%) | 12 | 12 | 0 (0.0%) | OK |
+| `stress_sched_param_swap` | stress_g | 31 B | 33 B | -2 (-6.1%) | 18 | 18 | 0 (0.0%) | OK |
+| `stress_sched_callsub_barrier` | stress_g | 31 B | 31 B | 0 (0.0%) | 16 | 16 | 0 (0.0%) | OK |
+| `stress_brute_force_rotation` | stress_g | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `stress_too_many_permutations` | stress_g | 75 B | 65 B | +10 (+15.4%) | 47 | 37 | +10 (+27.0%) | OK |
+| `stress_bug_load_store` | stress_g | 53 B | 45 B | +8 (+17.8%) | 26 | 23 | +3 (+13.0%) | OK |
+| `stress_dup2_opt_bug` | stress_g | 23 B | 18 B | +5 (+27.8%) | 15 | 12 | +3 (+25.0%) | OK |
+| `stress_statically_failing_ops` | stress_g | 4876 B | 4828 B | +48 (+1.0%) | 357 | 324 | +33 (+10.2%) | OK |
+| `awst_logical_fold_non_bool` | stress_g | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `awst_logical_fold_or_identity` | stress_g | 24 B | 23 B | +1 (+4.3%) | 18 | 16 | +2 (+12.5%) | OK |
+| `awst_ops_should_be_mutated` | stress_g | 70 B | 73 B | -3 (-4.1%) | 38 | 37 | +1 (+2.7%) | OK |
+| `reg_inlined_constant_branch` | reg_g | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `reg_inlined_constant_branch_loop` | reg_g | 43 B | 43 B | 0 (0.0%) | 23 | 23 | 0 (0.0%) | OK |
+| `reg_leftover_branch` | reg_g | 578 B | 391 B | +187 (+47.8%) | 328 | 226 | +102 (+45.1%) | OK |
+| `reg_teal_switch_inlining` | reg_g | 16 B | 13 B | +3 (+23.1%) | 7 | 5 | +2 (+40.0%) | OK |
+| `reg_unobserved_write_stale_read` | reg_g | 29 B | 26 B | +3 (+11.5%) | 12 | 11 | +1 (+9.1%) | OK |
+| `reg_issue_118` | reg_g | 86 B | 99 B | -13 (-13.1%) | 50 | 54 | -4 (-7.4%) | OK |
+| `reg_issue_194` | reg_g | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `reg_issue_434` | reg_g | 76 B | 76 B | 0 (0.0%) | 44 | 43 | +1 (+2.3%) | OK |
+| `reg_issue_491_parent` | reg_g | 40 B | 37 B | +3 (+8.1%) | 15 | 14 | +1 (+7.1%) | OK |
+| `reg_issue_491_orphan` | reg_g | 13 B | 13 B | 0 (0.0%) | 9 | 9 | 0 (0.0%) | OK |
+| `reg_issue_491_child` | reg_g | 40 B | 37 B | +3 (+8.1%) | 15 | 14 | +1 (+7.1%) | OK |
+| `reg_jira_241` | reg_g | 54 B | 54 B | 0 (0.0%) | 24 | 24 | 0 (0.0%) | OK |
+| `reg_jira_ak_752` | reg_g | 139 B | 102 B | +37 (+36.3%) | 79 | 57 | +22 (+38.6%) | OK |

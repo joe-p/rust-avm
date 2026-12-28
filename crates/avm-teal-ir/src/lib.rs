@@ -19,6 +19,7 @@ pub mod opt;
 pub mod sccp;
 pub mod sourcemap;
 pub mod stackify;
+pub mod validate;
 
 pub use alloc::{FrameAllocError, MAX_LOCAL_SLOTS, allocate_fn_frames, allocate_frames};
 pub use constpool::pool_constants;
@@ -32,3 +33,4 @@ pub use ir::{
 pub use opt::{compact_local_slots, optimize_fn, optimize_pre_alloc, optimize_program};
 pub use sourcemap::{decode_pc_mappings, decode_vlq, emit_teal_with_sourcemap, encode_vlq};
 pub use stackify::{stackify_fn, stackify_program};
+pub use validate::{ProgramMode, TealValidationError, validate_program};

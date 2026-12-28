@@ -13,7 +13,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::ir::{StackEffect, TealBlock, TealInst, TealOp, TealProgram};
-use crate::sccp::{ConstVal, IpceContext, analyze_callsite_args};
+use crate::sccp::{CallsiteArgVal, ConstVal, IpceContext, analyze_callsite_args};
 
 /// Runs IPCP, DAE, and DRE on `program`. Returns `true` if any function was modified.
 pub fn run_ipa(program: &mut TealProgram) -> bool {
@@ -30,8 +30,8 @@ fn run_ipcp(program: &mut TealProgram) -> bool {
         return false;
     }
 
-    // Collect SCCP-derived argument constants at every reachable callsite across the program.
-    let mut per_callee_args: HashMap<String, Vec<Vec<Option<ConstVal>>>> = HashMap::new();
+    // Collect SCCP-derived invariant argument values at every reachable callsite.
+    let mut per_callee_args: HashMap<String, Vec<Vec<Option<CallsiteArgVal>>>> = HashMap::new();
     {
         let ipce = IpceContext::from_program(program);
         for func in &program.functions {
@@ -75,7 +75,7 @@ fn run_ipcp(program: &mut TealProgram) -> bool {
         }
 
         let num_args = usize::from(func.args);
-        let mut slot_consts: HashMap<i8, ConstVal> = HashMap::new();
+        let mut slot_consts: HashMap<i8, CallsiteArgVal> = HashMap::new();
 
         for arg_k in 0..num_args {
             let slot = -(func.args as i8) + (arg_k as i8);
@@ -86,7 +86,7 @@ fn run_ipcp(program: &mut TealProgram) -> bool {
                 Some(c) => c,
                 None => continue,
             };
-            if matches!(first, ConstVal::Bytes(b) if b.len() > 64) {
+            if matches!(first, CallsiteArgVal::Const(ConstVal::Bytes(b)) if b.len() > 64) {
                 continue;
             }
             let all_same = callsites[1..]
@@ -181,7 +181,7 @@ fn run_dae(program: &mut TealProgram) -> bool {
             // Query SCCP callsite argument constants so dead constant-valued args (e.g.,
             // after IPCP on stackified `dup2`/`dig` constants) are recognized as profitable
             // to pop (DPE + peepholes then delete the original pushes & `dup2`).
-            let mut cs_const_args: HashMap<(usize, usize, usize), Vec<Option<ConstVal>>> =
+            let mut cs_const_args: HashMap<(usize, usize, usize), Vec<Option<CallsiteArgVal>>> =
                 HashMap::new();
             {
                 let ipce = IpceContext::from_program(program);

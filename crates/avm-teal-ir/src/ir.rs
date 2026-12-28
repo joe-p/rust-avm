@@ -209,6 +209,9 @@ pub enum TealOp {
     Exp,
     Sqrt,
     Addw,
+    Mulw,
+    Expw,
+    Divmodw,
     BitwiseAnd,
     BitwiseOr,
     BitwiseXor,
@@ -673,6 +676,8 @@ impl TealOp {
 
             // 2-in, 2-out ops: pop 2, push 2
             TealOp::Addw
+            | TealOp::Mulw
+            | TealOp::Expw
             | TealOp::AppGlobalGetEx
             | TealOp::AssetHoldingGet(_)
             | TealOp::AppBoxGet
@@ -680,6 +685,13 @@ impl TealOp {
                 min_depth: 2,
                 pops: 2,
                 pushes: 2,
+            },
+
+            // 4-in, 4-out ops: pop 4, push 4
+            TealOp::Divmodw => StackEffect::Normal {
+                min_depth: 4,
+                pops: 4,
+                pushes: 4,
             },
 
             // 3-in, 2-out ops: pop 3, push 2
@@ -841,6 +853,9 @@ impl TealOp {
             | TealOp::Exp
             | TealOp::Sqrt
             | TealOp::Addw
+            | TealOp::Mulw
+            | TealOp::Expw
+            | TealOp::Divmodw
             | TealOp::BitwiseAnd
             | TealOp::BitwiseOr
             | TealOp::BitwiseXor

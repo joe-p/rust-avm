@@ -311,3 +311,183 @@ pub struct BadScratch;
         "exceeds maximum AVM scratch slot 255",
     );
 }
+
+#[test]
+fn rejects_logged_error_invalid_prefix() {
+    assert_compile_fail(
+        "reject_logged_err_bad_prefix",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { loop {} }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    avm_macros::logged_assert!(false, "01", prefix = "BAD");
+    1
+}
+"#,
+        "logged error prefix must be",
+    );
+}
+
+fn assert_compile_fail_with_sdk(name: &str, lib_rs: &str, expected_err_substr: &str) {
+    let root = workspace_root();
+    let fixture_dir = root.join("target/test-fixtures/compile-fail").join(name);
+    let src_dir = fixture_dir.join("src");
+    fs::create_dir_all(&src_dir).expect("create fixture src dir");
+
+    let macros_path = root.join("crates/avm-macros");
+    let sdk_path = root.join("crates/avm-sdk");
+    let cargo_toml = format!(
+        r#"[package]
+name = "{name}"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+avm-macros = {{ path = "{}" }}
+avm-sdk = {{ path = "{}" }}
+
+[workspace]
+"#,
+        macros_path.display(),
+        sdk_path.display()
+    );
+    fs::write(fixture_dir.join("Cargo.toml"), cargo_toml).expect("write Cargo.toml");
+    fs::write(src_dir.join("lib.rs"), lib_rs).expect("write src/lib.rs");
+
+    let shared_target_dir = root.join("target/avm-puya-parity-target");
+    let cargo_avm = env!("CARGO_BIN_EXE_cargo-avm");
+    let backend = backend_path();
+
+    let output = Command::new(cargo_avm)
+        .env("CARGO_TARGET_DIR", &shared_target_dir)
+        .args(["build", "--offline", "--manifest-path"])
+        .arg(fixture_dir.join("Cargo.toml"))
+        .arg("--backend")
+        .arg(&backend)
+        .output()
+        .expect("invoke cargo-avm");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "expected `{name}` to fail validation, but it succeeded!\nstderr:\n{stderr}"
+    );
+    assert!(
+        stderr.contains(expected_err_substr),
+        "expected stderr for `{name}` to contain `{expected_err_substr}`, got:\n{stderr}"
+    );
+}
+
+#[test]
+fn rejects_logicsig_only_op_in_contract() {
+    assert_compile_fail_with_sdk(
+        "reject_arg_in_contract",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    avm_sdk::lsig::arg(0).as_u64()
+}
+"#,
+        "only allowed in logic signatures",
+    );
+}
+
+#[test]
+fn rejects_contract_only_op_in_logicsig() {
+    assert_compile_fail_with_sdk(
+        "reject_log_in_logicsig",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[avm_macros::logicsig]
+pub fn bad_sig() -> bool {
+    avm_sdk::log(avm_sdk::Bytes::from_slice(b"hello"));
+    true
+}
+"#,
+        "only allowed in smart contracts",
+    );
+}
+
+#[test]
+fn rejects_logged_err_in_logicsig() {
+    assert_compile_fail_with_sdk(
+        "reject_logged_err_in_logicsig",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[avm_macros::logicsig]
+pub fn bad_sig() -> bool {
+    avm_macros::logged_assert!(avm_sdk::lsig::arg(0).len() > 0, "01");
+    true
+}
+"#,
+        "only allowed in smart contracts",
+    );
+}
+
+#[test]
+fn rejects_invalid_box_key_length() {
+    assert_compile_fail_with_sdk(
+        "reject_empty_box_key",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    let ok = avm_sdk::BoxRef::new(b"").create(100);
+    if ok { 1 } else { 0 }
+}
+"#,
+        "box key constant has invalid length",
+    );
+    assert_compile_fail_with_sdk(
+        "reject_oversized_box_key",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    let ok = avm_sdk::BoxRef::new(&[b'b'; 65]).create(100);
+    if ok { 1 } else { 0 }
+}
+"#,
+        "box key constant has invalid length",
+    );
+}
+
+#[test]
+fn rejects_oversized_state_key_length() {
+    assert_compile_fail_with_sdk(
+        "reject_oversized_state_key",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    avm_sdk::GlobalState::<u64>::new(&[b'k'; 65]).get()
+}
+"#,
+        "exceeds 64-byte AVM limit",
+    );
+}

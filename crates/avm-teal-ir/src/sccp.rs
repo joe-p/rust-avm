@@ -113,6 +113,9 @@ fn is_locally_pure_for_ipce(func: &TealFn, fns: &HashMap<&str, &TealFn>) -> bool
                 | TealOp::Exp
                 | TealOp::Sqrt
                 | TealOp::Addw
+                | TealOp::Mulw
+                | TealOp::Expw
+                | TealOp::Divmodw
                 | TealOp::BitwiseAnd
                 | TealOp::BitwiseOr
                 | TealOp::BitwiseXor
@@ -2533,23 +2536,31 @@ fn step_op(
                     ..
                 } if s <= e => {
                     let safe = known_len.is_some_and(|n| e <= n);
-                    (
-                        try_lift_slice(
-                            AbsVal::Slice {
-                                base,
-                                start: SymPos::Const(s0 + s),
-                                end: SymPos::Const(s0 + e),
-                                known_len: Some(e - s),
-                            },
-                            facts,
-                            interner,
-                        ),
-                        safe,
-                    )
+                    if s == e && safe {
+                        (AbsVal::lit_bytes(Vec::new()), true)
+                    } else {
+                        (
+                            try_lift_slice(
+                                AbsVal::Slice {
+                                    base,
+                                    start: SymPos::Const(s0 + s),
+                                    end: SymPos::Const(s0 + e),
+                                    known_len: Some(e - s),
+                                },
+                                facts,
+                                interner,
+                            ),
+                            safe,
+                        )
+                    }
                 }
                 _ if s <= e => {
                     let safe = a.known_len().is_some_and(|n| e <= n);
-                    (fresh_base(Some(e - s)), safe)
+                    if s == e && safe {
+                        (AbsVal::lit_bytes(Vec::new()), true)
+                    } else {
+                        (fresh_base(Some(e - s)), safe)
+                    }
                 }
                 _ => (fresh_base(None), false),
             };
@@ -2588,19 +2599,23 @@ fn step_op(
                             (SymPos::Const(cs), SymPos::Const(ce), Some(n))
                                 if cs <= ce && ce <= n
                         );
-                        (
-                            try_lift_slice(
-                                AbsVal::Slice {
-                                    base,
-                                    start: sp,
-                                    end: ep,
-                                    known_len: kl,
-                                },
-                                facts,
-                                interner,
-                            ),
-                            safe,
-                        )
+                        if kl == Some(0) && safe {
+                            (AbsVal::lit_bytes(Vec::new()), true)
+                        } else {
+                            (
+                                try_lift_slice(
+                                    AbsVal::Slice {
+                                        base,
+                                        start: sp,
+                                        end: ep,
+                                        known_len: kl,
+                                    },
+                                    facts,
+                                    interner,
+                                ),
+                                safe,
+                            )
+                        }
                     } else if let (AbsVal::Int(si), AbsVal::Int(ei)) = (&s, &e)
                         && si <= ei
                         && ei - si <= 4096
@@ -4985,12 +5000,56 @@ fn compute_in_states(
     in_states
 }
 
+/// Invariant callsite argument value discovered by SCCP for IPCP/DAE.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum CallsiteArgVal {
+    Const(ConstVal),
+    /// Immutable, non-trapping transaction field (`txn <Field>`).
+    Txn(String),
+    /// Immutable, non-trapping global field (`global <Field>`, excluding `OpcodeBudget`).
+    Global(String),
+}
+
+impl CallsiteArgVal {
+    pub(crate) fn to_push_op(&self) -> TealOp {
+        match self {
+            CallsiteArgVal::Const(c) => c.to_push_op(),
+            CallsiteArgVal::Txn(f) => TealOp::Txn(f.clone()),
+            CallsiteArgVal::Global(f) => TealOp::Global(f.clone()),
+        }
+    }
+}
+
 /// Callsite constant-argument summary produced by SCCP dataflow for IPCP.
 pub(crate) struct CallsiteArgs {
     pub block_idx: usize,
     pub inst_idx: usize,
     pub target: String,
-    pub args: Vec<Option<ConstVal>>,
+    pub args: Vec<Option<CallsiteArgVal>>,
+}
+
+fn abs_val_to_callsite_arg(v: &AbsVal, func: &TealFn) -> Option<CallsiteArgVal> {
+    if let Some(c) = abs_val_to_const(v) {
+        return Some(CallsiteArgVal::Const(c));
+    }
+    if let AbsVal::Slice {
+        base,
+        start: SymPos::Const(0),
+        end: SymPos::BaseLen,
+        ..
+    } = *v
+        && let BaseRef::Inst { block, inst } = base
+        && let Some(op) = func.blocks.get(block).and_then(|b| b.insts.get(inst)).map(|i| &i.op)
+    {
+        match op {
+            TealOp::Txn(f) => return Some(CallsiteArgVal::Txn(f.clone())),
+            TealOp::Global(f) if f != "OpcodeBudget" => {
+                return Some(CallsiteArgVal::Global(f.clone()));
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Runs SCCP dataflow on `func` and returns the abstract constant argument vector
@@ -5048,7 +5107,7 @@ pub(crate) fn analyze_callsite_args(func: &TealFn, ipce: &IpceContext<'_>) -> Ve
                             let depth_from_top = a - 1 - k;
                             if stack.len() > depth_from_top {
                                 let v = &stack[stack.len() - 1 - depth_from_top];
-                                *slot = abs_val_to_const(v);
+                                *slot = abs_val_to_callsite_arg(v, func);
                             }
                         }
                         out.push(CallsiteArgs {
@@ -5304,6 +5363,41 @@ fn eval_pure_call(
                 let sum = u128::from(a) + u128::from(b);
                 stack.push(ConstVal::Int((sum >> 64) as u64));
                 stack.push(ConstVal::Int(sum as u64));
+            }
+            TealOp::Mulw => {
+                let b = pop_int(&mut stack)?;
+                let a = pop_int(&mut stack)?;
+                let prod = u128::from(a) * u128::from(b);
+                stack.push(ConstVal::Int((prod >> 64) as u64));
+                stack.push(ConstVal::Int(prod as u64));
+            }
+            TealOp::Expw => {
+                let b = pop_int(&mut stack)?;
+                let a = pop_int(&mut stack)?;
+                if a == 0 && b == 0 {
+                    return None;
+                }
+                let exp = u32::try_from(b).ok()?;
+                let res = u128::from(a).checked_pow(exp)?;
+                stack.push(ConstVal::Int((res >> 64) as u64));
+                stack.push(ConstVal::Int(res as u64));
+            }
+            TealOp::Divmodw => {
+                let b_lo = pop_int(&mut stack)?;
+                let b_hi = pop_int(&mut stack)?;
+                let a_lo = pop_int(&mut stack)?;
+                let a_hi = pop_int(&mut stack)?;
+                let b = (u128::from(b_hi) << 64) | u128::from(b_lo);
+                if b == 0 {
+                    return None;
+                }
+                let a = (u128::from(a_hi) << 64) | u128::from(a_lo);
+                let q = a / b;
+                let r = a % b;
+                stack.push(ConstVal::Int((q >> 64) as u64));
+                stack.push(ConstVal::Int(q as u64));
+                stack.push(ConstVal::Int((r >> 64) as u64));
+                stack.push(ConstVal::Int(r as u64));
             }
 
             // Uint64 binary & polymorphic Eq/Ne

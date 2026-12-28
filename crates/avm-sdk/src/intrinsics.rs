@@ -199,6 +199,21 @@ pub fn addw(_a: u64, _b: u64) -> (u64, u64) {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("mulw")]
+pub fn mulw(_a: u64, _b: u64) -> (u64, u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("expw")]
+pub fn expw(_a: u64, _b: u64) -> (u64, u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("divmodw")]
+pub fn divmodw(_a_hi: u64, _a_lo: u64, _b_hi: u64, _b_lo: u64) -> (u64, u64, u64, u64) {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("shl")]
 pub fn shl(_a: u64, _b: u64) -> u64 {
     unreachable!()
