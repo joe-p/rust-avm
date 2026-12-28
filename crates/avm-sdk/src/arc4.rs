@@ -336,6 +336,16 @@ impl Arc4Codec for bool {
     }
 
     #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        bytes.get_byte(offset) != 0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        bytes.get_byte(offset) != 0
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         // ARC-4 standalone bool: 0x80 for true, 0x00 for false (branchless via MSB bit 0).
         Bytes::from_slice(&[0x00]).set_bit(0, self)
@@ -442,6 +452,16 @@ impl Arc4Codec for Address {
     }
 
     #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_address(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_address(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         self.as_bytes()
     }
@@ -534,6 +554,16 @@ impl Arc4Codec for NativeUInt512 {
     }
 
     #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        NativeUInt512::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        NativeUInt512::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         let raw = self.as_bytes();
         intrinsics::assert(raw.len() <= 64);
@@ -558,6 +588,16 @@ impl Arc4Codec for Arc4UInt128 {
     #[inline(always)]
     fn arc4_decode_unchecked(bytes: Bytes) -> Self {
         intrinsics::bytes_as_arc4_u128(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_arc4_u128(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_arc4_u128(bytes.extract(offset, Self::FIXED_LEN))
     }
 
     #[inline(always)]
@@ -586,6 +626,16 @@ impl<const N: usize> Arc4Codec for FixedBytes<N> {
     }
 
     #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_fixed(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_fixed(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         self.as_bytes()
     }
@@ -609,6 +659,16 @@ impl<const N: usize> Arc4Codec for [u8; N] {
     #[inline(always)]
     fn arc4_decode_unchecked(bytes: Bytes) -> Self {
         intrinsics::unpack_from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::unpack_from_bytes(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::unpack_from_bytes(bytes.extract(offset, Self::FIXED_LEN))
     }
 
     #[inline(always)]
@@ -1191,6 +1251,16 @@ impl<const BITS: usize> Arc4Codec for UInt<BITS> {
     }
 
     #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         self.data
     }
@@ -1500,6 +1570,16 @@ impl<const BITS: usize, const M: usize> Arc4Codec for UFixed<BITS, M> {
     }
 
     #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
     fn arc4_encode(self) -> Bytes {
         self.data
     }
@@ -1679,6 +1759,16 @@ impl Arc4Codec for Bool {
     #[inline(always)]
     fn arc4_decode_unchecked(bytes: Bytes) -> Self {
         Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
     }
 
     #[inline(always)]
@@ -2149,18 +2239,15 @@ macro_rules! impl_arc4_tuple {
                         intrinsics::assert(start == expected_tail);
                         let nd = next_dyn[$idx];
                         let end = if nd == u64::MAX {
-                            intrinsics::assert(start <= total_len);
                             total_len
                         } else {
-                            let e = bytes.extract_u16(nd) as u64;
-                            intrinsics::assert(e >= start && e <= total_len);
-                            e
+                            bytes.extract_u16(nd) as u64
                         };
                         expected_tail = end;
                         $T::arc4_decode(bytes.substring(start, end))
                     } else {
                         let byte_off = layout.0[$idx].0;
-                        $T::arc4_decode_at(bytes, byte_off)
+                        $T::arc4_decode_at_unchecked(bytes, byte_off)
                     };
                 )+
                 ($($var,)+)
@@ -2224,12 +2311,9 @@ macro_rules! impl_arc4_tuple {
                         intrinsics::assert(start == expected_tail);
                         let nd = next_dyn[$idx];
                         let end = if nd == u64::MAX {
-                            intrinsics::assert(start <= total_len);
                             total_len
                         } else {
-                            let e = bytes.extract_u16(nd) as u64;
-                            intrinsics::assert(e >= start && e <= total_len);
-                            e
+                            bytes.extract_u16(nd) as u64
                         };
                         expected_tail = end;
                         $T::arc4_validate(bytes.substring(start, end));

@@ -153,11 +153,8 @@ fn dyn_body_validate_elem<T: Arc4Codec>(body: Bytes, count: u64) {
         intrinsics::assert(start == expected_tail);
         let next_idx = i + 1;
         let end = if next_idx < count {
-            let e = body.extract_u16(next_idx * 2) as u64;
-            intrinsics::assert(e >= start && e <= total_len);
-            e
+            body.extract_u16(next_idx * 2) as u64
         } else {
-            intrinsics::assert(start <= total_len);
             total_len
         };
         T::arc4_validate(body.substring(start, end));
@@ -560,11 +557,11 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
             intrinsics::assert(idx < N as u64);
             T::arc4_from_bool(self.data.get_bit(idx))
         } else if N > 0 && T::IS_DYNAMIC {
-            T::arc4_decode(dyn_body_get(self.data, N as u64, idx))
+            T::arc4_decode_unchecked(dyn_body_get(self.data, N as u64, idx))
         } else {
             intrinsics::assert(idx < N as u64);
             let off = idx * T::FIXED_LEN;
-            T::arc4_decode_at(self.data, off)
+            T::arc4_decode_at_unchecked(self.data, off)
         }
     }
 
@@ -1139,11 +1136,11 @@ impl<T: Arc4Codec> Array<T> {
             intrinsics::assert(idx < self.len());
             T::arc4_from_bool(self.data.get_bit(16 + idx))
         } else if T::IS_DYNAMIC {
-            T::arc4_decode(dyn_array_get(self.data, idx))
+            T::arc4_decode_unchecked(dyn_array_get(self.data, idx))
         } else {
             intrinsics::assert(idx < self.len());
             let off = 2 + idx * T::FIXED_LEN;
-            T::arc4_decode_at(self.data, off)
+            T::arc4_decode_at_unchecked(self.data, off)
         }
     }
 
@@ -1193,7 +1190,7 @@ impl<T: Arc4Codec> Array<T> {
         } else if T::IS_DYNAMIC {
             let (new_data, popped) = dyn_array_pop(self.data);
             self.data = new_data;
-            T::arc4_decode(popped)
+            T::arc4_decode_unchecked(popped)
         } else {
             let (new_data, popped) = static_array_pop(self.data, T::FIXED_LEN);
             self.data = new_data;
@@ -1790,7 +1787,7 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         let count = self.len();
         intrinsics::assert(idx < count);
         let off = idx * T::FIXED_LEN;
-        T::arc4_decode_at(self.data, off)
+        T::arc4_decode_at_unchecked(self.data, off)
     }
 
     #[inline(always)]

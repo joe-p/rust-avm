@@ -534,12 +534,9 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
             avm_sdk::assert(__start == __expected_tail);
             let __next_dyn_head = Self::__AVM_NEXT_DYN[{idx}];
             let __end = if __next_dyn_head == u64::MAX {{
-                avm_sdk::assert(__start <= __total_len);
                 __total_len
             }} else {{
-                let __e = bytes.extract_u16(__next_dyn_head) as u64;
-                avm_sdk::assert(__e >= __start && __e <= __total_len);
-                __e
+                bytes.extract_u16(__next_dyn_head) as u64
             }};
             __expected_tail = __end;
             <{ty} as avm_sdk::Arc4Codec>::arc4_validate(bytes.substring(__start, __end));
@@ -559,18 +556,15 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
             avm_sdk::assert(__start == __expected_tail);
             let __next_dyn_head = Self::__AVM_NEXT_DYN[{idx}];
             let __end = if __next_dyn_head == u64::MAX {{
-                avm_sdk::assert(__start <= __total_len);
                 __total_len
             }} else {{
-                let __e = bytes.extract_u16(__next_dyn_head) as u64;
-                avm_sdk::assert(__e >= __start && __e <= __total_len);
-                __e
+                bytes.extract_u16(__next_dyn_head) as u64
             }};
             __expected_tail = __end;
             <{ty} as avm_sdk::Arc4Codec>::arc4_decode(bytes.substring(__start, __end))
         }} else {{
             let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at(bytes, __byte_off)
+            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at_unchecked(bytes, __byte_off)
         }};
 "#
         ));
