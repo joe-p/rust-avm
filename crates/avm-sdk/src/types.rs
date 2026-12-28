@@ -489,7 +489,7 @@ impl Bytes {
 
     #[inline(always)]
     pub fn get_byte(self, idx: u64) -> u8 {
-        intrinsics::bytes_getbyte(self, idx) as u8
+        intrinsics::bytes_getbyte(self, idx)
     }
 
     #[inline(always)]
@@ -568,12 +568,12 @@ impl Bytes {
 
     #[inline(always)]
     pub fn extract_u32(self, offset: u64) -> u32 {
-        intrinsics::bytes_extract_u32(self, offset) as u32
+        intrinsics::bytes_extract_u32(self, offset)
     }
 
     #[inline(always)]
     pub fn extract_u16(self, offset: u64) -> u16 {
-        intrinsics::bytes_extract_u16(self, offset) as u16
+        intrinsics::bytes_extract_u16(self, offset)
     }
 
     #[inline(always)]

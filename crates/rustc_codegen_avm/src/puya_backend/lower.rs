@@ -511,6 +511,65 @@ fn unsigned_mask(ty: Ty<'_>) -> Option<u64> {
     }
 }
 
+/// Returns a sound inclusive upper bound for an unsigned scalar integer node when the
+/// producer is known to stay within that bound.
+///
+/// This is deliberately conservative: arbitrary registers (function parameters, phis,
+/// call results, unmasked arithmetic) return `None`, so narrowing casts from them still
+/// emit their truncation mask. Bounds are only tracked from fixed-width AVM producers,
+/// constants, and structurally bounded operations (e.g. bitwise AND with a mask).
+fn scalar_upper_bound(node: &IrNode, bounds: &HashMap<Register, u64>) -> Option<u64> {
+    if node
+        .value_types
+        .first()
+        .is_some_and(|ty| ty == &bool_type())
+    {
+        return Some(1);
+    }
+    match &node.kind {
+        IrNodeKind::UInt64Constant { value, .. } => Some(*value),
+        IrNodeKind::Register(reg) => bounds.get(reg).copied(),
+        IrNodeKind::Intrinsic { op, args, .. } => match op {
+            AVMOp::ExtractUint16 => Some(u64::from(u16::MAX)),
+            AVMOp::ExtractUint32 => Some(u64::from(u32::MAX)),
+            AVMOp::Getbyte => Some(u64::from(u8::MAX)),
+            AVMOp::Getbit => Some(1),
+            // AVM byte slices are capped at 4096 bytes, so `len` fits in u16.
+            AVMOp::Len => Some(4096),
+            // `bitlen(u64) <= 64` and `bitlen(bytes) <= 4096 * 8 = 32768`.
+            AVMOp::Bitlen => Some(32768),
+            AVMOp::BitwiseAnd => {
+                let mut bound: Option<u64> = None;
+                for arg in args {
+                    if let Some(arg_bound) = scalar_upper_bound(arg, bounds) {
+                        bound = Some(match bound {
+                            Some(prev) => prev.min(arg_bound),
+                            None => arg_bound,
+                        });
+                    }
+                }
+                bound
+            }
+            AVMOp::Shr => args.first().and_then(|arg| scalar_upper_bound(arg, bounds)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Returns `Some(mask)` when narrowing a value to `mask` still requires `& mask`, or
+/// `None` when the value is already proven to fit within the target width.
+fn narrowing_cast_mask(
+    node: &IrNode,
+    bounds: &HashMap<Register, u64>,
+    mask: u64,
+) -> Option<u64> {
+    match scalar_upper_bound(node, bounds) {
+        Some(bound) if bound <= mask => None,
+        _ => Some(mask),
+    }
+}
+
 fn try_const_u64_operand<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
@@ -872,6 +931,7 @@ struct FunctionLowerer<'a, 'tcx> {
     var_types: HashMap<String, puya_ir::models::IrType>,
     defs: HashMap<(usize, String), Register>,
     pending_phis: BTreeMap<(usize, String), Register>,
+    known_bounds: HashMap<Register, u64>,
     fb: FunctionBuilder,
 }
 
@@ -1102,6 +1162,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             var_types,
             defs,
             pending_phis: BTreeMap::new(),
+            known_bounds: HashMap::new(),
             fb,
         };
         lowerer.reachable = lowerer.compute_reachable_blocks();
@@ -1262,6 +1323,9 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             slot.ir_type.clone(),
             loc.clone(),
         );
+        if let Some(bound) = scalar_upper_bound(&value.node, &self.known_bounds) {
+            self.known_bounds.insert(reg.clone(), bound);
+        }
         self.fb
             .emit_assignment(vec![reg.clone()], value, loc)
             .map_err(|message| LowerError::new(span, message))?;
@@ -1499,6 +1563,9 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             .fb
             .allocator
             .fresh("tmp_val", ir_type, loc.clone());
+        if let Some(bound) = scalar_upper_bound(&value.node, &self.known_bounds) {
+            self.known_bounds.insert(reg.clone(), bound);
+        }
         self.fb
             .assign(reg.clone(), value, loc.clone())
             .map_err(|message| LowerError::new(span, message))?;
@@ -3186,36 +3253,12 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
                 match cast_kind {
                     CastKind::IntToInt => {
                         let value = self.lower_operand_single(op, span, loc.clone())?;
-                        let result = if let ty::Uint(uint_ty) = target_ty.kind() {
+                        let target_mask = if let ty::Uint(uint_ty) = target_ty.kind() {
                             match uint_ty {
-                                UintTy::U8 => self.emit_avm_value(
-                                    AVMOp::BitwiseAnd,
-                                    vec![],
-                                    vec![value, uint64_constant(0xff, loc.clone())],
-                                    Some(vec![uint64_type()]),
-                                    None,
-                                    span,
-                                    loc.clone(),
-                                )?,
-                                UintTy::U16 => self.emit_avm_value(
-                                    AVMOp::BitwiseAnd,
-                                    vec![],
-                                    vec![value, uint64_constant(0xffff, loc.clone())],
-                                    Some(vec![uint64_type()]),
-                                    None,
-                                    span,
-                                    loc.clone(),
-                                )?,
-                                UintTy::U32 => self.emit_avm_value(
-                                    AVMOp::BitwiseAnd,
-                                    vec![],
-                                    vec![value, uint64_constant(0xffff_ffff, loc.clone())],
-                                    Some(vec![uint64_type()]),
-                                    None,
-                                    span,
-                                    loc.clone(),
-                                )?,
-                                UintTy::U64 | UintTy::Usize => value,
+                                UintTy::U8 => Some(0xff),
+                                UintTy::U16 => Some(0xffff),
+                                UintTy::U32 => Some(0xffff_ffff),
+                                UintTy::U64 | UintTy::Usize => None,
                                 UintTy::U128 => {
                                     return Err(LowerError::new(
                                         span,
@@ -3224,7 +3267,21 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
                                 }
                             }
                         } else {
-                            value
+                            None
+                        };
+                        let result = match target_mask.and_then(|mask| {
+                            narrowing_cast_mask(&value.node, &self.known_bounds, mask)
+                        }) {
+                            Some(mask) => self.emit_avm_value(
+                                AVMOp::BitwiseAnd,
+                                vec![],
+                                vec![value, uint64_constant(mask, loc.clone())],
+                                Some(vec![uint64_type()]),
+                                None,
+                                span,
+                                loc.clone(),
+                            )?,
+                            None => value,
                         };
                         self.write_resolved(&dest, vec![result], span, loc)
                     }
@@ -3695,9 +3752,23 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
                 for ty in &result_types {
                     regs.push(self.fb.allocator.fresh("intr_ret", ty.clone(), loc.clone()));
                 }
+                let source_node = node.clone();
                 self.fb
                     .emit_assignment(regs.clone(), Value::new(node), loc.clone())
                     .map_err(|message| LowerError::new(span, message))?;
+                if let IrNodeKind::ValueTuple { values, .. } = &source_node.kind
+                    && values.len() == regs.len()
+                {
+                    for (reg, value) in regs.iter().zip(values) {
+                        if let Some(bound) = scalar_upper_bound(value, &self.known_bounds) {
+                            self.known_bounds.insert(reg.clone(), bound);
+                        }
+                    }
+                } else if regs.len() == 1
+                    && let Some(bound) = scalar_upper_bound(&source_node, &self.known_bounds)
+                {
+                    self.known_bounds.insert(regs[0].clone(), bound);
+                }
                 let values: Vec<Value> = regs
                     .iter()
                     .map(|reg| Value::register_at(reg, loc.clone()))
@@ -4474,4 +4545,115 @@ pub fn compile_avm_crate_puya<'tcx>(tcx: TyCtxt<'tcx>) -> crate::lower::Compiled
         out.arc56_json = crate::arc56::emit_arc56_json(tcx, &template_vars);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn uint64_register(name: &str, version: i64) -> Register {
+        Register::new(name, version, uint64_type(), None)
+    }
+
+    fn register_node(reg: &Register) -> IrNode {
+        IrNode::new(None, IrNodeKind::Register(reg.clone()))
+    }
+
+    fn intrinsic_node(op: AVMOp, args: Vec<IrNode>, result_ty: puya_ir::models::IrType) -> IrNode {
+        IrNode::intrinsic(None, op, vec![], args, None, Some(vec![result_ty]))
+    }
+
+    #[test]
+    fn narrowing_cast_still_masks_arbitrary_u64() {
+        let reg = uint64_register("x", 0);
+        let node = register_node(&reg);
+        let bounds = HashMap::new();
+        assert_eq!(narrowing_cast_mask(&node, &bounds, 0xffff), Some(0xffff));
+        assert_eq!(narrowing_cast_mask(&node, &bounds, 0xff), Some(0xff));
+        assert_eq!(
+            narrowing_cast_mask(&node, &bounds, 0xffff_ffff),
+            Some(0xffff_ffff)
+        );
+    }
+
+    #[test]
+    fn narrowing_cast_skips_mask_for_bounded_producers() {
+        let bounds = HashMap::new();
+        let bytes = IrNode::new(None, IrNodeKind::Undefined { ir_type: bytes_type() });
+
+        let extract_u16 = intrinsic_node(AVMOp::ExtractUint16, vec![bytes.clone()], uint64_type());
+        assert_eq!(narrowing_cast_mask(&extract_u16, &bounds, 0xffff), None);
+        assert_eq!(narrowing_cast_mask(&extract_u16, &bounds, 0xff), Some(0xff));
+
+        let extract_u32 = intrinsic_node(AVMOp::ExtractUint32, vec![bytes.clone()], uint64_type());
+        assert_eq!(
+            narrowing_cast_mask(&extract_u32, &bounds, 0xffff_ffff),
+            None
+        );
+        assert_eq!(narrowing_cast_mask(&extract_u32, &bounds, 0xffff), Some(0xffff));
+
+        let getbyte = intrinsic_node(AVMOp::Getbyte, vec![bytes.clone()], uint64_type());
+        assert_eq!(narrowing_cast_mask(&getbyte, &bounds, 0xff), None);
+
+        let len = intrinsic_node(AVMOp::Len, vec![bytes.clone()], uint64_type());
+        assert_eq!(narrowing_cast_mask(&len, &bounds, 0xffff), None);
+        assert_eq!(narrowing_cast_mask(&len, &bounds, 0xff), Some(0xff));
+
+        let bitlen = intrinsic_node(AVMOp::Bitlen, vec![bytes.clone()], uint64_type());
+        assert_eq!(narrowing_cast_mask(&bitlen, &bounds, 0xffff), None);
+        assert_eq!(narrowing_cast_mask(&bitlen, &bounds, 0xff), Some(0xff));
+
+        let getbit = intrinsic_node(AVMOp::Getbit, vec![bytes], bool_type());
+        assert_eq!(narrowing_cast_mask(&getbit, &bounds, 0xff), None);
+    }
+
+    #[test]
+    fn narrowing_cast_propagates_bounds_through_registers_and_and_masks() {
+        let reg = uint64_register("bounded", 0);
+        let node = register_node(&reg);
+        let mut bounds = HashMap::new();
+        bounds.insert(reg.clone(), 0xffff);
+        assert_eq!(narrowing_cast_mask(&node, &bounds, 0xffff), None);
+        assert_eq!(narrowing_cast_mask(&node, &bounds, 0xff), Some(0xff));
+
+        let arbitrary = register_node(&uint64_register("arbitrary", 0));
+        let mask_ffff = IrNode::new(
+            None,
+            IrNodeKind::UInt64Constant {
+                value: 0xffff,
+                teal_alias: None,
+                ir_type: uint64_type(),
+            },
+        );
+        let masked = intrinsic_node(
+            AVMOp::BitwiseAnd,
+            vec![arbitrary.clone(), mask_ffff],
+            uint64_type(),
+        );
+        assert_eq!(narrowing_cast_mask(&masked, &bounds, 0xffff), None);
+        assert_eq!(narrowing_cast_mask(&masked, &bounds, 0xff), Some(0xff));
+
+        let small_const = IrNode::new(
+            None,
+            IrNodeKind::UInt64Constant {
+                value: 7,
+                teal_alias: None,
+                ir_type: uint64_type(),
+            },
+        );
+        assert_eq!(narrowing_cast_mask(&small_const, &bounds, 0xff), None);
+
+        let large_const = IrNode::new(
+            None,
+            IrNodeKind::UInt64Constant {
+                value: 0x1_0000,
+                teal_alias: None,
+                ir_type: uint64_type(),
+            },
+        );
+        assert_eq!(
+            narrowing_cast_mask(&large_const, &bounds, 0xffff),
+            Some(0xffff)
+        );
+    }
 }

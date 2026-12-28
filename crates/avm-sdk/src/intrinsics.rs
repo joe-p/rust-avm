@@ -133,7 +133,7 @@ pub fn bytes_substring3(_b: Bytes, _start: u64, _end: u64) -> Bytes {
 }
 
 #[avm_macros::intrinsic("bytes_getbyte")]
-pub fn bytes_getbyte(_b: Bytes, _idx: u64) -> u64 {
+pub fn bytes_getbyte(_b: Bytes, _idx: u64) -> u8 {
     unreachable!()
 }
 
@@ -245,12 +245,12 @@ pub fn bytes_extract_u64(_b: Bytes, _offset: u64) -> u64 {
 }
 
 #[avm_macros::intrinsic("bytes_extract_u32")]
-pub fn bytes_extract_u32(_b: Bytes, _offset: u64) -> u64 {
+pub fn bytes_extract_u32(_b: Bytes, _offset: u64) -> u32 {
     unreachable!()
 }
 
 #[avm_macros::intrinsic("bytes_extract_u16")]
-pub fn bytes_extract_u16(_b: Bytes, _offset: u64) -> u64 {
+pub fn bytes_extract_u16(_b: Bytes, _offset: u64) -> u16 {
     unreachable!()
 }
 
