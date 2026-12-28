@@ -2,4 +2,3 @@
 **/target/
 *.teal
 !tests/**/*.teal
-tests/puya_parity/BENCHMARKS.md
