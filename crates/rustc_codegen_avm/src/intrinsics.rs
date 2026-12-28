@@ -52,8 +52,15 @@ pub fn intrinsic_skips_arg<'tcx>(
     arg_idx: usize,
     span: Span,
 ) -> bool {
-    if matches!(name, "txn_app_arg" | "txn_accounts")
-        && arg_idx == 0
+    if matches!(
+        name,
+        "txn_app_arg"
+            | "txn_accounts"
+            | "txn_assets"
+            | "txn_applications"
+            | "scratch_store"
+            | "scratch_load"
+    ) && arg_idx == 0
         && let Some(arg0) = args.first()
         && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
         && idx <= u64::from(u8::MAX)
@@ -210,6 +217,27 @@ pub fn emit_intrinsic<'tcx>(
                 block.push(TealOp::Txnas("Accounts".to_string()));
             }
         }
+        "txn_assets" => {
+            if let Some(arg0) = args.first()
+                && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
+                && idx <= u64::from(u8::MAX)
+            {
+                block.push(TealOp::Txna("Assets".to_string(), idx as u8));
+            } else {
+                block.push(TealOp::Txnas("Assets".to_string()));
+            }
+        }
+        "txn_applications" => {
+            if let Some(arg0) = args.first()
+                && let Some(idx) = try_const_u64(tcx, instance, &arg0.node, span)
+                && idx <= u64::from(u8::MAX)
+            {
+                block.push(TealOp::Txna("Applications".to_string(), idx as u8));
+            } else {
+                block.push(TealOp::Txnas("Applications".to_string()));
+            }
+        }
+        "txn_reject_version" => block.push(TealOp::Txn("RejectVersion".to_string())),
         "txn_first_valid" => block.push(TealOp::Txn("FirstValid".to_string())),
         "txn_last_valid" => block.push(TealOp::Txn("LastValid".to_string())),
         "txn_note" => block.push(TealOp::Txn("Note".to_string())),
@@ -273,8 +301,31 @@ pub fn emit_intrinsic<'tcx>(
         }
         "itxn_created_application_id" => block.push(TealOp::Itxn("CreatedApplicationID".to_string())),
         "itxn_created_asset_id" => block.push(TealOp::Itxn("CreatedAssetID".to_string())),
+        "itxn_last_log" => block.push(TealOp::Itxn("LastLog".to_string())),
 
-        // --- Crypto & account queries ---
+        // --- Scratch slots ---
+        "scratch_store" => {
+            if let Some(arg0) = args.first()
+                && let Some(slot) = try_const_u64(tcx, instance, &arg0.node, span)
+                && slot <= u64::from(u8::MAX)
+            {
+                block.push(TealOp::Store(slot as u8));
+            } else {
+                block.push(TealOp::Stores);
+            }
+        }
+        "scratch_load" => {
+            if let Some(arg0) = args.first()
+                && let Some(slot) = try_const_u64(tcx, instance, &arg0.node, span)
+                && slot <= u64::from(u8::MAX)
+            {
+                block.push(TealOp::Load(slot as u8));
+            } else {
+                block.push(TealOp::Loads);
+            }
+        }
+
+        // --- Crypto & account/asset queries ---
         "sha256" => block.push(TealOp::Sha256),
         "sha512_256" => block.push(TealOp::Sha512_256),
         "sha3_256" => block.push(TealOp::Sha3_256),
@@ -282,6 +333,12 @@ pub fn emit_intrinsic<'tcx>(
         "ed25519verify_bare" => block.push(TealOp::Ed25519VerifyBare),
         "balance" => block.push(TealOp::Balance),
         "min_balance" => block.push(TealOp::MinBalance),
+        "asset_holding_balance" => {
+            block.push(TealOp::AssetHoldingGet("AssetBalance".to_string()))
+        }
+        "asset_holding_frozen" => {
+            block.push(TealOp::AssetHoldingGet("AssetFrozen".to_string()))
+        }
 
         other => return Err(format!("unknown AVM intrinsic `{other}`")),
     }

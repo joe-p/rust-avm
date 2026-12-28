@@ -105,3 +105,50 @@ onchain_tuple_element_mutation	onchain_inline	onchain_inline/test_tuple_element_
 reg_tuple_slice_end	regression	test_cases/regression_tests/tuple_slice_end.rs	test_cases/regression_tests/out_O2/TupleSliceEnd.approval.teal	test_cases/regression_tests/out_O2/TupleSliceEnd.clear.teal	-
 reg_return_param_rebind	regression	test_cases/regression_tests/return_param_rebind.rs	test_cases/regression_tests/out_O2/ReturnParamRebind.approval.teal	test_cases/regression_tests/out_O2/ReturnParamRebind.clear.teal	-
 reg_slot_allocation_inlining	regression	test_cases/regression_tests/slot_allocation_inlining.rs	test_cases/regression_tests/out_O2/SlotAllocationInlining.approval.teal	test_cases/regression_tests/out_O2/SlotAllocationInlining.clear.teal	global OpcodeBudget,itxn_submit,callsub
+# Phase C: Full ARC-4 ABI, ARC-56 Metadata & ARC-28 Events
+examples_arc_28	examples	examples/arc_28.rs	examples/arc_28/out_O2/EventEmitter.approval.teal	examples/arc_28/out_O2/EventEmitter.clear.teal	match,log,0x1ccbd925,0x9b7ad855,0x7389b1ba
+devportal_abimethod_options	devportal	devportal/abimethod_options.rs	-	-	match,app_opted_in,asset_holding_get AssetBalance,txnas Assets,txnas Applications,txnas Accounts
+devportal_arc4_types	devportal	devportal/arc4_types.rs	-	-	match,b+,balance,log
+devportal_contract_options_name	devportal	devportal/contract_options_name.rs	-	-	txna ApplicationArgs 0,log
+devportal_contract_options_state	devportal	devportal/contract_options_state.rs	-	-	app_global_put,app_global_get,log
+devportal_contract_options_scratch	devportal	devportal/contract_options_scratch.rs	-	-	stores,load 200,log
+devportal_contract_options_avm12	devportal	devportal/contract_options_avm12.rs	-	-	#pragma version 12,txn RejectVersion,log
+devportal_events	devportal	devportal/events.rs	-	-	match,log
+abi_routing_contract	arc4	test_cases/abi_routing_contract.rs	test_cases/abi_routing/out_O2/Reference.approval.teal	test_cases/abi_routing/out_O2/Reference.clear.teal	match,txna ApplicationArgs 15,gtxns TypeEnum,itxn_submit
+abi_routing_custom_approval	arc4	test_cases/abi_routing_custom_approval.rs	test_cases/abi_routing/out_O2/CustomApproval.approval.teal	test_cases/abi_routing/out_O2/CustomApproval.clear.teal	txn ApplicationID,log
+abi_routing_custom_approval2	arc4	test_cases/abi_routing_custom_approval2.rs	test_cases/abi_routing/out_O2/CustomApproval2.approval.teal	test_cases/abi_routing/out_O2/CustomApproval2.clear.teal	txn ApplicationID
+abi_routing_custom_approval3	arc4	test_cases/abi_routing_custom_approval3.rs	test_cases/abi_routing/out_O2/CustomApproval3.approval.teal	test_cases/abi_routing/out_O2/CustomApproval3.clear.teal	-
+abi_routing_minimal	arc4	test_cases/abi_routing_minimal.rs	test_cases/abi_routing/out_O2/MinimumARC4.approval.teal	test_cases/abi_routing/out_O2/MinimumARC4.clear.teal	app_global_put,txn ApplicationID
+arc4_contract	arc4	test_cases/arc4_contract.rs	test_cases/arc4_contract/out_O2/TestContract.approval.teal	test_cases/arc4_contract/out_O2/TestContract.clear.teal	txna ApplicationArgs 0,log
+arc4_signature_one	arc4	test_cases/arc4_signature_one.rs	test_cases/arc4_signature/out_O2/ContractOne.approval.teal	test_cases/arc4_signature/out_O2/ContractOne.clear.teal	match,gtxns TypeEnum,txnas Assets,txnas Accounts,txnas Applications
+arc4_signature_two	arc4	test_cases/arc4_signature_two.rs	test_cases/arc4_signature/out_O2/ContractTwo.approval.teal	test_cases/arc4_signature/out_O2/ContractTwo.clear.teal	match,gtxns TypeEnum,txnas Assets,txnas Accounts,txnas Applications
+arc4_types_address	arc4	test_cases/arc4_types_address.rs	test_cases/arc4_types/out_O2/Arc4AddressContract.approval.teal	test_cases/arc4_types/out_O2/Arc4AddressContract.clear.teal	txn Sender,global ZeroAddress
+arc4_types_array	arc4	test_cases/arc4_types_array.rs	test_cases/arc4_types/out_O2/Arc4ArraysContract.approval.teal	test_cases/arc4_types/out_O2/Arc4ArraysContract.clear.teal	sha3_256
+arc4_types_bool	arc4	test_cases/arc4_types_bool.rs	test_cases/arc4_types/out_O2/Arc4BoolTypeContract.approval.teal	test_cases/arc4_types/out_O2/Arc4BoolTypeContract.clear.teal	txn NumAppArgs,callsub
+arc4_types_bool_eval	arc4	test_cases/arc4_types_bool_eval.rs	test_cases/arc4_types/out_O2/Arc4BoolEvalContract.approval.teal	test_cases/arc4_types/out_O2/Arc4BoolEvalContract.clear.teal	txn Sender
+arc4_types_dynamic_bytes	arc4	test_cases/arc4_types_dynamic_bytes.rs	test_cases/arc4_types/out_O2/Arc4DynamicBytesContract.approval.teal	test_cases/arc4_types/out_O2/Arc4DynamicBytesContract.clear.teal	txn NumAppArgs
+arc4_types_dynamic_string_array	arc4	test_cases/arc4_types_dynamic_string_array.rs	test_cases/arc4_types/out_O2/Arc4DynamicStringArrayContract.approval.teal	test_cases/arc4_types/out_O2/Arc4DynamicStringArrayContract.clear.teal	match,log
+arc4_types_mutable_params	arc4	test_cases/arc4_types_mutable_params.rs	test_cases/arc4_types/out_O2/Arc4MutableParamsContract.approval.teal	test_cases/arc4_types/out_O2/Arc4MutableParamsContract.clear.teal	-
+arc4_types_mutable_params2	arc4	test_cases/arc4_types_mutable_params2.rs	test_cases/arc4_types/out_O2/MutableParams2.approval.teal	test_cases/arc4_types/out_O2/MutableParams2.clear.teal	txna ApplicationArgs 0
+arc4_types_mutation	arc4	test_cases/arc4_types_mutation.rs	test_cases/arc4_types/out_O2/Arc4MutationContract.approval.teal	test_cases/arc4_types/out_O2/Arc4MutationContract.clear.teal	-
+arc4_types_numeric	arc4	test_cases/arc4_types_numeric.rs	test_cases/arc4_types/out_O2/Arc4NumericTypesContract.approval.teal	test_cases/arc4_types/out_O2/Arc4NumericTypesContract.clear.teal	txn NumAppArgs
+arc4_types_reference_types	arc4	test_cases/arc4_types_reference_types.rs	test_cases/arc4_types/out_O2/Arc4RefTypesContract.approval.teal	test_cases/arc4_types/out_O2/Arc4RefTypesContract.clear.teal	txn Sender
+arc4_types_string	arc4	test_cases/arc4_types_string.rs	test_cases/arc4_types/out_O2/Arc4StringTypesContract.approval.teal	test_cases/arc4_types/out_O2/Arc4StringTypesContract.clear.teal	txn NumAppArgs
+arc4_types_structs	arc4	test_cases/arc4_types_structs.rs	test_cases/arc4_types/out_O2/Arc4StructsTypeContract.approval.teal	test_cases/arc4_types/out_O2/Arc4StructsTypeContract.clear.teal	log
+arc4_types_structs2	arc4	test_cases/arc4_types_structs2.rs	test_cases/arc4_types/out_O2/Arc4StructsFromAnotherModule.approval.teal	test_cases/arc4_types/out_O2/Arc4StructsFromAnotherModule.clear.teal	log
+arc4_types_tuples	arc4	test_cases/arc4_types_tuples.rs	test_cases/arc4_types/out_O2/Arc4TuplesTypeContract.approval.teal	test_cases/arc4_types/out_O2/Arc4TuplesTypeContract.clear.teal	-
+arc4_types_uint_overflow	arc4	test_cases/arc4_types_uint_overflow.rs	test_cases/arc4_types/out_O2/UIntOverflow.approval.teal	test_cases/arc4_types/out_O2/UIntOverflow.clear.teal	match,bitlen,txn NumAppArgs
+arc4_dynamic_arrays	arc4	test_cases/arc4_dynamic_arrays.rs	test_cases/arc4_dynamic_arrays/out_O2/DynamicArrayContract.approval.teal	test_cases/arc4_dynamic_arrays/out_O2/DynamicArrayContract.clear.teal	match,log
+arc4_encode_decode	arc4	test_cases/arc4_encode_decode.rs	test_cases/arc4_encode_decode/out_O2/Arc4EncodeDecodeContract.approval.teal	test_cases/arc4_encode_decode/out_O2/Arc4EncodeDecodeContract.clear.teal	global ZeroAddress
+arc4_conversions	arc4	test_cases/arc4_conversions.rs	test_cases/arc4_conversions/out_O2/TestContract.approval.teal	test_cases/arc4_conversions/out_O2/TestContract.clear.teal	match,txna ApplicationArgs 0
+arc4_conversions_check	arc4	test_cases/arc4_conversions_check.rs	test_cases/arc4_conversions/out_O2/CheckApp.approval.teal	test_cases/arc4_conversions/out_O2/CheckApp.clear.teal	match,txna ApplicationArgs 0
+arc4_conversions_reference	arc4	test_cases/arc4_conversions_reference.rs	test_cases/arc4_conversions/out_O2/ReferenceReturn.approval.teal	test_cases/arc4_conversions/out_O2/ReferenceReturn.clear.teal	match,app_global_put,app_global_get,log
+arc4_numeric_comparisons	arc4	test_cases/arc4_numeric_comparisons.rs	test_cases/arc4_numeric_comparisons/out_O2/UIntNOrdering.approval.teal	test_cases/arc4_numeric_comparisons/out_O2/UIntNOrdering.clear.teal	-
+arc4_validation	arc4	test_cases/arc4_validation.rs	test_cases/arc4_validation/out_O2/ValidationContract.approval.teal	test_cases/arc4_validation/out_O2/ValidationContract.clear.teal	match,extract_uint16,app_global_put
+arc_56	arc4	test_cases/arc_56.rs	test_cases/arc_56/out_O2/Contract.approval.teal	test_cases/arc_56/out_O2/Contract.clear.teal	match,log
+avm_types_in_abi	arc4	test_cases/avm_types_in_abi.rs	test_cases/avm_types_in_abi/out_O2/TestContract.approval.teal	test_cases/avm_types_in_abi/out_O2/TestContract.clear.teal	txna ApplicationArgs 0,log,b==
+awst_emit	awst	test_cases_awst/emit.rs	test_cases_awst/emit/out_O2/EventEmitter.approval.teal	test_cases_awst/emit/out_O2/EventEmitter.clear.teal	match,log
+onchain_arc4_copy_in_state	onchain_inline	onchain_inline/test_arc4_copy_in_state.rs	-	-	app_global_put,global ZeroAddress
+onchain_arc4_tuple_element_mutation	onchain_inline	onchain_inline/test_arc4_tuple_element_mutation.rs	-	-	-
+reg_router_override_non_noop_oca	regression	test_cases/regression_tests/router_override_non_noop_oca.rs	test_cases/regression_tests/out_O2/RouterOverrideNonNoOpOCA.approval.teal	test_cases/regression_tests/out_O2/RouterOverrideNonNoOpOCA.clear.teal	txn OnCompletion,txna ApplicationArgs 0
+reg_jira_142	regression	test_cases/regression_tests/jira_142.rs	test_cases/regression_tests/out_O2/Jira142.approval.teal	test_cases/regression_tests/out_O2/Jira142.clear.teal	txna ApplicationArgs 0,log

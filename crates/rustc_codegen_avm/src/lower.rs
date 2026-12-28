@@ -183,6 +183,7 @@ fn lower_entry_program<'tcx>(
     }
 
     let mut program = TealProgram::new(entry_label, functions);
+    program.version = attrs::contract_avm_version(tcx).unwrap_or(TealProgram::DEFAULT_VERSION);
     program.no_inline_fns = no_inline_fns;
 
     avm_teal_ir::optimize_pre_alloc(&mut program);

@@ -275,6 +275,10 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::Proto(a, r) => write!(out, "proto {a} {r}").unwrap(),
         TealOp::FrameDig(i) => write!(out, "frame_dig {i}").unwrap(),
         TealOp::FrameBury(i) => write!(out, "frame_bury {i}").unwrap(),
+        TealOp::Load(i) => write!(out, "load {i}").unwrap(),
+        TealOp::Store(i) => write!(out, "store {i}").unwrap(),
+        TealOp::Loads => write!(out, "loads").unwrap(),
+        TealOp::Stores => write!(out, "stores").unwrap(),
         TealOp::LocalGet(v) | TealOp::LocalSet(v) => {
             panic!("virtual local {v} must be lowered by allocate_frames before emit_teal")
         }

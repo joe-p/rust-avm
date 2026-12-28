@@ -54,6 +54,118 @@ pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
         .find_map(|s| s.strip_prefix("__avm_contract:").map(str::to_string))
 }
 
+/// Returns the explicit AVM pragma version (`avm_version = 11|12|13`) if declared on any
+/// `#[avm_macros::contract]` struct in the crate.
+pub fn contract_avm_version(tcx: TyCtxt<'_>) -> Option<u32> {
+    for local_def_id in tcx.hir_crate_items(()).definitions() {
+        let def_id = local_def_id.to_def_id();
+        for alias in doc_aliases(tcx, def_id) {
+            if let Some(v) = alias.strip_prefix("__avm_avm_version:")
+                && let Ok(parsed) = v.parse::<u32>()
+            {
+                return Some(parsed);
+            }
+        }
+    }
+    None
+}
+
+/// Explicit state schema totals override parsed from
+/// `#[doc(alias = "__avm_state_totals:<gu>:<gb>:<lu>:<lb>")]` where empty fields mean "auto".
+#[derive(Clone, Debug, Default)]
+pub struct StateTotalsAttr {
+    pub global_uints: Option<u64>,
+    pub global_bytes: Option<u64>,
+    pub local_uints: Option<u64>,
+    pub local_bytes: Option<u64>,
+}
+
+pub fn contract_state_totals(tcx: TyCtxt<'_>, def_id: DefId) -> Option<StateTotalsAttr> {
+    for alias in doc_aliases(tcx, def_id) {
+        if let Some(rest) = alias.strip_prefix("__avm_state_totals:") {
+            let parts: Vec<&str> = rest.split(':').collect();
+            if parts.len() == 4 {
+                let parse_opt = |s: &str| {
+                    if s.is_empty() {
+                        None
+                    } else {
+                        s.parse::<u64>().ok()
+                    }
+                };
+                return Some(StateTotalsAttr {
+                    global_uints: parse_opt(parts[0]),
+                    global_bytes: parse_opt(parts[1]),
+                    local_uints: parse_opt(parts[2]),
+                    local_bytes: parse_opt(parts[3]),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// Returns declared scratch-slot reservation string if attached to a contract struct.
+pub fn contract_scratch_slots(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
+    doc_aliases(tcx, def_id)
+        .into_iter()
+        .find_map(|s| s.strip_prefix("__avm_scratch_slots:").map(str::to_string))
+}
+
+/// ARC-28 event metadata parsed from `#[doc(alias = "__avm_event:<name>:<sig>")]`.
+#[derive(Clone, Debug)]
+pub struct EventAttr {
+    pub name: String,
+}
+
+pub fn event_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<EventAttr> {
+    for alias in doc_aliases(tcx, def_id) {
+        if let Some(rest) = alias.strip_prefix("__avm_event:")
+            && let Some((name, _sig)) = rest.split_once(':')
+        {
+            return Some(EventAttr {
+                name: name.to_string(),
+            });
+        }
+    }
+    None
+}
+
+/// Default argument metadata parsed from
+/// `#[doc(alias = "__avm_default_arg:<arg_name>:<source>:<data>")]`.
+#[derive(Clone, Debug)]
+pub struct DefaultArgAttr {
+    pub arg_name: String,
+    pub source: String,
+    pub data: String,
+}
+
+pub fn default_arg_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<DefaultArgAttr> {
+    let mut out = Vec::new();
+    for alias in doc_aliases(tcx, def_id) {
+        if let Some(rest) = alias.strip_prefix("__avm_default_arg:") {
+            let mut parts = rest.splitn(3, ':');
+            if let (Some(arg_name), Some(source), Some(data)) =
+                (parts.next(), parts.next(), parts.next())
+            {
+                out.push(DefaultArgAttr {
+                    arg_name: arg_name.to_string(),
+                    source: source.to_string(),
+                    data: data.replace("\\:", ":"),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Event names declared on a method via `#[doc(alias = "__avm_method_event:<name>")]`.
+pub fn method_event_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
+    doc_aliases(tcx, def_id)
+        .into_iter()
+        .filter_map(|s| s.strip_prefix("__avm_method_event:").map(str::to_string))
+        .collect()
+}
+
 /// Storage metadata parsed from `#[doc(alias = "__avm_storage:<kind>:<field>:<key>")]`.
 #[derive(Clone, Debug)]
 pub struct StorageAttr {
@@ -82,8 +194,8 @@ pub fn storage_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<StorageAttr> {
 }
 
 /// ABI method metadata parsed from
-/// `#[doc(alias = "__avm_abi_method:<contract>:<abi_name>:<readonly>:<create_mode>:<ocs>")]`.
-/// `<create_mode>` is `"require"` (or legacy `"true"`), `"allow"`, or `"disallow"` (or legacy `"false"`).
+/// `#[doc(alias = "__avm_abi_method:<contract>:<abi_name>:<readonly>:<create_mode>:<ocs>")]`
+/// (with optional trailing `:<resource_encoding>`).
 #[derive(Clone, Debug)]
 pub struct AbiMethodAttr {
     pub contract_name: String,
@@ -91,13 +203,14 @@ pub struct AbiMethodAttr {
     pub readonly: bool,
     pub create_mode: String,
     pub on_completions: Vec<String>,
+    pub resource_index: bool,
 }
 
 pub fn abi_method_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<AbiMethodAttr> {
     for alias in doc_aliases(tcx, def_id) {
         if let Some(rest) = alias.strip_prefix("__avm_abi_method:") {
-            let parts: Vec<&str> = rest.splitn(5, ':').collect();
-            if parts.len() == 5 {
+            let parts: Vec<&str> = rest.splitn(6, ':').collect();
+            if parts.len() >= 5 {
                 let on_completions = parts[4]
                     .split(',')
                     .filter(|s| !s.is_empty())
@@ -109,12 +222,14 @@ pub fn abi_method_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<AbiMethodAttr> 
                     _ => "disallow",
                 }
                 .to_string();
+                let resource_index = parts.get(5).is_some_and(|&r| r == "index");
                 return Some(AbiMethodAttr {
                     contract_name: parts[0].to_string(),
                     abi_name: parts[1].to_string(),
                     readonly: parts[2] == "true",
                     create_mode,
                     on_completions,
+                    resource_index,
                 });
             }
         }
@@ -123,11 +238,11 @@ pub fn abi_method_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<AbiMethodAttr> 
 }
 
 /// Bare action metadata parsed from
-/// `#[doc(alias = "__avm_bare_action:<contract>:<create>:<clear>:<ocs>")]`.
+/// `#[doc(alias = "__avm_bare_action:<contract>:<create_mode>:<clear>:<ocs>")]`.
 #[derive(Clone, Debug)]
 pub struct BareActionAttr {
     pub contract_name: String,
-    pub create: bool,
+    pub create_mode: String,
     pub clear: bool,
     pub on_completions: Vec<String>,
 }
@@ -142,9 +257,15 @@ pub fn bare_action_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<BareActionAttr
                     .filter(|s| !s.is_empty())
                     .map(str::to_string)
                     .collect();
+                let create_mode = match parts[1] {
+                    "true" | "require" => "require",
+                    "allow" => "allow",
+                    _ => "disallow",
+                }
+                .to_string();
                 return Some(BareActionAttr {
                     contract_name: parts[0].to_string(),
-                    create: parts[1] == "true",
+                    create_mode,
                     clear: parts[2] == "true",
                     on_completions,
                 });

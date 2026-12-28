@@ -126,12 +126,12 @@ Before closing any phase:
   - Emit full `structs`, `events`, `methods` (actions, readonly, default arguments, returns), `state` schema, `bareActions`, `sourceInfo`, and `scratchVariables`.
 
 #### Contracts to Port (`tests/puya_parity/`)
-- [ ] **Examples (1):** `examples/arc_28`
-- [ ] **DevPortal (4):** `devportal/abimethod_options`, `devportal/arc4_types`, `devportal/contract_options`, `devportal/events`
-- [ ] **Test cases (11):** `abi_routing` (`contract`, `custom_approval`, `minimal`), `arc4_contract`, `arc4_signature`, `arc4_types` (all 16 files), `arc4_dynamic_arrays`, `arc4_encode_decode`, `arc4_conversions` (`contract`, `reference`), `arc4_numeric_comparisons`, `arc4_validation`, `arc_56`, `avm_types_in_abi`
-- [ ] **AWST (1):** `test_cases_awst/emit`
-- [ ] **Inline onchain (2):** `test_arc4_copy_in_state`, `test_arc4_tuple_element_mutation`
-- [ ] **Incremental regressions (2):** `router_override_non_noop_oca`, `jira_142`
+- [x] **Examples (1):** `examples/arc_28`
+- [x] **DevPortal (4):** `devportal/abimethod_options`, `devportal/arc4_types`, `devportal/contract_options`, `devportal/events`
+- [x] **Test cases (11):** `abi_routing` (`contract`, `custom_approval`, `minimal`), `arc4_contract`, `arc4_signature`, `arc4_types` (all 16 files), `arc4_dynamic_arrays`, `arc4_encode_decode`, `arc4_conversions` (`contract`, `reference`), `arc4_numeric_comparisons`, `arc4_validation`, `arc_56`, `avm_types_in_abi`
+- [x] **AWST (1):** `test_cases_awst/emit`
+- [x] **Inline onchain (2):** `test_arc4_copy_in_state`, `test_arc4_tuple_element_mutation`
+- [x] **Incremental regressions (2):** `router_override_non_noop_oca`, `jira_142`
 
 ---
 
@@ -248,4 +248,5 @@ Introduced in **Phase A** and updated incrementally at the end of every phase:
   3. **LocalNet execution opcode budget** (live execution / dryrun opcode cost for matching onchain test invocations).
 - **Rolling benchmark report:** Generates/updates a markdown report (`tests/puya_parity/BENCHMARKS.md`) summarizing per-contract deltas (`rust-avm` vs. Puya `O2`) so optimization opportunities in `avm-teal-ir` and `rustc_codegen_avm` are surfaced immediately in each phase.
 - **Phase A+ milestone (80 tracked, 70 paired, 80/80 `algod` OK):** **12,865 B** vs. Puya `O2` **13,101 B** (**-1.8%**), **3,643** vs. **3,642** TEAL ops (**+0.0%**).
-- **Current Phase B milestone (103 tracked, 92 paired, 103/103 `algod` OK):** **33,987 B** vs. Puya `O2` **27,577 B** (**+23.2%**), **15,907** vs. **12,383** TEAL ops (**+28.5%**). Highlights: `tuples_struct_by_name` 80 B vs. 80 B (0.0%), `tuples_support` 242 B vs. 247 B (-2.0%), `reg_return_param_rebind` 4 B vs. 4 B (0.0%), `reg_slot_allocation_inlining` 117 B vs. 146 B (-19.9%), `arrays_uint64` 1,073 vs. 1,070 ops (+0.3%). Remaining Phase B size headroom comes primarily from loop-carried dynamic array/tuple helper deduplication and constant-array folding (tracked alongside Phase G).
+- **Phase B milestone (103 tracked, 92 paired, 103/103 `algod` OK):** **33,987 B** vs. Puya `O2` **27,577 B** (**+23.2%**), **15,907** vs. **12,383** TEAL ops (**+28.5%**); optimized down to **-9.0%** overall after Phase B Waves 1–4.
+- **Current Phase C milestone (149 tracked, 129 paired, 149/149 `algod` OK):** **36,433 B** vs. Puya `O2` **40,036 B** (**-9.0%**), **17,264** vs. **18,506** TEAL ops (**-6.7%**). Highlights: `arc4_validation` 900 B vs. 1,220 B (-26.2%), `arc4_dynamic_arrays` 885 B vs. 1,064 B (-16.8%), `abi_routing_contract` 1,491 B vs. 1,838 B (-18.9%), `arc4_types_mutation` 657 B vs. 1,055 B (-37.7%), `avm_types_in_abi` 325 B vs. 336 B (-3.3%), `reg_router_override_non_noop_oca` 93 B vs. 121 B (-23.1%), and exact 0.0% size parity on `arc4_types_dynamic_string_array` (70 B), `arc4_types_mutable_params2` (35 B), `arc4_types_structs2` (8 B), `arc4_types_tuples` (4 B), and `arc4_numeric_comparisons` (4 B).

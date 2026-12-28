@@ -1426,7 +1426,12 @@ fn should_materialize_bytes(op: &TealOp, data: &[u8]) -> bool {
     }
 }
 
-fn meet_slot_maps(dst: &mut BTreeMap<i8, AbsVal>, src: &BTreeMap<i8, AbsVal>) -> bool {
+fn meet_slot_maps(
+    dst: &mut BTreeMap<i8, AbsVal>,
+    src: &BTreeMap<i8, AbsVal>,
+    widen_maxval: bool,
+    widen_all: bool,
+) -> bool {
     let mut changed = false;
     let keys: Vec<i8> = dst
         .keys()
@@ -1438,17 +1443,27 @@ fn meet_slot_maps(dst: &mut BTreeMap<i8, AbsVal>, src: &BTreeMap<i8, AbsVal>) ->
     for k in keys {
         let a = dst.get(&k).cloned().unwrap_or(AbsVal::Unknown);
         let b = src.get(&k).cloned().unwrap_or(AbsVal::Unknown);
-        let m = a.meet(&b);
+        let mut m = a.meet(&b);
         if dst.get(&k) != Some(&m) {
-            dst.insert(k, m);
-            changed = true;
+            if widen_all || (widen_maxval && matches!(m, AbsVal::MaxVal(_))) {
+                m = AbsVal::Unknown;
+            }
+            if dst.get(&k) != Some(&m) {
+                dst.insert(k, m);
+                changed = true;
+            }
         }
     }
     changed
 }
 
-fn meet_block_state(dst: &mut BlockState, src: &BlockState) -> bool {
-    let mut changed = meet_slot_maps(&mut dst.slots, &src.slots);
+fn meet_block_state(
+    dst: &mut BlockState,
+    src: &BlockState,
+    widen_maxval: bool,
+    widen_all: bool,
+) -> bool {
+    let mut changed = meet_slot_maps(&mut dst.slots, &src.slots, widen_maxval, widen_all);
     changed |= dst.facts.meet(&src.facts);
     changed
 }
@@ -3304,6 +3319,8 @@ fn breaks_trap_subsumption_segment(op: &TealOp, ipce: Option<&IpceContext<'_>>) 
         | TealOp::BoxDel
         | TealOp::BoxReplace
         | TealOp::BoxCreate
+        | TealOp::Store(_)
+        | TealOp::Stores
         | TealOp::ItxnBegin
         | TealOp::ItxnNext
         | TealOp::ItxnField(_)
@@ -3532,7 +3549,7 @@ fn eval_symbolic_callee(
                 if ex.stack.len() != src.stack.len() {
                     return false;
                 }
-                meet_slot_maps(&mut ex.slots, &src.slots);
+                meet_slot_maps(&mut ex.slots, &src.slots, false, false);
                 ex.facts.meet(&src.facts);
                 for (a, b) in ex.stack.iter_mut().zip(src.stack.iter()) {
                     *a = a.meet(b);
@@ -4681,12 +4698,14 @@ fn compute_in_states(
         }
 
         for (t, out_state) in edge_targets {
+            let widen_maxval = visits[t] >= 2;
+            let widen_all = visits[t] >= 6;
             let changed = match &mut in_states[t] {
                 None => {
                     in_states[t] = Some(out_state);
                     true
                 }
-                Some(existing) => meet_block_state(existing, &out_state),
+                Some(existing) => meet_block_state(existing, &out_state, widen_maxval, widen_all),
             };
             if changed && !in_queue[t] {
                 worklist.push_back(t);
@@ -6077,6 +6096,56 @@ mod tests {
         assert_eq!(
             ops.iter().filter(|o| matches!(o, TealOp::Assert)).count(),
             4
+        );
+    }
+
+    #[test]
+    fn widens_loop_induction_maxval_and_preserves_exit_branch() {
+        let mut bb0 = TealBlock::new("bb0");
+        bb0.push(TealOp::PushInt(200));
+        bb0.push(TealOp::FrameBury(0));
+        bb0.push(TealOp::Branch("loop_hdr".to_string()));
+
+        let mut loop_hdr = TealBlock::new("loop_hdr");
+        loop_hdr.push(TealOp::FrameDig(0));
+        loop_hdr.push(TealOp::PushInt(256));
+        loop_hdr.push(TealOp::Lt);
+        loop_hdr.push(TealOp::BranchZero("exit".to_string()));
+        loop_hdr.push(TealOp::FrameDig(0));
+        loop_hdr.push(TealOp::PushInt(42));
+        loop_hdr.push(TealOp::Stores);
+        loop_hdr.push(TealOp::FrameDig(0));
+        loop_hdr.push(TealOp::PushInt(1));
+        loop_hdr.push(TealOp::Add);
+        loop_hdr.push(TealOp::FrameBury(0));
+        loop_hdr.push(TealOp::Branch("loop_hdr".to_string()));
+
+        let mut exit = TealBlock::new("exit");
+        exit.push(TealOp::Load(200));
+        exit.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "echo".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 1,
+            blocks: vec![bb0, loop_hdr, exit],
+        };
+
+        let _ = sccp_fn(&mut func);
+
+        let all_ops: Vec<&TealOp> = func
+            .blocks
+            .iter()
+            .flat_map(|b| b.insts.iter().map(|i| &i.op))
+            .collect();
+        assert!(
+            all_ops.iter().any(|op| matches!(op, TealOp::BranchZero(_))),
+            "SCCP must not fold away loop exit branch: {all_ops:?}"
+        );
+        assert!(
+            all_ops.contains(&&TealOp::Load(200)),
+            "exit block must remain reachable: {all_ops:?}"
         );
     }
 }

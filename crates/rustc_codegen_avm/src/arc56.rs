@@ -24,6 +24,13 @@ struct StructFieldMeta {
 struct MethodArgMeta {
     name: String,
     arc56_ty: String,
+    default_value: Option<(String, String)>, // (source, data)
+}
+
+#[derive(Clone, Debug)]
+struct EventMeta {
+    name: String,
+    args: Vec<StructFieldMeta>,
 }
 
 #[derive(Clone, Debug)]
@@ -34,6 +41,7 @@ struct MethodMeta {
     create_actions: Vec<String>,
     call_actions: Vec<String>,
     readonly: bool,
+    events: Vec<EventMeta>,
 }
 
 #[derive(Clone, Debug)]
@@ -57,6 +65,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     let mut contract_name_opt: Option<String> = None;
     let mut abi_method_defs: Vec<(DefId, attrs::AbiMethodAttr)> = Vec::new();
     let mut bare_action_defs: Vec<(DefId, attrs::BareActionAttr)> = Vec::new();
+    let mut event_defs: Vec<(DefId, attrs::EventAttr)> = Vec::new();
 
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_id = local_def_id.to_def_id();
@@ -65,6 +74,9 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                 if let Some(cname) = attrs::contract_name(tcx, def_id) {
                     contract_def_id = Some(def_id);
                     contract_name_opt = Some(cname);
+                }
+                if let Some(ev) = attrs::event_attr(tcx, def_id) {
+                    event_defs.push((def_id, ev));
                 }
             }
             DefKind::Fn | DefKind::AssocFn => {
@@ -89,7 +101,44 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     let mut structs: BTreeMap<String, Vec<StructFieldMeta>> = BTreeMap::new();
     let mut struct_names: HashMap<DefId, String> = HashMap::new();
     let mut methods: Vec<MethodMeta> = Vec::new();
+    let mut events_by_name: BTreeMap<String, EventMeta> = BTreeMap::new();
     let contract_parent = contract_def_id.and_then(|did| tcx.opt_parent(did));
+
+    // 0. Extract ARC-28 `#[event]` struct definitions.
+    {
+        let typing_env = TypingEnv::fully_monomorphized();
+        for (ev_def_id, ev_attr) in &event_defs {
+            let adt_def = tcx.adt_def(*ev_def_id);
+            let variant = adt_def.non_enum_variant();
+            let mut ev_args = Vec::new();
+            for f in &variant.fields {
+                let f_ty = tcx.normalize_erasing_regions(
+                    typing_env,
+                    tcx.type_of(f.did).instantiate_identity(),
+                );
+                let arc56_ty =
+                    ty_to_arc56(tcx, f_ty, false, contract_parent, &mut struct_names, &mut structs);
+                ev_args.push(StructFieldMeta {
+                    name: f.name.as_str().to_string(),
+                    arc56_ty,
+                });
+            }
+            events_by_name.insert(
+                ev_attr.name.clone(),
+                EventMeta {
+                    name: ev_attr.name.clone(),
+                    args: ev_args,
+                },
+            );
+        }
+    }
+
+    let filter_create_ocs = |ocs: &[String]| -> Vec<String> {
+        ocs.iter()
+            .filter(|oc| matches!(oc.as_str(), "NoOp" | "OptIn" | "DeleteApplication"))
+            .cloned()
+            .collect()
+    };
 
     // 1. Extract ABI methods using `tcx.fn_sig` and `tcx.fn_arg_idents`.
     for (def_id, attr) in &abi_method_defs {
@@ -98,6 +147,8 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
         }
         let fn_sig = tcx.fn_sig(*def_id).instantiate_identity().skip_binder();
         let arg_idents = tcx.fn_arg_idents(*def_id);
+        let default_args = attrs::default_arg_attrs(tcx, *def_id);
+        let method_ev_names = attrs::method_event_attrs(tcx, *def_id);
 
         let mut args = Vec::new();
         for (idx, &param_ty) in fn_sig.inputs().iter().enumerate() {
@@ -110,25 +161,48 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
             if idx == 0 && ident_name == "self" {
                 continue;
             }
-            let arc56_ty = ty_to_arc56(tcx, param_ty, contract_parent, &mut struct_names, &mut structs);
+            let arc56_ty = ty_to_arc56(
+                tcx,
+                param_ty,
+                attr.resource_index,
+                contract_parent,
+                &mut struct_names,
+                &mut structs,
+            );
+            let default_value = default_args
+                .iter()
+                .find(|d| d.arg_name == ident_name)
+                .map(|d| (d.source.clone(), d.data.clone()));
             args.push(MethodArgMeta {
                 name: ident_name,
                 arc56_ty,
+                default_value,
             });
         }
 
         let return_ty = ty_to_arc56(
             tcx,
             fn_sig.output(),
+            false,
             contract_parent,
             &mut struct_names,
             &mut structs,
         );
         let (create_actions, call_actions) = match attr.create_mode.as_str() {
-            "require" => (attr.on_completions.clone(), Vec::new()),
-            "allow" => (attr.on_completions.clone(), attr.on_completions.clone()),
+            "require" => (filter_create_ocs(&attr.on_completions), Vec::new()),
+            "allow" => (
+                filter_create_ocs(&attr.on_completions),
+                attr.on_completions.clone(),
+            ),
             _ => (Vec::new(), attr.on_completions.clone()),
         };
+
+        let mut method_events = Vec::new();
+        for ev_name in method_ev_names {
+            if let Some(ev) = events_by_name.get(&ev_name) {
+                method_events.push(ev.clone());
+            }
+        }
 
         methods.push(MethodMeta {
             name: attr.abi_name.clone(),
@@ -137,6 +211,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
             create_actions,
             call_actions,
             readonly: attr.readonly,
+            events: method_events,
         });
     }
 
@@ -147,10 +222,13 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
         if attr.contract_name != contract_name || attr.clear {
             continue;
         }
-        if attr.create {
-            bare_create.extend(attr.on_completions.iter().cloned());
-        } else {
-            bare_call.extend(attr.on_completions.iter().cloned());
+        match attr.create_mode.as_str() {
+            "require" => bare_create.extend(filter_create_ocs(&attr.on_completions)),
+            "allow" => {
+                bare_create.extend(filter_create_ocs(&attr.on_completions));
+                bare_call.extend(attr.on_completions.iter().cloned());
+            }
+            _ => bare_call.extend(attr.on_completions.iter().cloned()),
         }
     }
     if bare_create.is_empty() && !methods.iter().any(|m| !m.create_actions.is_empty()) {
@@ -200,6 +278,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         let arc56_val = ty_to_arc56(
                             tcx,
                             val_ty,
+                            false,
                             contract_parent,
                             &mut struct_names,
                             &mut structs,
@@ -221,6 +300,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         let arc56_val = ty_to_arc56(
                             tcx,
                             val_ty,
+                            false,
                             contract_parent,
                             &mut struct_names,
                             &mut structs,
@@ -237,6 +317,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         let arc56_val = ty_to_arc56(
                             tcx,
                             val_ty,
+                            false,
                             contract_parent,
                             &mut struct_names,
                             &mut structs,
@@ -254,6 +335,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         let key_ty = ty_to_arc56(
                             tcx,
                             k_ty,
+                            false,
                             contract_parent,
                             &mut struct_names,
                             &mut structs,
@@ -261,6 +343,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         let value_ty = ty_to_arc56(
                             tcx,
                             v_ty,
+                            false,
                             contract_parent,
                             &mut struct_names,
                             &mut structs,
@@ -278,6 +361,7 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                         let elem_arc = ty_to_arc56(
                             tcx,
                             elem_ty,
+                            false,
                             contract_parent,
                             &mut struct_names,
                             &mut structs,
@@ -290,6 +374,21 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                     }
                 }
                 _ => {}
+            }
+        }
+
+        if let Some(totals) = attrs::contract_state_totals(tcx, struct_did) {
+            if let Some(v) = totals.global_uints {
+                global_ints = v;
+            }
+            if let Some(v) = totals.global_bytes {
+                global_bytes = v;
+            }
+            if let Some(v) = totals.local_uints {
+                local_ints = v;
+            }
+            if let Some(v) = totals.local_bytes {
+                local_bytes = v;
             }
         }
     }
@@ -312,13 +411,25 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
             writeln!(out).unwrap();
             for (j, a) in m.args.iter().enumerate() {
                 let comma = if j + 1 < m.args.len() { "," } else { "" };
-                writeln!(
-                    out,
-                    "        {{ \"type\": \"{}\", \"name\": \"{}\", \"desc\": \"\" }}{comma}",
-                    json_escape(&a.arc56_ty),
-                    json_escape(&a.name)
-                )
-                .unwrap();
+                if let Some((ref src, ref data)) = a.default_value {
+                    writeln!(
+                        out,
+                        "        {{ \"type\": \"{}\", \"name\": \"{}\", \"desc\": \"\", \"defaultValue\": {{ \"source\": \"{}\", \"data\": \"{}\" }} }}{comma}",
+                        json_escape(&a.arc56_ty),
+                        json_escape(&a.name),
+                        json_escape(src),
+                        json_escape(data)
+                    )
+                    .unwrap();
+                } else {
+                    writeln!(
+                        out,
+                        "        {{ \"type\": \"{}\", \"name\": \"{}\", \"desc\": \"\" }}{comma}",
+                        json_escape(&a.arc56_ty),
+                        json_escape(&a.name)
+                    )
+                    .unwrap();
+                }
             }
             writeln!(out, "      ],").unwrap();
         } else {
@@ -337,7 +448,12 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
             json_string_array(&m.call_actions)
         )
         .unwrap();
-        writeln!(out, "      \"readonly\": {}", m.readonly).unwrap();
+        if !m.events.is_empty() {
+            writeln!(out, "      \"readonly\": {},", m.readonly).unwrap();
+            write_events_array(&mut out, "      ", &m.events, false);
+        } else {
+            writeln!(out, "      \"readonly\": {}", m.readonly).unwrap();
+        }
         let comma = if i + 1 < methods.len() { "," } else { "" };
         writeln!(out, "    }}{comma}").unwrap();
     }
@@ -390,16 +506,60 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     writeln!(out, "  }},").unwrap();
 
     // bareActions
+    let all_events: Vec<EventMeta> = events_by_name.values().cloned().collect();
+    let scratch_slots = contract_def_id.and_then(|did| attrs::contract_scratch_slots(tcx, did));
+    let has_trailing_sections = !all_events.is_empty() || scratch_slots.is_some();
+    let bare_comma = if has_trailing_sections { "," } else { "" };
     writeln!(
         out,
-        "  \"bareActions\": {{ \"create\": {}, \"call\": {} }}",
+        "  \"bareActions\": {{ \"create\": {}, \"call\": {} }}{bare_comma}",
         json_string_array(&bare_create),
         json_string_array(&bare_call)
     )
     .unwrap();
+    if !all_events.is_empty() {
+        write_events_array(&mut out, "  ", &all_events, scratch_slots.is_some());
+    }
+    if let Some(ss) = scratch_slots {
+        writeln!(
+            out,
+            "  \"scratchVariables\": {{ \"reserved\": {{ \"slot\": \"{}\", \"type\": \"AVMUint64\" }} }}",
+            json_escape(&ss)
+        )
+        .unwrap();
+    }
     writeln!(out, "}}").unwrap();
 
     Some(out)
+}
+
+fn write_events_array(out: &mut String, indent: &str, events: &[EventMeta], trailing_comma: bool) {
+    let end_comma = if trailing_comma { "," } else { "" };
+    writeln!(out, "{indent}\"events\": [").unwrap();
+    for (i, ev) in events.iter().enumerate() {
+        let ev_comma = if i + 1 < events.len() { "," } else { "" };
+        writeln!(out, "{indent}  {{").unwrap();
+        writeln!(out, "{indent}    \"name\": \"{}\",", json_escape(&ev.name)).unwrap();
+        write!(out, "{indent}    \"args\": [").unwrap();
+        if !ev.args.is_empty() {
+            writeln!(out).unwrap();
+            for (j, a) in ev.args.iter().enumerate() {
+                let a_comma = if j + 1 < ev.args.len() { "," } else { "" };
+                writeln!(
+                    out,
+                    "{indent}      {{ \"name\": \"{}\", \"type\": \"{}\" }}{a_comma}",
+                    json_escape(&a.name),
+                    json_escape(&a.arc56_ty)
+                )
+                .unwrap();
+            }
+            writeln!(out, "{indent}    ]").unwrap();
+        } else {
+            writeln!(out, "]").unwrap();
+        }
+        writeln!(out, "{indent}  }}{ev_comma}").unwrap();
+    }
+    writeln!(out, "{indent}]{end_comma}").unwrap();
 }
 
 fn write_storage_keys(out: &mut String, section: &str, keys: &[StorageKeyMeta], trailing_comma: bool) {
@@ -481,6 +641,7 @@ fn disambiguated_struct_name(
 fn ty_to_arc56<'tcx>(
     tcx: TyCtxt<'tcx>,
     ty: Ty<'tcx>,
+    resource_index: bool,
     contract_parent: Option<DefId>,
     struct_names: &mut HashMap<DefId, String>,
     structs: &mut BTreeMap<String, Vec<StructFieldMeta>>,
@@ -490,7 +651,7 @@ fn ty_to_arc56<'tcx>(
         ty::Tuple(elems) => {
             let parts: Vec<String> = elems
                 .iter()
-                .map(|e| ty_to_arc56(tcx, e, contract_parent, struct_names, structs))
+                .map(|e| ty_to_arc56(tcx, e, false, contract_parent, struct_names, structs))
                 .collect();
             format!("({})", parts.join(","))
         }
@@ -506,7 +667,7 @@ fn ty_to_arc56<'tcx>(
             } else {
                 format!(
                     "{}[{len}]",
-                    ty_to_arc56(tcx, elem, contract_parent, struct_names, structs)
+                    ty_to_arc56(tcx, elem, false, contract_parent, struct_names, structs)
                 )
             }
         }
@@ -514,7 +675,7 @@ fn ty_to_arc56<'tcx>(
             let path = crate::lower::canonical_def_path(tcx, adt_def.did());
             if attrs::is_opaque_bytes(tcx, adt_def.did()) {
                 if path.ends_with("::Address") {
-                    return "address".to_string();
+                    return if resource_index { "account" } else { "address" }.to_string();
                 }
                 if path.ends_with("::String") {
                     return "string".to_string();
@@ -535,13 +696,46 @@ fn ty_to_arc56<'tcx>(
                 }
                 return "byte[]".to_string();
             }
+            if path.ends_with("::arc4::UInt") {
+                let bits = args
+                    .consts()
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .unwrap_or(0);
+                return format!("uint{bits}");
+            }
+            if path.ends_with("::arc4::UFixed") {
+                let mut consts = args.consts();
+                let bits = consts
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .unwrap_or(0);
+                let m = consts
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))
+                    .unwrap_or(0);
+                return format!("ufixed{bits}x{m}");
+            }
+            if path.ends_with("::arc4::Bool") {
+                return "bool".to_string();
+            }
+            if path.ends_with("::arc4::String") {
+                return "string".to_string();
+            }
+            if path.ends_with("::PaymentTxn") {
+                return "pay".to_string();
+            }
+            if path.ends_with("::AppCallTxn") {
+                return "appl".to_string();
+            }
             if (path.ends_with("::AvmVec")
                 || path.ends_with("::Array")
                 || path.ends_with("::ImmutableArray")
                 || path.ends_with("::ReferenceArray"))
                 && let Some(elem_ty) = args.types().next()
             {
-                let elem_arc = ty_to_arc56(tcx, elem_ty, contract_parent, struct_names, structs);
+                let elem_arc =
+                    ty_to_arc56(tcx, elem_ty, false, contract_parent, struct_names, structs);
                 return format!("{elem_arc}[]");
             }
             if (path.ends_with("::FixedArray") || path.ends_with("::ImmutableFixedArray"))
@@ -552,14 +746,18 @@ fn ty_to_arc56<'tcx>(
                     .next()
                     .and_then(|c| c.try_to_target_usize(tcx))
                     .unwrap_or(0);
-                let elem_arc = ty_to_arc56(tcx, elem_ty, contract_parent, struct_names, structs);
+                let elem_arc =
+                    ty_to_arc56(tcx, elem_ty, false, contract_parent, struct_names, structs);
                 return format!("{elem_arc}[{n}]");
             }
             if path.ends_with("::DynamicBytes") {
                 return "byte[]".to_string();
             }
-            if path.ends_with("::AppId") || path.ends_with("::AssetId") {
-                return "uint64".to_string();
+            if path.ends_with("::AppId") {
+                return if resource_index { "application" } else { "uint64" }.to_string();
+            }
+            if path.ends_with("::AssetId") {
+                return if resource_index { "asset" } else { "uint64" }.to_string();
             }
             if attrs::is_packed_struct(tcx, adt_def.did())
                 || attrs::is_arc4_struct(tcx, adt_def.did())
@@ -579,8 +777,14 @@ fn ty_to_arc56<'tcx>(
                     let mut fields_meta = Vec::new();
                     for f in &variant.fields {
                         let f_ty = tcx.normalize_erasing_regions(typing_env, f.ty(tcx, args));
-                        let arc56_ty =
-                            ty_to_arc56(tcx, f_ty, contract_parent, struct_names, structs);
+                        let arc56_ty = ty_to_arc56(
+                            tcx,
+                            f_ty,
+                            false,
+                            contract_parent,
+                            struct_names,
+                            structs,
+                        );
                         fields_meta.push(StructFieldMeta {
                             name: f.name.as_str().to_string(),
                             arc56_ty,

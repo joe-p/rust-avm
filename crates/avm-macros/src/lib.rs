@@ -51,6 +51,19 @@ pub fn arc4_struct(_attr: TokenStream, item: TokenStream) -> TokenStream {
     contract::expand_arc4_struct(item)
 }
 
+/// Marks a struct as an ARC-28 event (generates `Arc4Codec`, `Arc28Event`, and ARC-56 event metadata).
+#[proc_macro_attribute]
+pub fn event(attr: TokenStream, item: TokenStream) -> TokenStream {
+    contract::expand_event(attr, item)
+}
+
+/// Marker attribute for an ARC-4 contract `__init__` method inside `#[avm_macros::contract] impl ...`
+/// (runs automatically on `ApplicationID == 0`).
+#[proc_macro_attribute]
+pub fn init(_attr: TokenStream, item: TokenStream) -> TokenStream {
+    item
+}
+
 /// Computes the 4-byte ARC-4 method/event selector (`SHA-512/256(sig)[..4]`) as a `&'static [u8; 4]`.
 #[proc_macro]
 pub fn selector(input: TokenStream) -> TokenStream {
@@ -104,4 +117,16 @@ pub fn address_bytes(input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn address(input: TokenStream) -> TokenStream {
     literals::expand_address(input)
+}
+
+/// Encodes a compile-time decimal literal into a `&'static [u8; BITS / 8]` ARC-4 `ufixed` byte literal.
+#[proc_macro]
+pub fn ufixed_bytes(input: TokenStream) -> TokenStream {
+    literals::expand_ufixed_bytes(input)
+}
+
+/// Encodes a compile-time decimal literal into an `avm_sdk::arc4::UFixed<BITS, M>`.
+#[proc_macro]
+pub fn ufixed(input: TokenStream) -> TokenStream {
+    literals::expand_ufixed(input)
 }

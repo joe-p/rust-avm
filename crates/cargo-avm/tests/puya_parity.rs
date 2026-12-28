@@ -271,8 +271,10 @@ fn compile_and_verify_all_puya_parity_contracts() {
         });
 
         assert!(
-            approval.starts_with("#pragma version 11\n"),
-            "case `{}` approval TEAL missing #pragma version 11:\n{approval}",
+            approval.starts_with("#pragma version 11\n")
+                || approval.starts_with("#pragma version 12\n")
+                || approval.starts_with("#pragma version 13\n"),
+            "case `{}` approval TEAL missing valid #pragma version:\n{approval}",
             case.id
         );
 
@@ -308,18 +310,82 @@ fn compile_and_verify_all_puya_parity_contracts() {
         total_rust_ops += count_teal_ops(&approval);
         total_compiled += 1;
 
-        // Verify cross-module ARC-56 struct disambiguation for `tuples_struct_by_name`.
-        if case.id == "tuples_struct_by_name" {
+        // Verify cross-module ARC-56 struct disambiguation and Phase C ARC-56 metadata.
+        let check_arc56 = |case_id: &str, required: &[&str], failures: &mut Vec<String>| {
             let arc56_path = out_dir.join(format!("{crate_name}.arc56.json"));
-            let arc56 = fs::read_to_string(&arc56_path).expect("missing struct_by_name arc56.json");
-            if !(arc56.contains("\"StructOne\":")
-                && arc56.contains("\"StructTwo\":")
-                && arc56.contains("sub::StructTwo"))
-            {
-                failures.push(format!(
-                    "expected disambiguated StructOne, StructTwo, and sub::StructTwo in ARC-56:\n{arc56}"
-                ));
+            let arc56 = fs::read_to_string(&arc56_path)
+                .unwrap_or_else(|e| panic!("missing {case_id} arc56.json: {e}"));
+            for pat in required {
+                if !arc56.contains(pat) {
+                    failures.push(format!(
+                        "case `{case_id}` ARC-56 JSON missing expected `{pat}`:\n{arc56}"
+                    ));
+                }
             }
+        };
+        match case.id.as_str() {
+            "tuples_struct_by_name" => check_arc56(
+                &case.id,
+                &["\"StructOne\":", "\"StructTwo\":", "sub::StructTwo"],
+                &mut failures,
+            ),
+            "examples_arc_28" => check_arc56(
+                &case.id,
+                &[
+                    "\"events\": [",
+                    "\"name\": \"Swapped\"",
+                    "\"name\": \"NativeSwapped\"",
+                    "\"ufixed256x16\"",
+                    "\"ufixed64x2\"",
+                ],
+                &mut failures,
+            ),
+            "devportal_abimethod_options" => check_arc56(
+                &case.id,
+                &[
+                    "\"name\": \"ping\"",
+                    "\"readonly\": true",
+                    "\"defaultValue\": { \"source\": \"global\", \"data\": \"fee_asset\" }",
+                    "\"defaultValue\": { \"source\": \"method\", \"data\": \"get_join_event_count\" }",
+                    "\"type\": \"asset\"",
+                    "\"type\": \"application\"",
+                    "\"type\": \"account\"",
+                ],
+                &mut failures,
+            ),
+            "devportal_contract_options_name" => check_arc56(
+                &case.id,
+                &["\"name\": \"OnChainName\"", "\"name\": \"hello\""],
+                &mut failures,
+            ),
+            "devportal_contract_options_state" => check_arc56(
+                &case.id,
+                &[
+                    "\"global\": { \"ints\": 16, \"bytes\": 8 }",
+                    "\"local\": { \"ints\": 4, \"bytes\": 0 }",
+                ],
+                &mut failures,
+            ),
+            "devportal_contract_options_scratch" => check_arc56(
+                &case.id,
+                &["\"scratchVariables\":", "200..256"],
+                &mut failures,
+            ),
+            "arc_56" => check_arc56(
+                &case.id,
+                &[
+                    "\"SharedStruct\":",
+                    "\"TopLevelStruct\":",
+                    "\"StateStruct\":",
+                    "\"EventOnly\":",
+                    "\"name\": \"emits_error\"",
+                    "\"events\": [",
+                    "\"defaultValue\": { \"source\": \"literal\"",
+                    "\"bareActions\": { \"create\": [\"NoOp\", \"OptIn\", \"DeleteApplication\"], \"call\": [\"NoOp\", \"OptIn\"] }",
+                ],
+                &mut failures,
+            ),
+            _ => {}
         }
     }
 

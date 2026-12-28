@@ -14,8 +14,8 @@ pub use arrays::{
     StaticArray,
 };
 pub use avm_macros::{
-    address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, hex,
-    intrinsic, method, packed, selector,
+    address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, event,
+    hex, init, intrinsic, method, packed, selector, ufixed, ufixed_bytes,
 };
 pub use storage::{
     Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, RuntimeKey, StateBox,
@@ -182,7 +182,7 @@ pub mod ops {
 /// Current transaction field accessors (`txn` / `txna` / `txnas` / `gtxns`).
 pub mod tx {
     use crate::intrinsics;
-    use crate::types::{Address, AssetId, Bytes};
+    use crate::types::{Address, AppId, AssetId, Bytes};
 
     #[inline(always)]
     pub fn sender() -> Address {
@@ -232,6 +232,21 @@ pub mod tx {
     #[inline(always)]
     pub fn accounts(index: u64) -> Address {
         intrinsics::txn_accounts(index)
+    }
+
+    #[inline(always)]
+    pub fn assets(index: u64) -> AssetId {
+        intrinsics::txn_assets(index)
+    }
+
+    #[inline(always)]
+    pub fn applications(index: u64) -> AppId {
+        intrinsics::txn_applications(index)
+    }
+
+    #[inline(always)]
+    pub fn reject_version() -> u64 {
+        intrinsics::txn_reject_version()
     }
 
     #[inline(always)]
@@ -473,6 +488,99 @@ pub mod itxn {
     pub fn created_asset_id() -> AssetId {
         intrinsics::itxn_created_asset_id()
     }
+
+    #[inline(always)]
+    pub fn last_log() -> Bytes {
+        intrinsics::itxn_last_log()
+    }
+}
+
+/// Scratch-space direct slot access (`store` / `load` / `stores` / `loads`).
+pub mod scratch {
+    use crate::intrinsics;
+    use crate::types::Bytes;
+
+    #[inline(always)]
+    pub fn store_u64(slot: u64, val: u64) {
+        intrinsics::scratch_store_u64(slot, val);
+    }
+
+    #[inline(always)]
+    pub fn store_bytes(slot: u64, val: Bytes) {
+        intrinsics::scratch_store_bytes(slot, val);
+    }
+
+    #[inline(always)]
+    pub fn load_u64(slot: u64) -> u64 {
+        intrinsics::scratch_load_u64(slot)
+    }
+
+    #[inline(always)]
+    pub fn load_bytes(slot: u64) -> Bytes {
+        intrinsics::scratch_load_bytes(slot)
+    }
+}
+
+/// Typed group transaction handles for ARC-4 transaction parameters (`pay`, `appl`, etc.).
+pub mod gtxn {
+    use crate::intrinsics;
+    use crate::types::{Address, TxnType};
+
+    /// Payment group transaction reference (`pay`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct PaymentTxn(pub u64);
+
+    impl PaymentTxn {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            intrinsics::assert(intrinsics::gtxn_type_enum(idx) == TxnType::Payment as u64);
+            Self(idx)
+        }
+
+        #[inline(always)]
+        pub fn group_index(self) -> u64 {
+            self.0
+        }
+
+        #[inline(always)]
+        pub fn sender(self) -> Address {
+            intrinsics::gtxn_sender(self.0)
+        }
+
+        #[inline(always)]
+        pub fn receiver(self) -> Address {
+            intrinsics::gtxn_receiver(self.0)
+        }
+
+        #[inline(always)]
+        pub fn amount(self) -> u64 {
+            intrinsics::gtxn_amount(self.0)
+        }
+    }
+
+    /// ApplicationCall group transaction reference (`appl`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct AppCallTxn(pub u64);
+
+    impl AppCallTxn {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            intrinsics::assert(intrinsics::gtxn_type_enum(idx) == TxnType::ApplicationCall as u64);
+            Self(idx)
+        }
+
+        #[inline(always)]
+        pub fn group_index(self) -> u64 {
+            self.0
+        }
+
+        #[inline(always)]
+        pub fn sender(self) -> Address {
+            intrinsics::gtxn_sender(self.0)
+        }
+    }
 }
 
 /// Cryptographic and account query helpers.
@@ -513,5 +621,20 @@ pub mod crypto {
     #[inline(always)]
     pub fn min_balance(account: Address) -> u64 {
         intrinsics::account_min_balance(account)
+    }
+
+    #[inline(always)]
+    pub fn app_opted_in(account: Address, app_id: u64) -> bool {
+        intrinsics::app_opted_in(account, app_id)
+    }
+
+    #[inline(always)]
+    pub fn asset_balance(account: Address, asset: crate::types::AssetId) -> (u64, bool) {
+        intrinsics::asset_holding_balance(account, asset)
+    }
+
+    #[inline(always)]
+    pub fn asset_frozen(account: Address, asset: crate::types::AssetId) -> (bool, bool) {
+        intrinsics::asset_holding_frozen(account, asset)
     }
 }

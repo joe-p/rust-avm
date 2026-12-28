@@ -137,8 +137,8 @@ fn dyn_body_concat(body1: Bytes, count1: u64, body2: Bytes, count2: u64) -> Byte
     head.concat(tail1).concat(tail2)
 }
 
-/// Validates basic ARC-4 dynamic head/tail invariants for `count` elements.
-fn dyn_body_validate(body: Bytes, count: u64) {
+/// Strictly validates ARC-4 dynamic head/tail invariants and recursively validates every element.
+fn dyn_body_validate_elem<T: Arc4Codec>(body: Bytes, count: u64) {
     if count == 0 {
         intrinsics::assert(body.is_empty());
         return;
@@ -146,8 +146,24 @@ fn dyn_body_validate(body: Bytes, count: u64) {
     let head_len = count * 2;
     let total_len = body.len();
     intrinsics::assert(total_len >= head_len);
-    let first = body.extract_u16(0) as u64;
-    intrinsics::assert(first == head_len);
+    let mut expected_tail = head_len;
+    let mut i = 0u64;
+    while i < count {
+        let start = body.extract_u16(i * 2) as u64;
+        intrinsics::assert(start == expected_tail);
+        let next_idx = i + 1;
+        let end = if next_idx < count {
+            let e = body.extract_u16(next_idx * 2) as u64;
+            intrinsics::assert(e >= start && e <= total_len);
+            e
+        } else {
+            intrinsics::assert(start <= total_len);
+            total_len
+        };
+        T::arc4_validate(body.substring(start, end));
+        expected_tail = end;
+        i = next_idx;
+    }
 }
 
 // ============================================================================
@@ -164,9 +180,10 @@ fn bool_array_validate(bytes: Bytes) {
     intrinsics::assert(bool_packed_len(count) + 2 == bytes.len());
 }
 
-fn dyn_array_validate(bytes: Bytes) {
+#[inline(always)]
+fn dyn_array_validate_elem<T: Arc4Codec>(bytes: Bytes) {
     let count = bytes.extract_u16(0) as u64;
-    dyn_body_validate(bytes.extract_from(2), count);
+    dyn_body_validate_elem::<T>(bytes.extract_from(2), count);
 }
 
 fn static_array_push(data: Bytes, encoded_elem: Bytes) -> Bytes {
@@ -445,13 +462,22 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
         if N > 0 && T::IS_DYNAMIC {
-            dyn_body_validate(bytes, N as u64);
+            dyn_body_validate_elem::<T>(bytes, N as u64);
         } else {
             intrinsics::assert(bytes.len() == Self::BYTE_LEN);
         }
         Self {
             data: bytes,
             _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        if N > 0 && T::IS_DYNAMIC {
+            dyn_body_validate_elem::<T>(self.data, N as u64);
+        } else {
+            intrinsics::assert(self.data.len() == Self::BYTE_LEN);
         }
     }
 
@@ -502,6 +528,17 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         N == 0
+    }
+
+    #[inline(always)]
+    pub fn to_bool(&self) -> bool {
+        N != 0
+    }
+
+    #[inline(always)]
+    pub fn get_neg(&self, neg_idx: u64) -> T {
+        intrinsics::assert(neg_idx >= 1 && neg_idx <= N as u64);
+        self.get((N as u64) - neg_idx)
     }
 
     #[inline(always)]
@@ -578,6 +615,22 @@ impl<T: Arc4Codec, const N: usize> Arc4Codec for FixedArray<T, N> {
     #[inline(always)]
     fn arc4_default() -> Self {
         Self::zeroed()
+    }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        if N > 0 && T::IS_DYNAMIC {
+            dyn_body_validate_elem::<T>(bytes, N as u64);
+        } else {
+            intrinsics::assert(bytes.len() == Self::BYTE_LEN);
+        }
+    }
+}
+
+impl<T: Arc4Codec, const N: usize> ToLogBytes for FixedArray<T, N> {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
     }
 }
 
@@ -671,6 +724,11 @@ impl<T: Arc4Codec, const N: usize> ImmutableFixedArray<T, N> {
     }
 
     #[inline(always)]
+    pub fn validate(&self) {
+        self.to_mutable().validate();
+    }
+
+    #[inline(always)]
     pub fn from_bytes_unchecked(bytes: Bytes) -> Self {
         Self {
             data: bytes,
@@ -747,6 +805,18 @@ impl<T: Arc4Codec, const N: usize> Arc4Codec for ImmutableFixedArray<T, N> {
     fn arc4_default() -> Self {
         Self::zeroed()
     }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        FixedArray::<T, N>::arc4_validate(bytes);
+    }
+}
+
+impl<T: Arc4Codec, const N: usize> ToLogBytes for ImmutableFixedArray<T, N> {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
+    }
 }
 
 impl<T: Arc4Codec, const N: usize> Packable for ImmutableFixedArray<T, N> {
@@ -814,7 +884,7 @@ impl<T: Arc4Codec, const N: usize> AvmSize for ImmutableFixedArray<T, N> {
     const SIZE: u64 = Self::BYTE_LEN;
 }
 
-// Tuple constructors for FixedArray / ImmutableFixedArray (1..=4 elements)
+// Tuple constructors for FixedArray / ImmutableFixedArray (1..=12 elements)
 macro_rules! impl_fixed_array_from_tuple {
     ( $cnt:literal; $( ($idx:tt, $T:ty) ),+ ) => {
         impl<T: Arc4Codec> From<($($T,)+)> for FixedArray<T, $cnt> {
@@ -822,7 +892,7 @@ macro_rules! impl_fixed_array_from_tuple {
             #[allow(unused_assignments)]
             fn from(v: ($($T,)+)) -> Self {
                 if T::IS_BOOL {
-                    let mut data = Bytes::from_slice(&[0u8]);
+                    let mut data = Bytes::bzero(bool_packed_len($cnt));
                     $( data = data.set_bit($idx, v.$idx.arc4_to_bool()); )+
                     Self::from_bytes_unchecked(data)
                 } else if T::IS_DYNAMIC {
@@ -858,6 +928,10 @@ impl_fixed_array_from_tuple!(1; (0, T));
 impl_fixed_array_from_tuple!(2; (0, T), (1, T));
 impl_fixed_array_from_tuple!(3; (0, T), (1, T), (2, T));
 impl_fixed_array_from_tuple!(4; (0, T), (1, T), (2, T), (3, T));
+impl_fixed_array_from_tuple!(5; (0, T), (1, T), (2, T), (3, T), (4, T));
+impl_fixed_array_from_tuple!(6; (0, T), (1, T), (2, T), (3, T), (4, T), (5, T));
+impl_fixed_array_from_tuple!(8; (0, T), (1, T), (2, T), (3, T), (4, T), (5, T), (6, T), (7, T));
+impl_fixed_array_from_tuple!(12; (0, T), (1, T), (2, T), (3, T), (4, T), (5, T), (6, T), (7, T), (8, T), (9, T), (10, T), (11, T));
 
 // Zero-reference value iterator for FixedArray & ImmutableFixedArray
 pub struct FixedArrayIter<T, const N: usize> {
@@ -961,13 +1035,24 @@ impl<T: Arc4Codec> Array<T> {
         if T::IS_BOOL {
             bool_array_validate(bytes);
         } else if T::IS_DYNAMIC {
-            dyn_array_validate(bytes);
+            dyn_array_validate_elem::<T>(bytes);
         } else {
             static_array_validate(bytes, T::FIXED_LEN);
         }
         Self {
             data: bytes,
             _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        if T::IS_BOOL {
+            bool_array_validate(self.data);
+        } else if T::IS_DYNAMIC {
+            dyn_array_validate_elem::<T>(self.data);
+        } else {
+            static_array_validate(self.data, T::FIXED_LEN);
         }
     }
 
@@ -1021,6 +1106,18 @@ impl<T: Arc4Codec> Array<T> {
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    #[inline(always)]
+    pub fn to_bool(&self) -> bool {
+        !self.is_empty()
+    }
+
+    #[inline(always)]
+    pub fn get_neg(&self, neg_idx: u64) -> T {
+        let count = self.len();
+        intrinsics::assert(neg_idx >= 1 && neg_idx <= count);
+        self.get(count - neg_idx)
     }
 
     #[inline(always)]
@@ -1180,6 +1277,17 @@ impl<T: Arc4Codec> Arc4Codec for Array<T> {
     fn arc4_default() -> Self {
         Self::new()
     }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        if T::IS_BOOL {
+            bool_array_validate(bytes);
+        } else if T::IS_DYNAMIC {
+            dyn_array_validate_elem::<T>(bytes);
+        } else {
+            static_array_validate(bytes, T::FIXED_LEN);
+        }
+    }
 }
 
 impl<T: Arc4Codec> StateValue for Array<T> {
@@ -1240,6 +1348,11 @@ impl<T: Arc4Codec> ImmutableArray<T> {
     #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
         Array::<T>::from_bytes(bytes).freeze()
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        self.to_mutable().validate();
     }
 
     #[inline(always)]
@@ -1379,6 +1492,11 @@ impl<T: Arc4Codec> Arc4Codec for ImmutableArray<T> {
     #[inline(always)]
     fn arc4_default() -> Self {
         Self::new()
+    }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        Array::<T>::arc4_validate(bytes);
     }
 }
 

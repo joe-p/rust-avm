@@ -182,10 +182,14 @@ pub enum TealOp {
     Uncover(u8),
     Cover(u8),
 
-    // --- Frame / locals (AVM v8+) ---
+    // --- Frame / locals (AVM v8+) & scratch slots ---
     Proto(u8, u8),
     FrameDig(i8),
     FrameBury(i8),
+    Load(u8),
+    Store(u8),
+    Loads,
+    Stores,
 
     // --- Virtual locals (pre-allocation IR; lowered by `alloc::allocate_frames`) ---
     LocalGet(u32),
@@ -365,6 +369,7 @@ impl TealOp {
             | TealOp::ByteC(_)
             | TealOp::FrameDig(_)
             | TealOp::LocalGet(_)
+            | TealOp::Load(_)
             | TealOp::Txn(_)
             | TealOp::Txna(_, _)
             | TealOp::Gtxn(_, _)
@@ -405,6 +410,7 @@ impl TealOp {
             TealOp::Pop
             | TealOp::FrameBury(_)
             | TealOp::LocalSet(_)
+            | TealOp::Store(_)
             | TealOp::Assert
             | TealOp::Log
             | TealOp::AppGlobalDel
@@ -418,7 +424,8 @@ impl TealOp {
             TealOp::AppGlobalPut
             | TealOp::AppLocalDel
             | TealOp::BoxPut
-            | TealOp::BoxResize => StackEffect::Normal {
+            | TealOp::BoxResize
+            | TealOp::Stores => StackEffect::Normal {
                 min_depth: 2,
                 pops: 2,
                 pushes: 0,
@@ -550,6 +557,7 @@ impl TealOp {
             | TealOp::Btoi
             | TealOp::Base64Decode(_)
             | TealOp::BNot
+            | TealOp::Loads
             | TealOp::AppGlobalGet
             | TealOp::BoxDel
             | TealOp::Txnas(_)
@@ -759,6 +767,8 @@ impl TealOp {
             | TealOp::BOr
             | TealOp::BXor
             | TealOp::BNot
+            | TealOp::Loads
+            | TealOp::Stores
             | TealOp::Log
             | TealOp::AppGlobalGet
             | TealOp::AppGlobalGetEx
@@ -802,6 +812,8 @@ impl TealOp {
             | TealOp::Cover(_)
             | TealOp::FrameDig(_)
             | TealOp::FrameBury(_)
+            | TealOp::Load(_)
+            | TealOp::Store(_)
             | TealOp::LocalGet(_)
             | TealOp::LocalSet(_)
             | TealOp::Replace2(_)

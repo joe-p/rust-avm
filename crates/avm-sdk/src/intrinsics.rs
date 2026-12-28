@@ -517,6 +517,21 @@ pub fn txn_accounts(_index: u64) -> Address {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("txn_assets")]
+pub fn txn_assets(_index: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_applications")]
+pub fn txn_applications(_index: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_reject_version")]
+pub fn txn_reject_version() -> u64 {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("txn_first_valid")]
 pub fn txn_first_valid() -> u64 {
     unreachable!()
@@ -741,7 +756,34 @@ pub fn itxn_created_asset_id() -> AssetId {
     unreachable!()
 }
 
-// --- Crypto & account queries ---
+#[avm_macros::intrinsic("itxn_last_log")]
+pub fn itxn_last_log() -> Bytes {
+    unreachable!()
+}
+
+// --- Scratch slots ---
+
+#[avm_macros::intrinsic("scratch_store")]
+pub fn scratch_store_u64(_slot: u64, _val: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("scratch_store")]
+pub fn scratch_store_bytes(_slot: u64, _val: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("scratch_load")]
+pub fn scratch_load_u64(_slot: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("scratch_load")]
+pub fn scratch_load_bytes(_slot: u64) -> Bytes {
+    unreachable!()
+}
+
+// --- Crypto & account/asset queries ---
 
 #[avm_macros::intrinsic("sha256")]
 pub fn sha256(_data: Bytes) -> Bytes {
@@ -775,5 +817,15 @@ pub fn account_balance(_account: Address) -> u64 {
 
 #[avm_macros::intrinsic("min_balance")]
 pub fn account_min_balance(_account: Address) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_holding_balance")]
+pub fn asset_holding_balance(_account: Address, _asset: AssetId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_holding_frozen")]
+pub fn asset_holding_frozen(_account: Address, _asset: AssetId) -> (bool, bool) {
     unreachable!()
 }

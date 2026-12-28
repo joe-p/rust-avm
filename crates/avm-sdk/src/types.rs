@@ -19,6 +19,27 @@ pub struct AppId(pub u64);
 #[repr(transparent)]
 pub struct AssetId(pub u64);
 
+impl AssetId {
+    #[inline(always)]
+    pub fn balance(self, account: Address) -> u64 {
+        let (bal, exists) = intrinsics::asset_holding_balance(account, self);
+        intrinsics::assert(exists);
+        bal
+    }
+
+    #[inline(always)]
+    pub fn balance_maybe(self, account: Address) -> (u64, bool) {
+        intrinsics::asset_holding_balance(account, self)
+    }
+
+    #[inline(always)]
+    pub fn frozen(self, account: Address) -> bool {
+        let (f, exists) = intrinsics::asset_holding_frozen(account, self);
+        intrinsics::assert(exists);
+        f
+    }
+}
+
 /// Algorand application `OnCompletion` action codes.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u64)]
@@ -557,6 +578,63 @@ impl Address {
     #[inline(always)]
     pub fn from_const_bytes(b: &[u8; 32]) -> Self {
         intrinsics::bytes_as_address(Bytes::from_slice(b))
+    }
+
+    #[inline(always)]
+    pub const fn len(self) -> u64 {
+        Self::LEN
+    }
+
+    #[inline(always)]
+    pub const fn is_empty(self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub fn validate(self) {
+        intrinsics::assert(self.as_bytes().len() == Self::LEN);
+    }
+
+    #[inline(always)]
+    pub fn native(self) -> Address {
+        self
+    }
+
+    #[inline(always)]
+    pub fn to_bool(self) -> bool {
+        self != Self::zero()
+    }
+
+    #[inline(always)]
+    pub fn balance(self) -> u64 {
+        intrinsics::account_balance(self)
+    }
+
+    #[inline(always)]
+    pub fn min_balance(self) -> u64 {
+        intrinsics::account_min_balance(self)
+    }
+
+    #[inline(always)]
+    pub fn is_opted_in_app(self, app: AppId) -> bool {
+        intrinsics::app_opted_in(self, app.0)
+    }
+
+    #[inline(always)]
+    pub fn is_opted_in_asset(self, asset: AssetId) -> bool {
+        intrinsics::asset_holding_balance(self, asset).1
+    }
+
+    #[inline(always)]
+    pub fn asset_balance(self, asset: AssetId) -> u64 {
+        asset.balance(self)
+    }
+}
+
+impl Default for Address {
+    #[inline(always)]
+    fn default() -> Self {
+        Self::zero()
     }
 }
 
