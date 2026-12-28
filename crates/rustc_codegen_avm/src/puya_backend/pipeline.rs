@@ -374,6 +374,7 @@ pub fn run_pipeline(
     for sub in &mut program.subroutines {
         prune_constant_branches(sub);
     }
+    super::diamond_select::fold_simple_diamonds(program);
     super::gap::run_gap_passes(program);
     let optimize_result = puya_ir::optimize::optimize_program_ir(&mut ir_ctx, program, "ssa.opt");
     let stage_logs = drain_logs(&mut ir_ctx.logging);
