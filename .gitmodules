@@ -1,3 +1,7 @@
 [submodule "tests/puya"]
 	path = tests/puya
 	url = https://github.com/algorandfoundation/puya
+[submodule "puya"]
+	path = puya
+	url = https://github.com/joe-p/puya
+	branch = rust
