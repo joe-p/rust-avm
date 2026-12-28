@@ -2156,125 +2156,19 @@ macro_rules! impl_arc4_tuple {
             const IS_BOOL: bool = false;
 
             #[inline(always)]
-            #[allow(unused_assignments)]
             fn arc4_encode(self) -> Bytes {
-                let layout = const {
-                    let specs: [(bool, bool, u64); $n] =
-                        [$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+];
-                    compute_arc4_head_layout(&specs)
-                };
-                let mut head = Bytes::empty();
-                #[allow(unused_mut, unused_variables)]
-                let mut tail = Bytes::empty();
-                #[allow(unused_mut, unused_variables, unused_assignments)]
-                let mut tail_off: u64 = layout.1;
-                let mut bool_byte = Bytes::empty();
-                let mut has_bool_byte = false;
-                $(
-                    if $T::IS_BOOL {
-                        let bit_off = layout.0[$idx].1;
-                        if bit_off == 0 {
-                            if has_bool_byte {
-                                head = head.concat(bool_byte);
-                            }
-                            bool_byte = Bytes::from_slice(&[0u8]);
-                            has_bool_byte = true;
-                        }
-                        bool_byte = bool_byte.set_bit(bit_off, $T::arc4_to_bool(self.$idx));
-                    } else {
-                        if has_bool_byte {
-                            head = head.concat(bool_byte);
-                            has_bool_byte = false;
-                        }
-                        if $T::IS_DYNAMIC {
-                            let enc = $T::arc4_encode(self.$idx);
-                            head = head.concat(Bytes::from_u64(tail_off).extract(6, 2));
-                            tail_off += enc.len();
-                            tail = tail.concat(enc);
-                        } else {
-                            head = head.concat($T::arc4_encode(self.$idx));
-                        }
-                    }
-                )+
-                if has_bool_byte {
-                    head = head.concat(bool_byte);
-                }
-                if Self::IS_DYNAMIC {
-                    head.concat(tail)
-                } else {
-                    head
-                }
+                intrinsics::arc4_encode_bridge(self)
             }
 
             #[inline(always)]
-            #[allow(unused_assignments)]
             fn arc4_decode(bytes: Bytes) -> Self {
-                let layout = const {
-                    let specs: [(bool, bool, u64); $n] =
-                        [$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+];
-                    compute_arc4_head_layout(&specs)
-                };
-                let next_dyn = const {
-                    let specs: [(bool, bool, u64); $n] =
-                        [$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+];
-                    let l = compute_arc4_head_layout(&specs);
-                    compute_arc4_next_dyn(&specs, &l.0)
-                };
-                let total_len = bytes.len();
-                if !Self::IS_DYNAMIC {
-                    intrinsics::assert(total_len == layout.1);
-                } else {
-                    intrinsics::assert(total_len >= layout.1);
-                }
-                #[allow(unused_mut, unused_variables, unused_assignments)]
-                let mut expected_tail: u64 = layout.1;
-                $(
-                    let $var: $T = if $T::IS_BOOL {
-                        let byte_off = layout.0[$idx].0;
-                        let bit_off = layout.0[$idx].1;
-                        $T::arc4_from_bool(bytes.get_bit(byte_off * 8 + bit_off))
-                    } else if $T::IS_DYNAMIC {
-                        let head_off = layout.0[$idx].0;
-                        let start = bytes.extract_u16(head_off) as u64;
-                        intrinsics::assert(start == expected_tail);
-                        let nd = next_dyn[$idx];
-                        let end = if nd == u64::MAX {
-                            total_len
-                        } else {
-                            bytes.extract_u16(nd) as u64
-                        };
-                        expected_tail = end;
-                        $T::arc4_decode(bytes.substring(start, end))
-                    } else {
-                        let byte_off = layout.0[$idx].0;
-                        $T::arc4_decode_at_unchecked(bytes, byte_off)
-                    };
-                )+
-                ($($var,)+)
+                <Self as Arc4Codec>::arc4_validate(bytes);
+                <Self as Arc4Codec>::arc4_decode_unchecked(bytes)
             }
 
             #[inline(always)]
-            #[allow(unused_assignments)]
             fn arc4_decode_unchecked(bytes: Bytes) -> Self {
-                if Self::IS_DYNAMIC {
-                    return Self::arc4_decode(bytes);
-                }
-                let layout = const {
-                    let specs: [(bool, bool, u64); $n] =
-                        [$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+];
-                    compute_arc4_head_layout(&specs)
-                };
-                $(
-                    let $var: $T = if $T::IS_BOOL {
-                        let byte_off = layout.0[$idx].0;
-                        let bit_off = layout.0[$idx].1;
-                        $T::arc4_from_bool(bytes.get_bit(byte_off * 8 + bit_off))
-                    } else {
-                        let byte_off = layout.0[$idx].0;
-                        $T::arc4_decode_at_unchecked(bytes, byte_off)
-                    };
-                )+
-                ($($var,)+)
+                intrinsics::arc4_decode_bridge::<Self>(bytes)
             }
 
             #[inline(always)]
@@ -2360,6 +2254,20 @@ macro_rules! impl_arc4_tuple {
             #[inline(always)]
             fn global_put(key: Bytes, val: Self) {
                 intrinsics::app_global_put_bytes(key, <Self as Arc4Codec>::arc4_encode(val));
+            }
+
+            #[inline(always)]
+            fn global_get_checked(key: Bytes) -> Self {
+                let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+                intrinsics::assert(exists);
+                <Self as Arc4Codec>::arc4_decode_unchecked(raw)
+            }
+
+            #[inline(always)]
+            fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+                let (raw, exists) = account.local_get_ex_bytes(0, key);
+                intrinsics::assert(exists);
+                <Self as Arc4Codec>::arc4_decode_unchecked(raw)
             }
 
             #[inline(always)]

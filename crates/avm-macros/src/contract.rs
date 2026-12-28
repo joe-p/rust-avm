@@ -483,44 +483,8 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         ));
     }
 
-    // Encode body: iterate fields at compile time, packing consecutive bools and appending head/tail.
-    let mut encode_stmts = String::new();
-    for (idx, (fname, ty)) in fields.iter().enumerate() {
-        encode_stmts.push_str(&format!(
-            r#"
-        if <{ty} as avm_sdk::Arc4Codec>::IS_BOOL {{
-            let bit_off = Self::__AVM_LAYOUT.0[{idx}].1;
-            if bit_off == 0 {{
-                if __has_bool_byte {{
-                    __head = __head.concat(__bool_byte);
-                }}
-                __bool_byte = avm_sdk::Bytes::from_slice(&[0u8]);
-                __has_bool_byte = true;
-            }}
-            __bool_byte = __bool_byte.set_bit(bit_off, avm_sdk::Arc4Codec::arc4_to_bool(self.{fname}));
-        }} else {{
-            if __has_bool_byte {{
-                __head = __head.concat(__bool_byte);
-                __has_bool_byte = false;
-            }}
-            if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
-                let __enc = avm_sdk::Arc4Codec::arc4_encode(self.{fname});
-                __head = __head.concat(avm_sdk::Bytes::from_u64(__tail_off).extract(6, 2));
-                __tail_off += __enc.len();
-                __tail = __tail.concat(__enc);
-            }} else {{
-                __head = __head.concat(avm_sdk::Arc4Codec::arc4_encode(self.{fname}));
-            }}
-        }}
-"#
-        ));
-    }
-
-    // Decode body: static fast path vs dynamic head/tail path (strict + unchecked variants).
-    let mut decode_field_vars = String::new();
-    let mut decode_unchecked_field_vars = String::new();
+    // Validation body and default constructor field expressions.
     let mut validate_field_stmts = String::new();
-    let mut decode_struct_fields = String::new();
     let mut default_struct_fields = String::new();
     for (idx, (fname, ty)) in fields.iter().enumerate() {
         default_struct_fields.push_str(&format!(
@@ -543,55 +507,6 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         }}
 "#
         ));
-        decode_field_vars.push_str(&format!(
-            r#"
-        let __f_{idx}: {ty} = if <{ty} as avm_sdk::Arc4Codec>::IS_BOOL {{
-            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            let __bit_off = Self::__AVM_LAYOUT.0[{idx}].1;
-            let __bit = bytes.get_bit(__byte_off * 8 + __bit_off);
-            <{ty} as avm_sdk::Arc4Codec>::arc4_from_bool(__bit)
-        }} else if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
-            let __head_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            let __start = bytes.extract_u16(__head_off) as u64;
-            avm_sdk::assert(__start == __expected_tail);
-            let __next_dyn_head = Self::__AVM_NEXT_DYN[{idx}];
-            let __end = if __next_dyn_head == u64::MAX {{
-                __total_len
-            }} else {{
-                bytes.extract_u16(__next_dyn_head) as u64
-            }};
-            __expected_tail = __end;
-            <{ty} as avm_sdk::Arc4Codec>::arc4_decode(bytes.substring(__start, __end))
-        }} else {{
-            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at_unchecked(bytes, __byte_off)
-        }};
-"#
-        ));
-        decode_unchecked_field_vars.push_str(&format!(
-            r#"
-        let __f_{idx}: {ty} = if <{ty} as avm_sdk::Arc4Codec>::IS_BOOL {{
-            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            let __bit_off = Self::__AVM_LAYOUT.0[{idx}].1;
-            let __bit = bytes.get_bit(__byte_off * 8 + __bit_off);
-            <{ty} as avm_sdk::Arc4Codec>::arc4_from_bool(__bit)
-        }} else if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
-            let __head_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            let __start = bytes.extract_u16(__head_off) as u64;
-            let __next_dyn_head = Self::__AVM_NEXT_DYN[{idx}];
-            let __end = if __next_dyn_head == u64::MAX {{
-                bytes.len()
-            }} else {{
-                bytes.extract_u16(__next_dyn_head) as u64
-            }};
-            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_unchecked(bytes.substring(__start, __end))
-        }} else {{
-            let __byte_off = Self::__AVM_LAYOUT.0[{idx}].0;
-            <{ty} as avm_sdk::Arc4Codec>::arc4_decode_at_unchecked(bytes, __byte_off)
-        }};
-"#
-        ));
-        decode_struct_fields.push_str(&format!("            {fname}: __f_{idx},\n"));
     }
 
     let mut out: TokenStream = "#[doc(alias = \"__avm_arc4_struct\")]\n"
@@ -732,46 +647,20 @@ impl avm_sdk::Arc4Codec for {name_str} {{
     #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_encode(self) -> avm_sdk::Bytes {{
-        let mut __head = avm_sdk::Bytes::empty();
-        let mut __tail = avm_sdk::Bytes::empty();
-        let mut __tail_off: u64 = Self::HEAD_LEN;
-        let mut __bool_byte = avm_sdk::Bytes::empty();
-        let mut __has_bool_byte = false;
-{encode_stmts}
-        if __has_bool_byte {{
-            __head = __head.concat(__bool_byte);
-        }}
-        if <Self as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
-            __head.concat(__tail)
-        }} else {{
-            __head
-        }}
+        avm_sdk::intrinsics::arc4_encode_bridge(self)
     }}
 
     #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode(bytes: avm_sdk::Bytes) -> Self {{
-        let __total_len = bytes.len();
-        if !<Self as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
-            avm_sdk::assert(__total_len == Self::HEAD_LEN);
-        }} else {{
-            avm_sdk::assert(__total_len >= Self::HEAD_LEN);
-        }}
-        let mut __expected_tail: u64 = Self::HEAD_LEN;
-{decode_field_vars}
-        Self {{
-{decode_struct_fields}        }}
+        <Self as avm_sdk::Arc4Codec>::arc4_validate(bytes);
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(bytes)
     }}
 
     #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode_unchecked(bytes: avm_sdk::Bytes) -> Self {{
-        if <Self as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
-            return <Self as avm_sdk::Arc4Codec>::arc4_decode(bytes);
-        }}
-{decode_unchecked_field_vars}
-        Self {{
-{decode_struct_fields}        }}
+        avm_sdk::intrinsics::arc4_decode_bridge::<Self>(bytes)
     }}
 
     #[inline(always)]
@@ -832,6 +721,20 @@ impl avm_sdk::StateValue for {name_str} {{
     #[inline(always)]
     fn global_put(key: avm_sdk::Bytes, val: Self) {{
         avm_sdk::intrinsics::app_global_put_bytes(key, <Self as avm_sdk::Arc4Codec>::arc4_encode(val));
+    }}
+
+    #[inline(always)]
+    fn global_get_checked(key: avm_sdk::Bytes) -> Self {{
+        let (raw, exists) = avm_sdk::intrinsics::app_global_get_ex_bytes(0, key);
+        avm_sdk::assert(exists);
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(raw)
+    }}
+
+    #[inline(always)]
+    fn local_get_checked<A: avm_sdk::LocalAccount>(account: A, key: avm_sdk::Bytes) -> Self {{
+        let (raw, exists) = account.local_get_ex_bytes(0, key);
+        avm_sdk::assert(exists);
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(raw)
     }}
 
     #[inline(always)]

@@ -622,6 +622,49 @@ pub fn lower_intrinsic<'tcx>(
             }
         }
 
+        // --- High-level ARC-4 encode/decode bridge ---
+        "arc4_encode_bridge" => {
+            let ty = callee_args.types().next().ok_or_else(|| {
+                "arc4_encode_bridge requires a type argument".to_string()
+            })?;
+            let ty = tcx.normalize_erasing_regions(
+                TypingEnv::fully_monomorphized(),
+                ty::Unnormalized::new_wip(ty),
+            );
+            let (encoding, ir_type) =
+                super::arc4_bridge::derive_bridge_type(tcx, ty)?;
+            let kind = IrNodeKind::BytesEncode {
+                encoding: encoding.clone(),
+                values: resolved_args,
+                values_type: ir_type,
+                error_message_override: None,
+            };
+            let types = result_types.unwrap_or_else(|| vec![IrType::bytes()]);
+            Ok(IrNode::new_with_types(loc, kind, types))
+        }
+        "arc4_decode_bridge" => {
+            let ty = callee_args.types().next().ok_or_else(|| {
+                "arc4_decode_bridge requires a type argument".to_string()
+            })?;
+            let ty = tcx.normalize_erasing_regions(
+                TypingEnv::fully_monomorphized(),
+                ty::Unnormalized::new_wip(ty),
+            );
+            let (encoding, ir_type) =
+                super::arc4_bridge::derive_bridge_type(tcx, ty)?;
+            let value = resolved_args.into_iter().next().ok_or_else(|| {
+                "arc4_decode_bridge requires a bytes argument".to_string()
+            })?;
+            let types = result_types.unwrap_or_else(|| ir_type.flatten());
+            let kind = IrNodeKind::DecodeBytes {
+                encoding,
+                value: Box::new(value),
+                ir_type,
+                error_message_override: None,
+            };
+            Ok(IrNode::new_with_types(loc, kind, types))
+        }
+
         // --- Zero-cost type conversions / byte slice passthrough ---
         "identity" | "bytes_from_slice" | "bytes_from_str" => {
             resolved_args.into_iter().next().ok_or_else(|| {

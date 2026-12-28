@@ -85,6 +85,24 @@ pub fn arc4_u128_as_bytes(_u: Arc4UInt128) -> Bytes {
     unreachable!()
 }
 
+// --- High-level ARC-4 encode/decode bridge ---
+//
+// These private stubs are only called from generated `#[arc4_struct]` / tuple
+// `Arc4Codec` implementations. `rustc_codegen_avm` lowers them to Puya IR
+// `BytesEncode` / `DecodeBytes` nodes using Rust-type-derived encoding metadata,
+// enabling round-trip elimination of encode(decode(raw)) pairs. Strict validation
+// stays outside the structural bridge (performed before decode by `arc4_decode`).
+
+#[avm_macros::intrinsic("arc4_encode_bridge")]
+pub fn arc4_encode_bridge<T>(_val: T) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc4_decode_bridge")]
+pub fn arc4_decode_bridge<T>(_bytes: Bytes) -> T {
+    unreachable!()
+}
+
 // --- Byte operations ---
 
 #[avm_macros::intrinsic("bytes_from_slice")]

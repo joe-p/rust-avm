@@ -138,6 +138,10 @@ fn dyn_body_concat(body1: Bytes, count1: u64, body2: Bytes, count2: u64) -> Byte
 }
 
 /// Strictly validates ARC-4 dynamic head/tail invariants and recursively validates every element.
+/// Kept out-of-line so Puya does not duplicate the nested validation loop when multiple
+/// dynamic fields/elements share a monomorphization after unchecked storage decode
+/// stopped routing through strict validation.
+#[inline(never)]
 fn dyn_body_validate_elem<T: Arc4Codec>(body: Bytes, count: u64) {
     if count == 0 {
         intrinsics::assert(body.is_empty());

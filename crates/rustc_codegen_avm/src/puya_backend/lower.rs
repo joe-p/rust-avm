@@ -3629,6 +3629,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
         span: Span,
         loc: Option<SourceLocation>,
     ) -> LowerResult<()> {
+        let allow_multi_slot_args = name == "arc4_encode_bridge";
         let mut resolved_nodes = Vec::new();
         for (arg_idx, arg) in args.iter().enumerate() {
             if super::intrinsics::intrinsic_skips_arg(
@@ -3649,13 +3650,17 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             if values.is_empty() {
                 continue;
             }
-            if values.len() != 1 {
+            if values.len() != 1 && !allow_multi_slot_args {
                 return Err(LowerError::new(
                     arg.span,
                     "intrinsic argument occupies multiple AVM slots",
                 ));
             }
-            resolved_nodes.push(values.remove(0).into_node());
+            if allow_multi_slot_args {
+                resolved_nodes.extend(values.into_iter().map(Value::into_node));
+            } else {
+                resolved_nodes.push(values.remove(0).into_node());
+            }
         }
 
         let diverging = super::intrinsics::is_diverging_intrinsic(name);

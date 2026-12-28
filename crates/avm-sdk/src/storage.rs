@@ -359,6 +359,22 @@ pub trait StateValue: Sized {
         let (val, ok) = Self::local_get_ex(account, 0, key);
         if ok { val } else { default }
     }
+
+    /// Traps if the key is unset; implementations may decode raw bytes after the existence
+    /// assertion so encode/decode round trips can be folded without a branch-created phi.
+    #[inline(always)]
+    fn global_get_checked(key: Bytes) -> Self {
+        let (val, ok) = Self::global_get_ex(0, key);
+        intrinsics::assert(ok);
+        val
+    }
+
+    #[inline(always)]
+    fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        let (val, ok) = Self::local_get_ex(account, 0, key);
+        intrinsics::assert(ok);
+        val
+    }
 }
 
 impl StateValue for u64 {
@@ -965,9 +981,7 @@ impl<T: StateValue, K: StorageKey> GlobalState<T, K> {
     /// Reads the value and traps (`assert`) if the key does not exist in global state.
     #[inline(always)]
     pub fn value(&self) -> T {
-        let (val, ok) = T::global_get_ex(0, self.key.key_bytes());
-        intrinsics::assert(ok);
-        val
+        T::global_get_checked(self.key.key_bytes())
     }
 
     #[inline(always)]
@@ -1062,9 +1076,7 @@ impl<K: Packable, V: StateValue, P: StorageKey> GlobalMap<K, V, P> {
 
     #[inline(always)]
     pub fn get(&self, key: K) -> V {
-        let (val, ok) = V::global_get_ex(0, self.full_key(key));
-        intrinsics::assert(ok);
-        val
+        V::global_get_checked(self.full_key(key))
     }
 
     #[inline(always)]
@@ -1176,9 +1188,7 @@ impl<T: StateValue, K: StorageKey> LocalState<T, K> {
     /// Reads the account's local state value and traps (`assert`) if unset.
     #[inline(always)]
     pub fn value<A: LocalAccount>(&self, account: A) -> T {
-        let (val, ok) = T::local_get_ex(account, 0, self.key.key_bytes());
-        intrinsics::assert(ok);
-        val
+        T::local_get_checked(account, self.key.key_bytes())
     }
 
     #[inline(always)]
@@ -1267,9 +1277,7 @@ impl<K: Packable, V: StateValue, P: StorageKey> LocalMap<K, V, P> {
 
     #[inline(always)]
     pub fn get<A: LocalAccount>(&self, account: A, key: K) -> V {
-        let (val, ok) = V::local_get_ex(account, 0, self.full_key(key));
-        intrinsics::assert(ok);
-        val
+        V::local_get_checked(account, self.full_key(key))
     }
 
     #[inline(always)]

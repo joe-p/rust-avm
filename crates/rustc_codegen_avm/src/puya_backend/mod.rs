@@ -8,6 +8,7 @@
 //!
 //! Puya optimization level is controlled by `AVM_PUYA_OPT_LEVEL` (default `2`).
 
+pub mod arc4_bridge;
 pub mod builder;
 pub mod diamond_select;
 pub mod gap;
