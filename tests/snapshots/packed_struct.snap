@@ -7,6 +7,8 @@ intcblock 1 32 40 44
 approval:
     pushbytes 0x753a
     txn Sender
+    dup
+    cover 2
     pushint 500
     itob
     concat
@@ -15,16 +17,15 @@ approval:
     pushint 250
     callsub update_record_2
     swap
-    txn Sender
-    concat
-    dup
+    dig 2
     uncover 2
+    cover 2
+    concat
+    dig 1
     box_put
-    box_get
-    assert
     dup
     extract 0 32
-    txn Sender
+    uncover 2
     ==
     assert
     dup

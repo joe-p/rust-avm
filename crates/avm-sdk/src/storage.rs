@@ -1,15 +1,18 @@
-//! AVM storage primitives (`GlobalState`, `LocalState`, `BoxMap`, `BoxVec`, `AvmVec`)
-//! and serialization traits (`Packable`, `StateValue`).
+//! AVM storage primitives (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`,
+//! `StateBox`, `BoxRef`, `BoxMap`, `BoxVec`, `BoxView`, `AvmVec`) and serialization
+//! traits (`Packable`, `StateValue`, `LocalAccount`).
 
 use core::marker::PhantomData;
 
 use crate::arc4::Arc4Codec;
+use crate::arrays::{Array, FixedArray, ReferenceArray};
 use crate::intrinsics;
 use crate::types::{Address, AppId, Arc4UInt128, AssetId, Bytes, FixedBytes, String, UInt512};
 
-/// Fixed-size or byte-serializable AVM value used in `BoxMap`, `BoxVec`, and `AvmVec`.
+/// Fixed-size or byte-serializable AVM value used in `BoxMap`, `BoxVec`, `GlobalMap`,
+/// `LocalMap`, and `AvmVec`.
 pub trait Packable: Sized {
-    /// Fixed byte length for static types (0 for dynamically sized `Bytes`/`String`).
+    /// Fixed byte length for static types (0 for dynamically sized types).
     const ENCODED_LEN: u64;
 
     fn to_bytes(self) -> Bytes;
@@ -249,15 +252,113 @@ impl Packable for Arc4UInt128 {
     }
 }
 
+/// Account selector accepted by AVM local-state opcodes: either a 32-byte [`Address`]
+/// or a `u64` foreign-account offset (`0` = `Txn.sender`, `1..` = `Txn.accounts[i]`).
+pub trait LocalAccount: Copy {
+    fn local_get_u64(self, key: Bytes) -> u64;
+    fn local_get_bytes(self, key: Bytes) -> Bytes;
+    fn local_get_ex_u64(self, app_id: u64, key: Bytes) -> (u64, bool);
+    fn local_get_ex_bytes(self, app_id: u64, key: Bytes) -> (Bytes, bool);
+    fn local_put_u64(self, key: Bytes, val: u64);
+    fn local_put_bytes(self, key: Bytes, val: Bytes);
+    fn local_del(self, key: Bytes);
+}
+
+impl LocalAccount for Address {
+    #[inline(always)]
+    fn local_get_u64(self, key: Bytes) -> u64 {
+        intrinsics::app_local_get_u64(self, key)
+    }
+
+    #[inline(always)]
+    fn local_get_bytes(self, key: Bytes) -> Bytes {
+        intrinsics::app_local_get_bytes(self, key)
+    }
+
+    #[inline(always)]
+    fn local_get_ex_u64(self, app_id: u64, key: Bytes) -> (u64, bool) {
+        intrinsics::app_local_get_ex_u64(self, app_id, key)
+    }
+
+    #[inline(always)]
+    fn local_get_ex_bytes(self, app_id: u64, key: Bytes) -> (Bytes, bool) {
+        intrinsics::app_local_get_ex_bytes(self, app_id, key)
+    }
+
+    #[inline(always)]
+    fn local_put_u64(self, key: Bytes, val: u64) {
+        intrinsics::app_local_put_u64(self, key, val);
+    }
+
+    #[inline(always)]
+    fn local_put_bytes(self, key: Bytes, val: Bytes) {
+        intrinsics::app_local_put_bytes(self, key, val);
+    }
+
+    #[inline(always)]
+    fn local_del(self, key: Bytes) {
+        intrinsics::app_local_del(self, key);
+    }
+}
+
+impl LocalAccount for u64 {
+    #[inline(always)]
+    fn local_get_u64(self, key: Bytes) -> u64 {
+        intrinsics::app_local_get_offset_u64(self, key)
+    }
+
+    #[inline(always)]
+    fn local_get_bytes(self, key: Bytes) -> Bytes {
+        intrinsics::app_local_get_offset_bytes(self, key)
+    }
+
+    #[inline(always)]
+    fn local_get_ex_u64(self, app_id: u64, key: Bytes) -> (u64, bool) {
+        intrinsics::app_local_get_ex_offset_u64(self, app_id, key)
+    }
+
+    #[inline(always)]
+    fn local_get_ex_bytes(self, app_id: u64, key: Bytes) -> (Bytes, bool) {
+        intrinsics::app_local_get_ex_offset_bytes(self, app_id, key)
+    }
+
+    #[inline(always)]
+    fn local_put_u64(self, key: Bytes, val: u64) {
+        intrinsics::app_local_put_offset_u64(self, key, val);
+    }
+
+    #[inline(always)]
+    fn local_put_bytes(self, key: Bytes, val: Bytes) {
+        intrinsics::app_local_put_offset_bytes(self, key, val);
+    }
+
+    #[inline(always)]
+    fn local_del(self, key: Bytes) {
+        intrinsics::app_local_del_offset(self, key);
+    }
+}
+
 /// Values that can be stored natively in Algorand Global or Local state (either as a
 /// native AVM `uint64` or as AVM `bytes`).
 pub trait StateValue: Sized {
     fn global_get(key: Bytes) -> Self;
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool);
     fn global_put(key: Bytes, val: Self);
-    fn local_get(account: Address, key: Bytes) -> Self;
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool);
-    fn local_put(account: Address, key: Bytes, val: Self);
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self;
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self);
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (val, ok) = Self::global_get_ex(0, key);
+        if ok { val } else { default }
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (val, ok) = Self::local_get_ex(account, 0, key);
+        if ok { val } else { default }
+    }
 }
 
 impl StateValue for u64 {
@@ -277,18 +378,30 @@ impl StateValue for u64 {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::app_local_get_u64(account, key)
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        account.local_get_u64(key)
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        intrinsics::app_local_get_ex_u64(account, app_id, key)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        account.local_get_ex_u64(app_id, key)
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_u64(account, key, val);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_u64(key, val);
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (val, ok) = intrinsics::app_global_get_ex_u64(0, key);
+        intrinsics::select_u64(default, val, ok)
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (val, ok) = account.local_get_ex_u64(0, key);
+        intrinsics::select_u64(default, val, ok)
     }
 }
 
@@ -310,19 +423,19 @@ impl StateValue for bool {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::app_local_get_u64(account, key) != 0
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        account.local_get_u64(key) != 0
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (v, ok) = intrinsics::app_local_get_ex_u64(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (v, ok) = account.local_get_ex_u64(app_id, key);
         (v != 0, ok)
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_u64(account, key, val as u64);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_u64(key, val as u64);
     }
 }
 
@@ -347,19 +460,19 @@ macro_rules! impl_sub_u64_state_value {
                 }
 
                 #[inline(always)]
-                fn local_get(account: Address, key: Bytes) -> Self {
-                    intrinsics::app_local_get_u64(account, key) as $t
+                fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+                    account.local_get_u64(key) as $t
                 }
 
                 #[inline(always)]
-                fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-                    let (v, ok) = intrinsics::app_local_get_ex_u64(account, app_id, key);
+                fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+                    let (v, ok) = account.local_get_ex_u64(app_id, key);
                     (v as $t, ok)
                 }
 
                 #[inline(always)]
-                fn local_put(account: Address, key: Bytes, val: Self) {
-                    intrinsics::app_local_put_u64(account, key, val as u64);
+                fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+                    account.local_put_u64(key, val as u64);
                 }
             }
         )+
@@ -386,19 +499,19 @@ impl StateValue for AppId {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        AppId(intrinsics::app_local_get_u64(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        AppId(account.local_get_u64(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (v, ok) = intrinsics::app_local_get_ex_u64(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (v, ok) = account.local_get_ex_u64(app_id, key);
         (AppId(v), ok)
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_u64(account, key, val.0);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_u64(key, val.0);
     }
 }
 
@@ -420,19 +533,19 @@ impl StateValue for AssetId {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        AssetId(intrinsics::app_local_get_u64(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        AssetId(account.local_get_u64(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (v, ok) = intrinsics::app_local_get_ex_u64(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (v, ok) = account.local_get_ex_u64(app_id, key);
         (AssetId(v), ok)
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_u64(account, key, val.0);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_u64(key, val.0);
     }
 }
 
@@ -444,7 +557,8 @@ impl StateValue for Bytes {
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
-        intrinsics::app_global_get_ex_bytes(app_id, key)
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        if ok { (raw, true) } else { (Bytes::empty(), false) }
     }
 
     #[inline(always)]
@@ -453,18 +567,31 @@ impl StateValue for Bytes {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::app_local_get_bytes(account, key)
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        account.local_get_bytes(key)
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        intrinsics::app_local_get_ex_bytes(account, app_id, key)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok { (raw, true) } else { (Bytes::empty(), false) }
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val);
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::select_bytes(default, raw, ok)
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (raw, ok) = account.local_get_ex_bytes(0, key);
+        intrinsics::select_bytes(default, raw, ok)
     }
 }
 
@@ -477,7 +604,11 @@ impl StateValue for Address {
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
-        (intrinsics::bytes_as_address(raw), ok)
+        if ok {
+            (intrinsics::bytes_as_address(raw), true)
+        } else {
+            (Address::zero(), false)
+        }
     }
 
     #[inline(always)]
@@ -486,19 +617,35 @@ impl StateValue for Address {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::bytes_as_address(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        intrinsics::bytes_as_address(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
-        (intrinsics::bytes_as_address(raw), ok)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (intrinsics::bytes_as_address(raw), true)
+        } else {
+            (Address::zero(), false)
+        }
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::bytes_as_address(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (raw, ok) = account.local_get_ex_bytes(0, key);
+        intrinsics::bytes_as_address(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 
@@ -511,7 +658,11 @@ impl StateValue for String {
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
-        (intrinsics::bytes_as_string(raw), ok)
+        if ok {
+            (intrinsics::bytes_as_string(raw), true)
+        } else {
+            (String::empty(), false)
+        }
     }
 
     #[inline(always)]
@@ -520,19 +671,35 @@ impl StateValue for String {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::bytes_as_string(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        intrinsics::bytes_as_string(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
-        (intrinsics::bytes_as_string(raw), ok)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (intrinsics::bytes_as_string(raw), true)
+        } else {
+            (String::empty(), false)
+        }
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::bytes_as_string(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (raw, ok) = account.local_get_ex_bytes(0, key);
+        intrinsics::bytes_as_string(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 
@@ -545,7 +712,11 @@ impl StateValue for UInt512 {
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
-        (intrinsics::bytes_as_uint512(raw), ok)
+        if ok {
+            (intrinsics::bytes_as_uint512(raw), true)
+        } else {
+            (UInt512::zero(), false)
+        }
     }
 
     #[inline(always)]
@@ -554,19 +725,35 @@ impl StateValue for UInt512 {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        intrinsics::bytes_as_uint512(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
-        (intrinsics::bytes_as_uint512(raw), ok)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (intrinsics::bytes_as_uint512(raw), true)
+        } else {
+            (UInt512::zero(), false)
+        }
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::bytes_as_uint512(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (raw, ok) = account.local_get_ex_bytes(0, key);
+        intrinsics::bytes_as_uint512(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 
@@ -579,7 +766,11 @@ impl<const N: usize> StateValue for FixedBytes<N> {
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
-        (intrinsics::bytes_as_fixed(raw), ok)
+        if ok {
+            (intrinsics::bytes_as_fixed(raw), true)
+        } else {
+            (FixedBytes::zero(), false)
+        }
     }
 
     #[inline(always)]
@@ -588,19 +779,35 @@ impl<const N: usize> StateValue for FixedBytes<N> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::bytes_as_fixed(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        intrinsics::bytes_as_fixed(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
-        (intrinsics::bytes_as_fixed(raw), ok)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (intrinsics::bytes_as_fixed(raw), true)
+        } else {
+            (FixedBytes::zero(), false)
+        }
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::bytes_as_fixed(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (raw, ok) = account.local_get_ex_bytes(0, key);
+        intrinsics::bytes_as_fixed(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 
@@ -613,7 +820,11 @@ impl StateValue for Arc4UInt128 {
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
-        (intrinsics::bytes_as_arc4_u128(raw), ok)
+        if ok {
+            (intrinsics::bytes_as_arc4_u128(raw), true)
+        } else {
+            (Arc4UInt128::from_u64(0), false)
+        }
     }
 
     #[inline(always)]
@@ -622,23 +833,40 @@ impl StateValue for Arc4UInt128 {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        intrinsics::bytes_as_arc4_u128(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        intrinsics::bytes_as_arc4_u128(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
-        (intrinsics::bytes_as_arc4_u128(raw), ok)
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (intrinsics::bytes_as_arc4_u128(raw), true)
+        } else {
+            (Arc4UInt128::from_u64(0), false)
+        }
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.as_bytes());
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.as_bytes());
+    }
+
+    #[inline(always)]
+    fn global_get_or(key: Bytes, default: Self) -> Self {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::bytes_as_arc4_u128(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+    }
+
+    #[inline(always)]
+    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
+        let (raw, ok) = account.local_get_ex_bytes(0, key);
+        intrinsics::bytes_as_arc4_u128(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 
-/// Key provider for storage handles (`GlobalState`, `LocalState`, `StateBox`, `BoxMap`, `BoxVec`).
+/// Key provider for storage handles (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`,
+/// `StateBox`, `BoxRef`, `BoxMap`, `BoxVec`).
 ///
 /// Defaults to [`RuntimeKey`] (carrying a runtime `Bytes` slice), while `#[avm_sdk::contract]`
 /// generates zero-sized (`ZST`) marker types implementing `StorageKey` so contract fields occupy
@@ -716,6 +944,12 @@ impl<T, K: StorageKey> GlobalState<T, K> {
         self.key.key_bytes()
     }
 
+    /// Converts a ZST-keyed handle into a runtime-keyed handle passable to non-generic helpers.
+    #[inline(always)]
+    pub fn as_proxy(&self) -> GlobalState<T, RuntimeKey> {
+        GlobalState::from_bytes_key(self.key.key_bytes())
+    }
+
     #[inline(always)]
     pub fn delete(&self) {
         intrinsics::app_global_del(self.key.key_bytes());
@@ -728,26 +962,145 @@ impl<T: StateValue, K: StorageKey> GlobalState<T, K> {
         T::global_get(self.key.key_bytes())
     }
 
+    /// Reads the value and traps (`assert`) if the key does not exist in global state.
+    #[inline(always)]
+    pub fn value(&self) -> T {
+        let (val, ok) = T::global_get_ex(0, self.key.key_bytes());
+        intrinsics::assert(ok);
+        val
+    }
+
     #[inline(always)]
     pub fn try_get(&self) -> (T, bool) {
         T::global_get_ex(0, self.key.key_bytes())
     }
 
     #[inline(always)]
+    pub fn maybe(&self) -> (T, bool) {
+        T::global_get_ex(0, self.key.key_bytes())
+    }
+
+    #[inline(always)]
     pub fn get_or(&self, default: T) -> T {
-        let (val, ok) = T::global_get_ex(0, self.key.key_bytes());
-        if ok { val } else { default }
+        T::global_get_or(self.key.key_bytes(), default)
     }
 
     #[inline(always)]
     pub fn exists(&self) -> bool {
-        let (_, ok) = T::global_get_ex(0, self.key.key_bytes());
+        let (_, ok) = intrinsics::app_global_get_ex_u64(0, self.key.key_bytes());
         ok
     }
 
     #[inline(always)]
     pub fn set(&self, val: T) {
         T::global_put(self.key.key_bytes(), val);
+    }
+}
+
+/// Typed prefix-keyed Global State map (`key_prefix || encode(K)` -> `V`).
+pub struct GlobalMap<K, V, P = RuntimeKey> {
+    prefix: P,
+    _marker: PhantomData<(K, V)>,
+}
+
+impl<K, V, P: Copy> Copy for GlobalMap<K, V, P> {}
+impl<K, V, P: Copy> Clone for GlobalMap<K, V, P> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K, V> GlobalMap<K, V, RuntimeKey> {
+    #[inline(always)]
+    pub fn new(prefix: &[u8]) -> Self {
+        Self {
+            prefix: RuntimeKey::from_slice(prefix),
+            _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_prefix(prefix: Bytes) -> Self {
+        Self {
+            prefix: RuntimeKey::from_bytes(prefix),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<K, V, P: StorageKey> GlobalMap<K, V, P> {
+    #[inline(always)]
+    pub const fn from_key(prefix: P) -> Self {
+        Self {
+            prefix,
+            _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn key_prefix(&self) -> Bytes {
+        self.prefix.key_bytes()
+    }
+
+    #[inline(always)]
+    pub fn as_proxy(&self) -> GlobalMap<K, V, RuntimeKey> {
+        GlobalMap::from_bytes_prefix(self.prefix.key_bytes())
+    }
+}
+
+impl<K: Packable, V: StateValue, P: StorageKey> GlobalMap<K, V, P> {
+    #[inline(always)]
+    pub fn full_key(&self, key: K) -> Bytes {
+        self.prefix.key_bytes().concat(key.to_bytes())
+    }
+
+    #[inline(always)]
+    pub fn state(&self, key: K) -> GlobalState<V, RuntimeKey> {
+        GlobalState::from_bytes_key(self.full_key(key))
+    }
+
+    #[inline(always)]
+    pub fn get(&self, key: K) -> V {
+        let (val, ok) = V::global_get_ex(0, self.full_key(key));
+        intrinsics::assert(ok);
+        val
+    }
+
+    #[inline(always)]
+    pub fn try_get(&self, key: K) -> (V, bool) {
+        V::global_get_ex(0, self.full_key(key))
+    }
+
+    #[inline(always)]
+    pub fn maybe(&self, key: K) -> (V, bool) {
+        V::global_get_ex(0, self.full_key(key))
+    }
+
+    #[inline(always)]
+    pub fn get_or(&self, key: K, default: V) -> V {
+        V::global_get_or(self.full_key(key), default)
+    }
+
+    #[inline(always)]
+    pub fn set(&self, key: K, val: V) {
+        V::global_put(self.full_key(key), val);
+    }
+
+    #[inline(always)]
+    pub fn delete(&self, key: K) {
+        intrinsics::app_global_del(self.full_key(key));
+    }
+
+    #[inline(always)]
+    pub fn exists(&self, key: K) -> bool {
+        let (_, ok) = intrinsics::app_global_get_ex_u64(0, self.full_key(key));
+        ok
+    }
+
+    #[inline(always)]
+    pub fn contains(&self, key: K) -> bool {
+        self.exists(key)
     }
 }
 
@@ -798,37 +1151,298 @@ impl<T, K: StorageKey> LocalState<T, K> {
     }
 
     #[inline(always)]
-    pub fn delete(&self, account: Address) {
-        intrinsics::app_local_del(account, self.key.key_bytes());
+    pub fn as_proxy(&self) -> LocalState<T, RuntimeKey> {
+        LocalState::from_bytes_key(self.key.key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn delete<A: LocalAccount>(&self, account: A) {
+        account.local_del(self.key.key_bytes());
+    }
+
+    #[inline(always)]
+    pub fn exists<A: LocalAccount>(&self, account: A) -> bool {
+        let (_, ok) = account.local_get_ex_u64(0, self.key.key_bytes());
+        ok
     }
 }
 
 impl<T: StateValue, K: StorageKey> LocalState<T, K> {
     #[inline(always)]
-    pub fn get(&self, account: Address) -> T {
+    pub fn get<A: LocalAccount>(&self, account: A) -> T {
         T::local_get(account, self.key.key_bytes())
     }
 
+    /// Reads the account's local state value and traps (`assert`) if unset.
     #[inline(always)]
-    pub fn try_get(&self, account: Address) -> (T, bool) {
+    pub fn value<A: LocalAccount>(&self, account: A) -> T {
+        let (val, ok) = T::local_get_ex(account, 0, self.key.key_bytes());
+        intrinsics::assert(ok);
+        val
+    }
+
+    #[inline(always)]
+    pub fn try_get<A: LocalAccount>(&self, account: A) -> (T, bool) {
         T::local_get_ex(account, 0, self.key.key_bytes())
     }
 
     #[inline(always)]
-    pub fn get_or(&self, account: Address, default: T) -> T {
-        let (val, ok) = T::local_get_ex(account, 0, self.key.key_bytes());
-        if ok { val } else { default }
+    pub fn maybe<A: LocalAccount>(&self, account: A) -> (T, bool) {
+        T::local_get_ex(account, 0, self.key.key_bytes())
     }
 
     #[inline(always)]
-    pub fn set(&self, account: Address, val: T) {
+    pub fn get_or<A: LocalAccount>(&self, account: A, default: T) -> T {
+        T::local_get_or(account, self.key.key_bytes(), default)
+    }
+
+    #[inline(always)]
+    pub fn set<A: LocalAccount>(&self, account: A, val: T) {
         T::local_put(account, self.key.key_bytes(), val);
     }
 }
 
+/// Typed prefix-keyed Local State map (`(account, key_prefix || encode(K))` -> `V`).
+pub struct LocalMap<K, V, P = RuntimeKey> {
+    prefix: P,
+    _marker: PhantomData<(K, V)>,
+}
+
+impl<K, V, P: Copy> Copy for LocalMap<K, V, P> {}
+impl<K, V, P: Copy> Clone for LocalMap<K, V, P> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K, V> LocalMap<K, V, RuntimeKey> {
+    #[inline(always)]
+    pub fn new(prefix: &[u8]) -> Self {
+        Self {
+            prefix: RuntimeKey::from_slice(prefix),
+            _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_prefix(prefix: Bytes) -> Self {
+        Self {
+            prefix: RuntimeKey::from_bytes(prefix),
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<K, V, P: StorageKey> LocalMap<K, V, P> {
+    #[inline(always)]
+    pub const fn from_key(prefix: P) -> Self {
+        Self {
+            prefix,
+            _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn key_prefix(&self) -> Bytes {
+        self.prefix.key_bytes()
+    }
+
+    #[inline(always)]
+    pub fn as_proxy(&self) -> LocalMap<K, V, RuntimeKey> {
+        LocalMap::from_bytes_prefix(self.prefix.key_bytes())
+    }
+}
+
+impl<K: Packable, V: StateValue, P: StorageKey> LocalMap<K, V, P> {
+    #[inline(always)]
+    pub fn full_key(&self, key: K) -> Bytes {
+        self.prefix.key_bytes().concat(key.to_bytes())
+    }
+
+    #[inline(always)]
+    pub fn state(&self, key: K) -> LocalState<V, RuntimeKey> {
+        LocalState::from_bytes_key(self.full_key(key))
+    }
+
+    #[inline(always)]
+    pub fn get<A: LocalAccount>(&self, account: A, key: K) -> V {
+        let (val, ok) = V::local_get_ex(account, 0, self.full_key(key));
+        intrinsics::assert(ok);
+        val
+    }
+
+    #[inline(always)]
+    pub fn try_get<A: LocalAccount>(&self, account: A, key: K) -> (V, bool) {
+        V::local_get_ex(account, 0, self.full_key(key))
+    }
+
+    #[inline(always)]
+    pub fn maybe<A: LocalAccount>(&self, account: A, key: K) -> (V, bool) {
+        V::local_get_ex(account, 0, self.full_key(key))
+    }
+
+    #[inline(always)]
+    pub fn get_or<A: LocalAccount>(&self, account: A, key: K, default: V) -> V {
+        V::local_get_or(account, self.full_key(key), default)
+    }
+
+    #[inline(always)]
+    pub fn set<A: LocalAccount>(&self, account: A, key: K, val: V) {
+        V::local_put(account, self.full_key(key), val);
+    }
+
+    #[inline(always)]
+    pub fn delete<A: LocalAccount>(&self, account: A, key: K) {
+        account.local_del(self.full_key(key));
+    }
+
+    #[inline(always)]
+    pub fn exists<A: LocalAccount>(&self, account: A, key: K) -> bool {
+        let (_, ok) = account.local_get_ex_u64(0, self.full_key(key));
+        ok
+    }
+
+    #[inline(always)]
+    pub fn contains<A: LocalAccount>(&self, account: A, key: K) -> bool {
+        self.exists(account, key)
+    }
+}
+
+/// Low-level untyped byte handle to an AVM Box (`box_create`, `box_resize`, `box_splice`,
+/// `box_extract`, `box_replace`, `box_get`, `box_put`, `box_del`, `box_len`).
+pub struct BoxRef<K = RuntimeKey> {
+    key: K,
+}
+
+impl<K: Copy> Copy for BoxRef<K> {}
+impl<K: Copy> Clone for BoxRef<K> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl BoxRef<RuntimeKey> {
+    #[inline(always)]
+    pub fn new(key: &[u8]) -> Self {
+        Self {
+            key: RuntimeKey::from_slice(key),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_key(key: Bytes) -> Self {
+        Self {
+            key: RuntimeKey::from_bytes(key),
+        }
+    }
+}
+
+impl<K: StorageKey> BoxRef<K> {
+    #[inline(always)]
+    pub const fn from_key(key: K) -> Self {
+        Self { key }
+    }
+
+    #[inline(always)]
+    pub fn key(&self) -> Bytes {
+        self.key.key_bytes()
+    }
+
+    #[inline(always)]
+    pub fn as_proxy(&self) -> BoxRef<RuntimeKey> {
+        BoxRef::from_bytes_key(self.key.key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn create(&self, size: u64) -> bool {
+        intrinsics::box_create(self.key.key_bytes(), size)
+    }
+
+    #[inline(always)]
+    pub fn resize(&self, new_size: u64) {
+        intrinsics::box_resize(self.key.key_bytes(), new_size);
+    }
+
+    #[inline(always)]
+    pub fn splice(&self, start: u64, del_len: u64, val: Bytes) {
+        intrinsics::box_splice(self.key.key_bytes(), start, del_len, val);
+    }
+
+    #[inline(always)]
+    pub fn extract(&self, start: u64, len: u64) -> Bytes {
+        intrinsics::box_extract(self.key.key_bytes(), start, len)
+    }
+
+    #[inline(always)]
+    pub fn replace(&self, start: u64, val: Bytes) {
+        intrinsics::box_replace(self.key.key_bytes(), start, val);
+    }
+
+    #[inline(always)]
+    pub fn slice(&self, start: u64, end: u64) -> Bytes {
+        box_extract_clamped(self.key.key_bytes(), start, end)
+    }
+
+    #[inline(always)]
+    pub fn get(&self) -> Bytes {
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
+        intrinsics::assert(exists);
+        raw
+    }
+
+    #[inline(always)]
+    pub fn maybe(&self) -> (Bytes, bool) {
+        intrinsics::box_get(self.key.key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn get_or(&self, default: Bytes) -> Bytes {
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
+        intrinsics::select_bytes(default, raw, exists)
+    }
+
+    #[inline(always)]
+    pub fn put(&self, val: Bytes) {
+        let k = self.key.key_bytes();
+        let _ = intrinsics::box_del(k);
+        intrinsics::box_put(k, val);
+    }
+
+    #[inline(always)]
+    pub fn set(&self, val: Bytes) {
+        self.put(val);
+    }
+
+    #[inline(always)]
+    pub fn delete(&self) -> bool {
+        intrinsics::box_del(self.key.key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn exists(&self) -> bool {
+        let (_, ok) = intrinsics::box_len(self.key.key_bytes());
+        ok
+    }
+
+    /// Returns the byte length of the box, trapping (`assert`) if it does not exist.
+    #[inline(always)]
+    pub fn length(&self) -> u64 {
+        let (len, ok) = intrinsics::box_len(self.key.key_bytes());
+        intrinsics::assert(ok);
+        len
+    }
+
+    #[inline(always)]
+    pub fn length_maybe(&self) -> (u64, bool) {
+        intrinsics::box_len(self.key.key_bytes())
+    }
+}
+
 /// Typed handle to a single AVM Box (`box_create` / `box_get` / `box_put` / `box_del` /
-/// `box_extract` / `box_replace`), supporting both ≤4 KB whole-value access and >4 KB
-/// direct field reads/writes via byte offsets.
+/// `box_extract` / `box_replace` / `box_resize` / `box_splice`), supporting both ≤4 KB
+/// whole-value access and >4 KB direct field/array access via [`BoxView`].
 pub struct StateBox<T, K = RuntimeKey> {
     key: K,
     _marker: PhantomData<T>,
@@ -875,8 +1489,45 @@ impl<T, K: StorageKey> StateBox<T, K> {
     }
 
     #[inline(always)]
+    pub fn as_proxy(&self) -> StateBox<T, RuntimeKey> {
+        StateBox::from_bytes_key(self.key.key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn as_ref_box(&self) -> BoxRef<K> {
+        BoxRef::from_key(self.key)
+    }
+
+    /// Returns a composable zero-overhead [`BoxView`] at offset 0 for in-place >4 KB
+    /// struct field and array mutations.
+    #[inline(always)]
+    pub fn as_view(&self) -> BoxView<T, K, RootHook> {
+        BoxView::new_with_bit(self.key, 0, 0, RootHook)
+    }
+
+    #[inline(always)]
     pub fn create_with_size(&self, size: u64) -> bool {
         intrinsics::box_create(self.key.key_bytes(), size)
+    }
+
+    #[inline(always)]
+    pub fn resize(&self, new_size: u64) {
+        intrinsics::box_resize(self.key.key_bytes(), new_size);
+    }
+
+    #[inline(always)]
+    pub fn splice(&self, start: u64, del_len: u64, val: Bytes) {
+        intrinsics::box_splice(self.key.key_bytes(), start, del_len, val);
+    }
+
+    #[inline(always)]
+    pub fn extract(&self, start: u64, len: u64) -> Bytes {
+        intrinsics::box_extract(self.key.key_bytes(), start, len)
+    }
+
+    #[inline(always)]
+    pub fn replace(&self, start: u64, val: Bytes) {
+        intrinsics::box_replace(self.key.key_bytes(), start, val);
     }
 
     #[inline(always)]
@@ -893,6 +1544,14 @@ impl<T, K: StorageKey> StateBox<T, K> {
     #[inline(always)]
     pub fn length(&self) -> (u64, bool) {
         intrinsics::box_len(self.key.key_bytes())
+    }
+
+    /// Returns the byte length of the box, trapping (`assert`) if the box does not exist.
+    #[inline(always)]
+    pub fn length_checked(&self) -> u64 {
+        let (len, ok) = intrinsics::box_len(self.key.key_bytes());
+        intrinsics::assert(ok);
+        len
     }
 
     /// Directly reads a fixed-size field at `byte_offset` inside the box (`box_extract`),
@@ -927,6 +1586,43 @@ impl<T, K: StorageKey> StateBox<T, K> {
     }
 }
 
+impl<K: StorageKey> StateBox<Bytes, K> {
+    /// Reads raw bytes from a `StateBox<Bytes>` (without ARC-4 2-byte length prefix).
+    #[inline(always)]
+    pub fn get_raw(&self) -> Bytes {
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
+        intrinsics::assert(exists);
+        raw
+    }
+
+    /// Reads `(raw_bytes, exists)` from a `StateBox<Bytes>` without ARC-4 framing.
+    #[inline(always)]
+    pub fn maybe_raw(&self) -> (Bytes, bool) {
+        intrinsics::box_get(self.key.key_bytes())
+    }
+
+    /// Reads raw bytes or returns `default` if the box does not exist.
+    #[inline(always)]
+    pub fn get_raw_or(&self, default: Bytes) -> Bytes {
+        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
+        intrinsics::select_bytes(default, raw, exists)
+    }
+
+    /// Writes raw bytes into a `StateBox<Bytes>` (`box_del` + `box_put`).
+    #[inline(always)]
+    pub fn set_raw(&self, val: Bytes) {
+        let k = self.key.key_bytes();
+        let _ = intrinsics::box_del(k);
+        intrinsics::box_put(k, val);
+    }
+
+    /// Extracts a clamped `[start..end]` slice directly from the box without loading >4 KB.
+    #[inline(always)]
+    pub fn slice(&self, start: u64, end: u64) -> Bytes {
+        box_extract_clamped(self.key.key_bytes(), start, end)
+    }
+}
+
 impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
     #[inline(always)]
     pub fn create(&self) -> bool {
@@ -948,6 +1644,11 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
         } else {
             (T::arc4_default(), false)
         }
+    }
+
+    #[inline(always)]
+    pub fn maybe(&self) -> (T, bool) {
+        self.try_get()
     }
 
     #[inline(always)]
@@ -992,6 +1693,14 @@ impl<K, V> BoxMap<K, V, RuntimeKey> {
             _marker: PhantomData,
         }
     }
+
+    #[inline(always)]
+    pub fn from_bytes_prefix(prefix: Bytes) -> Self {
+        Self {
+            prefix: RuntimeKey::from_bytes(prefix),
+            _marker: PhantomData,
+        }
+    }
 }
 
 impl<K, V, P: StorageKey> BoxMap<K, V, P> {
@@ -1007,12 +1716,28 @@ impl<K, V, P: StorageKey> BoxMap<K, V, P> {
     pub fn prefix(&self) -> Bytes {
         self.prefix.key_bytes()
     }
+
+    #[inline(always)]
+    pub fn key_prefix(&self) -> Bytes {
+        self.prefix.key_bytes()
+    }
+
+    #[inline(always)]
+    pub fn as_proxy(&self) -> BoxMap<K, V, RuntimeKey> {
+        BoxMap::from_bytes_prefix(self.prefix.key_bytes())
+    }
 }
 
 impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
     #[inline(always)]
     pub fn box_key(&self, key: K) -> Bytes {
         self.prefix.key_bytes().concat(key.to_bytes())
+    }
+
+    /// Returns a first-class [`StateBox`] handle for the entry at `key`.
+    #[inline(always)]
+    pub fn box_at(&self, key: K) -> StateBox<V, RuntimeKey> {
+        StateBox::from_bytes_key(self.box_key(key))
     }
 
     #[inline(always)]
@@ -1033,6 +1758,14 @@ impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
         } else {
             (V::arc4_default(), false)
         }
+    }
+
+    #[inline(always)]
+    pub fn maybe(&self, key: K) -> (V, bool)
+    where
+        V: Arc4Codec,
+    {
+        self.try_get(key)
     }
 
     #[inline(always)]
@@ -1061,7 +1794,11 @@ impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
 
     #[inline(always)]
     pub fn set(&self, key: K, val: V) {
-        intrinsics::box_put(self.box_key(key), val.to_bytes());
+        let k = self.box_key(key);
+        if V::ENCODED_LEN == 0 {
+            let _ = intrinsics::box_del(k);
+        }
+        intrinsics::box_put(k, val.to_bytes());
     }
 
     #[inline(always)]
@@ -1073,6 +1810,23 @@ impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
     pub fn exists(&self, key: K) -> bool {
         let (_, exists) = intrinsics::box_len(self.box_key(key));
         exists
+    }
+
+    #[inline(always)]
+    pub fn contains(&self, key: K) -> bool {
+        self.exists(key)
+    }
+
+    #[inline(always)]
+    pub fn length(&self, key: K) -> u64 {
+        let (len, ok) = intrinsics::box_len(self.box_key(key));
+        intrinsics::assert(ok);
+        len
+    }
+
+    #[inline(always)]
+    pub fn length_maybe(&self, key: K) -> (u64, bool) {
+        intrinsics::box_len(self.box_key(key))
     }
 }
 
@@ -1158,6 +1912,468 @@ impl<T: Packable, K: StorageKey> BoxVec<T, K> {
         } else {
             intrinsics::box_put(self.name.key_bytes(), val.to_bytes());
         }
+    }
+}
+
+// ============================================================================
+// Large (>4 KB) In-Place Box Views & Shared Runtime Helpers
+// ============================================================================
+
+/// Compile-time composable hook invoked when a dynamic field inside a box grows or shrinks
+/// by `delta` bytes, updating all enclosing structs' trailing ARC-4 dynamic head pointers.
+pub trait BoxResizeHook: Copy {
+    const IS_ROOT: bool;
+    fn on_grow(self, key: Bytes, delta: u64);
+    fn on_shrink(self, key: Bytes, delta: u64);
+}
+
+/// Top-level root box resize hook (zero-sized no-op).
+#[derive(Copy, Clone)]
+pub struct RootHook;
+
+impl BoxResizeHook for RootHook {
+    const IS_ROOT: bool = true;
+
+    #[inline(always)]
+    fn on_grow(self, _key: Bytes, _delta: u64) {}
+
+    #[inline(always)]
+    fn on_shrink(self, _key: Bytes, _delta: u64) {}
+}
+
+/// Zero-overhead typed view into a field or nested value inside an AVM Box, enabling
+/// in-place reads, writes, appends, extends, and pops on boxes exceeding AVM's 4 KB stack limit.
+pub struct BoxView<T, K = RuntimeKey, H = RootHook> {
+    pub key: K,
+    pub offset: u64,
+    pub bit_offset: u64,
+    pub hook: H,
+    _marker: PhantomData<T>,
+}
+
+impl<T, K: Copy, H: Copy> Copy for BoxView<T, K, H> {}
+impl<T, K: Copy, H: Copy> Clone for BoxView<T, K, H> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T, K: StorageKey, H: BoxResizeHook> BoxView<T, K, H> {
+    #[inline(always)]
+    pub const fn new_with_bit(key: K, offset: u64, bit_offset: u64, hook: H) -> Self {
+        Self {
+            key,
+            offset,
+            bit_offset,
+            hook,
+            _marker: PhantomData,
+        }
+    }
+
+    #[inline(always)]
+    pub fn key_bytes(&self) -> Bytes {
+        self.key.key_bytes()
+    }
+}
+
+/// Non-generic shared helper: increments a 2-byte big-endian ARC-4 head offset pointer in a box.
+pub fn box_update_offset_inc(key: Bytes, head_ptr_offset: u64, delta: u64) {
+    let cur = intrinsics::box_extract(key, head_ptr_offset, 2).as_u64();
+    let updated = Bytes::from_u64(cur + delta).extract(6, 2);
+    intrinsics::box_replace(key, head_ptr_offset, updated);
+}
+
+/// Non-generic shared helper: decrements a 2-byte big-endian ARC-4 head offset pointer in a box.
+pub fn box_update_offset_dec(key: Bytes, head_ptr_offset: u64, delta: u64) {
+    let cur = intrinsics::box_extract(key, head_ptr_offset, 2).as_u64();
+    let updated = Bytes::from_u64(cur - delta).extract(6, 2);
+    intrinsics::box_replace(key, head_ptr_offset, updated);
+}
+
+/// Non-generic shared helper: appends/extends fixed-size elements to an ARC-4 dynamic array
+/// located at `arr_off` inside a box (`box_resize` before `box_splice`).
+pub fn box_dynamic_array_concat_fixed(
+    key: Bytes,
+    arr_off: u64,
+    new_items_bytes: Bytes,
+    new_items_count: u64,
+    elem_size: u64,
+) {
+    let old_len = intrinsics::box_extract(key, arr_off, 2).as_u64();
+    let (cur_box_len, _) = intrinsics::box_len(key);
+    let delta = new_items_count * elem_size;
+    intrinsics::box_resize(key, cur_box_len + delta);
+    let new_len = old_len + new_items_count;
+    intrinsics::box_replace(key, arr_off, Bytes::from_u64(new_len).extract(6, 2));
+    intrinsics::box_splice(
+        key,
+        arr_off + 2 + old_len * elem_size,
+        0,
+        new_items_bytes,
+    );
+}
+
+/// Non-generic shared helper: pops the last fixed-size element from an ARC-4 dynamic array
+/// located at `arr_off` inside a box (`box_splice` before `box_resize`).
+pub fn box_dynamic_array_pop_fixed(key: Bytes, arr_off: u64, elem_size: u64) -> Bytes {
+    let old_len = intrinsics::box_extract(key, arr_off, 2).as_u64();
+    let new_len = old_len - 1;
+    let elem_off = arr_off + 2 + new_len * elem_size;
+    let item = intrinsics::box_extract(key, elem_off, elem_size);
+    intrinsics::box_replace(key, arr_off, Bytes::from_u64(new_len).extract(6, 2));
+    intrinsics::box_splice(key, elem_off, elem_size, Bytes::empty());
+    let (cur_box_len, _) = intrinsics::box_len(key);
+    intrinsics::box_resize(key, cur_box_len - elem_size);
+    item
+}
+
+/// Non-generic shared helper: appends/extends bit-packed booleans to an ARC-4 dynamic bool array
+/// at `arr_off` inside a box. `read_step = 1` for bit-packed `Array<bool>`, `8` for
+/// byte-per-bool `ReferenceArray<arc4::Bool>`. Returns the number of newly added bytes.
+#[allow(clippy::manual_div_ceil)]
+pub fn box_dynamic_array_concat_bits(
+    key: Bytes,
+    arr_off: u64,
+    new_items_bytes: Bytes,
+    new_items_count: u64,
+    read_step: u64,
+) -> u64 {
+    let old_len = intrinsics::box_extract(key, arr_off, 2).as_u64();
+    let new_len = old_len + new_items_count;
+    intrinsics::assert(new_len <= 65535);
+    let old_bytes = (old_len + 7) / 8;
+    let new_bytes = (new_len + 7) / 8;
+    let byte_delta = new_bytes - old_bytes;
+    if byte_delta != 0 {
+        let (cur_box_len, _) = intrinsics::box_len(key);
+        intrinsics::box_resize(key, cur_box_len + byte_delta);
+        intrinsics::box_splice(key, arr_off + 2 + old_bytes, 0, Bytes::bzero(byte_delta));
+    }
+    intrinsics::box_replace(key, arr_off, Bytes::from_u64(new_len).extract(6, 2));
+
+    let mut write_idx = old_len;
+    let mut read_bit_idx = 0u64;
+    while write_idx < new_len {
+        let target_byte_off = arr_off + 2 + write_idx / 8;
+        let mut byte_val = intrinsics::box_extract(key, target_byte_off, 1);
+        let mut bit_pos = write_idx % 8;
+        while bit_pos < 8 && write_idx < new_len {
+            let bit = new_items_bytes.get_bit(read_bit_idx);
+            byte_val = byte_val.set_bit(bit_pos, bit);
+            read_bit_idx += read_step;
+            write_idx += 1;
+            bit_pos += 1;
+        }
+        intrinsics::box_replace(key, target_byte_off, byte_val);
+    }
+    byte_delta
+}
+
+/// Non-generic shared helper: pops the last bit from an ARC-4 dynamic bool array at `arr_off`.
+/// Returns `(popped_bit, removed_bytes)` where `removed_bytes` is `0` or `1`.
+pub fn box_dynamic_array_pop_bit(key: Bytes, arr_off: u64) -> (bool, u64) {
+    let old_len = intrinsics::box_extract(key, arr_off, 2).as_u64();
+    let last_idx = old_len - 1;
+    let byte_off = arr_off + 2 + last_idx / 8;
+    let bit_pos = last_idx % 8;
+    let cur_byte = intrinsics::box_extract(key, byte_off, 1);
+    let bit = cur_byte.get_bit(bit_pos);
+    intrinsics::box_replace(key, arr_off, Bytes::from_u64(last_idx).extract(6, 2));
+    if bit_pos == 0 {
+        intrinsics::box_splice(key, byte_off, 1, Bytes::empty());
+        let (cur_box_len, _) = intrinsics::box_len(key);
+        intrinsics::box_resize(key, cur_box_len - 1);
+        (bit, 1)
+    } else {
+        intrinsics::box_replace(key, byte_off, cur_byte.set_bit(bit_pos, false));
+        (bit, 0)
+    }
+}
+
+/// Non-generic shared helper: clamped `[start..end]` slice extraction directly from a box.
+pub fn box_extract_clamped(key: Bytes, start: u64, end: u64) -> Bytes {
+    let (box_len, exists) = intrinsics::box_len(key);
+    intrinsics::assert(exists);
+    let s = intrinsics::select_u64(start, box_len, start >= box_len);
+    let e0 = intrinsics::select_u64(end, box_len, end >= box_len);
+    let e = intrinsics::select_u64(e0, s, e0 < s);
+    intrinsics::box_extract(key, s, e - s)
+}
+
+impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<T, K, H> {
+    /// Reads a fixed-size scalar or struct field directly via `box_extract` (supports bit-packed bools).
+    #[inline(always)]
+    pub fn get(&self) -> T {
+        if T::IS_BOOL {
+            let bit = intrinsics::box_extract(self.key.key_bytes(), self.offset, 1)
+                .get_bit(self.bit_offset);
+            T::arc4_from_bool(bit)
+        } else {
+            T::arc4_decode_unchecked(intrinsics::box_extract(
+                self.key.key_bytes(),
+                self.offset,
+                T::FIXED_LEN,
+            ))
+        }
+    }
+
+    /// Overwrites a fixed-size scalar or struct field directly via `box_replace` (supports bit-packed bools).
+    #[inline(always)]
+    pub fn set(&self, val: T) {
+        if T::IS_BOOL {
+            let cur = intrinsics::box_extract(self.key.key_bytes(), self.offset, 1);
+            let updated = cur.set_bit(self.bit_offset, T::arc4_to_bool(val));
+            intrinsics::box_replace(self.key.key_bytes(), self.offset, updated);
+        } else {
+            intrinsics::box_replace(self.key.key_bytes(), self.offset, val.arc4_encode());
+        }
+    }
+}
+
+impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
+    /// Reads the 2-byte ARC-4 element count directly from the box without loading elements.
+    #[inline(always)]
+    pub fn len(&self) -> u64 {
+        intrinsics::box_extract(self.key.key_bytes(), self.offset, 2).as_u64()
+    }
+
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Reads element `idx` directly from a box-resident `Array<T>` (static or bool elements).
+    #[inline(always)]
+    pub fn get_item(&self, idx: u64) -> T {
+        if T::IS_BOOL {
+            intrinsics::assert(idx < self.len());
+            let bit = intrinsics::box_extract(
+                self.key.key_bytes(),
+                self.offset + 2 + idx / 8,
+                1,
+            )
+            .get_bit(idx % 8);
+            T::arc4_from_bool(bit)
+        } else {
+            if !H::IS_ROOT {
+                intrinsics::assert(idx < self.len());
+            }
+            let raw = intrinsics::box_extract(
+                self.key.key_bytes(),
+                self.offset + 2 + idx * T::FIXED_LEN,
+                T::FIXED_LEN,
+            );
+            T::arc4_decode_unchecked(raw)
+        }
+    }
+
+    /// Overwrites element `idx` directly inside a box-resident `Array<T>` (static or bool elements).
+    #[inline(always)]
+    pub fn set_item(&self, idx: u64, val: T) {
+        if T::IS_BOOL {
+            intrinsics::assert(idx < self.len());
+            let byte_off = self.offset + 2 + idx / 8;
+            let updated = intrinsics::box_extract(self.key.key_bytes(), byte_off, 1)
+                .set_bit(idx % 8, T::arc4_to_bool(val));
+            intrinsics::box_replace(self.key.key_bytes(), byte_off, updated);
+        } else {
+            if !H::IS_ROOT {
+                intrinsics::assert(idx < self.len());
+            }
+            intrinsics::box_replace(
+                self.key.key_bytes(),
+                self.offset + 2 + idx * T::FIXED_LEN,
+                val.arc4_encode(),
+            );
+        }
+    }
+
+    /// Returns a [`BoxView`] to static-size element `idx` for chained sub-field reads/writes
+    /// (e.g. `grand.arr[idx].child.uint`).
+    #[inline(always)]
+    pub fn at(&self, idx: u64) -> BoxView<T, K, RootHook> {
+        if !H::IS_ROOT {
+            intrinsics::assert(idx < self.len());
+        }
+        BoxView::new_with_bit(
+            self.key,
+            self.offset + 2 + idx * T::FIXED_LEN,
+            0,
+            RootHook,
+        )
+    }
+
+    /// Returns a [`BoxView`] to dynamic-size element `idx` inside a box-resident `Array<T>`
+    /// (follows the 2-byte ARC-4 element offset relative to `self.offset + 2`).
+    #[inline(always)]
+    pub fn at_dyn(&self, idx: u64) -> BoxView<T, K, RootHook> {
+        intrinsics::assert(idx < self.len());
+        let rel = intrinsics::box_extract(self.key.key_bytes(), self.offset + 2 + idx * 2, 2).as_u64();
+        BoxView::new_with_bit(self.key, self.offset + 2 + rel, 0, RootHook)
+    }
+
+    /// Appends one element in-place inside a box (>4 KB safe) and updates enclosing struct head offsets.
+    #[inline(always)]
+    pub fn append(&self, val: T) {
+        if T::IS_BOOL {
+            let single = Bytes::from_slice(&[0u8]).set_bit(0, T::arc4_to_bool(val));
+            let delta = box_dynamic_array_concat_bits(self.key.key_bytes(), self.offset, single, 1, 1);
+            if delta != 0 {
+                self.hook.on_grow(self.key.key_bytes(), delta);
+            }
+        } else {
+            box_dynamic_array_concat_fixed(
+                self.key.key_bytes(),
+                self.offset,
+                val.arc4_encode(),
+                1,
+                T::FIXED_LEN,
+            );
+            self.hook.on_grow(self.key.key_bytes(), T::FIXED_LEN);
+        }
+    }
+
+    /// Extends the box-resident array in-place with all elements of `items` (>4 KB safe).
+    #[inline(always)]
+    pub fn extend(&self, items: Array<T>) {
+        let count = items.len();
+        let body = items.as_bytes().extract_from(2);
+        if T::IS_BOOL {
+            let delta =
+                box_dynamic_array_concat_bits(self.key.key_bytes(), self.offset, body, count, 1);
+            if delta != 0 {
+                self.hook.on_grow(self.key.key_bytes(), delta);
+            }
+        } else {
+            box_dynamic_array_concat_fixed(
+                self.key.key_bytes(),
+                self.offset,
+                body,
+                count,
+                T::FIXED_LEN,
+            );
+            self.hook.on_grow(self.key.key_bytes(), count * T::FIXED_LEN);
+        }
+    }
+
+    /// Extends a box-resident bit-packed bool array from a byte-per-bool [`ReferenceArray`].
+    #[inline(always)]
+    pub fn extend_ref_bools(&self, items: ReferenceArray<T>) {
+        let count = items.len();
+        let delta = box_dynamic_array_concat_bits(
+            self.key.key_bytes(),
+            self.offset,
+            items.as_bytes(),
+            count,
+            8,
+        );
+        if delta != 0 {
+            self.hook.on_grow(self.key.key_bytes(), delta);
+        }
+    }
+
+    /// Pops the last element in-place from a box-resident array (>4 KB safe) and updates enclosing offsets.
+    #[inline(always)]
+    pub fn pop(&self) -> T {
+        if T::IS_BOOL {
+            let (bit, delta) = box_dynamic_array_pop_bit(self.key.key_bytes(), self.offset);
+            if delta != 0 {
+                self.hook.on_shrink(self.key.key_bytes(), delta);
+            }
+            T::arc4_from_bool(bit)
+        } else {
+            let raw = box_dynamic_array_pop_fixed(self.key.key_bytes(), self.offset, T::FIXED_LEN);
+            self.hook.on_shrink(self.key.key_bytes(), T::FIXED_LEN);
+            T::arc4_decode_unchecked(raw)
+        }
+    }
+
+    /// Reads the entire sub-array from the box via `box_extract` (when this sub-array fits in ≤4 KB,
+    /// even if the enclosing box exceeds 4 KB).
+    #[inline(always)]
+    #[allow(clippy::manual_div_ceil)]
+    pub fn read_all(&self) -> Array<T> {
+        let count = self.len();
+        let total = if T::IS_BOOL {
+            2 + (count + 7) / 8
+        } else {
+            2 + count * T::FIXED_LEN
+        };
+        Array::from_bytes_unchecked(intrinsics::box_extract(
+            self.key.key_bytes(),
+            self.offset,
+            total,
+        ))
+    }
+}
+
+impl<T: Arc4Codec, const N: usize, K: StorageKey, H: BoxResizeHook> BoxView<FixedArray<T, N>, K, H> {
+    #[inline(always)]
+    pub const fn len(&self) -> u64 {
+        N as u64
+    }
+
+    #[inline(always)]
+    pub fn get_item(&self, idx: u64) -> T {
+        intrinsics::assert(idx < N as u64);
+        if T::IS_BOOL {
+            let bit = intrinsics::box_extract(
+                self.key.key_bytes(),
+                self.offset + idx / 8,
+                1,
+            )
+            .get_bit(idx % 8);
+            T::arc4_from_bool(bit)
+        } else {
+            T::arc4_decode_unchecked(intrinsics::box_extract(
+                self.key.key_bytes(),
+                self.offset + idx * T::FIXED_LEN,
+                T::FIXED_LEN,
+            ))
+        }
+    }
+
+    #[inline(always)]
+    pub fn set_item(&self, idx: u64, val: T) {
+        intrinsics::assert(idx < N as u64);
+        if T::IS_BOOL {
+            let byte_off = self.offset + idx / 8;
+            let updated = intrinsics::box_extract(self.key.key_bytes(), byte_off, 1)
+                .set_bit(idx % 8, T::arc4_to_bool(val));
+            intrinsics::box_replace(self.key.key_bytes(), byte_off, updated);
+        } else {
+            intrinsics::box_replace(
+                self.key.key_bytes(),
+                self.offset + idx * T::FIXED_LEN,
+                val.arc4_encode(),
+            );
+        }
+    }
+
+    #[inline(always)]
+    pub fn at(&self, idx: u64) -> BoxView<T, K, RootHook> {
+        intrinsics::assert(idx < N as u64);
+        BoxView::new_with_bit(self.key, self.offset + idx * T::FIXED_LEN, 0, RootHook)
+    }
+}
+
+impl<const N: usize, K: StorageKey, H: BoxResizeHook> BoxView<FixedBytes<N>, K, H> {
+    #[inline(always)]
+    pub const fn len(&self) -> u64 {
+        N as u64
+    }
+
+    #[inline(always)]
+    pub fn extract(&self, start: u64, len: u64) -> Bytes {
+        intrinsics::assert(start + len <= N as u64);
+        intrinsics::box_extract(self.key.key_bytes(), self.offset + start, len)
+    }
+
+    #[inline(always)]
+    pub fn replace(&self, start: u64, val: Bytes) {
+        intrinsics::assert(start + val.len() <= N as u64);
+        intrinsics::box_replace(self.key.key_bytes(), self.offset + start, val);
     }
 }
 

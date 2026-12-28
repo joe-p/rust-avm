@@ -385,6 +385,55 @@ fn compile_and_verify_all_puya_parity_contracts() {
                 ],
                 &mut failures,
             ),
+            "storage_state_totals" => check_arc56(
+                &case.id,
+                &[
+                    "\"global\": { \"ints\": 3, \"bytes\": 1 }",
+                    "\"local\": { \"ints\": 1, \"bytes\": 1 }",
+                ],
+                &mut failures,
+            ),
+            "storage_global_map_account_struct" => check_arc56(
+                &case.id,
+                &[
+                    "\"global\": { \"ints\": 0, \"bytes\": 10 }",
+                    "\"maps\": {",
+                    "\"map\": { \"prefix\": \"bWFw\", \"keyType\": \"address\", \"valueType\": \"Data\" }",
+                ],
+                &mut failures,
+            ),
+            "storage_local_map_uint64" => check_arc56(
+                &case.id,
+                &[
+                    "\"local\": { \"ints\": 10, \"bytes\": 0 }",
+                    "\"map\": { \"prefix\": \"bWFw\", \"keyType\": \"uint64\", \"valueType\": \"uint64\" }",
+                ],
+                &mut failures,
+            ),
+            "reg_itxn_box_optimization_barrier" => {
+                let box_get_count = approval
+                    .lines()
+                    .filter(|l| l.trim() == "box_get")
+                    .count();
+                if box_get_count < 3 {
+                    failures.push(format!(
+                        "case `{}` expected >= 3 box_get ops across itxn_submit & app_box_put barriers, got {box_get_count}:\n{approval}",
+                        case.id
+                    ));
+                }
+            }
+            "reg_box_read_cache" => {
+                let box_get_count = approval
+                    .lines()
+                    .filter(|l| l.trim() == "box_get")
+                    .count();
+                if box_get_count < 2 {
+                    failures.push(format!(
+                        "case `{}` expected >= 2 box_get ops across box_create barrier, got {box_get_count}:\n{approval}",
+                        case.id
+                    ));
+                }
+            }
             _ => {}
         }
     }

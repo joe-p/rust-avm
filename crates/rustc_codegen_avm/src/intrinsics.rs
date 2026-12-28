@@ -187,6 +187,7 @@ pub fn emit_intrinsic<'tcx>(
         "box_put" => block.push(TealOp::BoxPut),
         "box_resize" => block.push(TealOp::BoxResize),
         "box_splice" => block.push(TealOp::BoxSplice),
+        "app_box_put" => block.push(TealOp::AppBoxPut),
 
         // --- Transaction fields ---
         "txn_sender" => block.push(TealOp::Txn("Sender".to_string())),

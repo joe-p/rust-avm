@@ -6,7 +6,7 @@ use core::cmp::Ordering;
 use core::ops::{Add, AddAssign};
 
 use crate::intrinsics;
-use crate::storage::{AvmVec, Packable, StateValue};
+use crate::storage::{AvmVec, LocalAccount, Packable, StateValue};
 use crate::types::{
     AppId, Arc4UInt128, AssetId, AvmSize, Bytes, FixedBytes, String as NativeString, ToLogBytes,
     TxnType, UInt512 as NativeUInt512,
@@ -135,6 +135,23 @@ pub const fn compute_arc4_next_dyn<const N: usize>(
         i += 1;
     }
     next_dyn
+}
+
+/// For each field `i`, returns `true` iff `i` is the first dynamic field in the struct
+/// (meaning its tail always begins directly at `HEAD_LEN` with no head pointer indirection).
+pub const fn compute_arc4_is_first_dyn<const N: usize>(
+    specs: &[(bool, bool, u64); N],
+) -> [bool; N] {
+    let mut is_first = [false; N];
+    let mut i = 0;
+    while i < N {
+        if specs[i].0 {
+            is_first[i] = true;
+            break;
+        }
+        i += 1;
+    }
+    is_first
 }
 
 impl Arc4Codec for () {
@@ -859,6 +876,25 @@ impl Arc4Codec for DynamicBytes {
     }
 }
 
+impl Packable for DynamicBytes {
+    const ENCODED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(bytes)
+    }
+}
+
 impl StateValue for DynamicBytes {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
@@ -881,13 +917,13 @@ impl StateValue for DynamicBytes {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_arc4_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_arc4_bytes_unchecked(raw), true)
         } else {
@@ -896,8 +932,8 @@ impl StateValue for DynamicBytes {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -1215,13 +1251,13 @@ impl<const BITS: usize> StateValue for UInt<BITS> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -1230,8 +1266,8 @@ impl<const BITS: usize> StateValue for UInt<BITS> {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -1515,13 +1551,13 @@ impl<const BITS: usize, const M: usize> StateValue for UFixed<BITS, M> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -1530,8 +1566,8 @@ impl<const BITS: usize, const M: usize> StateValue for UFixed<BITS, M> {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -1707,13 +1743,13 @@ impl StateValue for Bool {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -1722,8 +1758,8 @@ impl StateValue for Bool {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -1899,6 +1935,25 @@ impl Arc4Codec for String {
     }
 }
 
+impl Packable for String {
+    const ENCODED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
 impl StateValue for String {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
@@ -1921,13 +1976,13 @@ impl StateValue for String {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -1936,8 +1991,8 @@ impl StateValue for String {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -2214,13 +2269,13 @@ macro_rules! impl_arc4_tuple {
             }
 
             #[inline(always)]
-            fn local_get(account: Address, key: Bytes) -> Self {
-                <Self as Arc4Codec>::arc4_decode_unchecked(intrinsics::app_local_get_bytes(account, key))
+            fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+                <Self as Arc4Codec>::arc4_decode_unchecked(account.local_get_bytes(key))
             }
 
             #[inline(always)]
-            fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-                let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+            fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+                let (raw, ok) = account.local_get_ex_bytes(app_id, key);
                 if ok {
                     (<Self as Arc4Codec>::arc4_decode_unchecked(raw), true)
                 } else {
@@ -2229,8 +2284,8 @@ macro_rules! impl_arc4_tuple {
             }
 
             #[inline(always)]
-            fn local_put(account: Address, key: Bytes, val: Self) {
-                intrinsics::app_local_put_bytes(account, key, <Self as Arc4Codec>::arc4_encode(val));
+            fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+                account.local_put_bytes(key, <Self as Arc4Codec>::arc4_encode(val));
             }
         }
     };

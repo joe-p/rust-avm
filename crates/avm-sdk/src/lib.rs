@@ -18,8 +18,9 @@ pub use avm_macros::{
     hex, init, intrinsic, method, packed, selector, ufixed, ufixed_bytes,
 };
 pub use storage::{
-    Arc4Vec, AvmVec, BoxMap, BoxVec, GlobalState, LocalState, Packable, RuntimeKey, StateBox,
-    StateValue, StorageKey,
+    Arc4Vec, AvmVec, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap, GlobalState,
+    LocalAccount, LocalMap, LocalState, Packable, RootHook, RuntimeKey, StateBox, StateValue,
+    StorageKey,
 };
 pub use types::{
     Address, AppId, Arc4UInt128, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion,
@@ -176,6 +177,11 @@ pub mod ops {
     #[inline(always)]
     pub fn select_bytes(when_false: Bytes, when_true: Bytes, cond: bool) -> Bytes {
         intrinsics::select_bytes(when_false, when_true, cond)
+    }
+
+    #[inline(always)]
+    pub fn app_box_put(app_id: u64, name: Bytes, val: Bytes) {
+        intrinsics::app_box_put(app_id, name, val);
     }
 }
 

@@ -1,16 +1,16 @@
 # Puya Parity Benchmarks (`rust-avm` vs. Puya `O2`)
 
-- **Contracts tracked:** 149
-- **Contracts with Puya `out_O2` baseline:** 129
+- **Contracts tracked:** 182
+- **Contracts with Puya `out_O2` baseline:** 157
 - **Size source:** `algod /v2/teal/compile` (https://testnet-api.algonode.cloud)
-- **Algod verification:** 149/149 compiled cleanly
+- **Algod verification:** 182/182 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 30135 B | 40036 B | -9901 (-24.7%) |
-| Total Approval TEAL Ops | 16572 | 18506 | -1934 (-10.5%) |
+| Total Approval Bytecode | 47546 B | 56065 B | -8519 (-15.2%) |
+| Total Approval TEAL Ops | 27150 | 28158 | -1008 (-3.6%) |
 
 ## Per-Contract Comparison
 
@@ -42,7 +42,7 @@
 | `primitives_biguint_binary_ops` | primitives | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `primitives_bytes_ops` | primitives | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
 | `primitives_bytes_backed_ops` | primitives | 40 B | 106 B | -66 (-62.3%) | 16 | 55 | -39 (-70.9%) | OK |
-| `primitives_fixed_bytes_ops` | primitives | 143 B | 801 B | -658 (-82.1%) | 66 | 353 | -287 (-81.3%) | OK |
+| `primitives_fixed_bytes_ops` | primitives | 133 B | 801 B | -668 (-83.4%) | 58 | 353 | -295 (-83.6%) | OK |
 | `primitives_fixed_bytes_abi` | primitives | 125 B | 264 B | -139 (-52.7%) | 65 | 141 | -76 (-53.9%) | OK |
 | `primitives_string_ops` | primitives | 4 B | 141 B | -137 (-97.2%) | 2 | 49 | -47 (-95.9%) | OK |
 | `primitives_stubs_biguint` | primitives | 18 B | 18 B | 0 (0.0%) | 9 | 8 | +1 (+12.5%) | OK |
@@ -96,10 +96,10 @@
 | `reg_div_identity_fold_uint64` | regression | 33 B | 30 B | +3 (+10.0%) | 19 | 17 | +2 (+11.8%) | OK |
 | `reg_div_identity_fold_biguint` | regression | 33 B | 33 B | 0 (0.0%) | 20 | 17 | +3 (+17.6%) | OK |
 | `reg_xor_identity_fold_biguint` | regression | 32 B | 33 B | -1 (-3.0%) | 18 | 18 | 0 (0.0%) | OK |
-| `examples_tictactoe` | examples | 661 B | 557 B | +104 (+18.7%) | 361 | 319 | +42 (+13.2%) | OK |
+| `examples_tictactoe` | examples | 654 B | 557 B | +97 (+17.4%) | 360 | 319 | +41 (+12.9%) | OK |
 | `tuples_support` | tuples | 206 B | 247 B | -41 (-16.6%) | 76 | 91 | -15 (-16.5%) | OK |
 | `tuples_comparisons` | tuples | 28 B | 28 B | 0 (0.0%) | 20 | 20 | 0 (0.0%) | OK |
-| `tuples_nested` | tuples | 1660 B | 1391 B | +269 (+19.3%) | 932 | 766 | +166 (+21.7%) | OK |
+| `tuples_nested` | tuples | 1669 B | 1391 B | +278 (+20.0%) | 937 | 766 | +171 (+22.3%) | OK |
 | `tuples_storage` | tuples | 359 B | 420 B | -61 (-14.5%) | 206 | 237 | -31 (-13.1%) | OK |
 | `tuples_named` | tuples | 313 B | 333 B | -20 (-6.0%) | 189 | 181 | +8 (+4.4%) | OK |
 | `tuples_struct_by_name` | tuples | 80 B | 80 B | 0 (0.0%) | 25 | 25 | 0 (0.0%) | OK |
@@ -165,3 +165,36 @@
 | `onchain_arc4_tuple_element_mutation` | onchain_inline | 4 B | — | — | 2 | — | — | OK |
 | `reg_router_override_non_noop_oca` | regression | 87 B | 121 B | -34 (-28.1%) | 40 | 50 | -10 (-20.0%) | OK |
 | `reg_jira_142` | regression | 46 B | 43 B | +3 (+7.0%) | 21 | 22 | -1 (-4.5%) | OK |
+| `examples_global_state` | examples | 454 B | 365 B | +89 (+24.4%) | 209 | 124 | +85 (+68.5%) | OK |
+| `examples_local_state` | examples | 250 B | 240 B | +10 (+4.2%) | 102 | 82 | +20 (+24.4%) | OK |
+| `examples_local_state_with_offsets` | examples | 210 B | 250 B | -40 (-16.0%) | 69 | 89 | -20 (-22.5%) | OK |
+| `examples_struct_in_box` | examples | 224 B | 152 B | +72 (+47.4%) | 135 | 91 | +44 (+48.4%) | OK |
+| `examples_box_storage` | examples | 3579 B | 3292 B | +287 (+8.7%) | 2173 | 2051 | +122 (+5.9%) | OK |
+| `devportal_global_state` | devportal | 823 B | — | — | 387 | — | — | OK |
+| `devportal_global_state_map` | devportal | 350 B | — | — | 216 | — | — | OK |
+| `devportal_local_state` | devportal | 1011 B | — | — | 622 | — | — | OK |
+| `devportal_local_state_map` | devportal | 462 B | — | — | 289 | — | — | OK |
+| `devportal_box_storage` | devportal | 1603 B | — | — | 879 | — | — | OK |
+| `storage_global_map_account_struct` | storage | 363 B | 296 B | +67 (+22.6%) | 201 | 159 | +42 (+26.4%) | OK |
+| `storage_global_map_bytes` | storage | 337 B | 393 B | -56 (-14.2%) | 172 | 231 | -59 (-25.5%) | OK |
+| `storage_global_map_uint64` | storage | 301 B | 287 B | +14 (+4.9%) | 185 | 172 | +13 (+7.6%) | OK |
+| `storage_local_map_account_struct` | storage | 445 B | 364 B | +81 (+22.3%) | 258 | 204 | +54 (+26.5%) | OK |
+| `storage_local_map_bytes` | storage | 438 B | 462 B | -24 (-5.2%) | 242 | 276 | -34 (-12.3%) | OK |
+| `storage_local_map_uint64` | storage | 411 B | 356 B | +55 (+15.4%) | 261 | 217 | +44 (+20.3%) | OK |
+| `storage_state_totals` | storage | 16 B | 13 B | +3 (+23.1%) | 11 | 9 | +2 (+22.2%) | OK |
+| `storage_state_proxies` | storage | 266 B | 240 B | +26 (+10.8%) | 123 | 108 | +15 (+13.9%) | OK |
+| `storage_state_mutations` | storage | 716 B | 650 B | +66 (+10.2%) | 445 | 398 | +47 (+11.8%) | OK |
+| `large_box_array_uint64` | large_box | 381 B | 372 B | +9 (+2.4%) | 250 | 234 | +16 (+6.8%) | OK |
+| `large_box_dynamic_offset_first` | large_box | 641 B | 630 B | +11 (+1.7%) | 424 | 383 | +41 (+10.7%) | OK |
+| `large_box_dynamic_offset_middle` | large_box | 690 B | 661 B | +29 (+4.4%) | 467 | 419 | +48 (+11.5%) | OK |
+| `large_box_dynamic_offset_last` | large_box | 624 B | 618 B | +6 (+1.0%) | 419 | 384 | +35 (+9.1%) | OK |
+| `large_box_nested` | large_box | 531 B | 533 B | -2 (-0.4%) | 357 | 330 | +27 (+8.2%) | OK |
+| `large_box_nested_item` | large_box | 1910 B | 1393 B | +517 (+37.1%) | 1174 | 852 | +322 (+37.8%) | OK |
+| `large_box_struct_array_bool` | large_box | 942 B | 890 B | +52 (+5.8%) | 616 | 573 | +43 (+7.5%) | OK |
+| `large_box_struct_array_uint64` | large_box | 540 B | 535 B | +5 (+0.9%) | 360 | 334 | +26 (+7.8%) | OK |
+| `large_box_struct_multiple_array_uint64` | large_box | 1149 B | 1156 B | -7 (-0.6%) | 759 | 764 | -5 (-0.7%) | OK |
+| `reg_box_bool_array_append_read` | regression | 614 B | 776 B | -162 (-20.9%) | 394 | 527 | -133 (-25.2%) | OK |
+| `reg_box_read_box_len_existence_check` | regression | 50 B | 52 B | -2 (-3.8%) | 27 | 25 | +2 (+8.0%) | OK |
+| `reg_box_read_cache` | regression | 99 B | 97 B | +2 (+2.1%) | 60 | 57 | +3 (+5.3%) | OK |
+| `reg_box_read_forwarding` | regression | 1207 B | 923 B | +284 (+30.8%) | 667 | 538 | +129 (+24.0%) | OK |
+| `reg_itxn_box_optimization_barrier` | regression | 31 B | 33 B | -2 (-6.1%) | 22 | 21 | +1 (+4.8%) | OK |

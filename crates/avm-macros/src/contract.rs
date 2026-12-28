@@ -309,7 +309,11 @@ impl avm_sdk::StateValue for {name_str} {{
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
         let (raw, exists) = avm_sdk::intrinsics::app_global_get_ex_bytes(app_id, key);
-        (avm_sdk::intrinsics::unpack_from_bytes(raw), exists)
+        if exists {{
+            (avm_sdk::intrinsics::unpack_from_bytes(raw), true)
+        }} else {{
+            (avm_sdk::intrinsics::unpack_from_bytes(avm_sdk::Bytes::bzero(<Self as avm_sdk::Packable>::ENCODED_LEN)), false)
+        }}
     }}
 
     #[inline(always)]
@@ -318,19 +322,23 @@ impl avm_sdk::StateValue for {name_str} {{
     }}
 
     #[inline(always)]
-    fn local_get(account: avm_sdk::Address, key: avm_sdk::Bytes) -> Self {{
-        avm_sdk::intrinsics::unpack_from_bytes(avm_sdk::intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: avm_sdk::LocalAccount>(account: A, key: avm_sdk::Bytes) -> Self {{
+        avm_sdk::intrinsics::unpack_from_bytes(account.local_get_bytes(key))
     }}
 
     #[inline(always)]
-    fn local_get_ex(account: avm_sdk::Address, app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
-        let (raw, exists) = avm_sdk::intrinsics::app_local_get_ex_bytes(account, app_id, key);
-        (avm_sdk::intrinsics::unpack_from_bytes(raw), exists)
+    fn local_get_ex<A: avm_sdk::LocalAccount>(account: A, app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
+        let (raw, exists) = account.local_get_ex_bytes(app_id, key);
+        if exists {{
+            (avm_sdk::intrinsics::unpack_from_bytes(raw), true)
+        }} else {{
+            (avm_sdk::intrinsics::unpack_from_bytes(avm_sdk::Bytes::bzero(<Self as avm_sdk::Packable>::ENCODED_LEN)), false)
+        }}
     }}
 
     #[inline(always)]
-    fn local_put(account: avm_sdk::Address, key: avm_sdk::Bytes, val: Self) {{
-        avm_sdk::intrinsics::app_local_put_bytes(account, key, avm_sdk::intrinsics::pack_to_bytes(val));
+    fn local_put<A: avm_sdk::LocalAccount>(account: A, key: avm_sdk::Bytes, val: Self) {{
+        account.local_put_bytes(key, avm_sdk::intrinsics::pack_to_bytes(val));
     }}
 }}
 
@@ -404,6 +412,18 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         return compile_err("#[avm_macros::arc4_struct] expected a struct name");
     };
     let name_str = struct_name.to_string();
+
+    // Extract visibility preceding `struct` (e.g. `pub` or `pub(crate)`), skipping outer attrs.
+    let mut vis_str = String::new();
+    let mut vpos = 0;
+    while vpos < struct_pos {
+        if let Some((_, _, next)) = parse_outer_attr(&tokens, vpos) {
+            vpos = next;
+            continue;
+        }
+        vis_str = tokens_to_string(&tokens[vpos..struct_pos]);
+        break;
+    }
 
     let Some(body_group) = tokens[struct_pos + 2..].iter().find_map(|tt| match tt {
         TokenTree::Group(g) if g.delimiter() == Delimiter::Brace => Some(g),
@@ -585,12 +605,102 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         .expect("valid attr");
     out.extend(item);
 
+    // Generate composable >4 KB BoxView field accessors and trailing-dynamic-offset resize hooks.
+    let mut box_hook_defs = String::new();
+    let mut box_ext_sigs = String::new();
+    let mut box_ext_view_impls = String::new();
+    let mut box_ext_statebox_impls = String::new();
+    for (idx, (fname, ty)) in fields.iter().enumerate() {
+        let hook_name = format!("__AvmBoxHook_{name_str}_{idx}");
+        let mut grow_updates = String::new();
+        let mut shrink_updates = String::new();
+        for (j, (_, trailing_ty)) in fields.iter().enumerate().skip(idx + 1) {
+            grow_updates.push_str(&format!(
+                "        if <{trailing_ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{\n            avm_sdk::storage::box_update_offset_inc(key, self.struct_base + {name_str}::__AVM_LAYOUT.0[{j}].0, delta);\n        }}\n"
+            ));
+            shrink_updates.push_str(&format!(
+                "        if <{trailing_ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{\n            avm_sdk::storage::box_update_offset_dec(key, self.struct_base + {name_str}::__AVM_LAYOUT.0[{j}].0, delta);\n        }}\n"
+            ));
+        }
+        box_hook_defs.push_str(&format!(
+            r#"
+#[doc(hidden)]
+#[allow(non_camel_case_types)]
+#[derive(Copy, Clone)]
+{vis_str} struct {hook_name}<P> {{
+    pub parent: P,
+    pub struct_base: u64,
+}}
+
+impl<P: avm_sdk::BoxResizeHook> avm_sdk::BoxResizeHook for {hook_name}<P> {{
+    const IS_ROOT: bool = false;
+
+    #[inline(always)]
+    #[allow(unused_variables)]
+    fn on_grow(self, key: avm_sdk::Bytes, delta: u64) {{
+{grow_updates}        self.parent.on_grow(key, delta);
+    }}
+
+    #[inline(always)]
+    #[allow(unused_variables)]
+    fn on_shrink(self, key: avm_sdk::Bytes, delta: u64) {{
+{shrink_updates}        self.parent.on_shrink(key, delta);
+    }}
+}}
+"#
+        ));
+
+        box_ext_sigs.push_str(&format!(
+            "    fn field_{fname}(self) -> avm_sdk::BoxView<{ty}, K, {hook_name}<H>>;\n"
+        ));
+        box_ext_view_impls.push_str(&format!(
+            r#"
+    #[inline(always)]
+    fn field_{fname}(self) -> avm_sdk::BoxView<{ty}, K, {hook_name}<H>> {{
+        let __off = if <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{
+            if {name_str}::__AVM_IS_FIRST_DYN[{idx}] {{
+                self.offset + {name_str}::HEAD_LEN
+            }} else {{
+                self.offset
+                    + avm_sdk::intrinsics::box_extract(
+                        self.key.key_bytes(),
+                        self.offset + {name_str}::__AVM_LAYOUT.0[{idx}].0,
+                        2,
+                    )
+                    .as_u64()
+            }}
+        }} else {{
+            self.offset + {name_str}::__AVM_LAYOUT.0[{idx}].0
+        }};
+        avm_sdk::BoxView::new_with_bit(
+            self.key,
+            __off,
+            {name_str}::__AVM_LAYOUT.0[{idx}].1,
+            {hook_name} {{
+                parent: self.hook,
+                struct_base: self.offset,
+            }},
+        )
+    }}
+"#
+        ));
+        box_ext_statebox_impls.push_str(&format!(
+            r#"
+    #[inline(always)]
+    fn field_{fname}(self) -> avm_sdk::BoxView<{ty}, K, {hook_name}<avm_sdk::RootHook>> {{
+        self.as_view().field_{fname}()
+    }}
+"#
+        ));
+    }
+
     let impls = format!(
         r#"
 impl {name_str} {{
     const __AVM_SPECS: [(bool, bool, u64); {n}] = [{spec_entries}];
     const __AVM_LAYOUT: ([(u64, u64); {n}], u64) = avm_sdk::arc4::compute_arc4_head_layout(&Self::__AVM_SPECS);
     const __AVM_NEXT_DYN: [u64; {n}] = avm_sdk::arc4::compute_arc4_next_dyn(&Self::__AVM_SPECS, &Self::__AVM_LAYOUT.0);
+    const __AVM_IS_FIRST_DYN: [bool; {n}] = avm_sdk::arc4::compute_arc4_is_first_dyn(&Self::__AVM_SPECS);
     pub const HEAD_LEN: u64 = Self::__AVM_LAYOUT.1;
     pub const ENCODED_SIZE: u64 = <Self as avm_sdk::Arc4Codec>::FIXED_LEN;
 {offset_consts}
@@ -731,13 +841,13 @@ impl avm_sdk::StateValue for {name_str} {{
     }}
 
     #[inline(always)]
-    fn local_get(account: avm_sdk::Address, key: avm_sdk::Bytes) -> Self {{
-        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(avm_sdk::intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: avm_sdk::LocalAccount>(account: A, key: avm_sdk::Bytes) -> Self {{
+        <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(account.local_get_bytes(key))
     }}
 
     #[inline(always)]
-    fn local_get_ex(account: avm_sdk::Address, app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
-        let (raw, exists) = avm_sdk::intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: avm_sdk::LocalAccount>(account: A, app_id: u64, key: avm_sdk::Bytes) -> (Self, bool) {{
+        let (raw, exists) = account.local_get_ex_bytes(app_id, key);
         if exists {{
             (<Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(raw), true)
         }} else {{
@@ -746,14 +856,24 @@ impl avm_sdk::StateValue for {name_str} {{
     }}
 
     #[inline(always)]
-    fn local_put(account: avm_sdk::Address, key: avm_sdk::Bytes, val: Self) {{
-        avm_sdk::intrinsics::app_local_put_bytes(account, key, <Self as avm_sdk::Arc4Codec>::arc4_encode(val));
+    fn local_put<A: avm_sdk::LocalAccount>(account: A, key: avm_sdk::Bytes, val: Self) {{
+        account.local_put_bytes(key, <Self as avm_sdk::Arc4Codec>::arc4_encode(val));
     }}
 }}
 
 impl avm_sdk::AvmSize for {name_str} {{
     const SIZE: u64 = <Self as avm_sdk::Arc4Codec>::FIXED_LEN;
 }}
+{box_hook_defs}
+#[allow(dead_code)]
+{vis_str} trait {name_str}BoxExt<K: avm_sdk::StorageKey, H: avm_sdk::BoxResizeHook> {{
+{box_ext_sigs}}}
+
+impl<K: avm_sdk::StorageKey, H: avm_sdk::BoxResizeHook> {name_str}BoxExt<K, H> for avm_sdk::BoxView<{name_str}, K, H> {{
+{box_ext_view_impls}}}
+
+impl<K: avm_sdk::StorageKey> {name_str}BoxExt<K, avm_sdk::RootHook> for avm_sdk::StateBox<{name_str}, K> {{
+{box_ext_statebox_impls}}}
 "#
     );
 
@@ -923,8 +1043,11 @@ fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
     }
     match last_ident.as_deref() {
         Some("GlobalState") => Some("global"),
+        Some("GlobalMap") => Some("global_map"),
         Some("LocalState") => Some("local"),
+        Some("LocalMap") => Some("local_map"),
         Some("StateBox") | Some("AvmBox") => Some("box"),
+        Some("BoxRef") => Some("box_ref"),
         Some("BoxMap") => Some("box_map"),
         Some("BoxVec") => Some("box_vec"),
         _ => None,
@@ -1106,7 +1229,7 @@ fn expand_contract_struct(
                 if attr_name == "state" {
                     if let Some(arg_toks) = args {
                         for (k, v) in parse_attr_kv(&arg_toks) {
-                            if (k == "key" || k == "prefix")
+                            if (k == "key" || k == "prefix" || k == "key_prefix")
                                 && let Some(val) = v
                             {
                                 custom_key = Some(val);
@@ -1171,6 +1294,19 @@ fn expand_contract_struct(
                     )
                 }
             }
+            Some("global_map") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::GlobalMap::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (
+                        format!("avm_sdk::GlobalMap::new(b\"{escaped_key}\")"),
+                        None,
+                    )
+                }
+            }
             Some("local") => {
                 if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
                     (
@@ -1184,6 +1320,19 @@ fn expand_contract_struct(
                     )
                 }
             }
+            Some("local_map") => {
+                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, &zst_key_ident) {
+                    (
+                        format!("avm_sdk::LocalMap::from_key({zst_key_ident})"),
+                        Some(rewritten),
+                    )
+                } else {
+                    (
+                        format!("avm_sdk::LocalMap::new(b\"{escaped_key}\")"),
+                        None,
+                    )
+                }
+            }
             Some("box") => {
                 if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
                     (
@@ -1192,6 +1341,24 @@ fn expand_contract_struct(
                     )
                 } else {
                     (format!("avm_sdk::StateBox::new(b\"{escaped_key}\")"), None)
+                }
+            }
+            Some("box_ref") => {
+                let has_angle = ty_tokens
+                    .iter()
+                    .any(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == '<'));
+                if !has_angle {
+                    let mut out = ty_tokens.to_vec();
+                    out.push(TokenTree::Punct(Punct::new('<', Spacing::Alone)));
+                    let key_ts: TokenStream = zst_key_ident.parse().expect("valid key ident");
+                    out.extend(key_ts);
+                    out.push(TokenTree::Punct(Punct::new('>', Spacing::Alone)));
+                    (
+                        format!("avm_sdk::BoxRef::from_key({zst_key_ident})"),
+                        Some(out),
+                    )
+                } else {
+                    (format!("avm_sdk::BoxRef::new(b\"{escaped_key}\")"), None)
                 }
             }
             Some("box_map") => {

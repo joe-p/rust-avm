@@ -368,6 +368,7 @@ fn emit_op(out: &mut String, op: &TealOp) {
         TealOp::BoxPut => write!(out, "box_put").unwrap(),
         TealOp::BoxResize => write!(out, "box_resize").unwrap(),
         TealOp::BoxSplice => write!(out, "box_splice").unwrap(),
+        TealOp::AppBoxPut => write!(out, "app_box_put").unwrap(),
 
         TealOp::Txn(field) => write!(out, "txn {field}").unwrap(),
         TealOp::Txna(field, idx) => write!(out, "txna {field} {idx}").unwrap(),

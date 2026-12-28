@@ -413,6 +413,41 @@ pub fn app_local_del(_account: Address, _key: Bytes) {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("app_local_get")]
+pub fn app_local_get_offset_u64(_account: u64, _key: Bytes) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_local_get")]
+pub fn app_local_get_offset_bytes(_account: u64, _key: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_local_get_ex")]
+pub fn app_local_get_ex_offset_u64(_account: u64, _app_id: u64, _key: Bytes) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_local_get_ex")]
+pub fn app_local_get_ex_offset_bytes(_account: u64, _app_id: u64, _key: Bytes) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_local_put")]
+pub fn app_local_put_offset_u64(_account: u64, _key: Bytes, _val: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_local_put")]
+pub fn app_local_put_offset_bytes(_account: u64, _key: Bytes, _val: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_local_del")]
+pub fn app_local_del_offset(_account: u64, _key: Bytes) {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("app_opted_in")]
 pub fn app_opted_in(_account: Address, _app_id: u64) -> bool {
     unreachable!()
@@ -462,6 +497,11 @@ pub fn box_resize(_name: Bytes, _new_size: u64) {
 
 #[avm_macros::intrinsic("box_splice")]
 pub fn box_splice(_name: Bytes, _start: u64, _del_len: u64, _val: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_put")]
+pub fn app_box_put(_app_id: u64, _name: Bytes, _val: Bytes) {
     unreachable!()
 }
 

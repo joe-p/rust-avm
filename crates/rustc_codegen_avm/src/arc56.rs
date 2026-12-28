@@ -243,6 +243,8 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     let mut global_keys: Vec<StorageKeyMeta> = Vec::new();
     let mut local_keys: Vec<StorageKeyMeta> = Vec::new();
     let mut box_keys: Vec<StorageKeyMeta> = Vec::new();
+    let mut global_maps: Vec<StorageMapMeta> = Vec::new();
+    let mut local_maps: Vec<StorageMapMeta> = Vec::new();
     let mut box_maps: Vec<StorageMapMeta> = Vec::new();
 
     if let Some(struct_did) = contract_def_id {
@@ -311,6 +313,67 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
                             value_ty: arc56_val,
                         });
                     }
+                }
+                "global_map" => {
+                    let mut types = gen_args.types();
+                    if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
+                        let key_ty = ty_to_arc56(
+                            tcx,
+                            k_ty,
+                            false,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
+                        let value_ty = ty_to_arc56(
+                            tcx,
+                            v_ty,
+                            false,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
+                        global_maps.push(StorageMapMeta {
+                            name: s_attr.field_name.clone(),
+                            prefix_b64: base64_encode(s_attr.key.as_bytes()),
+                            key_ty,
+                            value_ty,
+                        });
+                    }
+                }
+                "local_map" => {
+                    let mut types = gen_args.types();
+                    if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
+                        let key_ty = ty_to_arc56(
+                            tcx,
+                            k_ty,
+                            false,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
+                        let value_ty = ty_to_arc56(
+                            tcx,
+                            v_ty,
+                            false,
+                            contract_parent,
+                            &mut struct_names,
+                            &mut structs,
+                        );
+                        local_maps.push(StorageMapMeta {
+                            name: s_attr.field_name.clone(),
+                            prefix_b64: base64_encode(s_attr.key.as_bytes()),
+                            key_ty,
+                            value_ty,
+                        });
+                    }
+                }
+                "box_ref" => {
+                    box_keys.push(StorageKeyMeta {
+                        name: s_attr.field_name.clone(),
+                        key_b64: base64_encode(s_attr.key.as_bytes()),
+                        value_ty: "AVMBytes".to_string(),
+                    });
                 }
                 "box" => {
                     if let Some(val_ty) = gen_args.types().next() {
@@ -499,8 +562,8 @@ pub fn emit_arc56_json<'tcx>(tcx: TyCtxt<'tcx>) -> Option<String> {
     write_storage_keys(&mut out, "box", &box_keys, false);
     writeln!(out, "    }},").unwrap();
     writeln!(out, "    \"maps\": {{").unwrap();
-    writeln!(out, "      \"global\": {{}},").unwrap();
-    writeln!(out, "      \"local\": {{}},").unwrap();
+    write_storage_maps(&mut out, "global", &global_maps, true);
+    write_storage_maps(&mut out, "local", &local_maps, true);
     write_storage_maps(&mut out, "box", &box_maps, false);
     writeln!(out, "    }}").unwrap();
     writeln!(out, "  }},").unwrap();

@@ -24,8 +24,7 @@ approval:
     txn Amount
     +
     dup
-    uncover 2
-    swap
+    cover 2
     itob
     box_put
     swap

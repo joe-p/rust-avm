@@ -7,8 +7,8 @@ use core::ops::Add;
 
 use crate::arc4::Arc4Codec;
 use crate::intrinsics;
-use crate::storage::{Packable, StateValue};
-use crate::types::{Address, AvmSize, Bytes, ToLogBytes};
+use crate::storage::{LocalAccount, Packable, StateValue};
+use crate::types::{AvmSize, Bytes, ToLogBytes};
 
 // ============================================================================
 // Low-level ARC-4 array byte helpers
@@ -675,13 +675,13 @@ impl<T: Arc4Codec, const N: usize> StateValue for FixedArray<T, N> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -690,8 +690,8 @@ impl<T: Arc4Codec, const N: usize> StateValue for FixedArray<T, N> {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -860,13 +860,13 @@ impl<T: Arc4Codec, const N: usize> StateValue for ImmutableFixedArray<T, N> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -875,8 +875,8 @@ impl<T: Arc4Codec, const N: usize> StateValue for ImmutableFixedArray<T, N> {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -1290,6 +1290,25 @@ impl<T: Arc4Codec> Arc4Codec for Array<T> {
     }
 }
 
+impl<T: Arc4Codec> Packable for Array<T> {
+    const ENCODED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
 impl<T: Arc4Codec> StateValue for Array<T> {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
@@ -1312,13 +1331,13 @@ impl<T: Arc4Codec> StateValue for Array<T> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -1327,8 +1346,8 @@ impl<T: Arc4Codec> StateValue for Array<T> {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 
@@ -1500,6 +1519,25 @@ impl<T: Arc4Codec> Arc4Codec for ImmutableArray<T> {
     }
 }
 
+impl<T: Arc4Codec> Packable for ImmutableArray<T> {
+    const ENCODED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
 impl<T: Arc4Codec> StateValue for ImmutableArray<T> {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
@@ -1522,13 +1560,13 @@ impl<T: Arc4Codec> StateValue for ImmutableArray<T> {
     }
 
     #[inline(always)]
-    fn local_get(account: Address, key: Bytes) -> Self {
-        Self::from_bytes_unchecked(intrinsics::app_local_get_bytes(account, key))
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
     }
 
     #[inline(always)]
-    fn local_get_ex(account: Address, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_local_get_ex_bytes(account, app_id, key);
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
             (Self::from_bytes_unchecked(raw), true)
         } else {
@@ -1537,8 +1575,8 @@ impl<T: Arc4Codec> StateValue for ImmutableArray<T> {
     }
 
     #[inline(always)]
-    fn local_put(account: Address, key: Bytes, val: Self) {
-        intrinsics::app_local_put_bytes(account, key, val.data);
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
     }
 }
 

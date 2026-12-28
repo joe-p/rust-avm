@@ -287,6 +287,7 @@ pub enum TealOp {
     BoxPut,
     BoxResize,
     BoxSplice,
+    AppBoxPut,
 
     // --- Transaction & Global fields ---
     Txn(String),
@@ -432,7 +433,7 @@ impl TealOp {
             },
 
             // 3-arg sinks: pop 3, push 0
-            TealOp::AppLocalPut | TealOp::BoxReplace => StackEffect::Normal {
+            TealOp::AppLocalPut | TealOp::BoxReplace | TealOp::AppBoxPut => StackEffect::Normal {
                 min_depth: 3,
                 pops: 3,
                 pushes: 0,
@@ -788,6 +789,7 @@ impl TealOp {
             | TealOp::BoxPut
             | TealOp::BoxResize
             | TealOp::BoxSplice
+            | TealOp::AppBoxPut
             | TealOp::ItxnBegin
             | TealOp::ItxnNext
             | TealOp::ItxnSubmit

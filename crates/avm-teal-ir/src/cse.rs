@@ -75,6 +75,8 @@ enum Expr {
     LogicalNot(ValId),
     BitwiseNot(ValId),
     BinOp(BinOpKind, ValId, ValId),
+    /// Epoch-tagged `box_extract(key, start, len)` invalidated on box mutations/barriers.
+    BoxExtract(ValId, ValId, ValId, u32),
 }
 
 #[derive(Clone, Default)]
@@ -184,6 +186,115 @@ pub(crate) fn cse_fn(func: &mut TealFn, callee_sigs: &HashMap<String, (u8, u8)>)
     changed
 }
 
+fn keys_definitely_distinct(table: &ExprTable, k1: ValId, k2: ValId) -> bool {
+    matches!(
+        (table.expr(k1), table.expr(k2)),
+        (Expr::ConstBytes(a), Expr::ConstBytes(b)) if a != b
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Materialize {
+    ConstInt(u64),
+    ConstBytes(ValId),
+    Slot(i8),
+    Stack(u8),
+}
+
+fn find_materialize(
+    table: &ExprTable,
+    val_id: ValId,
+    rem_stack: &[ValId],
+    slot_vals: &HashMap<i8, ValId>,
+) -> Option<Materialize> {
+    if let Expr::ConstInt(v) = table.expr(val_id) {
+        return Some(Materialize::ConstInt(*v));
+    }
+    if let Expr::ConstBytes(b) = table.expr(val_id)
+        && b.len() <= 32
+    {
+        return Some(Materialize::ConstBytes(val_id));
+    }
+    if let Some(&s) = slot_vals.iter().find(|(_, v)| **v == val_id).map(|(s, _)| s) {
+        return Some(Materialize::Slot(s));
+    }
+    if let Some(d) = rem_stack
+        .iter()
+        .rev()
+        .enumerate()
+        .take(16)
+        .find(|(_, v)| **v == val_id)
+        .map(|(d, _)| d as u8)
+    {
+        return Some(Materialize::Stack(d));
+    }
+    None
+}
+
+fn emit_materialize(
+    mat: Materialize,
+    table: &ExprTable,
+    extra_depth: u8,
+    span: Option<crate::ir::SourceSpan>,
+) -> TealInst {
+    let op = match mat {
+        Materialize::ConstInt(v) => TealOp::PushInt(v),
+        Materialize::ConstBytes(id) => match table.expr(id) {
+            Expr::ConstBytes(b) => TealOp::PushBytes(b.clone()),
+            _ => unreachable!(),
+        },
+        Materialize::Slot(s) => TealOp::FrameDig(s),
+        Materialize::Stack(d) => {
+            let depth = d + extra_depth;
+            if depth == 0 {
+                TealOp::Dup
+            } else {
+                TealOp::Dig(depth)
+            }
+        }
+    };
+    TealInst {
+        op,
+        span,
+        comment: None,
+    }
+}
+
+struct BoxCache {
+    epoch: u32,
+    extracts: HashMap<(ValId, ValId, ValId), ValId>,
+    gets: HashMap<ValId, (ValId, ValId)>,
+    lens: HashMap<ValId, (ValId, ValId)>,
+}
+
+impl BoxCache {
+    fn new() -> Self {
+        Self {
+            epoch: 0,
+            extracts: HashMap::new(),
+            gets: HashMap::new(),
+            lens: HashMap::new(),
+        }
+    }
+
+    fn invalidate_key(&mut self, table: &ExprTable, mutated_key: ValId) {
+        self.epoch += 1;
+        self.extracts
+            .retain(|(k, _, _), _| keys_definitely_distinct(table, *k, mutated_key));
+        self.gets
+            .retain(|k, _| keys_definitely_distinct(table, *k, mutated_key));
+        self.lens
+            .retain(|k, _| keys_definitely_distinct(table, *k, mutated_key));
+    }
+
+    fn invalidate_all(&mut self) {
+        self.epoch += 1;
+        self.extracts.clear();
+        self.gets.clear();
+        self.lens.clear();
+    }
+}
+
 fn cse_block(
     func: &mut TealFn,
     b_idx: usize,
@@ -205,6 +316,8 @@ fn cse_block(
     let mut stack: Vec<ValId> = Vec::new();
     let mut slot_vals: HashMap<i8, ValId> = HashMap::new();
     let mut branch_epoch: usize = 0;
+    let mut box_cache = BoxCache::new();
+    let mut last_box_check: Option<(ValId, ValId, bool)> = None; // (key, exists_id, is_get)
 
     // Preserve first-seen order of candidate ValIds so bottom-up (innermost) CSE runs first.
     let mut cand_order: Vec<ValId> = Vec::new();
@@ -536,6 +649,9 @@ fn cse_block(
                 break;
             }
             TealOp::CallSub(target) => {
+                // Any subroutine call may mutate boxes or submit an inner transaction.
+                box_cache.invalidate_all();
+                last_box_check = None;
                 let Some(&(args, rets)) = callee_sigs.get(target) else {
                     break;
                 };
@@ -547,18 +663,164 @@ fn cse_block(
                     stack.push(id);
                 }
             }
-            _ => match op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
-                StackEffect::ControlFlow => break,
-                StackEffect::Normal { pops, pushes, .. } => {
-                    for _ in 0..pops {
-                        let _ = pop_or_fresh(&mut stack, &mut table);
-                    }
-                    for _ in 0..pushes {
-                        let id = table.fresh_opaque();
-                        stack.push(id);
+            TealOp::BoxExtract => {
+                last_box_check = None;
+                let len = pop_or_fresh(&mut stack, &mut table);
+                let start = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                let id = if let Some(&cached) = box_cache.extracts.get(&(key, start, len)) {
+                    cached
+                } else {
+                    let fresh = table.intern(Expr::BoxExtract(key, start, len, box_cache.epoch));
+                    box_cache.extracts.insert((key, start, len), fresh);
+                    fresh
+                };
+                record_cand(id, 3, &stack, &slot_vals, branch_epoch);
+                stack.push(id);
+            }
+            TealOp::BoxGet => {
+                let key = pop_or_fresh(&mut stack, &mut table);
+                if let Some(&(val_id, exists_id)) = box_cache.gets.get(&key)
+                    && let (Some(v_mat), Some(e_mat)) = (
+                        find_materialize(&table, val_id, &stack, &slot_vals),
+                        find_materialize(&table, exists_id, &stack, &slot_vals),
+                    )
+                {
+                    let span = func.blocks[b_idx].insts[i_idx].span.clone();
+                    let repl = vec![
+                        TealInst {
+                            op: TealOp::Pop,
+                            span: span.clone(),
+                            comment: None,
+                        },
+                        emit_materialize(v_mat, &table, 0, span.clone()),
+                        emit_materialize(e_mat, &table, 1, span),
+                    ];
+                    func.blocks[b_idx].insts.splice(i_idx..=i_idx, repl);
+                    return true;
+                }
+                let val_id = table.fresh_opaque();
+                let exists_id = table.fresh_opaque();
+                box_cache.gets.insert(key, (val_id, exists_id));
+                last_box_check = Some((key, exists_id, true));
+                stack.push(val_id);
+                stack.push(exists_id);
+            }
+            TealOp::BoxLen => {
+                let key = pop_or_fresh(&mut stack, &mut table);
+                if let Some(&(len_id, exists_id)) = box_cache.lens.get(&key)
+                    && let (Some(l_mat), Some(e_mat)) = (
+                        find_materialize(&table, len_id, &stack, &slot_vals),
+                        find_materialize(&table, exists_id, &stack, &slot_vals),
+                    )
+                {
+                    let span = func.blocks[b_idx].insts[i_idx].span.clone();
+                    let repl = vec![
+                        TealInst {
+                            op: TealOp::Pop,
+                            span: span.clone(),
+                            comment: None,
+                        },
+                        emit_materialize(l_mat, &table, 0, span.clone()),
+                        emit_materialize(e_mat, &table, 1, span),
+                    ];
+                    func.blocks[b_idx].insts.splice(i_idx..=i_idx, repl);
+                    return true;
+                }
+                let len_id = table.fresh_opaque();
+                let exists_id = table.fresh_opaque();
+                box_cache.lens.insert(key, (len_id, exists_id));
+                last_box_check = Some((key, exists_id, false));
+                stack.push(len_id);
+                stack.push(exists_id);
+            }
+            TealOp::Assert => {
+                let cond = pop_or_fresh(&mut stack, &mut table);
+                if let Some((key, exists_id, is_get)) = last_box_check.take()
+                    && cond == exists_id
+                {
+                    let const_one = table.intern(Expr::ConstInt(1));
+                    if is_get {
+                        if let Some(entry) = box_cache.gets.get_mut(&key) {
+                            entry.1 = const_one;
+                        }
+                    } else if let Some(entry) = box_cache.lens.get_mut(&key) {
+                        entry.1 = const_one;
                     }
                 }
-            },
+            }
+            TealOp::BoxPut => {
+                last_box_check = None;
+                let val = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_key(&table, key);
+                let const_one = table.intern(Expr::ConstInt(1));
+                box_cache.gets.insert(key, (val, const_one));
+            }
+            TealOp::BoxResize => {
+                last_box_check = None;
+                let new_size = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_key(&table, key);
+                let const_one = table.intern(Expr::ConstInt(1));
+                box_cache.lens.insert(key, (new_size, const_one));
+            }
+            TealOp::BoxCreate => {
+                last_box_check = None;
+                let _size = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_key(&table, key);
+                let created = table.fresh_opaque();
+                stack.push(created);
+            }
+            TealOp::BoxDel => {
+                last_box_check = None;
+                let key = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_key(&table, key);
+                let existed = table.fresh_opaque();
+                stack.push(existed);
+            }
+            TealOp::BoxReplace => {
+                last_box_check = None;
+                let _val = pop_or_fresh(&mut stack, &mut table);
+                let _start = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_key(&table, key);
+            }
+            TealOp::BoxSplice => {
+                last_box_check = None;
+                let _val = pop_or_fresh(&mut stack, &mut table);
+                let _del_len = pop_or_fresh(&mut stack, &mut table);
+                let _start = pop_or_fresh(&mut stack, &mut table);
+                let key = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_key(&table, key);
+            }
+            TealOp::AppBoxPut => {
+                last_box_check = None;
+                let _val = pop_or_fresh(&mut stack, &mut table);
+                let _key = pop_or_fresh(&mut stack, &mut table);
+                let _app_id = pop_or_fresh(&mut stack, &mut table);
+                box_cache.invalidate_all();
+            }
+            TealOp::ItxnSubmit => {
+                last_box_check = None;
+                box_cache.invalidate_all();
+            }
+            _ => {
+                last_box_check = None;
+                match op.stack_effect(|lbl| callee_sigs.get(lbl).copied()) {
+                    StackEffect::ControlFlow => break,
+                    StackEffect::Normal { pops, pushes, .. } => {
+                        for _ in 0..pops {
+                            let _ = pop_or_fresh(&mut stack, &mut table);
+                        }
+                        for _ in 0..pushes {
+                            let id = table.fresh_opaque();
+                            stack.push(id);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -638,6 +900,7 @@ fn cse_block(
                     || no_branch_between
             }
             Expr::Extract(..) | Expr::Substring(..) => uses >= 3 || no_branch_between,
+            Expr::BoxExtract(..) => true,
             _ => false,
         };
         if !profitable {
@@ -946,6 +1209,108 @@ mod tests {
         assert_eq!(
             concat_count, 2,
             "concat on mutable state must not be CSE'd across AppGlobalPut: {ops:?}"
+        );
+    }
+
+    #[test]
+    fn cse_caches_box_reads_and_honors_box_and_itxn_barriers() {
+        // 1. Repeated `box_extract` on same key with no mutation -> eliminated to 1.
+        let mut bb0 = TealBlock::new("approval_bb0");
+        bb0.push(TealOp::PushBytes(b"box".to_vec()));
+        bb0.push(TealOp::PushInt(2));
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::BoxExtract);
+        bb0.push(TealOp::Log);
+        // Unrelated mutation on a distinct constant key `"other"` must NOT invalidate `"box"`.
+        bb0.push(TealOp::PushBytes(b"other".to_vec()));
+        bb0.push(TealOp::PushBytes(b"abc".to_vec()));
+        bb0.push(TealOp::BoxPut);
+        bb0.push(TealOp::PushBytes(b"box".to_vec()));
+        bb0.push(TealOp::PushInt(2));
+        bb0.push(TealOp::PushInt(8));
+        bb0.push(TealOp::BoxExtract);
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut prog = TealProgram::new(
+            "approval",
+            vec![TealFn {
+                name: "approval".to_string(),
+                args: 0,
+                returns: 1,
+                locals: 0,
+                blocks: vec![bb0],
+            }],
+        );
+        optimize_program(&mut prog);
+        let ops: Vec<&TealOp> = prog.functions[0].blocks[0]
+            .insts
+            .iter()
+            .map(|i| &i.op)
+            .collect();
+        let extract_count = ops
+            .iter()
+            .filter(|op| matches!(op, TealOp::BoxExtract))
+            .count();
+        assert_eq!(
+            extract_count, 1,
+            "expected duplicate box_extract across distinct-key box_put to be CSE'd: {ops:?}"
+        );
+
+        // 2. Barriers (`box_create`, `itxn_submit`, `app_box_put`) MUST prevent box_get reuse.
+        let mut bb1 = TealBlock::new("approval_bb0");
+        bb1.push(TealOp::Txna("ApplicationArgs".to_string(), 0));
+        bb1.push(TealOp::FrameBury(0));
+        // box_get(arg0); assert; log
+        bb1.push(TealOp::FrameDig(0));
+        bb1.push(TealOp::BoxGet);
+        bb1.push(TealOp::Assert);
+        bb1.push(TealOp::Log);
+        // itxn_submit barrier
+        bb1.push(TealOp::ItxnBegin);
+        bb1.push(TealOp::ItxnSubmit);
+        // box_get(arg0); assert; log (MUST NOT be eliminated!)
+        bb1.push(TealOp::FrameDig(0));
+        bb1.push(TealOp::BoxGet);
+        bb1.push(TealOp::Assert);
+        bb1.push(TealOp::Log);
+        // app_box_put barrier
+        bb1.push(TealOp::Txn("ApplicationID".to_string()));
+        bb1.push(TealOp::Txna("ApplicationArgs".to_string(), 1));
+        bb1.push(TealOp::FrameDig(0));
+        bb1.push(TealOp::AppBoxPut);
+        // box_get(arg0); assert; log (MUST NOT be eliminated!)
+        bb1.push(TealOp::FrameDig(0));
+        bb1.push(TealOp::BoxGet);
+        bb1.push(TealOp::Assert);
+        bb1.push(TealOp::Log);
+        bb1.push(TealOp::PushInt(1));
+        bb1.push(TealOp::RetSub);
+
+        let mut prog2 = TealProgram::new(
+            "approval",
+            vec![TealFn {
+                name: "approval".to_string(),
+                args: 0,
+                returns: 1,
+                locals: 1,
+                blocks: vec![bb1],
+            }],
+        );
+        optimize_program(&mut prog2);
+        let ops2: Vec<&TealOp> = prog2.functions[0].blocks[0]
+            .insts
+            .iter()
+            .map(|i| &i.op)
+            .collect();
+        let get_count = ops2
+            .iter()
+            .filter(|op| matches!(op, TealOp::BoxGet))
+            .count();
+        assert_eq!(
+            get_count, 3,
+            "all 3 box_get reads across itxn_submit and app_box_put barriers must be kept: {ops2:?}"
         );
     }
 }

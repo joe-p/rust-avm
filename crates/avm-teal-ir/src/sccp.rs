@@ -3534,6 +3534,9 @@ fn breaks_trap_subsumption_segment(op: &TealOp, ipce: Option<&IpceContext<'_>>) 
         | TealOp::BoxDel
         | TealOp::BoxReplace
         | TealOp::BoxCreate
+        | TealOp::BoxResize
+        | TealOp::BoxSplice
+        | TealOp::AppBoxPut
         | TealOp::Store(_)
         | TealOp::Stores
         | TealOp::ItxnBegin
