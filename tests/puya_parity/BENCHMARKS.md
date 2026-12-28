@@ -9,8 +9,8 @@
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 36433 B | 40036 B | -3603 (-9.0%) |
-| Total Approval TEAL Ops | 17264 | 18506 | -1242 (-6.7%) |
+| Total Approval Bytecode | 36167 B | 40036 B | -3869 (-9.7%) |
+| Total Approval TEAL Ops | 17085 | 18506 | -1421 (-7.7%) |
 
 ## Per-Contract Comparison
 
@@ -133,8 +133,8 @@
 | `abi_routing_custom_approval3` | arc4 | 4 B | 2 B | +2 (+100.0%) | 2 | 1 | +1 (+100.0%) | OK |
 | `abi_routing_minimal` | arc4 | 32 B | 29 B | +3 (+10.3%) | 15 | 14 | +1 (+7.1%) | OK |
 | `arc4_contract` | arc4 | 58 B | 60 B | -2 (-3.3%) | 33 | 32 | +1 (+3.1%) | OK |
-| `arc4_signature_one` | arc4 | 351 B | 71 B | +280 (+394.4%) | 210 | 23 | +187 (+813.0%) | OK |
-| `arc4_signature_two` | arc4 | 336 B | 272 B | +64 (+23.5%) | 207 | 147 | +60 (+40.8%) | OK |
+| `arc4_signature_one` | arc4 | 68 B | 71 B | -3 (-4.2%) | 27 | 23 | +4 (+17.4%) | OK |
+| `arc4_signature_two` | arc4 | 353 B | 272 B | +81 (+29.8%) | 211 | 147 | +64 (+43.5%) | OK |
 | `arc4_types_address` | arc4 | 21 B | 14 B | +7 (+50.0%) | 14 | 9 | +5 (+55.6%) | OK |
 | `arc4_types_array` | arc4 | 395 B | 465 B | -70 (-15.1%) | 225 | 237 | -12 (-5.1%) | OK |
 | `arc4_types_bool` | arc4 | 120 B | 130 B | -10 (-7.7%) | 74 | 80 | -6 (-7.5%) | OK |

@@ -120,7 +120,7 @@ abi_routing_custom_approval2	arc4	test_cases/abi_routing_custom_approval2.rs	tes
 abi_routing_custom_approval3	arc4	test_cases/abi_routing_custom_approval3.rs	test_cases/abi_routing/out_O2/CustomApproval3.approval.teal	test_cases/abi_routing/out_O2/CustomApproval3.clear.teal	-
 abi_routing_minimal	arc4	test_cases/abi_routing_minimal.rs	test_cases/abi_routing/out_O2/MinimumARC4.approval.teal	test_cases/abi_routing/out_O2/MinimumARC4.clear.teal	app_global_put,txn ApplicationID
 arc4_contract	arc4	test_cases/arc4_contract.rs	test_cases/arc4_contract/out_O2/TestContract.approval.teal	test_cases/arc4_contract/out_O2/TestContract.clear.teal	txna ApplicationArgs 0,log
-arc4_signature_one	arc4	test_cases/arc4_signature_one.rs	test_cases/arc4_signature/out_O2/ContractOne.approval.teal	test_cases/arc4_signature/out_O2/ContractOne.clear.teal	match,gtxns TypeEnum,txnas Assets,txnas Accounts,txnas Applications
+arc4_signature_one	arc4	test_cases/arc4_signature_one.rs	test_cases/arc4_signature/out_O2/ContractOne.approval.teal	test_cases/arc4_signature/out_O2/ContractOne.clear.teal	match,log
 arc4_signature_two	arc4	test_cases/arc4_signature_two.rs	test_cases/arc4_signature/out_O2/ContractTwo.approval.teal	test_cases/arc4_signature/out_O2/ContractTwo.clear.teal	match,gtxns TypeEnum,txnas Assets,txnas Accounts,txnas Applications
 arc4_types_address	arc4	test_cases/arc4_types_address.rs	test_cases/arc4_types/out_O2/Arc4AddressContract.approval.teal	test_cases/arc4_types/out_O2/Arc4AddressContract.clear.teal	txn Sender,global ZeroAddress
 arc4_types_array	arc4	test_cases/arc4_types_array.rs	test_cases/arc4_types/out_O2/Arc4ArraysContract.approval.teal	test_cases/arc4_types/out_O2/Arc4ArraysContract.clear.teal	sha3_256

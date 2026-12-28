@@ -10,10 +10,12 @@ pub struct ContractTwo;
 #[contract]
 impl ContractTwo {
     #[method(name = "renamed_some_method")]
-    pub fn some_method(&self) {
-        avm_sdk::assert(
-            Bytes::from_slice(avm_sdk::selector!("some_method()byte[]")).len() == 4,
-        );
+    pub fn some_method(&self) {}
+
+    #[method]
+    pub fn test(&self) -> bool {
+        Bytes::from_slice(avm_sdk::selector!("some_method()uint64"))
+            == Bytes::from_slice(avm_sdk::selector!("some_method()uint64"))
     }
 
     #[method(resource_encoding = "index")]
