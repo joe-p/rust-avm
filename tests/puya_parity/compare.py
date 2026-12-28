@@ -2,6 +2,10 @@
 """
 Continuous Puya vs. rust-avm parity & benchmark comparison harness.
 
+Compares the frontends targeting the shared Puya IR optimizer/backend:
+  - Rust -> MIR via rust-avm (rustc_codegen_avm)
+  - Python -> AWST via Puya O2
+
 Compares every contract in tests/puya_parity/manifest.tsv against its Puya out_O2
 counterpart across:
   1. Assembled bytecode size (via algod /v2/teal/compile when reachable, or exact
@@ -10,7 +14,7 @@ counterpart across:
   3. Optional algod compilation verification and LocalNet dryrun/execution opcode budget
      checks when ALGOD_URL (default http://localhost:4001) is reachable.
 
-Generates/updates tests/puya_parity/BENCHMARKS.md.
+Generates/updates BENCHMARKS.md at the repository root.
 """
 
 from __future__ import annotations
@@ -30,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST = ROOT / "tests/puya_parity/manifest.tsv"
 OUT_DIR = ROOT / "target/test-out/puya_parity"
 PUYA_DIR = ROOT / "tests/puya"
-REPORT_PATH = ROOT / "tests/puya_parity/BENCHMARKS.md"
+REPORT_PATH = ROOT / "BENCHMARKS.md"
 
 ALGOD_URL = os.environ.get("ALGOD_URL", "http://localhost:4001").rstrip("/")
 ALGOD_TOKEN = os.environ.get(
@@ -233,8 +237,9 @@ def main() -> int:
         rows.append((c, rust_bytes, puya_bytes, rust_ops, puya_ops, algod_status))
 
     lines = [
-        "# Puya Parity Benchmarks (`rust-avm` vs. Puya `O2`)",
+        "# Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)",
         "",
+        "- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)",
         f"- **Contracts tracked:** {len(cases)}",
         f"- **Contracts with Puya `out_O2` baseline:** {paired_count}",
         f"- **Size source:** `algod /v2/teal/compile` ({ALGOD_URL})" if has_algod else "- **Size source:** Exact AVM v11 assembled size (`*.teal.map` vs Puya `*.stats.txt`, offline)",

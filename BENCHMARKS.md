@@ -1,5 +1,6 @@
-# Puya Parity Benchmarks (`rust-avm` vs. Puya `O2`)
+# Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)
 
+- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)
 - **Contracts tracked:** 340
 - **Contracts with Puya `out_O2` baseline:** 296
 - **Size source:** `algod /v2/teal/compile` (http://localhost:4001)

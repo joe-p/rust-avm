@@ -42,7 +42,7 @@ PUYA_PARITY_FILTER="$1" cargo +nightly-2026-12-27 test --offline -p cargo-avm --
 """
 
 [tasks."parity:compare"]
-description = "Compare rust-avm artifacts against Puya O2 and write BENCHMARKS.md"
+description = "Compare Rust -> MIR (rust-avm) vs. Python -> AWST (Puya O2) and write BENCHMARKS.md"
 run = "python3 tests/puya_parity/compare.py"
 
 [tasks.parity]
