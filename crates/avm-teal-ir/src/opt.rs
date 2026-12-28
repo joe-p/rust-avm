@@ -1726,6 +1726,77 @@ fn peephole_block(block: &mut TealBlock) -> bool {
                 block.insts.remove(i2);
                 return true;
             }
+            // Immediate gtxnsas / gloadss selection when both indices are constants.
+            (TealOp::PushInt(t), TealOp::PushInt(idx), TealOp::Gtxnsas(field))
+                if *t <= 255 && *idx <= 255 =>
+            {
+                let field = field.clone();
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = TealInst {
+                    op: TealOp::Gtxna(*t as u8, field, *idx as u8),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(t), TealOp::PushInt(idx), TealOp::Gtxnsas(field))
+                if *t <= 255 && *idx > 255 =>
+            {
+                let field = field.clone();
+                let t_u8 = *t as u8;
+                let idx_inst = block.insts[i1].clone();
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = idx_inst;
+                block.insts[i1] = TealInst {
+                    op: TealOp::Gtxnas(t_u8, field),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                return true;
+            }
+            (TealOp::PushInt(t), TealOp::PushInt(idx), TealOp::Gtxnsas(field))
+                if *t > 255 && *idx <= 255 =>
+            {
+                let field = field.clone();
+                let idx_u8 = *idx as u8;
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i1].span.clone());
+                block.insts[i1] = TealInst {
+                    op: TealOp::Gtxnsa(field, idx_u8),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                return true;
+            }
+            (TealOp::PushInt(t), TealOp::PushInt(slot), TealOp::Gloadss)
+                if *t <= 255 && *slot <= 255 =>
+            {
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i0].span.clone());
+                block.insts[i0] = TealInst {
+                    op: TealOp::Gload(*t as u8, *slot as u8),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(t), TealOp::PushInt(slot), TealOp::Gloadss)
+                if *t > 255 && *slot <= 255 =>
+            {
+                let slot_u8 = *slot as u8;
+                let span = block.insts[i2].span.clone().or_else(|| block.insts[i1].span.clone());
+                block.insts[i1] = TealInst {
+                    op: TealOp::Gloads(slot_u8),
+                    span,
+                    comment: None,
+                };
+                block.insts.remove(i2);
+                return true;
+            }
             _ => {}
         }
 
@@ -2067,7 +2138,7 @@ fn peephole_block(block: &mut TealBlock) -> bool {
                 };
                 return true;
             }
-            // Immediate txn/gtxn selection when index is a constant <= 255.
+            // Immediate txn/gtxn/itxn/gitxn/gaid/gload/scratch selection when index <= 255.
             (TealOp::PushInt(k), TealOp::Txnas(field)) if *k <= 255 => {
                 let field = field.clone();
                 block.insts[i0].op = TealOp::Txna(field, *k as u8);
@@ -2077,6 +2148,60 @@ fn peephole_block(block: &mut TealBlock) -> bool {
             (TealOp::PushInt(k), TealOp::Gtxns(field)) if *k <= 255 => {
                 let field = field.clone();
                 block.insts[i0].op = TealOp::Gtxn(*k as u8, field);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gtxnsa(field, arr)) if *k <= 255 => {
+                let field = field.clone();
+                let arr = *arr;
+                block.insts[i0].op = TealOp::Gtxna(*k as u8, field, arr);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gtxnas(t, field)) if *k <= 255 => {
+                let t = *t;
+                let field = field.clone();
+                block.insts[i0].op = TealOp::Gtxna(t, field, *k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gtxnsas(field)) if *k <= 255 => {
+                let field = field.clone();
+                block.insts[i0].op = TealOp::Gtxnsa(field, *k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Itxnas(field)) if *k <= 255 => {
+                let field = field.clone();
+                block.insts[i0].op = TealOp::Itxna(field, *k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gitxnas(t, field)) if *k <= 255 => {
+                let t = *t;
+                let field = field.clone();
+                block.insts[i0].op = TealOp::Gitxna(t, field, *k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gaids) if *k <= 255 => {
+                block.insts[i0].op = TealOp::Gaid(*k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gloads(slot)) if *k <= 255 => {
+                let slot = *slot;
+                block.insts[i0].op = TealOp::Gload(*k as u8, slot);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Gloadss) if *k <= 255 => {
+                block.insts[i0].op = TealOp::Gloads(*k as u8);
+                block.insts.remove(i1);
+                return true;
+            }
+            (TealOp::PushInt(k), TealOp::Loads) if *k <= 255 => {
+                block.insts[i0].op = TealOp::Load(*k as u8);
                 block.insts.remove(i1);
                 return true;
             }

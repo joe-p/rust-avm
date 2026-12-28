@@ -164,6 +164,11 @@ fn is_locally_pure_for_ipce(func: &TealFn, fns: &HashMap<&str, &TealFn>) -> bool
                 | TealOp::BOr
                 | TealOp::BXor
                 | TealOp::BNot
+                | TealOp::Sha256
+                | TealOp::Sha512_256
+                | TealOp::Sha3_256
+                | TealOp::Keccak256
+                | TealOp::Sha512
                 | TealOp::Branch(_)
                 | TealOp::BranchZero(_)
                 | TealOp::BranchNonZero(_)
@@ -1611,6 +1616,9 @@ fn should_materialize_bytes(op: &TealOp, data: &[u8]) -> bool {
         | TealOp::BOr
         | TealOp::BXor
         | TealOp::BNot => data.len() <= 8,
+        TealOp::Sha256 | TealOp::Sha512_256 | TealOp::Sha3_256 | TealOp::Keccak256 => {
+            data.len() <= 32
+        }
         TealOp::CallSub(_) => data.len() <= 64,
         _ => false,
     }
@@ -3114,8 +3122,35 @@ fn step_op(
             }
         }
 
-        // --- Hash ops (always 32-byte output, pure & non-trapping) ---
-        TealOp::Sha256 | TealOp::Sha512_256 | TealOp::Sha3_256 | TealOp::Keccak256 => {
+        // --- Hash ops (constant-folded on literal inputs; fixed output lengths otherwise) ---
+        TealOp::Sha256 | TealOp::Sha512_256 | TealOp::Sha3_256 | TealOp::Keccak256 | TealOp::Sha512 => {
+            let (arg, _) = pop_val(stack, origins);
+            let out_len = if matches!(op, TealOp::Sha512) { 64 } else { 32 };
+            let v = if let AbsVal::Bytes { data, .. } = arg {
+                let digest: Vec<u8> = match op {
+                    TealOp::Sha256 => crate::crypto_fold::sha256(&data).to_vec(),
+                    TealOp::Sha512_256 => crate::crypto_fold::sha512_256(&data).to_vec(),
+                    TealOp::Sha3_256 => crate::crypto_fold::sha3_256(&data).to_vec(),
+                    TealOp::Keccak256 => crate::crypto_fold::keccak256(&data).to_vec(),
+                    TealOp::Sha512 => crate::crypto_fold::sha512(&data).to_vec(),
+                    _ => unreachable!(),
+                };
+                AbsVal::lit_bytes(digest)
+            } else if let Some((block, inst)) = inst_loc {
+                let base = BaseRef::Inst { block, inst };
+                facts.known_len.insert(base, out_len);
+                AbsVal::full_base(base, Some(out_len))
+            } else {
+                AbsVal::KnownLen(out_len)
+            };
+            push_val(stack, origins, v, None);
+            StepOutcome {
+                pops: 1,
+                pushes: 1,
+                pure_and_non_trapping: true,
+            }
+        }
+        TealOp::Poseidon2(_) | TealOp::Mimc(_) => {
             pop_val(stack, origins);
             let v = if let Some((block, inst)) = inst_loc {
                 let base = BaseRef::Inst { block, inst };
@@ -3128,7 +3163,7 @@ fn step_op(
             StepOutcome {
                 pops: 1,
                 pushes: 1,
-                pure_and_non_trapping: true,
+                pure_and_non_trapping: false,
             }
         }
 
@@ -3536,7 +3571,13 @@ fn breaks_trap_subsumption_segment(op: &TealOp, ipce: Option<&IpceContext<'_>>) 
         | TealOp::BoxCreate
         | TealOp::BoxResize
         | TealOp::BoxSplice
+        | TealOp::AppBoxCreate
+        | TealOp::AppBoxDel
         | TealOp::AppBoxPut
+        | TealOp::AppBoxReplace
+        | TealOp::AppBoxResize
+        | TealOp::AppBoxSplice
+        | TealOp::AppParamsSet(_)
         | TealOp::Store(_)
         | TealOp::Stores
         | TealOp::ItxnBegin
@@ -5496,6 +5537,26 @@ fn eval_pure_call(
                 }
                 stack.push(ConstVal::Int(u64::from(a[u])));
             }
+            TealOp::Sha256 => {
+                let a = pop_bytes(&mut stack)?;
+                stack.push(ConstVal::Bytes(crate::crypto_fold::sha256(&a).to_vec()));
+            }
+            TealOp::Sha512_256 => {
+                let a = pop_bytes(&mut stack)?;
+                stack.push(ConstVal::Bytes(crate::crypto_fold::sha512_256(&a).to_vec()));
+            }
+            TealOp::Sha3_256 => {
+                let a = pop_bytes(&mut stack)?;
+                stack.push(ConstVal::Bytes(crate::crypto_fold::sha3_256(&a).to_vec()));
+            }
+            TealOp::Keccak256 => {
+                let a = pop_bytes(&mut stack)?;
+                stack.push(ConstVal::Bytes(crate::crypto_fold::keccak256(&a).to_vec()));
+            }
+            TealOp::Sha512 => {
+                let a = pop_bytes(&mut stack)?;
+                stack.push(ConstVal::Bytes(crate::crypto_fold::sha512(&a).to_vec()));
+            }
             TealOp::SetByte => {
                 let v = pop_int(&mut stack)?;
                 let i = pop_int(&mut stack)?;
@@ -6458,5 +6519,68 @@ mod tests {
         let getbit_count = ops.iter().filter(|op| matches!(op, TealOp::GetBit)).count();
         assert_eq!(setbit_count, 1, "redundant setbit should fold away: {ops:?}");
         assert_eq!(getbit_count, 1, "redundant getbit should fold away: {ops:?}");
+    }
+
+    #[test]
+    fn folds_constant_hashes_and_selects_immediate_vs_stack_op_variants() {
+        let mut bb0 = TealBlock::new("approval_bb0");
+        // Constant hash folding
+        bb0.push(TealOp::PushBytes(b"Hello World".to_vec()));
+        bb0.push(TealOp::Sha256);
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushBytes(b"Hello World".to_vec()));
+        bb0.push(TealOp::Keccak256);
+        bb0.push(TealOp::Log);
+        // Immediate vs stack op variant selection
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::Gtxnsas("ApplicationArgs".to_string()));
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(256));
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::Gtxnsas("ApplicationArgs".to_string()));
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::PushInt(256));
+        bb0.push(TealOp::Gtxnsas("ApplicationArgs".to_string()));
+        bb0.push(TealOp::Log);
+        bb0.push(TealOp::PushInt(256));
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::Gloadss);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(0));
+        bb0.push(TealOp::PushInt(256));
+        bb0.push(TealOp::Gloadss);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(3));
+        bb0.push(TealOp::Gaids);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(256));
+        bb0.push(TealOp::Gaids);
+        bb0.push(TealOp::Pop);
+        bb0.push(TealOp::PushInt(1));
+        bb0.push(TealOp::RetSub);
+
+        let mut func = TealFn {
+            name: "approval".to_string(),
+            args: 0,
+            returns: 1,
+            locals: 0,
+            blocks: vec![bb0],
+        };
+
+        crate::opt::optimize_fn(&mut func);
+
+        let ops: Vec<TealOp> = func.blocks[0].insts.iter().map(|i| i.op.clone()).collect();
+        assert!(!ops.contains(&TealOp::Sha256), "sha256 on literal should fold: {ops:?}");
+        assert!(!ops.contains(&TealOp::Keccak256), "keccak256 on literal should fold: {ops:?}");
+        assert!(ops.contains(&TealOp::PushBytes(crate::crypto_fold::sha256(b"Hello World").to_vec())));
+        assert!(ops.contains(&TealOp::Gtxna(0, "ApplicationArgs".to_string(), 1)), "{ops:?}");
+        assert!(ops.contains(&TealOp::Gtxnsa("ApplicationArgs".to_string(), 0)), "{ops:?}");
+        assert!(ops.contains(&TealOp::Gtxnas(0, "ApplicationArgs".to_string())), "{ops:?}");
+        assert!(ops.contains(&TealOp::Gloads(0)), "{ops:?}");
+        assert!(ops.contains(&TealOp::Gloadss), "{ops:?}");
+        assert!(ops.contains(&TealOp::Gaid(3)), "{ops:?}");
+        assert!(ops.contains(&TealOp::Gaids), "{ops:?}");
     }
 }

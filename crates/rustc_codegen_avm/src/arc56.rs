@@ -782,11 +782,26 @@ fn ty_to_arc56<'tcx>(
             if path.ends_with("::arc4::String") {
                 return "string".to_string();
             }
-            if path.ends_with("::PaymentTxn") {
+            if path.ends_with("::PaymentTxn") || path.ends_with("::PaymentTransaction") {
                 return "pay".to_string();
             }
-            if path.ends_with("::AppCallTxn") {
+            if path.ends_with("::KeyRegTxn") || path.ends_with("::KeyRegistrationTransaction") {
+                return "keyreg".to_string();
+            }
+            if path.ends_with("::AssetConfigTxn") || path.ends_with("::AssetConfigTransaction") {
+                return "acfg".to_string();
+            }
+            if path.ends_with("::AssetTransferTxn") || path.ends_with("::AssetTransferTransaction") {
+                return "axfer".to_string();
+            }
+            if path.ends_with("::AssetFreezeTxn") || path.ends_with("::AssetFreezeTransaction") {
+                return "afrz".to_string();
+            }
+            if path.ends_with("::AppCallTxn") || path.ends_with("::ApplicationCallTransaction") {
                 return "appl".to_string();
+            }
+            if path.ends_with("::Transaction") || path.ends_with("::AnyTxn") {
+                return "txn".to_string();
             }
             if (path.ends_with("::AvmVec")
                 || path.ends_with("::Array")
@@ -1033,11 +1048,26 @@ fn ty_to_arc4_inner<'tcx>(
             if path.ends_with("::arc4::String") {
                 return Ok("string".to_string());
             }
-            if path.ends_with("::PaymentTxn") {
+            if path.ends_with("::PaymentTxn") || path.ends_with("::PaymentTransaction") {
                 return Ok("pay".to_string());
             }
-            if path.ends_with("::AppCallTxn") {
+            if path.ends_with("::KeyRegTxn") || path.ends_with("::KeyRegistrationTransaction") {
+                return Ok("keyreg".to_string());
+            }
+            if path.ends_with("::AssetConfigTxn") || path.ends_with("::AssetConfigTransaction") {
+                return Ok("acfg".to_string());
+            }
+            if path.ends_with("::AssetTransferTxn") || path.ends_with("::AssetTransferTransaction") {
+                return Ok("axfer".to_string());
+            }
+            if path.ends_with("::AssetFreezeTxn") || path.ends_with("::AssetFreezeTransaction") {
+                return Ok("afrz".to_string());
+            }
+            if path.ends_with("::AppCallTxn") || path.ends_with("::ApplicationCallTransaction") {
                 return Ok("appl".to_string());
+            }
+            if path.ends_with("::Transaction") || path.ends_with("::AnyTxn") {
+                return Ok("txn".to_string());
             }
             if (path.ends_with("::AvmVec")
                 || path.ends_with("::Array")

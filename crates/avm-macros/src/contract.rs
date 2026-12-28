@@ -1107,7 +1107,12 @@ fn build_contract_meta_attrs(
                     }
                 }
             }
-            ("scratch_slots", AttrVal::Str(s)) => scratch_slots = Some(s),
+            ("scratch_slots", AttrVal::Str(s)) => {
+                if let Err(msg) = validate_scratch_slots_spec(&s) {
+                    return Err(compile_err(&msg));
+                }
+                scratch_slots = Some(s);
+            }
             (other, _) => {
                 return Err(compile_err(&format!(
                     "unknown option `{other}` in #[contract]"
@@ -1428,7 +1433,12 @@ impl {name_str} {{
 enum ParamKind {
     Abi,
     TxnPayment,
+    TxnKeyReg,
+    TxnAssetConfig,
+    TxnAssetTransfer,
+    TxnAssetFreeze,
     TxnAppCall,
+    TxnAny,
 }
 
 #[derive(Clone, Debug)]
@@ -1480,7 +1490,12 @@ fn classify_param_kind(ty_str: &str) -> ParamKind {
     let base = s.rsplit("::").next().unwrap_or(s.as_str());
     match base {
         "PaymentTxn" | "PaymentTransaction" => ParamKind::TxnPayment,
+        "KeyRegTxn" | "KeyRegistrationTransaction" => ParamKind::TxnKeyReg,
+        "AssetConfigTxn" | "AssetConfigTransaction" => ParamKind::TxnAssetConfig,
+        "AssetTransferTxn" | "AssetTransferTransaction" => ParamKind::TxnAssetTransfer,
+        "AssetFreezeTxn" | "AssetFreezeTransaction" => ParamKind::TxnAssetFreeze,
         "AppCallTxn" | "ApplicationCallTransaction" => ParamKind::TxnAppCall,
+        "Transaction" | "AnyTxn" => ParamKind::TxnAny,
         _ => ParamKind::Abi,
     }
 }
@@ -2565,4 +2580,212 @@ pub fn expand_intrinsic(attr: TokenStream, item: TokenStream) -> TokenStream {
     .expect("valid intrinsic attr");
     out.extend(item);
     out
+}
+
+/// Validates a comma-separated `scratch_slots` reservation spec (e.g. `"0"`, `"1, 2, 3..20"`,
+/// `"200..256"`, `"50..53:2"`, or `""`) ensuring all reserved slot indices fit in `0..=255`.
+fn validate_scratch_slots_spec(spec: &str) -> Result<(), String> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return Ok(());
+    }
+    for part in trimmed.split(',') {
+        let item = part.trim();
+        if item.is_empty() {
+            continue;
+        }
+        // Optional `:step` suffix on ranges (e.g. `50..53:2`).
+        let (range_part, step_part) = match item.split_once(':') {
+            Some((r, s)) => (r.trim(), Some(s.trim())),
+            None => (item, None),
+        };
+        if let Some(step_s) = step_part {
+            let step: i64 = step_s.parse().map_err(|_| {
+                format!("invalid scratch_slots step `{step_s}` in `{spec}`")
+            })?;
+            if step == 0 {
+                return Err(format!("scratch_slots range step cannot be 0 in `{spec}`"));
+            }
+        }
+        if let Some((start_s, end_s)) = range_part.split_once("..=") {
+            let start: u64 = start_s.trim().parse().map_err(|_| {
+                format!("invalid scratch_slots range start `{start_s}` in `{spec}`")
+            })?;
+            let end: u64 = end_s.trim().parse().map_err(|_| {
+                format!("invalid scratch_slots range end `{end_s}` in `{spec}`")
+            })?;
+            if start > 255 || end > 255 {
+                return Err(format!(
+                    "scratch_slots index out of range 0..=255 in `{item}`"
+                ));
+            }
+        } else if let Some((start_s, end_s)) = range_part.split_once("..") {
+            let start: u64 = start_s.trim().parse().map_err(|_| {
+                format!("invalid scratch_slots range start `{start_s}` in `{spec}`")
+            })?;
+            let end: u64 = end_s.trim().parse().map_err(|_| {
+                format!("invalid scratch_slots range end `{end_s}` in `{spec}`")
+            })?;
+            if start > 255 || end > 256 {
+                return Err(format!(
+                    "scratch_slots range `{item}` exceeds valid AVM scratch slot indices 0..=255"
+                ));
+            }
+        } else {
+            let slot: u64 = range_part.parse().map_err(|_| {
+                format!("invalid scratch_slots entry `{range_part}` in `{spec}`")
+            })?;
+            if slot > 255 {
+                return Err(format!(
+                    "scratch_slots index {slot} exceeds maximum AVM scratch slot 255"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn format_logged_error_payload(chunks: &[Vec<TokenTree>]) -> Result<String, TokenStream> {
+    if chunks.is_empty() {
+        return Err(compile_err(
+            "logged error requires at least an error code string literal",
+        ));
+    }
+    let Some(code) = chunks[0].first().and_then(parse_string_lit) else {
+        return Err(compile_err(
+            "logged error code must be a string literal",
+        ));
+    };
+    if code.is_empty() {
+        return Err(compile_err("logged error code cannot be empty"));
+    }
+    if code.contains(':') {
+        return Err(compile_err(
+            "logged error code cannot contain ':' (ARC-65 delimiter)",
+        ));
+    }
+
+    let mut message: Option<String> = None;
+    let mut prefix = "ERR".to_string();
+
+    for chunk in &chunks[1..] {
+        if chunk.len() >= 3
+            && let TokenTree::Ident(key) = &chunk[0]
+            && matches!(&chunk[1], TokenTree::Punct(p) if p.as_char() == '=')
+        {
+            let key_str = key.to_string();
+            let Some(val) = chunk.get(2).and_then(parse_string_lit) else {
+                return Err(compile_err(&format!(
+                    "logged error `{key_str}` argument must be a string literal"
+                )));
+            };
+            match key_str.as_str() {
+                "message" | "error_message" => message = Some(val),
+                "prefix" => prefix = val,
+                "desc" => {
+                    // Human-readable source description (accepted for Puya/ARC-56 parity).
+                }
+                other => {
+                    return Err(compile_err(&format!(
+                        "unknown logged error option `{other}` (expected `message`, `prefix`, or `desc`)"
+                    )));
+                }
+            }
+        } else if chunk.len() == 1
+            && let Some(val) = parse_string_lit(&chunk[0])
+        {
+            if message.is_none() {
+                message = Some(val);
+            } else {
+                return Err(compile_err("unexpected extra positional string in logged error"));
+            }
+        } else {
+            return Err(compile_err("invalid argument in logged error macro"));
+        }
+    }
+
+    if prefix.is_empty() || prefix.contains(':') {
+        return Err(compile_err(
+            "logged error prefix cannot be empty or contain ':' (ARC-65 delimiter)",
+        ));
+    }
+    if let Some(ref msg) = message
+        && msg.contains(':')
+    {
+        return Err(compile_err(
+            "logged error message cannot contain ':' (ARC-65 delimiter)",
+        ));
+    }
+
+    Ok(match message {
+        Some(msg) if !msg.is_empty() => format!("{prefix}:{code}:{msg}"),
+        _ => format!("{prefix}:{code}"),
+    })
+}
+
+fn escape_rust_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn split_expr_commas(tokens: &[TokenTree]) -> Vec<Vec<TokenTree>> {
+    let mut parts = Vec::new();
+    let mut current = Vec::new();
+    for tt in tokens {
+        if matches!(tt, TokenTree::Punct(p) if p.as_char() == ',') {
+            if !current.is_empty() {
+                parts.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(tt.clone());
+        }
+    }
+    if !current.is_empty() {
+        parts.push(current);
+    }
+    parts
+}
+
+pub fn expand_logged_assert(input: TokenStream) -> TokenStream {
+    let tokens: Vec<TokenTree> = input.into_iter().collect();
+    let chunks = split_expr_commas(&tokens);
+    if chunks.len() < 2 {
+        return compile_err("logged_assert! requires `(cond, \"code\" [, \"message\"][, prefix = \"...\"][, desc = \"...\"])`");
+    }
+    let cond_src = tokens_to_string(&chunks[0]);
+    let payload = match format_logged_error_payload(&chunks[1..]) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    let escaped = escape_rust_str(&payload);
+    format!(
+        "{{ if !({cond_src}) {{ avm_sdk::log(avm_sdk::Bytes::from_str(\"{escaped}\")); avm_sdk::abort(); }} }}"
+    )
+    .parse()
+    .expect("valid logged_assert expansion")
+}
+
+pub fn expand_logged_err(input: TokenStream) -> TokenStream {
+    let tokens: Vec<TokenTree> = input.into_iter().collect();
+    let chunks = split_expr_commas(&tokens);
+    let payload = match format_logged_error_payload(&chunks) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    let escaped = escape_rust_str(&payload);
+    format!(
+        "{{ avm_sdk::log(avm_sdk::Bytes::from_str(\"{escaped}\")); avm_sdk::abort(); }}"
+    )
+    .parse()
+    .expect("valid logged_err expansion")
 }

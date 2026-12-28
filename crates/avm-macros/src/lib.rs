@@ -130,3 +130,19 @@ pub fn ufixed_bytes(input: TokenStream) -> TokenStream {
 pub fn ufixed(input: TokenStream) -> TokenStream {
     literals::expand_ufixed(input)
 }
+
+/// ARC-65 logged assertion: when `cond` is false, logs `"{prefix}:{code}"` or
+/// `"{prefix}:{code}:{message}"` (default `prefix = "ERR"`) and aborts (`err`).
+/// Validates at compile time that neither `prefix`, `code`, nor `message` contains `:`.
+#[proc_macro]
+pub fn logged_assert(input: TokenStream) -> TokenStream {
+    contract::expand_logged_assert(input)
+}
+
+/// ARC-65 unconditional logged error: logs `"{prefix}:{code}"` or
+/// `"{prefix}:{code}:{message}"` (default `prefix = "ERR"`) and aborts (`err`).
+/// Validates at compile time that neither `prefix`, `code`, nor `message` contains `:`.
+#[proc_macro]
+pub fn logged_err(input: TokenStream) -> TokenStream {
+    contract::expand_logged_err(input)
+}

@@ -802,6 +802,25 @@ fn cse_block(
                 let _app_id = pop_or_fresh(&mut stack, &mut table);
                 box_cache.invalidate_all();
             }
+            TealOp::AppBoxCreate
+            | TealOp::AppBoxDel
+            | TealOp::AppBoxReplace
+            | TealOp::AppBoxResize
+            | TealOp::AppBoxSplice => {
+                last_box_check = None;
+                if let StackEffect::Normal { pops, pushes, .. } =
+                    op.stack_effect(|lbl| callee_sigs.get(lbl).copied())
+                {
+                    for _ in 0..pops {
+                        let _ = pop_or_fresh(&mut stack, &mut table);
+                    }
+                    for _ in 0..pushes {
+                        let id = table.fresh_opaque();
+                        stack.push(id);
+                    }
+                }
+                box_cache.invalidate_all();
+            }
             TealOp::ItxnSubmit => {
                 last_box_check = None;
                 box_cache.invalidate_all();

@@ -15,7 +15,8 @@ pub use arrays::{
 };
 pub use avm_macros::{
     address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, event,
-    hex, init, intrinsic, method, packed, selector, ufixed, ufixed_bytes,
+    hex, init, intrinsic, logged_assert, logged_err, method, packed, selector, ufixed,
+    ufixed_bytes,
 };
 pub use storage::{
     Arc4Vec, AvmVec, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap, GlobalState,
@@ -24,8 +25,14 @@ pub use storage::{
 };
 pub use types::{
     Address, AppId, Arc4UInt128, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion,
-    String, ToLogBytes, TxnType, UInt512, size_of,
+    OpUpFeeSource, String, TemplateVarType, ToLogBytes, TxnType, UInt512, size_of,
 };
+
+/// Loads a compile-time deploy template variable (`TMPL_<name>`) of type `T`.
+#[inline(always)]
+pub fn template_var<T: TemplateVarType>(name: &'static str) -> T {
+    T::load_template_var(name)
+}
 
 /// Immediately aborts execution (`err` opcode), rolling back the transaction group.
 #[inline(always)]
@@ -52,9 +59,16 @@ pub fn log_val<T: ToLogBytes>(val: T) {
 }
 
 /// Ensures at least `required_budget` opcode budget remains by submitting minimal inner
-/// DeleteApplication op-up transactions (`0x068101` = v6 `int 1; return`) with zero fee.
+/// DeleteApplication op-up transactions (`0x068101` = v6 `int 1; return`) with zero fee
+/// (`OpUpFeeSource::GroupCredit`).
 #[inline(always)]
 pub fn ensure_budget(required_budget: u64) {
+    ensure_budget_with_fee_source(required_budget, OpUpFeeSource::GroupCredit);
+}
+
+/// Ensures at least `required_budget` opcode budget remains using the given [`OpUpFeeSource`].
+#[inline(always)]
+pub fn ensure_budget_with_fee_source(required_budget: u64, fee_source: OpUpFeeSource) {
     let target = required_budget + 10;
     let noop_prog = Bytes::from_slice(&[0x06, 0x81, 0x01]);
     while intrinsics::global_opcode_budget() < target {
@@ -63,7 +77,13 @@ pub fn ensure_budget(required_budget: u64) {
         intrinsics::itxn_field_on_completion(OnCompletion::DeleteApplication as u64);
         intrinsics::itxn_field_approval_program(noop_prog);
         intrinsics::itxn_field_clear_state_program(noop_prog);
-        intrinsics::itxn_field_fee(0);
+        match fee_source {
+            OpUpFeeSource::GroupCredit => intrinsics::itxn_field_fee(0),
+            OpUpFeeSource::AppAccount => {
+                intrinsics::itxn_field_fee(intrinsics::global_min_txn_fee());
+            }
+            OpUpFeeSource::Any => {}
+        }
         intrinsics::itxn_submit();
     }
 }
@@ -324,12 +344,57 @@ pub mod tx {
     pub fn group_type_enum(idx: u64) -> u64 {
         intrinsics::gtxn_type_enum(idx)
     }
+
+    #[inline(always)]
+    pub fn group_fee(idx: u64) -> u64 {
+        intrinsics::gtxn_fee(idx)
+    }
+
+    #[inline(always)]
+    pub fn group_num_app_args(idx: u64) -> u64 {
+        intrinsics::gtxn_num_app_args(idx)
+    }
+
+    #[inline(always)]
+    pub fn group_app_arg(group_idx: u64, arg_idx: u64) -> Bytes {
+        intrinsics::gtxna_application_args(group_idx, arg_idx)
+    }
+
+    #[inline(always)]
+    pub fn logs(index: u64) -> Bytes {
+        intrinsics::txn_logs(index)
+    }
+
+    #[inline(always)]
+    pub fn approval_program_pages(index: u64) -> Bytes {
+        intrinsics::txn_approval_program_pages(index)
+    }
+
+    #[inline(always)]
+    pub fn clear_state_program_pages(index: u64) -> Bytes {
+        intrinsics::txn_clear_state_program_pages(index)
+    }
+
+    #[inline(always)]
+    pub fn gaid(group_idx: u64) -> u64 {
+        intrinsics::gaid(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn gload_u64(group_idx: u64, slot: u64) -> u64 {
+        intrinsics::gload_u64(group_idx, slot)
+    }
+
+    #[inline(always)]
+    pub fn gload_bytes(group_idx: u64, slot: u64) -> Bytes {
+        intrinsics::gload_bytes(group_idx, slot)
+    }
 }
 
 /// Global ledger parameter accessors (`global <field>`).
 pub mod global {
     use crate::intrinsics;
-    use crate::types::{Address, AppId};
+    use crate::types::{Address, AppId, Bytes};
 
     #[inline(always)]
     pub fn round() -> u64 {
@@ -379,6 +444,224 @@ pub mod global {
     #[inline(always)]
     pub fn opcode_budget() -> u64 {
         intrinsics::global_opcode_budget()
+    }
+
+    #[inline(always)]
+    pub fn caller_application_id() -> AppId {
+        intrinsics::global_caller_application_id()
+    }
+
+    #[inline(always)]
+    pub fn caller_application_address() -> Address {
+        intrinsics::global_caller_application_address()
+    }
+
+    #[inline(always)]
+    pub fn asset_create_min_balance() -> u64 {
+        intrinsics::global_asset_create_min_balance()
+    }
+
+    #[inline(always)]
+    pub fn asset_opt_in_min_balance() -> u64 {
+        intrinsics::global_asset_opt_in_min_balance()
+    }
+
+    #[inline(always)]
+    pub fn genesis_hash() -> Bytes {
+        intrinsics::global_genesis_hash()
+    }
+
+    #[inline(always)]
+    pub fn payouts_enabled() -> bool {
+        intrinsics::global_payouts_enabled()
+    }
+
+    #[inline(always)]
+    pub fn payouts_go_online_fee() -> u64 {
+        intrinsics::global_payouts_go_online_fee()
+    }
+
+    #[inline(always)]
+    pub fn payouts_percent() -> u64 {
+        intrinsics::global_payouts_percent()
+    }
+
+    #[inline(always)]
+    pub fn payouts_min_balance() -> u64 {
+        intrinsics::global_payouts_min_balance()
+    }
+
+    #[inline(always)]
+    pub fn payouts_max_balance() -> u64 {
+        intrinsics::global_payouts_max_balance()
+    }
+}
+
+/// Block header queries (`block <field>`, AVM 11 & AVM 13).
+pub mod block {
+    use crate::intrinsics;
+    use crate::types::{Address, Bytes};
+
+    #[inline(always)]
+    pub fn seed(round: u64) -> Bytes {
+        intrinsics::block_seed(round)
+    }
+
+    #[inline(always)]
+    pub fn timestamp(round: u64) -> u64 {
+        intrinsics::block_timestamp(round)
+    }
+
+    #[inline(always)]
+    pub fn proposer(round: u64) -> Address {
+        intrinsics::block_proposer(round)
+    }
+
+    #[inline(always)]
+    pub fn fees_collected(round: u64) -> u64 {
+        intrinsics::block_fees_collected(round)
+    }
+
+    #[inline(always)]
+    pub fn bonus(round: u64) -> u64 {
+        intrinsics::block_bonus(round)
+    }
+
+    #[inline(always)]
+    pub fn branch(round: u64) -> Bytes {
+        intrinsics::block_branch(round)
+    }
+
+    #[inline(always)]
+    pub fn fee_sink(round: u64) -> Address {
+        intrinsics::block_fee_sink(round)
+    }
+
+    #[inline(always)]
+    pub fn protocol(round: u64) -> Bytes {
+        intrinsics::block_protocol(round)
+    }
+
+    #[inline(always)]
+    pub fn txn_counter(round: u64) -> u64 {
+        intrinsics::block_txn_counter(round)
+    }
+
+    #[inline(always)]
+    pub fn proposer_payout(round: u64) -> u64 {
+        intrinsics::block_proposer_payout(round)
+    }
+
+    #[inline(always)]
+    pub fn branch512(round: u64) -> Bytes {
+        intrinsics::block_branch512(round)
+    }
+
+    #[inline(always)]
+    pub fn sha512_256_txn_commitment(round: u64) -> Bytes {
+        intrinsics::block_sha512_256_txn_commitment(round)
+    }
+
+    #[inline(always)]
+    pub fn sha256_txn_commitment(round: u64) -> Bytes {
+        intrinsics::block_sha256_txn_commitment(round)
+    }
+
+    #[inline(always)]
+    pub fn sha512_txn_commitment(round: u64) -> Bytes {
+        intrinsics::block_sha512_txn_commitment(round)
+    }
+}
+
+/// AVM 11 voter params queries (`voter_params_get`).
+pub mod voter {
+    use crate::intrinsics;
+    use crate::types::Address;
+
+    #[inline(always)]
+    pub fn balance(account: Address) -> (u64, bool) {
+        intrinsics::voter_params_balance(account)
+    }
+
+    #[inline(always)]
+    pub fn balance_offset(account: u64) -> (u64, bool) {
+        intrinsics::voter_params_balance_offset(account)
+    }
+
+    #[inline(always)]
+    pub fn incentive_eligible(account: Address) -> (bool, bool) {
+        intrinsics::voter_params_incentive_eligible(account)
+    }
+
+    #[inline(always)]
+    pub fn incentive_eligible_offset(account: u64) -> (bool, bool) {
+        intrinsics::voter_params_incentive_eligible_offset(account)
+    }
+}
+
+/// AVM 13 application parameter mutators (`app_params_set`).
+pub mod app_params {
+    use crate::intrinsics;
+
+    #[inline(always)]
+    pub fn set_foreign_box_reads(enabled: bool) {
+        intrinsics::app_params_set_foreign_box_reads(enabled);
+    }
+
+    #[inline(always)]
+    pub fn set_family_box_access(enabled: bool) {
+        intrinsics::app_params_set_family_box_access(enabled);
+    }
+}
+
+/// AVM 13 cross-application box operations (`app_box_*`).
+pub mod app_box {
+    use crate::intrinsics;
+    use crate::types::{AppId, Bytes};
+
+    #[inline(always)]
+    pub fn create(app: AppId, name: Bytes, size: u64) -> bool {
+        intrinsics::app_box_create(app, name, size)
+    }
+
+    #[inline(always)]
+    pub fn put(app: AppId, name: Bytes, val: Bytes) {
+        intrinsics::app_box_put(app.0, name, val);
+    }
+
+    #[inline(always)]
+    pub fn get(app: AppId, name: Bytes) -> (Bytes, bool) {
+        intrinsics::app_box_get(app, name)
+    }
+
+    #[inline(always)]
+    pub fn replace(app: AppId, name: Bytes, start: u64, val: Bytes) {
+        intrinsics::app_box_replace(app, name, start, val);
+    }
+
+    #[inline(always)]
+    pub fn extract(app: AppId, name: Bytes, start: u64, len: u64) -> Bytes {
+        intrinsics::app_box_extract(app, name, start, len)
+    }
+
+    #[inline(always)]
+    pub fn splice(app: AppId, name: Bytes, start: u64, del_len: u64, val: Bytes) {
+        intrinsics::app_box_splice(app, name, start, del_len, val);
+    }
+
+    #[inline(always)]
+    pub fn resize(app: AppId, name: Bytes, size: u64) {
+        intrinsics::app_box_resize(app, name, size);
+    }
+
+    #[inline(always)]
+    pub fn len(app: AppId, name: Bytes) -> (u64, bool) {
+        intrinsics::app_box_len(app, name)
+    }
+
+    #[inline(always)]
+    pub fn delete(app: AppId, name: Bytes) -> bool {
+        intrinsics::app_box_del(app, name)
     }
 }
 
@@ -466,6 +749,36 @@ pub mod itxn {
     }
 
     #[inline(always)]
+    pub fn field_approval_program_pages(v: Bytes) {
+        intrinsics::itxn_field_approval_program_pages(v);
+    }
+
+    #[inline(always)]
+    pub fn field_clear_state_program_pages(v: Bytes) {
+        intrinsics::itxn_field_clear_state_program_pages(v);
+    }
+
+    #[inline(always)]
+    pub fn field_reject_version(v: u64) {
+        intrinsics::itxn_field_reject_version(v);
+    }
+
+    #[inline(always)]
+    pub fn field_xfer_asset(v: AssetId) {
+        intrinsics::itxn_field_xfer_asset(v);
+    }
+
+    #[inline(always)]
+    pub fn field_asset_receiver(v: Address) {
+        intrinsics::itxn_field_asset_receiver(v);
+    }
+
+    #[inline(always)]
+    pub fn field_asset_amount(v: u64) {
+        intrinsics::itxn_field_asset_amount(v);
+    }
+
+    #[inline(always)]
     pub fn field_application_id(v: AppId) {
         intrinsics::itxn_field_application_id(v);
     }
@@ -499,6 +812,26 @@ pub mod itxn {
     pub fn last_log() -> Bytes {
         intrinsics::itxn_last_log()
     }
+
+    #[inline(always)]
+    pub fn num_app_args() -> u64 {
+        intrinsics::itxn_num_app_args()
+    }
+
+    #[inline(always)]
+    pub fn app_arg(index: u64) -> Bytes {
+        intrinsics::itxna_application_args(index)
+    }
+
+    #[inline(always)]
+    pub fn group_num_app_args(group_idx: u64) -> u64 {
+        intrinsics::gitxn_num_app_args(group_idx)
+    }
+
+    #[inline(always)]
+    pub fn group_app_arg(group_idx: u64, arg_idx: u64) -> Bytes {
+        intrinsics::gitxna_application_args(group_idx, arg_idx)
+    }
 }
 
 /// Scratch-space direct slot access (`store` / `load` / `stores` / `loads`).
@@ -527,15 +860,109 @@ pub mod scratch {
     }
 }
 
-/// Typed group transaction handles for ARC-4 transaction parameters (`pay`, `appl`, etc.).
+/// Typed group transaction handles for ARC-4 transaction parameters (`pay`, `keyreg`,
+/// `acfg`, `axfer`, `afrz`, `appl`, `txn`).
 pub mod gtxn {
     use crate::intrinsics;
-    use crate::types::{Address, TxnType};
+    use crate::types::{Address, AppId, AssetId, Bytes, TxnType};
+
+    /// Common transaction fields shared by all 6 concrete group transaction types and `Transaction`.
+    pub trait TransactionBase: Copy {
+        fn index(self) -> u64;
+
+        #[inline(always)]
+        fn txn_id(self) -> Bytes {
+            intrinsics::gtxn_tx_id(self.index())
+        }
+
+        #[inline(always)]
+        fn sender(self) -> Address {
+            intrinsics::gtxn_sender(self.index())
+        }
+
+        #[inline(always)]
+        fn fee(self) -> u64 {
+            intrinsics::gtxn_fee(self.index())
+        }
+
+        #[inline(always)]
+        fn type_enum(self) -> u64 {
+            intrinsics::gtxn_type_enum(self.index())
+        }
+
+        #[inline(always)]
+        fn type_bytes(self) -> Bytes {
+            intrinsics::gtxn_type(self.index())
+        }
+
+        #[inline(always)]
+        fn note(self) -> Bytes {
+            intrinsics::gtxn_note(self.index())
+        }
+
+        #[inline(always)]
+        fn group_index(self) -> u64 {
+            intrinsics::gtxn_group_index(self.index())
+        }
+
+        #[inline(always)]
+        fn first_valid(self) -> u64 {
+            intrinsics::gtxn_first_valid(self.index())
+        }
+
+        #[inline(always)]
+        fn first_valid_time(self) -> u64 {
+            intrinsics::gtxn_first_valid_time(self.index())
+        }
+
+        #[inline(always)]
+        fn last_valid(self) -> u64 {
+            intrinsics::gtxn_last_valid(self.index())
+        }
+
+        #[inline(always)]
+        fn lease(self) -> Bytes {
+            intrinsics::gtxn_lease(self.index())
+        }
+
+        #[inline(always)]
+        fn rekey_to(self) -> Address {
+            intrinsics::gtxn_rekey_to(self.index())
+        }
+    }
+
+    /// Untyped group transaction handle (`txn`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct Transaction(pub u64);
+
+    impl TransactionBase for Transaction {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
+
+    impl Transaction {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            Self(idx)
+        }
+    }
 
     /// Payment group transaction reference (`pay`).
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
     #[repr(transparent)]
     pub struct PaymentTxn(pub u64);
+
+    pub type PaymentTransaction = PaymentTxn;
+
+    impl TransactionBase for PaymentTxn {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
 
     impl PaymentTxn {
         #[inline(always)]
@@ -563,12 +990,249 @@ pub mod gtxn {
         pub fn amount(self) -> u64 {
             intrinsics::gtxn_amount(self.0)
         }
+
+        #[inline(always)]
+        pub fn close_remainder_to(self) -> Address {
+            intrinsics::gtxn_close_remainder_to(self.0)
+        }
+    }
+
+    /// KeyRegistration group transaction reference (`keyreg`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct KeyRegTxn(pub u64);
+
+    pub type KeyRegistrationTransaction = KeyRegTxn;
+
+    impl TransactionBase for KeyRegTxn {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
+
+    impl KeyRegTxn {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            intrinsics::assert(intrinsics::gtxn_type_enum(idx) == TxnType::KeyRegistration as u64);
+            Self(idx)
+        }
+
+        #[inline(always)]
+        pub fn vote_key(self) -> Bytes {
+            intrinsics::gtxn_vote_pk(self.0)
+        }
+
+        #[inline(always)]
+        pub fn selection_key(self) -> Bytes {
+            intrinsics::gtxn_selection_pk(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_key_dilution(self) -> u64 {
+            intrinsics::gtxn_vote_key_dilution(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_first(self) -> u64 {
+            intrinsics::gtxn_vote_first(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_last(self) -> u64 {
+            intrinsics::gtxn_vote_last(self.0)
+        }
+
+        #[inline(always)]
+        pub fn non_participation(self) -> bool {
+            intrinsics::gtxn_nonparticipation(self.0)
+        }
+
+        #[inline(always)]
+        pub fn state_proof_key(self) -> Bytes {
+            intrinsics::gtxn_state_proof_pk(self.0)
+        }
+    }
+
+    /// AssetConfig group transaction reference (`acfg`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct AssetConfigTxn(pub u64);
+
+    pub type AssetConfigTransaction = AssetConfigTxn;
+
+    impl TransactionBase for AssetConfigTxn {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
+
+    impl AssetConfigTxn {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            intrinsics::assert(intrinsics::gtxn_type_enum(idx) == TxnType::AssetConfig as u64);
+            Self(idx)
+        }
+
+        #[inline(always)]
+        pub fn config_asset(self) -> AssetId {
+            intrinsics::gtxn_config_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn total(self) -> u64 {
+            intrinsics::gtxn_config_asset_total(self.0)
+        }
+
+        #[inline(always)]
+        pub fn decimals(self) -> u64 {
+            intrinsics::gtxn_config_asset_decimals(self.0)
+        }
+
+        #[inline(always)]
+        pub fn default_frozen(self) -> bool {
+            intrinsics::gtxn_config_asset_default_frozen(self.0)
+        }
+
+        #[inline(always)]
+        pub fn unit_name(self) -> Bytes {
+            intrinsics::gtxn_config_asset_unit_name(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_name(self) -> Bytes {
+            intrinsics::gtxn_config_asset_name(self.0)
+        }
+
+        #[inline(always)]
+        pub fn url(self) -> Bytes {
+            intrinsics::gtxn_config_asset_url(self.0)
+        }
+
+        #[inline(always)]
+        pub fn metadata_hash(self) -> Bytes {
+            intrinsics::gtxn_config_asset_metadata_hash(self.0)
+        }
+
+        #[inline(always)]
+        pub fn manager(self) -> Address {
+            intrinsics::gtxn_config_asset_manager(self.0)
+        }
+
+        #[inline(always)]
+        pub fn reserve(self) -> Address {
+            intrinsics::gtxn_config_asset_reserve(self.0)
+        }
+
+        #[inline(always)]
+        pub fn freeze(self) -> Address {
+            intrinsics::gtxn_config_asset_freeze(self.0)
+        }
+
+        #[inline(always)]
+        pub fn clawback(self) -> Address {
+            intrinsics::gtxn_config_asset_clawback(self.0)
+        }
+    }
+
+    /// AssetTransfer group transaction reference (`axfer`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct AssetTransferTxn(pub u64);
+
+    pub type AssetTransferTransaction = AssetTransferTxn;
+
+    impl TransactionBase for AssetTransferTxn {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
+
+    impl AssetTransferTxn {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            intrinsics::assert(intrinsics::gtxn_type_enum(idx) == TxnType::AssetTransfer as u64);
+            Self(idx)
+        }
+
+        #[inline(always)]
+        pub fn xfer_asset(self) -> AssetId {
+            intrinsics::gtxn_xfer_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_amount(self) -> u64 {
+            intrinsics::gtxn_asset_amount(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_sender(self) -> Address {
+            intrinsics::gtxn_asset_sender(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_receiver(self) -> Address {
+            intrinsics::gtxn_asset_receiver(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_close_to(self) -> Address {
+            intrinsics::gtxn_asset_close_to(self.0)
+        }
+    }
+
+    /// AssetFreeze group transaction reference (`afrz`).
+    #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+    #[repr(transparent)]
+    pub struct AssetFreezeTxn(pub u64);
+
+    pub type AssetFreezeTransaction = AssetFreezeTxn;
+
+    impl TransactionBase for AssetFreezeTxn {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
+
+    impl AssetFreezeTxn {
+        #[inline(always)]
+        pub fn from_group_index(idx: u64) -> Self {
+            intrinsics::assert(intrinsics::gtxn_type_enum(idx) == TxnType::AssetFreeze as u64);
+            Self(idx)
+        }
+
+        #[inline(always)]
+        pub fn freeze_asset(self) -> AssetId {
+            intrinsics::gtxn_freeze_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn freeze_account(self) -> Address {
+            intrinsics::gtxn_freeze_asset_account(self.0)
+        }
+
+        #[inline(always)]
+        pub fn frozen(self) -> bool {
+            intrinsics::gtxn_freeze_asset_frozen(self.0)
+        }
     }
 
     /// ApplicationCall group transaction reference (`appl`).
     #[derive(Copy, Clone, Debug, Eq, PartialEq)]
     #[repr(transparent)]
     pub struct AppCallTxn(pub u64);
+
+    pub type ApplicationCallTransaction = AppCallTxn;
+
+    impl TransactionBase for AppCallTxn {
+        #[inline(always)]
+        fn index(self) -> u64 {
+            self.0
+        }
+    }
 
     impl AppCallTxn {
         #[inline(always)]
@@ -586,13 +1250,157 @@ pub mod gtxn {
         pub fn sender(self) -> Address {
             intrinsics::gtxn_sender(self.0)
         }
+
+        #[inline(always)]
+        pub fn app_id(self) -> AppId {
+            intrinsics::gtxn_application_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn on_completion(self) -> u64 {
+            intrinsics::gtxn_on_completion(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_app_args(self) -> u64 {
+            intrinsics::gtxn_num_app_args(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_accounts(self) -> u64 {
+            intrinsics::gtxn_num_accounts(self.0)
+        }
+
+        #[inline(always)]
+        pub fn approval_program(self) -> Bytes {
+            intrinsics::gtxn_approval_program(self.0)
+        }
+
+        #[inline(always)]
+        pub fn clear_state_program(self) -> Bytes {
+            intrinsics::gtxn_clear_state_program(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_assets(self) -> u64 {
+            intrinsics::gtxn_num_assets(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_apps(self) -> u64 {
+            intrinsics::gtxn_num_applications(self.0)
+        }
+
+        #[inline(always)]
+        pub fn global_num_uint(self) -> u64 {
+            intrinsics::gtxn_global_num_uint(self.0)
+        }
+
+        #[inline(always)]
+        pub fn global_num_bytes(self) -> u64 {
+            intrinsics::gtxn_global_num_byte_slice(self.0)
+        }
+
+        #[inline(always)]
+        pub fn local_num_uint(self) -> u64 {
+            intrinsics::gtxn_local_num_uint(self.0)
+        }
+
+        #[inline(always)]
+        pub fn local_num_bytes(self) -> u64 {
+            intrinsics::gtxn_local_num_byte_slice(self.0)
+        }
+
+        #[inline(always)]
+        pub fn extra_program_pages(self) -> u64 {
+            intrinsics::gtxn_extra_program_pages(self.0)
+        }
+
+        #[inline(always)]
+        pub fn last_log(self) -> Bytes {
+            intrinsics::gtxn_last_log(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_logs(self) -> u64 {
+            intrinsics::gtxn_num_logs(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_approval_program_pages(self) -> u64 {
+            intrinsics::gtxn_num_approval_program_pages(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_clear_state_program_pages(self) -> u64 {
+            intrinsics::gtxn_num_clear_state_program_pages(self.0)
+        }
+
+        #[inline(always)]
+        pub fn reject_version(self) -> u64 {
+            intrinsics::gtxn_reject_version(self.0)
+        }
+
+        #[inline(always)]
+        pub fn app_args(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_application_args(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn accounts(self, idx: u64) -> Address {
+            intrinsics::gtxna_accounts(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn assets(self, idx: u64) -> AssetId {
+            intrinsics::gtxna_assets(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn apps(self, idx: u64) -> AppId {
+            intrinsics::gtxna_applications(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn logs(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_logs(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn approval_program_pages(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_approval_program_pages(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn clear_state_program_pages(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_clear_state_program_pages(self.0, idx)
+        }
     }
 }
 
-/// Cryptographic and account query helpers.
+/// Cryptographic and account query helpers (AVM v1–v13).
 pub mod crypto {
     use crate::intrinsics;
     use crate::types::{Address, Bytes};
+
+    /// Conversion helper allowing Ed25519 verification to accept either `Address` or `Bytes`.
+    pub trait IntoKeyBytes {
+        fn into_key_bytes(self) -> Bytes;
+    }
+
+    impl IntoKeyBytes for Bytes {
+        #[inline(always)]
+        fn into_key_bytes(self) -> Bytes {
+            self
+        }
+    }
+
+    impl IntoKeyBytes for Address {
+        #[inline(always)]
+        fn into_key_bytes(self) -> Bytes {
+            self.as_bytes()
+        }
+    }
 
     #[inline(always)]
     pub fn sha256(data: Bytes) -> Bytes {
@@ -615,8 +1423,205 @@ pub mod crypto {
     }
 
     #[inline(always)]
-    pub fn ed25519_verify_bare(data: Bytes, sig: Bytes, pk: Address) -> bool {
-        intrinsics::ed25519_verify_bare(data, sig, pk)
+    pub fn sha512(data: Bytes) -> Bytes {
+        intrinsics::sha512(data)
+    }
+
+    #[inline(always)]
+    pub fn ed25519_verify<K: IntoKeyBytes>(data: Bytes, sig: Bytes, pk: K) -> bool {
+        intrinsics::ed25519_verify(data, sig, pk.into_key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn ed25519_verify_bare<K: IntoKeyBytes>(data: Bytes, sig: Bytes, pk: K) -> bool {
+        intrinsics::ed25519_verify_bare_bytes(data, sig, pk.into_key_bytes())
+    }
+
+    #[inline(always)]
+    pub fn ecdsa_verify_secp256k1(
+        data: Bytes,
+        sig_r: Bytes,
+        sig_s: Bytes,
+        pk_x: Bytes,
+        pk_y: Bytes,
+    ) -> bool {
+        intrinsics::ecdsa_verify_secp256k1(data, sig_r, sig_s, pk_x, pk_y)
+    }
+
+    #[inline(always)]
+    pub fn ecdsa_verify_secp256r1(
+        data: Bytes,
+        sig_r: Bytes,
+        sig_s: Bytes,
+        pk_x: Bytes,
+        pk_y: Bytes,
+    ) -> bool {
+        intrinsics::ecdsa_verify_secp256r1(data, sig_r, sig_s, pk_x, pk_y)
+    }
+
+    #[inline(always)]
+    pub fn ecdsa_pk_decompress_secp256k1(pk: Bytes) -> (Bytes, Bytes) {
+        intrinsics::ecdsa_pk_decompress_secp256k1(pk)
+    }
+
+    #[inline(always)]
+    pub fn ecdsa_pk_decompress_secp256r1(pk: Bytes) -> (Bytes, Bytes) {
+        intrinsics::ecdsa_pk_decompress_secp256r1(pk)
+    }
+
+    #[inline(always)]
+    pub fn ecdsa_pk_recover_secp256k1(
+        digest: Bytes,
+        recovery_id: u64,
+        sig_r: Bytes,
+        sig_s: Bytes,
+    ) -> (Bytes, Bytes) {
+        intrinsics::ecdsa_pk_recover_secp256k1(digest, recovery_id, sig_r, sig_s)
+    }
+
+    #[inline(always)]
+    pub fn vrf_verify_algorand(msg: Bytes, proof: Bytes, pk: Bytes) -> (Bytes, bool) {
+        intrinsics::vrf_verify_algorand(msg, proof, pk)
+    }
+
+    #[inline(always)]
+    pub fn ec_add_bn254g1(a: Bytes, b: Bytes) -> Bytes {
+        intrinsics::ec_add_bn254g1(a, b)
+    }
+
+    #[inline(always)]
+    pub fn ec_add_bn254g2(a: Bytes, b: Bytes) -> Bytes {
+        intrinsics::ec_add_bn254g2(a, b)
+    }
+
+    #[inline(always)]
+    pub fn ec_add_bls12_381g1(a: Bytes, b: Bytes) -> Bytes {
+        intrinsics::ec_add_bls12_381g1(a, b)
+    }
+
+    #[inline(always)]
+    pub fn ec_add_bls12_381g2(a: Bytes, b: Bytes) -> Bytes {
+        intrinsics::ec_add_bls12_381g2(a, b)
+    }
+
+    #[inline(always)]
+    pub fn ec_scalar_mul_bn254g1(p: Bytes, s: Bytes) -> Bytes {
+        intrinsics::ec_scalar_mul_bn254g1(p, s)
+    }
+
+    #[inline(always)]
+    pub fn ec_scalar_mul_bn254g2(p: Bytes, s: Bytes) -> Bytes {
+        intrinsics::ec_scalar_mul_bn254g2(p, s)
+    }
+
+    #[inline(always)]
+    pub fn ec_scalar_mul_bls12_381g1(p: Bytes, s: Bytes) -> Bytes {
+        intrinsics::ec_scalar_mul_bls12_381g1(p, s)
+    }
+
+    #[inline(always)]
+    pub fn ec_scalar_mul_bls12_381g2(p: Bytes, s: Bytes) -> Bytes {
+        intrinsics::ec_scalar_mul_bls12_381g2(p, s)
+    }
+
+    #[inline(always)]
+    pub fn ec_pairing_check_bn254g1(g1s: Bytes, g2s: Bytes) -> bool {
+        intrinsics::ec_pairing_check_bn254g1(g1s, g2s)
+    }
+
+    #[inline(always)]
+    pub fn ec_pairing_check_bls12_381g1(g1s: Bytes, g2s: Bytes) -> bool {
+        intrinsics::ec_pairing_check_bls12_381g1(g1s, g2s)
+    }
+
+    #[inline(always)]
+    pub fn ec_multi_scalar_mul_bn254g1(ps: Bytes, ss: Bytes) -> Bytes {
+        intrinsics::ec_multi_scalar_mul_bn254g1(ps, ss)
+    }
+
+    #[inline(always)]
+    pub fn ec_multi_scalar_mul_bn254g2(ps: Bytes, ss: Bytes) -> Bytes {
+        intrinsics::ec_multi_scalar_mul_bn254g2(ps, ss)
+    }
+
+    #[inline(always)]
+    pub fn ec_multi_scalar_mul_bls12_381g1(ps: Bytes, ss: Bytes) -> Bytes {
+        intrinsics::ec_multi_scalar_mul_bls12_381g1(ps, ss)
+    }
+
+    #[inline(always)]
+    pub fn ec_multi_scalar_mul_bls12_381g2(ps: Bytes, ss: Bytes) -> Bytes {
+        intrinsics::ec_multi_scalar_mul_bls12_381g2(ps, ss)
+    }
+
+    #[inline(always)]
+    pub fn ec_subgroup_check_bn254g1(p: Bytes) -> bool {
+        intrinsics::ec_subgroup_check_bn254g1(p)
+    }
+
+    #[inline(always)]
+    pub fn ec_subgroup_check_bn254g2(p: Bytes) -> bool {
+        intrinsics::ec_subgroup_check_bn254g2(p)
+    }
+
+    #[inline(always)]
+    pub fn ec_subgroup_check_bls12_381g1(p: Bytes) -> bool {
+        intrinsics::ec_subgroup_check_bls12_381g1(p)
+    }
+
+    #[inline(always)]
+    pub fn ec_subgroup_check_bls12_381g2(p: Bytes) -> bool {
+        intrinsics::ec_subgroup_check_bls12_381g2(p)
+    }
+
+    #[inline(always)]
+    pub fn ec_map_to_bn254g1(x: Bytes) -> Bytes {
+        intrinsics::ec_map_to_bn254g1(x)
+    }
+
+    #[inline(always)]
+    pub fn ec_map_to_bn254g2(x: Bytes) -> Bytes {
+        intrinsics::ec_map_to_bn254g2(x)
+    }
+
+    #[inline(always)]
+    pub fn ec_map_to_bls12_381g1(x: Bytes) -> Bytes {
+        intrinsics::ec_map_to_bls12_381g1(x)
+    }
+
+    #[inline(always)]
+    pub fn ec_map_to_bls12_381g2(x: Bytes) -> Bytes {
+        intrinsics::ec_map_to_bls12_381g2(x)
+    }
+
+    #[inline(always)]
+    pub fn online_stake() -> u64 {
+        intrinsics::online_stake()
+    }
+
+    #[inline(always)]
+    pub fn mimc_bn254mp110(data: Bytes) -> Bytes {
+        intrinsics::mimc_bn254mp110(data)
+    }
+
+    #[inline(always)]
+    pub fn mimc_bls12_381mp111(data: Bytes) -> Bytes {
+        intrinsics::mimc_bls12_381mp111(data)
+    }
+
+    #[inline(always)]
+    pub fn falcon_verify(msg: Bytes, sig: Bytes, pk: Bytes) -> bool {
+        intrinsics::falcon_verify(msg, sig, pk)
+    }
+
+    #[inline(always)]
+    pub fn poseidon2_bn254t2(data: Bytes) -> Bytes {
+        intrinsics::poseidon2_bn254t2(data)
+    }
+
+    #[inline(always)]
+    pub fn poseidon2_bls12_381t2(data: Bytes) -> Bytes {
+        intrinsics::poseidon2_bls12_381t2(data)
     }
 
     #[inline(always)]

@@ -1,16 +1,16 @@
 # Puya Parity Benchmarks (`rust-avm` vs. Puya `O2`)
 
-- **Contracts tracked:** 182
-- **Contracts with Puya `out_O2` baseline:** 157
+- **Contracts tracked:** 220
+- **Contracts with Puya `out_O2` baseline:** 185
 - **Size source:** `algod /v2/teal/compile` (https://testnet-api.algonode.cloud)
-- **Algod verification:** 182/182 compiled cleanly
+- **Algod verification:** 220/220 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 47546 B | 56065 B | -8519 (-15.2%) |
-| Total Approval TEAL Ops | 27150 | 28158 | -1008 (-3.6%) |
+| Total Approval Bytecode | 50559 B | 59579 B | -9020 (-15.1%) |
+| Total Approval TEAL Ops | 28657 | 29627 | -970 (-3.3%) |
 
 ## Per-Contract Comparison
 
@@ -136,7 +136,7 @@
 | `arc4_signature_one` | arc4 | 68 B | 71 B | -3 (-4.2%) | 27 | 23 | +4 (+17.4%) | OK |
 | `arc4_signature_two` | arc4 | 302 B | 272 B | +30 (+11.0%) | 174 | 147 | +27 (+18.4%) | OK |
 | `arc4_types_address` | arc4 | 21 B | 14 B | +7 (+50.0%) | 14 | 9 | +5 (+55.6%) | OK |
-| `arc4_types_array` | arc4 | 341 B | 465 B | -124 (-26.7%) | 207 | 237 | -30 (-12.7%) | OK |
+| `arc4_types_array` | arc4 | 367 B | 465 B | -98 (-21.1%) | 206 | 237 | -31 (-13.1%) | OK |
 | `arc4_types_bool` | arc4 | 104 B | 130 B | -26 (-20.0%) | 62 | 80 | -18 (-22.5%) | OK |
 | `arc4_types_bool_eval` | arc4 | 16 B | 10 B | +6 (+60.0%) | 10 | 6 | +4 (+66.7%) | OK |
 | `arc4_types_dynamic_bytes` | arc4 | 108 B | 145 B | -37 (-25.5%) | 66 | 76 | -10 (-13.2%) | OK |
@@ -160,7 +160,7 @@
 | `arc4_validation` | arc4 | 900 B | 1220 B | -320 (-26.2%) | 440 | 700 | -260 (-37.1%) | OK |
 | `arc_56` | arc4 | 895 B | 879 B | +16 (+1.8%) | 500 | 492 | +8 (+1.6%) | OK |
 | `avm_types_in_abi` | arc4 | 317 B | 336 B | -19 (-5.7%) | 203 | 209 | -6 (-2.9%) | OK |
-| `awst_emit` | awst | 412 B | 361 B | +51 (+14.1%) | 228 | 199 | +29 (+14.6%) | OK |
+| `awst_emit` | awst | 413 B | 361 B | +52 (+14.4%) | 228 | 199 | +29 (+14.6%) | OK |
 | `onchain_arc4_copy_in_state` | onchain_inline | 49 B | — | — | 25 | — | — | OK |
 | `onchain_arc4_tuple_element_mutation` | onchain_inline | 4 B | — | — | 2 | — | — | OK |
 | `reg_router_override_non_noop_oca` | regression | 87 B | 121 B | -34 (-28.1%) | 40 | 50 | -10 (-20.0%) | OK |
@@ -198,3 +198,41 @@
 | `reg_box_read_cache` | regression | 99 B | 97 B | +2 (+2.1%) | 60 | 57 | +3 (+5.3%) | OK |
 | `reg_box_read_forwarding` | regression | 1207 B | 923 B | +284 (+30.8%) | 667 | 538 | +129 (+24.0%) | OK |
 | `reg_itxn_box_optimization_barrier` | regression | 31 B | 33 B | -2 (-6.1%) | 22 | 21 | +1 (+4.8%) | OK |
+| `devportal_crypto_ops` | devportal | 449 B | — | — | 216 | — | — | OK |
+| `devportal_op_budget` | devportal | 378 B | — | — | 200 | — | — | OK |
+| `devportal_logged_errors` | devportal | 339 B | — | — | 113 | — | — | OK |
+| `devportal_reject_version` | devportal | 211 B | — | — | 121 | — | — | OK |
+| `devportal_reference_account` | devportal | 80 B | — | — | 41 | — | — | OK |
+| `devportal_reference_account_app` | devportal | 107 B | — | — | 53 | — | — | OK |
+| `devportal_reference_account_asset` | devportal | 116 B | — | — | 65 | — | — | OK |
+| `devportal_reference_app` | devportal | 144 B | — | — | 81 | — | — | OK |
+| `devportal_reference_asset` | devportal | 84 B | — | — | 44 | — | — | OK |
+| `devportal_reference_box` | devportal | 199 B | — | — | 109 | — | — | OK |
+| `intrinsics_application` | intrinsics | 146 B | 139 B | +7 (+5.0%) | 81 | 74 | +7 (+9.5%) | OK |
+| `intrinsics_asset` | intrinsics | 226 B | 220 B | +6 (+2.7%) | 134 | 128 | +6 (+4.7%) | OK |
+| `intrinsics_transaction` | intrinsics | 658 B | 667 B | -9 (-1.3%) | 426 | 397 | +29 (+7.3%) | OK |
+| `intrinsics_immediate_variants` | intrinsics | 152 B | 152 B | 0 (0.0%) | 81 | 82 | -1 (-1.2%) | OK |
+| `intrinsics_optimizations` | intrinsics | 326 B | 358 B | -32 (-8.9%) | 88 | 109 | -21 (-19.3%) | OK |
+| `intrinsics_overloaded` | intrinsics | 44 B | 17 B | +27 (+158.8%) | 29 | 7 | +22 (+314.3%) | OK |
+| `intrinsics_edverify` | intrinsics | 22 B | 22 B | 0 (0.0%) | 12 | 12 | 0 (0.0%) | OK |
+| `intrinsics_logged_errors` | intrinsics | 292 B | 301 B | -9 (-3.0%) | 86 | 96 | -10 (-10.4%) | OK |
+| `intrinsics_scratch_slots` | intrinsics | 77 B | 77 B | 0 (0.0%) | 40 | 40 | 0 (0.0%) | OK |
+| `intrinsics_scratch_slots_2` | intrinsics | 77 B | 77 B | 0 (0.0%) | 40 | 40 | 0 (0.0%) | OK |
+| `intrinsics_scratch_slots_3` | intrinsics | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `intrinsics_avm_11` | intrinsics | 129 B | 109 B | +20 (+18.3%) | 86 | 68 | +18 (+26.5%) | OK |
+| `intrinsics_avm_12` | intrinsics | 253 B | 250 B | +3 (+1.2%) | 84 | 83 | +1 (+1.2%) | OK |
+| `intrinsics_avm_12_v0` | intrinsics | 43 B | 46 B | -3 (-6.5%) | 24 | 24 | 0 (0.0%) | OK |
+| `intrinsics_avm_12_v1` | intrinsics | 43 B | 46 B | -3 (-6.5%) | 24 | 24 | 0 (0.0%) | OK |
+| `intrinsics_avm_13` | intrinsics | 230 B | 229 B | +1 (+0.4%) | 133 | 134 | -1 (-0.7%) | OK |
+| `reg_op_variant_replace` | regression | 4 B | 539 B | -535 (-99.3%) | 2 | 9 | -7 (-77.8%) | OK |
+| `reg_op_variant_extract` | regression | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `reg_op_variant_substring` | regression | 4 B | 4 B | 0 (0.0%) | 2 | 2 | 0 (0.0%) | OK |
+| `reg_op_variant_gaid` | regression | 6 B | 6 B | 0 (0.0%) | 3 | 3 | 0 (0.0%) | OK |
+| `reg_op_variant_gload_t` | regression | 7 B | 7 B | 0 (0.0%) | 3 | 3 | 0 (0.0%) | OK |
+| `reg_op_variant_gload_i` | regression | 8 B | 8 B | 0 (0.0%) | 4 | 3 | +1 (+33.3%) | OK |
+| `reg_op_variant_txn_array` | regression | 13 B | 13 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
+| `reg_op_variant_gtxn` | regression | 7 B | 7 B | 0 (0.0%) | 3 | 3 | 0 (0.0%) | OK |
+| `reg_op_variant_gtxn_array_group` | regression | 14 B | 14 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
+| `reg_op_variant_gtxn_array_index` | regression | 14 B | 14 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
+| `reg_scratch_store_order` | regression | 20 B | 20 B | 0 (0.0%) | 12 | 12 | 0 (0.0%) | OK |
+| `reg_branch_to_proto` | regression | 163 B | 164 B | -1 (-0.6%) | 86 | 91 | -5 (-5.5%) | OK |

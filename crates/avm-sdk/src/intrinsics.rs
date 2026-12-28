@@ -881,3 +881,1081 @@ pub fn arc4_method_selector<F>(_method: F) -> Bytes {
 pub fn arc28_event_selector<E>() -> Bytes {
     unreachable!()
 }
+
+// --- Template variables ---
+
+#[avm_macros::intrinsic("template_var_u64")]
+pub fn template_var_u64(_name: &str) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("template_var_bytes")]
+pub fn template_var_bytes(_name: &str) -> Bytes {
+    unreachable!()
+}
+
+// --- Additional Txn fields ---
+
+#[avm_macros::intrinsic("txn_type")]
+pub fn txn_type() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_lease")]
+pub fn txn_lease() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_first_valid_time")]
+pub fn txn_first_valid_time() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_close_remainder_to")]
+pub fn txn_close_remainder_to() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_logs")]
+pub fn txn_logs(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_approval_program_pages")]
+pub fn txn_approval_program_pages(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_clear_state_program_pages")]
+pub fn txn_clear_state_program_pages(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+// --- Complete GTxn scalar & array fields ---
+
+#[avm_macros::intrinsic("gtxn_tx_id")]
+pub fn gtxn_tx_id(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_fee")]
+pub fn gtxn_fee(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_type")]
+pub fn gtxn_type(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_note")]
+pub fn gtxn_note(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_group_index")]
+pub fn gtxn_group_index(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_first_valid")]
+pub fn gtxn_first_valid(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_first_valid_time")]
+pub fn gtxn_first_valid_time(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_last_valid")]
+pub fn gtxn_last_valid(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_lease")]
+pub fn gtxn_lease(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_rekey_to")]
+pub fn gtxn_rekey_to(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_close_remainder_to")]
+pub fn gtxn_close_remainder_to(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_vote_pk")]
+pub fn gtxn_vote_pk(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_selection_pk")]
+pub fn gtxn_selection_pk(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_vote_key_dilution")]
+pub fn gtxn_vote_key_dilution(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_vote_first")]
+pub fn gtxn_vote_first(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_vote_last")]
+pub fn gtxn_vote_last(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_nonparticipation")]
+pub fn gtxn_nonparticipation(_idx: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_state_proof_pk")]
+pub fn gtxn_state_proof_pk(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset")]
+pub fn gtxn_config_asset(_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_total")]
+pub fn gtxn_config_asset_total(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_decimals")]
+pub fn gtxn_config_asset_decimals(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_default_frozen")]
+pub fn gtxn_config_asset_default_frozen(_idx: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_unit_name")]
+pub fn gtxn_config_asset_unit_name(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_name")]
+pub fn gtxn_config_asset_name(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_url")]
+pub fn gtxn_config_asset_url(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_metadata_hash")]
+pub fn gtxn_config_asset_metadata_hash(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_manager")]
+pub fn gtxn_config_asset_manager(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_reserve")]
+pub fn gtxn_config_asset_reserve(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_freeze")]
+pub fn gtxn_config_asset_freeze(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_config_asset_clawback")]
+pub fn gtxn_config_asset_clawback(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_xfer_asset")]
+pub fn gtxn_xfer_asset(_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_asset_amount")]
+pub fn gtxn_asset_amount(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_asset_sender")]
+pub fn gtxn_asset_sender(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_asset_receiver")]
+pub fn gtxn_asset_receiver(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_asset_close_to")]
+pub fn gtxn_asset_close_to(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_freeze_asset")]
+pub fn gtxn_freeze_asset(_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_freeze_asset_account")]
+pub fn gtxn_freeze_asset_account(_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_freeze_asset_frozen")]
+pub fn gtxn_freeze_asset_frozen(_idx: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_application_id")]
+pub fn gtxn_application_id(_idx: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_on_completion")]
+pub fn gtxn_on_completion(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_app_args")]
+pub fn gtxn_num_app_args(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_accounts")]
+pub fn gtxn_num_accounts(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_approval_program")]
+pub fn gtxn_approval_program(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_clear_state_program")]
+pub fn gtxn_clear_state_program(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_assets")]
+pub fn gtxn_num_assets(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_applications")]
+pub fn gtxn_num_applications(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_global_num_uint")]
+pub fn gtxn_global_num_uint(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_global_num_byte_slice")]
+pub fn gtxn_global_num_byte_slice(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_local_num_uint")]
+pub fn gtxn_local_num_uint(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_local_num_byte_slice")]
+pub fn gtxn_local_num_byte_slice(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_extra_program_pages")]
+pub fn gtxn_extra_program_pages(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_last_log")]
+pub fn gtxn_last_log(_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_logs")]
+pub fn gtxn_num_logs(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_approval_program_pages")]
+pub fn gtxn_num_approval_program_pages(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_num_clear_state_program_pages")]
+pub fn gtxn_num_clear_state_program_pages(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxn_reject_version")]
+pub fn gtxn_reject_version(_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_application_args")]
+pub fn gtxna_application_args(_group_idx: u64, _arg_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_accounts")]
+pub fn gtxna_accounts(_group_idx: u64, _arg_idx: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_assets")]
+pub fn gtxna_assets(_group_idx: u64, _arg_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_applications")]
+pub fn gtxna_applications(_group_idx: u64, _arg_idx: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_logs")]
+pub fn gtxna_logs(_group_idx: u64, _arg_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_approval_program_pages")]
+pub fn gtxna_approval_program_pages(_group_idx: u64, _arg_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gtxna_clear_state_program_pages")]
+pub fn gtxna_clear_state_program_pages(_group_idx: u64, _arg_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+// --- Group created IDs & cross-txn scratch ---
+
+#[avm_macros::intrinsic("gaid")]
+pub fn gaid(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gload")]
+pub fn gload_u64(_group_idx: u64, _slot: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gload")]
+pub fn gload_bytes(_group_idx: u64, _slot: u64) -> Bytes {
+    unreachable!()
+}
+
+// --- Additional ITxn / GITxn fields ---
+
+#[avm_macros::intrinsic("itxn_field_approval_program_pages")]
+pub fn itxn_field_approval_program_pages(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_clear_state_program_pages")]
+pub fn itxn_field_clear_state_program_pages(_v: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_reject_version")]
+pub fn itxn_field_reject_version(_v: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_close_remainder_to")]
+pub fn itxn_field_close_remainder_to(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_asset_sender")]
+pub fn itxn_field_asset_sender(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_asset_close_to")]
+pub fn itxn_field_asset_close_to(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_accounts")]
+pub fn itxn_field_accounts(_v: Address) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_assets")]
+pub fn itxn_field_assets(_v: AssetId) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_field_applications")]
+pub fn itxn_field_applications(_v: AppId) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxn_num_app_args")]
+pub fn itxn_num_app_args() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_application_args")]
+pub fn itxna_application_args(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("itxna_logs")]
+pub fn itxna_logs(_index: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_num_app_args")]
+pub fn gitxn_num_app_args(_group_idx: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxna_application_args")]
+pub fn gitxna_application_args(_group_idx: u64, _arg_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_created_application_id")]
+pub fn gitxn_created_application_id(_group_idx: u64) -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_created_asset_id")]
+pub fn gitxn_created_asset_id(_group_idx: u64) -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("gitxn_last_log")]
+pub fn gitxn_last_log(_group_idx: u64) -> Bytes {
+    unreachable!()
+}
+
+// --- Additional Global fields (AVM 11+) ---
+
+#[avm_macros::intrinsic("global_caller_application_id")]
+pub fn global_caller_application_id() -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_caller_application_address")]
+pub fn global_caller_application_address() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_asset_create_min_balance")]
+pub fn global_asset_create_min_balance() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_asset_opt_in_min_balance")]
+pub fn global_asset_opt_in_min_balance() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_genesis_hash")]
+pub fn global_genesis_hash() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_payouts_enabled")]
+pub fn global_payouts_enabled() -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_payouts_go_online_fee")]
+pub fn global_payouts_go_online_fee() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_payouts_percent")]
+pub fn global_payouts_percent() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_payouts_min_balance")]
+pub fn global_payouts_min_balance() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("global_payouts_max_balance")]
+pub fn global_payouts_max_balance() -> u64 {
+    unreachable!()
+}
+
+// --- Block fields (AVM 11 & AVM 13) ---
+
+#[avm_macros::intrinsic("block_seed")]
+pub fn block_seed(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_timestamp")]
+pub fn block_timestamp(_round: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_proposer")]
+pub fn block_proposer(_round: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_fees_collected")]
+pub fn block_fees_collected(_round: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_bonus")]
+pub fn block_bonus(_round: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_branch")]
+pub fn block_branch(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_fee_sink")]
+pub fn block_fee_sink(_round: u64) -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_protocol")]
+pub fn block_protocol(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_txn_counter")]
+pub fn block_txn_counter(_round: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_proposer_payout")]
+pub fn block_proposer_payout(_round: u64) -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_branch512")]
+pub fn block_branch512(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_sha512_256_txn_commitment")]
+pub fn block_sha512_256_txn_commitment(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_sha256_txn_commitment")]
+pub fn block_sha256_txn_commitment(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("block_sha512_txn_commitment")]
+pub fn block_sha512_txn_commitment(_round: u64) -> Bytes {
+    unreachable!()
+}
+
+// --- Account params (acct_params_get) ---
+
+#[avm_macros::intrinsic("acct_params_balance")]
+pub fn acct_params_balance(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_min_balance")]
+pub fn acct_params_min_balance(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_auth_addr")]
+pub fn acct_params_auth_addr(_account: Address) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_num_uint")]
+pub fn acct_params_total_num_uint(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_num_byte_slice")]
+pub fn acct_params_total_num_byte_slice(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_extra_app_pages")]
+pub fn acct_params_total_extra_app_pages(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_apps_created")]
+pub fn acct_params_total_apps_created(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_apps_opted_in")]
+pub fn acct_params_total_apps_opted_in(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_assets_created")]
+pub fn acct_params_total_assets_created(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_assets")]
+pub fn acct_params_total_assets(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_boxes")]
+pub fn acct_params_total_boxes(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_total_box_bytes")]
+pub fn acct_params_total_box_bytes(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_incentive_eligible")]
+pub fn acct_params_incentive_eligible(_account: Address) -> (bool, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_last_proposed")]
+pub fn acct_params_last_proposed(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("acct_params_last_heartbeat")]
+pub fn acct_params_last_heartbeat(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+// --- Voter params (AVM 11) ---
+
+#[avm_macros::intrinsic("voter_params_balance")]
+pub fn voter_params_balance(_account: Address) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("voter_params_balance")]
+pub fn voter_params_balance_offset(_account: u64) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("voter_params_incentive_eligible")]
+pub fn voter_params_incentive_eligible(_account: Address) -> (bool, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("voter_params_incentive_eligible")]
+pub fn voter_params_incentive_eligible_offset(_account: u64) -> (bool, bool) {
+    unreachable!()
+}
+
+// --- Asset params (asset_params_get) ---
+
+#[avm_macros::intrinsic("asset_params_total")]
+pub fn asset_params_total(_asset: AssetId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_decimals")]
+pub fn asset_params_decimals(_asset: AssetId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_default_frozen")]
+pub fn asset_params_default_frozen(_asset: AssetId) -> (bool, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_unit_name")]
+pub fn asset_params_unit_name(_asset: AssetId) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_name")]
+pub fn asset_params_name(_asset: AssetId) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_url")]
+pub fn asset_params_url(_asset: AssetId) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_metadata_hash")]
+pub fn asset_params_metadata_hash(_asset: AssetId) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_manager")]
+pub fn asset_params_manager(_asset: AssetId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_reserve")]
+pub fn asset_params_reserve(_asset: AssetId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_freeze")]
+pub fn asset_params_freeze(_asset: AssetId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_clawback")]
+pub fn asset_params_clawback(_asset: AssetId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("asset_params_creator")]
+pub fn asset_params_creator(_asset: AssetId) -> (Address, bool) {
+    unreachable!()
+}
+
+// --- Application params (app_params_get / app_params_set) ---
+
+#[avm_macros::intrinsic("app_params_get_approval_program")]
+pub fn app_params_approval_program(_app: AppId) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_clear_state_program")]
+pub fn app_params_clear_state_program(_app: AppId) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_global_num_uint")]
+pub fn app_params_global_num_uint(_app: AppId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_global_num_byte_slice")]
+pub fn app_params_global_num_byte_slice(_app: AppId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_local_num_uint")]
+pub fn app_params_local_num_uint(_app: AppId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_local_num_byte_slice")]
+pub fn app_params_local_num_byte_slice(_app: AppId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_extra_program_pages")]
+pub fn app_params_extra_program_pages(_app: AppId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_creator")]
+pub fn app_params_creator(_app: AppId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_address")]
+pub fn app_params_address(_app: AppId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_version")]
+pub fn app_params_version(_app: AppId) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_size_sponsor")]
+pub fn app_params_size_sponsor(_app: AppId) -> (Address, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_foreign_box_reads")]
+pub fn app_params_foreign_box_reads(_app: AppId) -> (bool, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_get_family_box_access")]
+pub fn app_params_family_box_access(_app: AppId) -> (bool, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_set_foreign_box_reads")]
+pub fn app_params_set_foreign_box_reads(_enabled: bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_params_set_family_box_access")]
+pub fn app_params_set_family_box_access(_enabled: bool) {
+    unreachable!()
+}
+
+// --- AVM 13 Cross-App Box Ops ---
+
+#[avm_macros::intrinsic("app_box_create")]
+pub fn app_box_create(_app_id: AppId, _name: Bytes, _size: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_del")]
+pub fn app_box_del(_app_id: AppId, _name: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_extract")]
+pub fn app_box_extract(_app_id: AppId, _name: Bytes, _start: u64, _len: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_get")]
+pub fn app_box_get(_app_id: AppId, _name: Bytes) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_len")]
+pub fn app_box_len(_app_id: AppId, _name: Bytes) -> (u64, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_replace")]
+pub fn app_box_replace(_app_id: AppId, _name: Bytes, _start: u64, _val: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_resize")]
+pub fn app_box_resize(_app_id: AppId, _name: Bytes, _size: u64) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("app_box_splice")]
+pub fn app_box_splice(_app_id: AppId, _name: Bytes, _start: u64, _del_len: u64, _val: Bytes) {
+    unreachable!()
+}
+
+// --- Complete Crypto & AVM 11–13 Opcodes ---
+
+#[avm_macros::intrinsic("sha512")]
+pub fn sha512(_data: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ed25519verify")]
+pub fn ed25519_verify(_data: Bytes, _sig: Bytes, _pk: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ed25519verify_bare")]
+pub fn ed25519_verify_bare_bytes(_data: Bytes, _sig: Bytes, _pk: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ecdsa_verify_secp256k1")]
+pub fn ecdsa_verify_secp256k1(
+    _data: Bytes,
+    _sig_a: Bytes,
+    _sig_b: Bytes,
+    _pk_x: Bytes,
+    _pk_y: Bytes,
+) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ecdsa_verify_secp256r1")]
+pub fn ecdsa_verify_secp256r1(
+    _data: Bytes,
+    _sig_a: Bytes,
+    _sig_b: Bytes,
+    _pk_x: Bytes,
+    _pk_y: Bytes,
+) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ecdsa_pk_decompress_secp256k1")]
+pub fn ecdsa_pk_decompress_secp256k1(_pk: Bytes) -> (Bytes, Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ecdsa_pk_decompress_secp256r1")]
+pub fn ecdsa_pk_decompress_secp256r1(_pk: Bytes) -> (Bytes, Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ecdsa_pk_recover_secp256k1")]
+pub fn ecdsa_pk_recover_secp256k1(
+    _data: Bytes,
+    _recovery_id: u64,
+    _sig_a: Bytes,
+    _sig_b: Bytes,
+) -> (Bytes, Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("vrf_verify_algorand")]
+pub fn vrf_verify_algorand(_msg: Bytes, _proof: Bytes, _pk: Bytes) -> (Bytes, bool) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_add_bn254g1")]
+pub fn ec_add_bn254g1(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_add_bn254g2")]
+pub fn ec_add_bn254g2(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_add_bls12_381g1")]
+pub fn ec_add_bls12_381g1(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_add_bls12_381g2")]
+pub fn ec_add_bls12_381g2(_a: Bytes, _b: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_scalar_mul_bn254g1")]
+pub fn ec_scalar_mul_bn254g1(_p: Bytes, _s: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_scalar_mul_bn254g2")]
+pub fn ec_scalar_mul_bn254g2(_p: Bytes, _s: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_scalar_mul_bls12_381g1")]
+pub fn ec_scalar_mul_bls12_381g1(_p: Bytes, _s: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_scalar_mul_bls12_381g2")]
+pub fn ec_scalar_mul_bls12_381g2(_p: Bytes, _s: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_pairing_check_bn254g1")]
+pub fn ec_pairing_check_bn254g1(_g1s: Bytes, _g2s: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_pairing_check_bls12_381g1")]
+pub fn ec_pairing_check_bls12_381g1(_g1s: Bytes, _g2s: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_multi_scalar_mul_bn254g1")]
+pub fn ec_multi_scalar_mul_bn254g1(_ps: Bytes, _ss: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_multi_scalar_mul_bn254g2")]
+pub fn ec_multi_scalar_mul_bn254g2(_ps: Bytes, _ss: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_multi_scalar_mul_bls12_381g1")]
+pub fn ec_multi_scalar_mul_bls12_381g1(_ps: Bytes, _ss: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_multi_scalar_mul_bls12_381g2")]
+pub fn ec_multi_scalar_mul_bls12_381g2(_ps: Bytes, _ss: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_subgroup_check_bn254g1")]
+pub fn ec_subgroup_check_bn254g1(_p: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_subgroup_check_bn254g2")]
+pub fn ec_subgroup_check_bn254g2(_p: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_subgroup_check_bls12_381g1")]
+pub fn ec_subgroup_check_bls12_381g1(_p: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_subgroup_check_bls12_381g2")]
+pub fn ec_subgroup_check_bls12_381g2(_p: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_map_to_bn254g1")]
+pub fn ec_map_to_bn254g1(_x: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_map_to_bn254g2")]
+pub fn ec_map_to_bn254g2(_x: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_map_to_bls12_381g1")]
+pub fn ec_map_to_bls12_381g1(_x: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("ec_map_to_bls12_381g2")]
+pub fn ec_map_to_bls12_381g2(_x: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("online_stake")]
+pub fn online_stake() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("mimc_bn254mp110")]
+pub fn mimc_bn254mp110(_data: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("mimc_bls12_381mp111")]
+pub fn mimc_bls12_381mp111(_data: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("falcon_verify")]
+pub fn falcon_verify(_msg: Bytes, _sig: Bytes, _pk: Bytes) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("poseidon2_bn254t2")]
+pub fn poseidon2_bn254t2(_data: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("poseidon2_bls12_381t2")]
+pub fn poseidon2_bls12_381t2(_data: Bytes) -> Bytes {
+    unreachable!()
+}

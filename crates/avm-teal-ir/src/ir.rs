@@ -169,6 +169,8 @@ pub enum TealOp {
     ByteC(u8),
     IntCBlock(Vec<u64>),
     ByteCBlock(Vec<Vec<u8>>),
+    TemplateInt(String),
+    TemplateBytes(String),
 
     // --- Stack manipulation ---
     Pop,
@@ -277,7 +279,7 @@ pub enum TealOp {
     AppLocalDel,
     AppOptedIn,
 
-    // --- Box storage (AVM v8+) ---
+    // --- Box storage (AVM v8+ & AVM v13 app_box_*) ---
     BoxCreate,
     BoxExtract,
     BoxReplace,
@@ -287,17 +289,33 @@ pub enum TealOp {
     BoxPut,
     BoxResize,
     BoxSplice,
+    AppBoxCreate,
+    AppBoxDel,
+    AppBoxExtract,
+    AppBoxGet,
+    AppBoxLen,
     AppBoxPut,
+    AppBoxReplace,
+    AppBoxResize,
+    AppBoxSplice,
 
-    // --- Transaction & Global fields ---
+    // --- Transaction, Group & Global fields ---
     Txn(String),
     Txna(String, u8),
     Txnas(String),
     Gtxn(u8, String),
     Gtxns(String),
+    Gtxna(u8, String, u8),
+    Gtxnas(u8, String),
     Gtxnsa(String, u8),
     Gtxnsas(String),
+    Gaid(u8),
+    Gaids,
+    Gload(u8, u8),
+    Gloads(u8),
+    Gloadss,
     Global(String),
+    Block(String),
 
     // --- Inner transactions ---
     ItxnBegin,
@@ -306,19 +324,41 @@ pub enum TealOp {
     ItxnSubmit,
     Itxn(String),
     Itxna(String, u8),
+    Itxnas(String),
+    Gitxn(u8, String),
+    Gitxna(u8, String, u8),
+    Gitxnas(u8, String),
 
-    // --- Crypto & Account/Asset/App params ---
+    // --- Crypto & Account/Asset/App/Voter params (AVM v1–v13) ---
     Sha256,
     Sha512_256,
     Sha3_256,
     Keccak256,
+    Sha512,
+    Ed25519Verify,
     Ed25519VerifyBare,
+    EcdsaVerify(String),
+    EcdsaPkDecompress(String),
+    EcdsaPkRecover(String),
+    VrfVerify(String),
+    EcAdd(String),
+    EcScalarMul(String),
+    EcPairingCheck(String),
+    EcMultiScalarMul(String),
+    EcSubgroupCheck(String),
+    EcMapTo(String),
+    OnlineStake,
+    Mimc(String),
+    FalconVerify,
+    Poseidon2(String),
     Balance,
     MinBalance,
     AcctParamsGet(String),
     AssetHoldingGet(String),
     AssetParamsGet(String),
     AppParamsGet(String),
+    AppParamsSet(String),
+    VoterParamsGet(String),
 
     // --- Control flow ---
     Branch(String),
@@ -366,6 +406,8 @@ impl TealOp {
             // Constants, frame/local loads, and 0-arg field reads: push 1
             TealOp::PushInt(_)
             | TealOp::PushBytes(_)
+            | TealOp::TemplateInt(_)
+            | TealOp::TemplateBytes(_)
             | TealOp::IntC(_)
             | TealOp::ByteC(_)
             | TealOp::FrameDig(_)
@@ -374,9 +416,15 @@ impl TealOp {
             | TealOp::Txn(_)
             | TealOp::Txna(_, _)
             | TealOp::Gtxn(_, _)
+            | TealOp::Gtxna(_, _, _)
+            | TealOp::Gaid(_)
+            | TealOp::Gload(_, _)
             | TealOp::Global(_)
+            | TealOp::OnlineStake
             | TealOp::Itxn(_)
-            | TealOp::Itxna(_, _) => StackEffect::Normal {
+            | TealOp::Itxna(_, _)
+            | TealOp::Gitxn(_, _)
+            | TealOp::Gitxna(_, _, _) => StackEffect::Normal {
                 min_depth: 0,
                 pops: 0,
                 pushes: 1,
@@ -415,7 +463,8 @@ impl TealOp {
             | TealOp::Assert
             | TealOp::Log
             | TealOp::AppGlobalDel
-            | TealOp::ItxnField(_) => StackEffect::Normal {
+            | TealOp::ItxnField(_)
+            | TealOp::AppParamsSet(_) => StackEffect::Normal {
                 min_depth: 1,
                 pops: 1,
                 pushes: 0,
@@ -433,16 +482,26 @@ impl TealOp {
             },
 
             // 3-arg sinks: pop 3, push 0
-            TealOp::AppLocalPut | TealOp::BoxReplace | TealOp::AppBoxPut => StackEffect::Normal {
+            TealOp::AppLocalPut
+            | TealOp::BoxReplace
+            | TealOp::AppBoxPut
+            | TealOp::AppBoxResize => StackEffect::Normal {
                 min_depth: 3,
                 pops: 3,
                 pushes: 0,
             },
 
             // 4-arg sinks: pop 4, push 0
-            TealOp::BoxSplice => StackEffect::Normal {
+            TealOp::BoxSplice | TealOp::AppBoxReplace => StackEffect::Normal {
                 min_depth: 4,
                 pops: 4,
+                pushes: 0,
+            },
+
+            // 5-arg sinks: pop 5, push 0
+            TealOp::AppBoxSplice => StackEffect::Normal {
+                min_depth: 5,
+                pops: 5,
                 pushes: 0,
             },
 
@@ -538,7 +597,13 @@ impl TealOp {
             | TealOp::AppLocalGet
             | TealOp::AppOptedIn
             | TealOp::BoxCreate
-            | TealOp::Gtxnsas(_) => StackEffect::Normal {
+            | TealOp::AppBoxDel
+            | TealOp::Gtxnsas(_)
+            | TealOp::Gloadss
+            | TealOp::EcAdd(_)
+            | TealOp::EcScalarMul(_)
+            | TealOp::EcPairingCheck(_)
+            | TealOp::EcMultiScalarMul(_) => StackEffect::Normal {
                 min_depth: 2,
                 pops: 2,
                 pushes: 1,
@@ -563,11 +628,22 @@ impl TealOp {
             | TealOp::BoxDel
             | TealOp::Txnas(_)
             | TealOp::Gtxns(_)
+            | TealOp::Gtxnas(_, _)
             | TealOp::Gtxnsa(_, _)
+            | TealOp::Itxnas(_)
+            | TealOp::Gitxnas(_, _)
+            | TealOp::Gaids
+            | TealOp::Gloads(_)
+            | TealOp::Block(_)
             | TealOp::Sha256
             | TealOp::Sha512_256
             | TealOp::Sha3_256
             | TealOp::Keccak256
+            | TealOp::Sha512
+            | TealOp::EcSubgroupCheck(_)
+            | TealOp::EcMapTo(_)
+            | TealOp::Mimc(_)
+            | TealOp::Poseidon2(_)
             | TealOp::Balance
             | TealOp::MinBalance => StackEffect::Normal {
                 min_depth: 1,
@@ -580,25 +656,36 @@ impl TealOp {
             | TealOp::BoxGet
             | TealOp::AcctParamsGet(_)
             | TealOp::AssetParamsGet(_)
-            | TealOp::AppParamsGet(_) => StackEffect::Normal {
+            | TealOp::AppParamsGet(_)
+            | TealOp::VoterParamsGet(_)
+            | TealOp::EcdsaPkDecompress(_) => StackEffect::Normal {
                 min_depth: 1,
                 pops: 1,
                 pushes: 2,
             },
 
             // 2-in, 2-out ops: pop 2, push 2
-            TealOp::Addw | TealOp::AppGlobalGetEx | TealOp::AssetHoldingGet(_) => {
-                StackEffect::Normal {
-                    min_depth: 2,
-                    pops: 2,
-                    pushes: 2,
-                }
-            }
+            TealOp::Addw
+            | TealOp::AppGlobalGetEx
+            | TealOp::AssetHoldingGet(_)
+            | TealOp::AppBoxGet
+            | TealOp::AppBoxLen => StackEffect::Normal {
+                min_depth: 2,
+                pops: 2,
+                pushes: 2,
+            },
 
             // 3-in, 2-out ops: pop 3, push 2
-            TealOp::AppLocalGetEx => StackEffect::Normal {
+            TealOp::AppLocalGetEx | TealOp::VrfVerify(_) => StackEffect::Normal {
                 min_depth: 3,
                 pops: 3,
+                pushes: 2,
+            },
+
+            // 4-in, 2-out ops: pop 4, push 2
+            TealOp::EcdsaPkRecover(_) => StackEffect::Normal {
+                min_depth: 4,
+                pops: 4,
                 pushes: 2,
             },
 
@@ -610,9 +697,26 @@ impl TealOp {
             | TealOp::SetByte
             | TealOp::SetBit
             | TealOp::BoxExtract
-            | TealOp::Ed25519VerifyBare => StackEffect::Normal {
+            | TealOp::AppBoxCreate
+            | TealOp::Ed25519Verify
+            | TealOp::Ed25519VerifyBare
+            | TealOp::FalconVerify => StackEffect::Normal {
                 min_depth: 3,
                 pops: 3,
+                pushes: 1,
+            },
+
+            // 4-in, 1-out ops: pop 4, push 1
+            TealOp::AppBoxExtract => StackEffect::Normal {
+                min_depth: 4,
+                pops: 4,
+                pushes: 1,
+            },
+
+            // 5-in, 1-out ops: pop 5, push 1
+            TealOp::EcdsaVerify(_) => StackEffect::Normal {
+                min_depth: 5,
+                pops: 5,
                 pushes: 1,
             },
 
@@ -654,11 +758,14 @@ impl TealOp {
             self,
             TealOp::PushInt(_)
                 | TealOp::PushBytes(_)
+                | TealOp::TemplateInt(_)
+                | TealOp::TemplateBytes(_)
                 | TealOp::IntC(_)
                 | TealOp::ByteC(_)
                 | TealOp::FrameDig(_)
                 | TealOp::Txn(_)
                 | TealOp::Global(_)
+                | TealOp::OnlineStake
         )
     }
 
@@ -789,7 +896,8 @@ impl TealOp {
             | TealOp::BoxPut
             | TealOp::BoxResize
             | TealOp::BoxSplice
-            | TealOp::AppBoxPut
+            | TealOp::Gaids
+            | TealOp::Gloadss
             | TealOp::ItxnBegin
             | TealOp::ItxnNext
             | TealOp::ItxnSubmit
@@ -797,7 +905,11 @@ impl TealOp {
             | TealOp::Sha512_256
             | TealOp::Sha3_256
             | TealOp::Keccak256
+            | TealOp::Sha512
+            | TealOp::Ed25519Verify
             | TealOp::Ed25519VerifyBare
+            | TealOp::OnlineStake
+            | TealOp::FalconVerify
             | TealOp::Balance
             | TealOp::MinBalance
             | TealOp::RetSub
@@ -805,8 +917,10 @@ impl TealOp {
             | TealOp::Assert
             | TealOp::Err => 1,
 
-            // 2-byte opcodes (1-byte op + 1-byte immediate)
-            TealOp::PopN(_)
+            // 2-byte opcodes (1-byte op + 1-byte immediate or 2-byte AVM v13 app_box_*)
+            TealOp::TemplateInt(_)
+            | TealOp::TemplateBytes(_)
+            | TealOp::PopN(_)
             | TealOp::DupN(_)
             | TealOp::Dig(_)
             | TealOp::Bury(_)
@@ -820,17 +934,44 @@ impl TealOp {
             | TealOp::LocalSet(_)
             | TealOp::Replace2(_)
             | TealOp::Base64Decode(_)
+            | TealOp::AppBoxCreate
+            | TealOp::AppBoxDel
+            | TealOp::AppBoxExtract
+            | TealOp::AppBoxGet
+            | TealOp::AppBoxLen
+            | TealOp::AppBoxPut
+            | TealOp::AppBoxReplace
+            | TealOp::AppBoxResize
+            | TealOp::AppBoxSplice
             | TealOp::Txn(_)
             | TealOp::Txnas(_)
             | TealOp::Gtxns(_)
             | TealOp::Gtxnsas(_)
+            | TealOp::Gaid(_)
+            | TealOp::Gloads(_)
             | TealOp::Global(_)
+            | TealOp::Block(_)
             | TealOp::ItxnField(_)
             | TealOp::Itxn(_)
+            | TealOp::Itxnas(_)
+            | TealOp::EcdsaVerify(_)
+            | TealOp::EcdsaPkDecompress(_)
+            | TealOp::EcdsaPkRecover(_)
+            | TealOp::VrfVerify(_)
+            | TealOp::EcAdd(_)
+            | TealOp::EcScalarMul(_)
+            | TealOp::EcPairingCheck(_)
+            | TealOp::EcMultiScalarMul(_)
+            | TealOp::EcSubgroupCheck(_)
+            | TealOp::EcMapTo(_)
+            | TealOp::Mimc(_)
+            | TealOp::Poseidon2(_)
             | TealOp::AcctParamsGet(_)
             | TealOp::AssetHoldingGet(_)
             | TealOp::AssetParamsGet(_)
-            | TealOp::AppParamsGet(_) => 2,
+            | TealOp::AppParamsGet(_)
+            | TealOp::AppParamsSet(_)
+            | TealOp::VoterParamsGet(_) => 2,
 
             // 3-byte opcodes (1-byte op + 2-byte immediate or int16 relative target)
             TealOp::Proto(_, _)
@@ -838,12 +979,19 @@ impl TealOp {
             | TealOp::Substring(_, _)
             | TealOp::Txna(_, _)
             | TealOp::Gtxn(_, _)
+            | TealOp::Gtxnas(_, _)
             | TealOp::Gtxnsa(_, _)
+            | TealOp::Gload(_, _)
             | TealOp::Itxna(_, _)
+            | TealOp::Gitxn(_, _)
+            | TealOp::Gitxnas(_, _)
             | TealOp::Branch(_)
             | TealOp::BranchZero(_)
             | TealOp::BranchNonZero(_)
             | TealOp::CallSub(_) => 3,
+
+            // 4-byte opcodes (1-byte op + 3 uint8 immediates)
+            TealOp::Gtxna(_, _, _) | TealOp::Gitxna(_, _, _) => 4,
 
             // Switch / Match: 1-byte op + 1-byte target count + 2-byte relative offset per label
             TealOp::Switch(labels) | TealOp::Match(labels) => 2 + 2 * labels.len(),

@@ -115,7 +115,15 @@ def algod_available() -> bool:
         return False
 
 
+def substitute_template_vars(teal_text: str) -> str:
+    """Replaces deploy-time TMPL_* placeholders with valid dummy literals for algod compile checks."""
+    out = re.sub(r"\bpushint\s+TMPL_[A-Za-z0-9_]+\b", "pushint 0", teal_text)
+    out = re.sub(r"\bpushbytes\s+TMPL_[A-Za-z0-9_]+\b", "pushbytes 0x00", out)
+    return out
+
+
 def algod_compile(teal_text: str) -> tuple[bool, Optional[int], Optional[str]]:
+    teal_text = substitute_template_vars(teal_text)
     req = urllib.request.Request(
         f"{ALGOD_URL}/v2/teal/compile",
         data=teal_text.encode("utf-8"),

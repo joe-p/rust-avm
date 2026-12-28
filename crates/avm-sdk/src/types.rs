@@ -14,12 +14,203 @@ use crate::intrinsics;
 #[repr(transparent)]
 pub struct AppId(pub u64);
 
+impl AppId {
+    #[inline(always)]
+    pub const fn id(self) -> u64 {
+        self.0
+    }
+
+    #[inline(always)]
+    pub const fn to_bool(self) -> bool {
+        self.0 != 0
+    }
+
+    #[inline(always)]
+    pub fn approval_program(self) -> Bytes {
+        let (v, ok) = intrinsics::app_params_approval_program(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn clear_state_program(self) -> Bytes {
+        let (v, ok) = intrinsics::app_params_clear_state_program(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn global_num_uint(self) -> u64 {
+        let (v, ok) = intrinsics::app_params_global_num_uint(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn global_num_byte_slice(self) -> u64 {
+        let (v, ok) = intrinsics::app_params_global_num_byte_slice(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn local_num_uint(self) -> u64 {
+        let (v, ok) = intrinsics::app_params_local_num_uint(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn local_num_byte_slice(self) -> u64 {
+        let (v, ok) = intrinsics::app_params_local_num_byte_slice(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn extra_program_pages(self) -> u64 {
+        let (v, ok) = intrinsics::app_params_extra_program_pages(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn creator(self) -> Address {
+        let (v, ok) = intrinsics::app_params_creator(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn address(self) -> Address {
+        let (v, ok) = intrinsics::app_params_address(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn version(self) -> u64 {
+        let (v, ok) = intrinsics::app_params_version(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn size_sponsor_maybe(self) -> (Address, bool) {
+        intrinsics::app_params_size_sponsor(self)
+    }
+
+    #[inline(always)]
+    pub fn foreign_box_reads_maybe(self) -> (bool, bool) {
+        intrinsics::app_params_foreign_box_reads(self)
+    }
+
+    #[inline(always)]
+    pub fn family_box_access_maybe(self) -> (bool, bool) {
+        intrinsics::app_params_family_box_access(self)
+    }
+}
+
 /// Algorand Standard Asset ID (newtype over `u64`).
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[repr(transparent)]
 pub struct AssetId(pub u64);
 
 impl AssetId {
+    #[inline(always)]
+    pub const fn id(self) -> u64 {
+        self.0
+    }
+
+    #[inline(always)]
+    pub const fn to_bool(self) -> bool {
+        self.0 != 0
+    }
+
+    #[inline(always)]
+    pub fn total(self) -> u64 {
+        let (v, ok) = intrinsics::asset_params_total(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn decimals(self) -> u64 {
+        let (v, ok) = intrinsics::asset_params_decimals(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn default_frozen(self) -> bool {
+        let (v, ok) = intrinsics::asset_params_default_frozen(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn unit_name(self) -> Bytes {
+        let (v, ok) = intrinsics::asset_params_unit_name(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn name(self) -> Bytes {
+        let (v, ok) = intrinsics::asset_params_name(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn url(self) -> Bytes {
+        let (v, ok) = intrinsics::asset_params_url(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn metadata_hash(self) -> Bytes {
+        let (v, ok) = intrinsics::asset_params_metadata_hash(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn manager(self) -> Address {
+        let (v, ok) = intrinsics::asset_params_manager(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn reserve(self) -> Address {
+        let (v, ok) = intrinsics::asset_params_reserve(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn freeze(self) -> Address {
+        let (v, ok) = intrinsics::asset_params_freeze(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn clawback(self) -> Address {
+        let (v, ok) = intrinsics::asset_params_clawback(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn creator(self) -> Address {
+        let (v, ok) = intrinsics::asset_params_creator(self);
+        intrinsics::assert(ok);
+        v
+    }
+
     #[inline(always)]
     pub fn balance(self, account: Address) -> u64 {
         let (bal, exists) = intrinsics::asset_holding_balance(account, self);
@@ -37,6 +228,83 @@ impl AssetId {
         let (f, exists) = intrinsics::asset_holding_frozen(account, self);
         intrinsics::assert(exists);
         f
+    }
+
+    #[inline(always)]
+    pub fn frozen_maybe(self, account: Address) -> (bool, bool) {
+        intrinsics::asset_holding_frozen(account, self)
+    }
+}
+
+/// Fee source policy for `ensure_budget_with_fee_source` op-up inner transactions.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum OpUpFeeSource {
+    /// Inner op-up txns set `Fee = 0` (paid by excess outer group fee).
+    GroupCredit,
+    /// Inner op-up txns set `Fee = Global.min_txn_fee` (paid by the app account).
+    AppAccount,
+    /// Inner op-up txns omit `Fee` (use group credit first, falling back to app account).
+    Any,
+}
+
+/// Trait for AVM types loadable via `template_var::<T>("NAME")`.
+pub trait TemplateVarType: Sized {
+    fn load_template_var(name: &'static str) -> Self;
+}
+
+impl TemplateVarType for u64 {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        intrinsics::template_var_u64(name)
+    }
+}
+
+impl TemplateVarType for bool {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        intrinsics::template_var_u64(name) != 0
+    }
+}
+
+impl TemplateVarType for AppId {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        AppId(intrinsics::template_var_u64(name))
+    }
+}
+
+impl TemplateVarType for AssetId {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        AssetId(intrinsics::template_var_u64(name))
+    }
+}
+
+impl TemplateVarType for Bytes {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        intrinsics::template_var_bytes(name)
+    }
+}
+
+impl TemplateVarType for Address {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        Address::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+    }
+}
+
+impl TemplateVarType for String {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        String::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+    }
+}
+
+impl TemplateVarType for UInt512 {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        UInt512::from_bytes_unchecked(intrinsics::template_var_bytes(name))
     }
 }
 
@@ -616,6 +884,91 @@ impl Address {
     }
 
     #[inline(always)]
+    pub fn auth_address(self) -> Address {
+        let (v, ok) = intrinsics::acct_params_auth_addr(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_num_uint(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_num_uint(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_num_byte_slice(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_num_byte_slice(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_extra_app_pages(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_extra_app_pages(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_apps_created(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_apps_created(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_apps_opted_in(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_apps_opted_in(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_assets_created(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_assets_created(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_assets(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_assets(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_boxes(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_boxes(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn total_box_bytes(self) -> u64 {
+        let (v, ok) = intrinsics::acct_params_total_box_bytes(self);
+        intrinsics::assert(ok);
+        v
+    }
+
+    #[inline(always)]
+    pub fn incentive_eligible_maybe(self) -> (bool, bool) {
+        intrinsics::acct_params_incentive_eligible(self)
+    }
+
+    #[inline(always)]
+    pub fn last_proposed_maybe(self) -> (u64, bool) {
+        intrinsics::acct_params_last_proposed(self)
+    }
+
+    #[inline(always)]
+    pub fn last_heartbeat_maybe(self) -> (u64, bool) {
+        intrinsics::acct_params_last_heartbeat(self)
+    }
+
+    #[inline(always)]
     pub fn is_opted_in_app(self, app: AppId) -> bool {
         intrinsics::app_opted_in(self, app.0)
     }
@@ -628,6 +981,11 @@ impl Address {
     #[inline(always)]
     pub fn asset_balance(self, asset: AssetId) -> u64 {
         asset.balance(self)
+    }
+
+    #[inline(always)]
+    pub fn asset_frozen(self, asset: AssetId) -> bool {
+        asset.frozen(self)
     }
 }
 

@@ -262,3 +262,52 @@ pub fn approval() -> u64 {
         "multiple dynamic targets",
     );
 }
+
+#[test]
+fn rejects_logged_error_with_colon_in_code_or_message() {
+    assert_compile_fail(
+        "reject_logged_err_colon_code",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { loop {} }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    avm_macros::logged_err!("bad:code", "msg");
+}
+"#,
+        "cannot contain ':'",
+    );
+    assert_compile_fail(
+        "reject_logged_err_colon_msg",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { loop {} }
+
+#[avm_macros::approval]
+pub fn approval() -> u64 {
+    avm_macros::logged_assert!(false, "E01", "bad:message");
+    1
+}
+"#,
+        "cannot contain ':'",
+    );
+}
+
+#[test]
+fn rejects_out_of_range_scratch_slots() {
+    assert_compile_fail(
+        "reject_scratch_slot_oob",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { loop {} }
+
+#[avm_macros::contract(scratch_slots = "256")]
+pub struct BadScratch;
+"#,
+        "exceeds maximum AVM scratch slot 255",
+    );
+}
