@@ -3,12 +3,16 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
-    pushint 10
-    pushint 32
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    pushints 10 32
     callsub compute_0
     return
 
+
+// compute_0(l1_s0: uint64, l2_s0: uint64) -> uint64:
 compute_0:
     proto 2 1
     frame_dig -2

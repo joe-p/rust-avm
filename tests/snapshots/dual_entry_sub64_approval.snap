@@ -3,12 +3,16 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: approval
 ---
 #pragma version 11
-approval:
-    pushint 20
-    pushint 22
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    pushints 20 22
     callsub add_u8_0
     return
 
+
+// add_u8_0(l1_s0: uint64, l2_s0: uint64) -> uint64:
 add_u8_0:
     proto 2 1
     frame_dig -2

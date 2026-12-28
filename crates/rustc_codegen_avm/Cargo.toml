@@ -9,7 +9,11 @@ description = "Out-of-tree rustc codegen backend compiling MIR directly to Algor
 crate-type = ["dylib"]
 
 [dependencies]
-avm-teal-ir = { path = "../avm-teal-ir" }
+puya-common = { path = "../../puya/crates/puya-common" }
+puya-ir = { path = "../../puya/crates/puya-ir" }
+puya-mir = { path = "../../puya/crates/puya-mir" }
+puya-teal = { path = "../../puya/crates/puya-teal" }
+puya-ussemble = { path = "../../puya/crates/puya-ussemble" }
 
 [package.metadata.rust-analyzer]
 rustc_private = true

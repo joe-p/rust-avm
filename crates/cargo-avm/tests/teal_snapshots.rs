@@ -2,6 +2,67 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+
+/// Decodes a PC-indexed Source Map v3 `mappings` string into
+/// `(pc, source_idx, line_1based, col_0based)` entries (test-local helper).
+fn decode_pc_mappings(mappings: &str) -> Result<Vec<(usize, usize, u32, u32)>, String> {
+    fn b64_decode_digit(b: u8) -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    fn decode_vlq(input: &str) -> Result<Vec<i64>, String> {
+        let mut out = Vec::new();
+        let mut result: u64 = 0;
+        let mut shift: u32 = 0;
+        for ch in input.bytes() {
+            let digit = b64_decode_digit(ch)
+                .ok_or_else(|| format!("invalid Base64-VLQ character `{}`", ch as char))?;
+            let continuation = (digit & 0x20) != 0;
+            let payload = u64::from(digit & 0x1f);
+            if shift >= 64 {
+                return Err("VLQ integer overflow".to_string());
+            }
+            result |= payload << shift;
+            shift += 5;
+            if !continuation {
+                let is_neg = (result & 1) != 0;
+                let mag = (result >> 1) as i64;
+                out.push(if is_neg { -mag } else { mag });
+                result = 0;
+                shift = 0;
+            }
+        }
+        if shift != 0 {
+            return Err("truncated Base64-VLQ sequence".to_string());
+        }
+        Ok(out)
+    }
+
+    let mut entries = Vec::new();
+    let mut cur_src: i64 = 0;
+    let mut cur_line: i64 = 0;
+    let mut cur_col: i64 = 0;
+    for (pc, seg) in mappings.split(';').enumerate() {
+        if seg.is_empty() {
+            continue;
+        }
+        let vals = decode_vlq(seg)?;
+        if vals.len() >= 4 {
+            cur_src += vals[1];
+            cur_line += vals[2];
+            cur_col += vals[3];
+            entries.push((pc, cur_src as usize, (cur_line + 1) as u32, cur_col as u32));
+        }
+    }
+    Ok(entries)
+}
+
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -282,11 +343,26 @@ fn snapshot_dual_entry_and_sub64_debug() {
         "expected u8 checked add in debug mode to guard <= 255:\n{approval}"
     );
     assert!(
-        clear.starts_with("#pragma version 11\nclear:\n    pushint 1\n    return\n"),
+        clear.starts_with("#pragma version 11\n")
+            && clear.contains("main:\n    pushint 1\n    return\n"),
         "expected direct void clear entry with implicit approve:\n{clear}"
     );
     assert_teal_snapshot!("dual_entry_sub64_approval", approval);
     assert_teal_snapshot!("dual_entry_sub64_clear", clear);
+}
+
+#[test]
+fn snapshot_bytes_eq_long() {
+    let (teal, _) = compile_fixture("bytes_eq_long", "bytes_eq_long", false);
+    assert!(
+        teal.contains("    ==\n") && teal.contains("    !=\n"),
+        "expected polymorphic `==`/`!=` for >64-byte Bytes comparisons:\n{teal}"
+    );
+    assert!(
+        !teal.contains("b==") && !teal.contains("b!="),
+        "Bytes comparisons must not lower to BigUint `b==`/`b!=`:\n{teal}"
+    );
+    assert_teal_snapshot!("bytes_eq_long", teal);
 }
 
 #[test]
@@ -415,7 +491,7 @@ fn snapshot_counter_arc4_and_arc56() {
         .find(|l| l.trim_start().starts_with("\"mappings\":"))
         .and_then(|l| l.split('"').nth(3))
         .expect("mappings string");
-    let decoded = avm_teal_ir::decode_pc_mappings(mappings).expect("valid VLQ mappings");
+    let decoded = decode_pc_mappings(mappings).expect("valid VLQ mappings");
     assert!(
         !decoded.is_empty(),
         "expected non-empty PC-to-Rust source map entries"

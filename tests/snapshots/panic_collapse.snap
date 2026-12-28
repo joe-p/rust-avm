@@ -3,11 +3,16 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
+#pragma typetrack false
+
+// main() -> uint64:
+main:
     pushint 42
     callsub checked_half_0
     return
 
+
+// checked_half_0(l1_s0: uint64) -> uint64:
 checked_half_0:
     proto 1 1
     frame_dig -1

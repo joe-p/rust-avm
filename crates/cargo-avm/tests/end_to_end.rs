@@ -70,7 +70,8 @@ fn compiles_hello_arith_release_and_debug_to_valid_teal() {
 
     let release_teal = fs::read_to_string(release_out.join("hello_arith.approval.teal"))
         .expect("read release approval.teal");
-    assert!(release_teal.starts_with("#pragma version 11\napproval:\n"));
+    assert!(release_teal.starts_with("#pragma version 11\n"));
+    assert!(release_teal.contains("main:\n"));
     assert!(release_teal.contains("    callsub compute_0\n"));
     assert!(release_teal.contains("    return\n"));
     assert!(release_teal.contains("compute_0:\n    proto 2 1\n"));
@@ -96,7 +97,8 @@ fn compiles_hello_arith_release_and_debug_to_valid_teal() {
 
     let debug_teal = fs::read_to_string(debug_out.join("hello_arith.approval.teal"))
         .expect("read debug approval.teal");
-    assert!(debug_teal.starts_with("#pragma version 11\napproval:\n"));
+    assert!(debug_teal.starts_with("#pragma version 11\n"));
+    assert!(debug_teal.contains("main:\n"));
     assert!(debug_teal.contains("compute_0:\n    proto 2 1\n"));
     assert!(debug_teal.contains("    +\n"));
     assert!(debug_teal.contains("    *\n"));

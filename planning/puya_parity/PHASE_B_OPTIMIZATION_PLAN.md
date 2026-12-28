@@ -1,5 +1,8 @@
 # Phase B Optimization Plan: Closing the `rust-avm` vs. Puya `O2` Bytecode & Op-Count Gap
 
+> **Historical note (Puya IR migration, Phase 5):** This Phase B optimization plan targeted the former `crates/avm-teal-ir` pipeline, which has been deleted. The optimizations below were implemented in that legacy path and preserved/replaced by the final Puya IR backend (`crates/rustc_codegen_avm/src/puya_backend/`, `planning/puya_ir/PLAN.md`). References to `avm-teal-ir` paths and `src/lower.rs` below are historical.
+
+
 ## 1. Executive Summary & Quantitative Breakdown
 
 Across the 92 paired contracts in [`tests/puya_parity/BENCHMARKS.md`](../../tests/puya_parity/BENCHMARKS.md) after Phase B:
@@ -51,7 +54,7 @@ Two structural differences explain over **80%** of the entire gap:
 ## 2. Categorized Root Causes & Concrete Changes
 
 ### Category 1: Interprocedural Optimization, Constant Evaluation & Inlining
-**Files:** [`crates/avm-teal-ir/src/inline.rs`](../../crates/avm-teal-ir/src/inline.rs), [`crates/avm-teal-ir/src/sccp.rs`](../../crates/avm-teal-ir/src/sccp.rs), [`crates/avm-teal-ir/src/opt.rs`](../../crates/avm-teal-ir/src/opt.rs), [`crates/rustc_codegen_avm/src/lower.rs`](../../crates/rustc_codegen_avm/src/lower.rs)
+**Files:** historical `crates/avm-teal-ir/src/{inline,sccp,opt}.rs` + `crates/rustc_codegen_avm/src/lower.rs` (now `crates/rustc_codegen_avm/src/puya_backend/{lower,gap}.rs` and the Puya optimizer)
 
 1. **Unblock single-callsite inlining (`inline.rs`):**
    - Currently `MAX_CALLER_INSTS = 2500` (measured on unstackified virtual-local IR, ~2.5× larger than final TEAL) and `MAX_INLINE_ROUNDS = 8` stop inlining prematurely, leaving **43 single-callsite functions (2,195 ops)** un-inlined (19 functions / 1,648 ops in `arrays_immutable`, 6 in `tuples_nested`).
@@ -74,7 +77,7 @@ Two structural differences explain over **80%** of the entire gap:
 ---
 
 ### Category 2: Expanded Intra-Block & Post-Optimization Stackification
-**Files:** [`crates/avm-teal-ir/src/stackify.rs`](../../crates/avm-teal-ir/src/stackify.rs), [`crates/avm-teal-ir/src/opt.rs`](../../crates/avm-teal-ir/src/opt.rs)
+**Files:** historical `crates/avm-teal-ir/src/{stackify,opt}.rs` (now Puya stack allocation/optimizer)
 
 Out of 3,383 local frame ops (`frame_dig >= 0` / `frame_bury >= 0`), **1,425 ops (42%, ~2.85 KB)** are **purely intra-block** yet still spilled to frame slots.
 
@@ -94,7 +97,7 @@ Out of 3,383 local frame ops (`frame_dig >= 0` / `frame_bury >= 0`), **1,425 ops
 ---
 
 ### Category 3: Cross-Block Evaluation-Stack Allocation (L-Stack Scheduling)
-**Files:** [`crates/avm-teal-ir/src/alloc.rs`](../../crates/avm-teal-ir/src/alloc.rs), new `crates/avm-teal-ir/src/lstack.rs`, [`crates/avm-teal-ir/src/emit.rs`](../../crates/avm-teal-ir/src/emit.rs)
+**Files:** historical `crates/avm-teal-ir/src/{alloc,lstack,emit}.rs` (now Puya `puya-mir`/`puya-teal`)
 
 The remaining **1,958 local frame ops (58%, ~3.9 KB)** are genuinely live across branches and loops (`examples_merkle`, `arrays_immutable`, `arrays_uint64`, `mutable_native_case1/2/3`, `mutable_native_fixed_dyn`, `cf_nested_loops`, `examples_tictactoe`), and force **44/92 contracts** to emit a 7-byte entry trampoline (`callsub approval; return; approval: proto 0 1`) + local zero-inits.
 
@@ -114,7 +117,7 @@ The remaining **1,958 local frame ops (58%, ~3.9 KB)** are genuinely live across
 ---
 
 ### Category 4: SCCP Known-Length/Range Propagation, Peepholes & Bytecode Packing
-**Files:** [`crates/avm-teal-ir/src/sccp.rs`](../../crates/avm-teal-ir/src/sccp.rs), [`crates/avm-teal-ir/src/opt.rs`](../../crates/avm-teal-ir/src/opt.rs), [`crates/avm-teal-ir/src/cfg.rs`](../../crates/avm-teal-ir/src/cfg.rs)
+**Files:** historical `crates/avm-teal-ir/src/{sccp,opt,cfg}.rs` (now `crates/rustc_codegen_avm/src/puya_backend/gap.rs` + Puya optimizer)
 
 1. **Known-length propagation (`sccp.rs`):**
    - Propagate `AbsVal::KnownLen(N)` for:
@@ -167,7 +170,7 @@ The remaining **1,958 local frame ops (58%, ~3.9 KB)** are genuinely live across
 ---
 
 ### Category 6: ARC-4 Decode/Encode Passthrough Elimination
-**Files:** [`crates/avm-teal-ir/src/sccp.rs`](../../crates/avm-teal-ir/src/sccp.rs), [`crates/avm-teal-ir/src/opt.rs`](../../crates/avm-teal-ir/src/opt.rs), [`crates/avm-sdk/src/arc4.rs`](../../crates/avm-sdk/src/arc4.rs)
+**Files:** historical `crates/avm-teal-ir/src/{sccp,opt}.rs`, [`crates/avm-sdk/src/arc4.rs`](../../crates/avm-sdk/src/arc4.rs) (now `crates/rustc_codegen_avm/src/puya_backend/gap.rs` + Puya optimizer)
 
 1. **Symbolic Byte-Slice Reconstruction in SCCP (`sccp.rs`):**
    - Track symbolic provenance `AbsVal::SliceOf { base_id, start, len }` (plus `ExtractUint64 { base_id, off }`, `ExtractUint16 { base_id, off }`, `GetByte { base_id, off }`, `GetBit { base_id, bit }`):
@@ -206,7 +209,7 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 
 ### Wave 3 — Post-Opt Intra-Block Stackification & Cross-Block L-Stack Allocation
 - [x] Expand `stackify.rs` (cost-driven multi-use, deeper `dig`/`uncover`, `cover`/`bury` synthesis, `frame_bury; pop; frame_dig` → `bury 1`), add post-SCCP/post-`select` intra-block frame demotion in `opt.rs`, and forward cheap multi-use constants.
-- [x] Implement `crates/avm-teal-ir/src/lstack.rs` for evaluation-stack base-slot lowering (eliminating `proto 0 1` + entry trampoline in ~40 contracts) followed by CFG loop-carried stack scheduling.
+- [x] Implement `crates/avm-teal-ir/src/lstack.rs` (historical) for evaluation-stack base-slot lowering (eliminating `proto 0 1` + entry trampoline in ~40 contracts) followed by CFG loop-carried stack scheduling.
 - **Target after Wave 3:** **~-1% to +2%** (~-2,400 B / -1,200 ops), 103/103 `algod` OK. *(Achieved: **-4.4% bytes** / **-2,372 B**, **-4.9% ops** / **-809 ops**, **103/103 `algod` OK**.)*
 
 ### Wave 4 — Symbolic Byte-Slice Reconstruction (`arc4_decode` → `arc4_encode` Fusion)
@@ -218,7 +221,7 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 
 ## 4. Confirmed Architectural Decisions
 
-1. **Zero-cost storage keys (`avm-macros` / `avm-sdk` + `avm-teal-ir`):** Use **both** ZST const-key handles (`StorageKey` with `K = RuntimeKey` default generated by `#[avm::contract]`) **and** compiler-level IPCP/DAE/DPE in `avm-teal-ir`.
+1. **Zero-cost storage keys (`avm-macros` / `avm-sdk` + `avm-teal-ir`):** Use **both** ZST const-key handles (`StorageKey` with `K = RuntimeKey` default generated by `#[avm::contract]`) **and** compiler-level IPCP/DAE/DPE in the historical `avm-teal-ir` pipeline (now handled by the Puya optimizer + `puya_backend/gap.rs`).
 2. **Internal storage read validation (`StateValue::*_get`):** Match Puya by using unchecked byte decoding (`from_bytes_unchecked`) on contract-owned `StateValue` reads while keeping strict length/header validation on external ABI `Arc4Codec::arc4_decode` inputs.
 3. **Verification bar for every wave:**
    ```bash

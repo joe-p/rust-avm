@@ -3,19 +3,26 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
+#pragma typetrack false
+
+// main() -> uint64:
+main:
     pushints 3 4 10 20
     callsub make_rect_0
     callsub checked_area_1
     swap
-    switch approval_bb4 approval_bb6
-    pop
+    switch main_block@4 main_block@5
     err
-approval_bb4:
-    err
-approval_bb6:
+
+main_block@5:
     return
 
+main_block@4:
+    pushint 0
+    return
+
+
+// make_rect_0(l1_s0: uint64, l2_s0: uint64, l3_s0: uint64, l4_s0: uint64) -> uint64, uint64, uint64, uint64:
 make_rect_0:
     proto 4 4
     frame_dig -4
@@ -24,32 +31,25 @@ make_rect_0:
     frame_dig -1
     retsub
 
+
+// checked_area_1(l1_s0: uint64, l1_s1: uint64, l1_s2: uint64, l1_s3: uint64) -> uint64, uint64:
 checked_area_1:
     proto 4 2
     frame_dig -2
-    dup
-    bz checked_area_1_ls0
+    bz checked_area_1_block@2
     frame_dig -1
-    dup
-    bnz checked_area_1_bb3
-    pop
-    pop
-    b checked_area_1_bb2
-checked_area_1_ls0:
-    pop
-    b checked_area_1_bb2
-checked_area_1_bb3:
+    bz checked_area_1_block@2
+    pushint 1
+    frame_dig -2
+    frame_dig -1
     *
     frame_dig -4
     +
     frame_dig -3
     +
-    pushint 1
-    b checked_area_1_bb4
-checked_area_1_bb2:
+    retsub
+
+checked_area_1_block@2:
     pushint 0
-    pushint 0
-    swap
-checked_area_1_bb4:
-    swap
+    dup
     retsub

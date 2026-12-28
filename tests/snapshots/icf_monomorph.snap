@@ -3,16 +3,19 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
-    pushint 100
-    pushint 7
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    pushints 100 7
     callsub hash_id_0
-    pushint 200
-    pushint 11
+    pushints 200 11
     callsub hash_id_0
     +
     return
 
+
+// hash_id_0(l1_s0: uint64, l2_s0: uint64) -> uint64:
 hash_id_0:
     proto 2 1
     frame_dig -1

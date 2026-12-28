@@ -1,5 +1,8 @@
 # Phase C Optimization Plan: Closing Remaining ARC-4, Event & Tuple Codegen Gaps
 
+> **Historical note (Puya IR migration, Phase 5):** This Phase C optimization plan targeted the former `avm-teal-ir` crate/pipeline, which has been deleted. The current implementation uses the vendored Puya optimizer plus `crates/rustc_codegen_avm/src/puya_backend/gap.rs`; see `planning/puya_ir/PLAN.md` and `PARITY_REPORT.md`. References to `avm-teal-ir` below are historical.
+
+
 ## 1. Executive Summary
 
 After completing Phase C (46 new contracts, 149 tracked, 129 paired against Puya `out_O2`, 149/149 `algod`-verified), `rust-avm` beats Puya `O2` overall:
@@ -8,7 +11,7 @@ After completing Phase C (46 new contracts, 149 tracked, 129 paired against Puya
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **All Phases (A–C)** | **129** | **36,167 B** | **40,036 B** | **-3,869 B (-9.7%)** | **17,085** | **18,506** | **-1,421 (-7.7%)** |
 
-However, a small set of Phase C contracts remain larger than Puya `O2` due to specific, high-leverage optimizer gaps in `avm-teal-ir`:
+However, a small set of Phase C contracts remain larger than Puya `O2` due to specific, high-leverage optimizer gaps in the historical `avm-teal-ir` pipeline (since removed; analogous optimizations now belong in `puya_backend/gap.rs` or Puya):
 
 | Contract ID | `rust-avm` Bytes | Puya `O2` Bytes | Byte Delta | `rust-avm` Ops | Puya `O2` Ops | Primary Root Causes |
 |---|---:|---:|---:|---:|---:|---|
@@ -23,7 +26,7 @@ Addressing the 5 targeted passes below is expected to reclaim **~250–300 B** a
 
 ---
 
-## 2. Targeted Optimizer Improvements (`avm-teal-ir`)
+## 2. Targeted Optimizer Improvements (historical `avm-teal-ir`; superseded by Puya IR/gap passes)
 
 ### Opt 1: Always Inline Ultra-Tiny / Net-Negative Subroutines (`inline.rs`)
 - **Problem:** In `awst_emit`, `arc4_encode_24` is a 1-op body (`proto 2 1; frame_dig -2; frame_dig -1; concat; retsub` — 10 B definition + 3 B per `callsub` across 7 callsites = 31 B), yet `inline.rs` keeps it out-of-line because `callsites > 1` and its pre-stackified instruction count exceeds the tiny-inline threshold. Worse, keeping `callsub arc4_encode_24` opaque blocks `"" || x -> x` folding across the call boundary, stranding dead `pushbytes ""; swap; dig 3; callsub; bury 1` shuffles at 3 callsites.
@@ -79,6 +82,6 @@ Addressing the 5 targeted passes below is expected to reclaim **~250–300 B** a
    - Opt 2: Constant-operand `Extract3` → `Extract(s, l)` / `Substring3` → `Substring(s, e)` / `Replace3` → `Replace2(s)` in `sccp.rs`.
    - Opt 3: Intra-block pure-expression CSE (`Concat` + event payloads) and consecutive duplicate `log` → `dup; log; log`.
 3. **Verification:**
-   - Add targeted unit tests in `avm-teal-ir` for each pass (especially `extract S 0` guard, CSE across side effects, and `bzero` vs `ZeroAddress` sizing).
+   - Add targeted unit tests in `crates/rustc_codegen_avm/src/puya_backend/gap.rs` (or historically `avm-teal-ir`) for each pass (especially `extract S 0` guard, CSE across side effects, and `bzero` vs `ZeroAddress` sizing).
    - Run `cargo +nightly-2026-12-27 build && cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings && cargo +nightly-2026-12-27 test --offline`.
    - Re-verify all 149 contracts against live `algod` via `ALGOD_URL=https://testnet-api.algonode.cloud python3 tests/puya_parity/compare.py`.

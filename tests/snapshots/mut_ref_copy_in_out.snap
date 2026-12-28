@@ -3,16 +3,17 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
-    pushints 10 0 5
-    callsub add_twice_0
-    bury 1
-    +
-    pushint 100
-    swap
-    callsub bump_1
+#pragma typetrack false
+
+// main() -> uint64:
+main:
     pushbytes 0x000000000000006400000000000000c8
-    swap
+    pushints 100 10 0 5
+    callsub add_twice_0
+    cover 2
+    pop
+    +
+    callsub bump_1
     itob
     replace2 0
     dup
@@ -24,6 +25,8 @@ approval:
     +
     return
 
+
+// add_twice_0(l1_s0: uint64, l1_s1: uint64, l2_s0: uint64) -> uint64, uint64, uint64:
 add_twice_0:
     proto 3 3
     frame_dig -3
@@ -32,18 +35,23 @@ add_twice_0:
     callsub add_one_2
     frame_dig -1
     callsub add_one_2
-    frame_bury -2
-    dup
-    frame_dig -2
+    dig 1
+    cover 2
     retsub
 
+
+// bump_1(l1_s0: uint64, l2_s0: uint64) -> uint64:
 bump_1:
     proto 2 1
     frame_dig -2
     frame_dig -1
     +
+    dup
+    frame_bury -2
     retsub
 
+
+// add_one_2(l1_s0: uint64, l1_s1: uint64, l2_s0: uint64) -> uint64, uint64:
 add_one_2:
     proto 3 2
     frame_dig -3

@@ -3,23 +3,28 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 1 32 40 44
-approval:
-    pushbytes 0x753a
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    intcblock 1 32 40 44
     txn Sender
     dup
-    cover 2
     pushint 500
     itob
     concat
-    pushbytes 0x0000000101
+    intc_0 // 1
+    itob
+    extract 4 4
+    concat
+    intc_0 // 1
+    itob
+    extract 7 1
     concat
     pushint 250
     callsub update_record_2
-    swap
+    pushbytes 0x753a
     dig 2
-    uncover 2
-    cover 2
     concat
     dig 1
     box_put
@@ -29,44 +34,51 @@ approval:
     ==
     assert
     dup
-    intc_1
+    intc_1 // 32
     extract_uint64
     swap
-    intc_2
+    intc_2 // 40
     extract_uint32
     +
     return
 
+
+// update_record_2(l1_s0: bytes, l2_s0: uint64) -> bytes:
 update_record_2:
     proto 2 1
     frame_dig -2
-    intc_3
+    intc_3 // 44
     getbyte
-    bz update_record_2_bb2
+    pushint 0
+    !=
+    bz update_record_2_block@2
     frame_dig -2
-    intc_1
+    dup
+    intc_1 // 32
     extract_uint64
     frame_dig -1
     +
-    frame_dig -2
-    swap
     itob
     replace2 32
-    dup
+    dupn 2
     frame_bury -2
-    intc_2
+    intc_2 // 40
     extract_uint32
-    intc_0
+    intc_0 // 1
     +
-    frame_dig -2
-    swap
     itob
     extract 4 4
     replace2 40
-    retsub
-update_record_2_bb2:
+    frame_bury -2
+
+update_record_2_block@3:
     frame_dig -2
-    intc_3
-    intc_0
-    setbyte
     retsub
+
+update_record_2_block@2:
+    frame_dig -2
+    intc_3 // 44
+    intc_0 // 1
+    setbyte
+    frame_bury -2
+    b update_record_2_block@3

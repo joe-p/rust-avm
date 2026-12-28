@@ -1,6 +1,0 @@
-[package]
-name = "avm-teal-ir"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-description = "Pure-Rust typed TEAL IR, frame allocator, peephole optimizer, and text emitter"

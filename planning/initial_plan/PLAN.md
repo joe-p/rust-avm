@@ -1,5 +1,7 @@
 # Rust-to-AVM Direct Compiler (MIR → TEAL) — Architecture & Planning Spec
 
+> **Migration note (Puya IR, Phase 5):** This document records the original direct MIR→TEAL architecture and its historical `avm-teal-ir` crate. The final implementation migrates `rustc_codegen_avm` to the vendored Puya IR/backend pipeline (`MIR -> puya_ir::Program -> gap passes -> Puya optimize/destructure/validate -> puya_mir -> puya_teal -> puya_ussemble`); `crates/avm-teal-ir/` and the legacy lowering path have been deleted. See [`planning/puya_ir/PLAN.md`](../puya_ir/PLAN.md) and [`planning/puya_ir/PARITY_REPORT.md`](../puya_ir/PARITY_REPORT.md). Original references below are kept for historical context.
+
 ## 1. Objective & Design Constraints
 Build a pure-Rust, out-of-tree `rustc` codegen backend (`rustc_codegen_avm`) that compiles `#![no_std]` Rust directly from **MIR to Algorand AVM TEAL** (v11+), bypassing both LLVM and Puya.
 
@@ -22,8 +24,8 @@ rust-avm/
 │   ├── cargo-avm/               # CLI build driver wrapping `cargo`
 │   ├── avm-sdk/                 # no_std SDK: native types, storage, intrinsics
 │   ├── avm-macros/              # Proc-macros: #[avm::contract], #[avm::method], ARC-4 router
-│   ├── avm-teal-ir/             # Pure-Rust typed TEAL IR, frame allocator, peephole optimizer
-│   └── rustc_codegen_avm/       # dylib implementing rustc CodegenBackend (MIR -> avm-teal-ir)
+│   ├── (removed) avm-teal-ir/   # Former pure-Rust typed TEAL IR/optimizer (superseded by puya/ crates)
+│   └── rustc_codegen_avm/       # dylib implementing rustc CodegenBackend (MIR -> Puya IR -> Puya backend)
 ├── examples/
 │   ├── hello_arith/             # Sample Phase 1 no_std arithmetic contract
 │   └── counter_arc4/            # Sample Phase 3 ARC-4/56 contract (GlobalState, BoxMap, packed struct)
@@ -83,8 +85,8 @@ Compiled as a `dylib` implementing `rustc_codegen_ssa::traits::CodegenBackend`. 
    - Intercept *all* calls to `core::panicking::*` in MIR and emit a single `err` opcode (dropping all panic strings and `core::fmt`).
    - Fuse `u64` `CheckedAdd`, `CheckedSub`, and `CheckedMul` + `Assert` terminators directly into native AVM `+`, `-`, and `*` opcodes (which trap on overflow natively).
 
-### 3.4 Typed TEAL IR, Frame Allocator & Optimizer (`avm-teal-ir`)
-Keep this crate completely independent of `rustc_private` for fast unit testing.
+### 3.4 Typed TEAL IR, Frame Allocator & Optimizer (historical `avm-teal-ir`; superseded)
+The original design kept this crate completely independent of `rustc_private` for fast unit testing. It has been replaced by the vendored Puya crates (`puya-ir`/`puya-mir`/`puya-teal`/`puya-ussemble`) plus `crates/rustc_codegen_avm/src/puya_backend/` gap passes; the remaining text describes the historical pipeline.
 
 - **IR Structures:**
   - `TealProgram` → `Vec<TealFn>` → `Vec<TealBlock>` → `Vec<TealOp>` (with optional `Span` metadata).
@@ -114,7 +116,7 @@ In `CodegenBackend::link` (or `join_codegen`):
 ---
 
 ## 4. Verification & Testing Strategy
-1. **Unit Tests (`avm-teal-ir`):** Test stackification, linear-scan frame allocation, peephole passes, ICF, and constant pooling directly on constructed IR.
+1. **Unit Tests (historically `avm-teal-ir`; now `rustc_codegen_avm`/Puya crates):** Test lowering, Puya IR gap passes (ICF/constant folding/validation), and pipeline behavior directly on constructed IR.
 2. **Snapshot Tests (`tests/snapshots`):** Compile small Rust fixtures and `insta`-snapshot the emitted TEAL to catch regressions in code size or stack handling.
 3. **LocalNet Integration Tests (`tests/localnet`):** Compile emitted `.teal` via `algod` (`/v2/teal/compile`), execute against AlgoKit LocalNet, and assert return values, state mutations, bytecode size, and opcode budget.
 
@@ -125,7 +127,7 @@ In `CodegenBackend::link` (or `join_codegen`):
 ### Phase 1: End-to-End Skeleton ("Hello World")
 - [x] Set up 5-crate workspace, `rust-toolchain.toml` (`nightly-2026-12-27`), and `targets/avm-unknown-unknown.json`.
 - [x] Implement `cargo-avm` CLI wrapper (`build`, release size profile, `--debug`, `--offline`, `--out-dir`).
-- [x] Implement minimal `rustc_codegen_avm` (`CodegenBackend`) + `avm-teal-ir` text emitter.
+- [x] Implement minimal `rustc_codegen_avm` (`CodegenBackend`) + historical `avm-teal-ir` text emitter (later replaced by the Puya backend).
 - [x] Compile a `u64` arithmetic contract (`examples/hello_arith`, `fn approval() -> u64`) to valid TEAL v11 and verify with `algod` (`/v2/teal/compile`).
 - [x] Add `insta` TEAL output snapshot tests in `tests/snapshots/` (`hello_arith_release`, `hello_arith_debug`, `branching_arith`).
 

@@ -3,27 +3,33 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
+#pragma typetrack false
+
+// main() -> uint64:
+main:
     pushint 10
     callsub sum_to_0
     return
 
+
+// sum_to_0(l1_s0: uint64) -> uint64:
 sum_to_0:
     proto 1 1
-    pushint 0
-    pushint 1
-sum_to_0_bb1:
-    dup
+    pushints 0 1
+
+sum_to_0_block@1:
     frame_dig -1
-    <=
-    bz sum_to_0_bb3
+    dig 1
+    >=
+    bz sum_to_0_block@3
     dup
-    uncover 2
+    cover 2
     +
     swap
     pushint 1
     +
-    b sum_to_0_bb1
-sum_to_0_bb3:
+    b sum_to_0_block@1
+
+sum_to_0_block@3:
     pop
     retsub

@@ -3,23 +3,28 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
-    pushint 12
-    pushint 30
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    pushints 12 30
     callsub max_or_sum_0
     return
 
+
+// max_or_sum_0(l1_s0: uint64, l2_s0: uint64) -> uint64:
 max_or_sum_0:
     proto 2 1
     frame_dig -2
     frame_dig -1
     >
-    bz max_or_sum_0_bb2
+    bz max_or_sum_0_block@2
     frame_dig -2
     frame_dig -1
     -
     retsub
-max_or_sum_0_bb2:
+
+max_or_sum_0_block@2:
     frame_dig -2
     frame_dig -1
     +

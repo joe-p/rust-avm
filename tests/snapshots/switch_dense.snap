@@ -3,35 +3,43 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-approval:
-    pushint 2
-    pushint 7
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    pushints 2 7
     callsub dispatch_op_0
     return
 
+
+// dispatch_op_0(l1_s0: uint64, l2_s0: uint64) -> uint64:
 dispatch_op_0:
     proto 2 1
     frame_dig -2
-    switch dispatch_op_0_bb5 dispatch_op_0_bb4 dispatch_op_0_bb3 dispatch_op_0_bb2
+    switch dispatch_op_0_block@5 dispatch_op_0_block@4 dispatch_op_0_block@3 dispatch_op_0_block@2
     pushint 0
     retsub
-dispatch_op_0_bb5:
+
+dispatch_op_0_block@2:
     frame_dig -1
-    pushint 1
-    +
-    retsub
-dispatch_op_0_bb4:
-    frame_dig -1
-    pushint 2
+    dup
     *
     retsub
-dispatch_op_0_bb3:
+
+dispatch_op_0_block@3:
     frame_dig -1
     pushint 10
     +
     retsub
-dispatch_op_0_bb2:
+
+dispatch_op_0_block@4:
     frame_dig -1
-    dup
+    pushint 2
     *
+    retsub
+
+dispatch_op_0_block@5:
+    frame_dig -1
+    pushint 1
+    +
     retsub

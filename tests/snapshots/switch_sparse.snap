@@ -3,47 +3,53 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: teal
 ---
 #pragma version 11
-intcblock 1000 1 2
-approval:
-    intc_0
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    intcblock 1000 2 1
+    intc_0 // 1000
     callsub sparse_match_0
-    intc_2
+    intc_1 // 2
     callsub match_one_only_1
     +
     return
 
+
+// sparse_match_0(l1_s0: uint64) -> uint64:
 sparse_match_0:
     proto 1 1
-    frame_dig -1
     pushint 10
-    ==
-    bnz sparse_match_0_bb4
-    frame_dig -1
-    intc_0
-    ==
-    bnz sparse_match_0_bb3
-    frame_dig -1
+    intc_0 // 1000
     pushint 99999
-    ==
+    frame_dig -1
+    match sparse_match_0_block@4 sparse_match_0_block@3 sparse_match_0_block@2
     pushint 0
-    pushint 3
-    uncover 2
-    select
-    retsub
-sparse_match_0_bb4:
-    intc_1
-    retsub
-sparse_match_0_bb3:
-    intc_2
     retsub
 
+sparse_match_0_block@2:
+    pushint 3
+    retsub
+
+sparse_match_0_block@3:
+    intc_1 // 2
+    retsub
+
+sparse_match_0_block@4:
+    intc_2 // 1
+    retsub
+
+
+// match_one_only_1(l1_s0: uint64) -> uint64:
 match_one_only_1:
     proto 1 1
     frame_dig -1
-    intc_1
+    intc_2 // 1
     ==
-    pushint 7
+    bz match_one_only_1_block@1
     pushint 42
-    uncover 2
-    select
+    retsub
+
+match_one_only_1_block@1:
+    pushint 7
     retsub

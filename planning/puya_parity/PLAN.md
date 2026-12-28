@@ -29,21 +29,21 @@ tests/puya_parity/
 - **Single-file fixtures by default:** Where a Puya test case is a single contract/module, store it as a standalone `#![no_std]` `.rs` file (or folder of `.rs` files) compiled by a dedicated Cargo integration test (`crates/cargo-avm/tests/puya_parity.rs`) using a shared `CARGO_TARGET_DIR` (`target/avm-puya-parity-target`) so `core`, `compiler_builtins`, and `avm-sdk` compile once and each parity contract compiles in ~50 ms.
 - **Multi-crate / multi-module cases:** Contracts requiring multiple files or child contracts (`typed_abi_call`, `compile`, `circular_dependency`, `marketplace_demo`, etc.) live as self-contained crates under `tests/puya_parity/...` with their own `[workspace]` table and are listed in root `Cargo.toml`'s `workspace.exclude` (or compiled via the parity harness outside the root workspace) so host `cargo clippy` / `cargo test` remain fast and host-only.
 - **Zero external crates in SDK/macros:** `avm-sdk` and `avm-macros` remain strictly free of external `crates.io` dependencies so every parity build works with `cargo-avm build --offline`.
-- **Clean crate boundary:** `avm-teal-ir` stays completely independent of `rustc_private`.
+- **Clean crate boundary (migration note):** The former `avm-teal-ir` crate stayed independent of `rustc_private`; it was removed in Phase 5 of the Puya IR migration (`planning/puya_ir/PLAN.md`). The current backend lowers MIR to Puya IR and delegates optimization/codegen to the vendored `puya-*` crates.
 
 ### 2.3 Idiomatic Rust Translation & Benchmark Fidelity Policy
 - **Python-specific mechanics → Idiomatic Rust:** Python class inheritance and C3 MRO (`inheritance`, `diamond_mro`, `simplish`, `everything`, `circular_dependency`) translate to idiomatic Rust traits, default trait methods, struct composition, generics, and multi-module crates rather than emulating Python MRO.
 - **Faithful 1-to-1 contract scoping:** Match each Rust fixture to the exact single Puya `Contract` paired in `tests/puya_parity/manifest.tsv` (never bundle multiple Python contract classes behind `Txn.num_app_args` branches when comparing against a single `out_O2/*.teal`), and port all methods of shared abstract base classes (e.g. `IterationTestBase`) so size comparisons stay apples-to-apples.
-- **Match Puya's inlining annotations:** Do **not** add artificial `#[inline(never)]` to Rust parity helpers unless the Puya Python source explicitly uses `@subroutine(inline=False)` or recursion; `rustc_codegen_avm` faithfully respects `#[inline(never)]` via `TealProgram::no_inline_fns`, which would otherwise inflate benchmark deltas.
+- **Match Puya's inlining annotations:** Do **not** add artificial `#[inline(never)]` to Rust parity helpers unless the Puya Python source explicitly uses `@subroutine(inline=False)` or recursion; `rustc_codegen_avm` faithfully respects `#[inline(never)]` via Puya IR subroutine inline hints (`inline = Some(false)`), which would otherwise inflate benchmark deltas.
 - **Align `manifest.tsv` `required_ops` to `out_O2`:** Assert on runtime or side-effecting ops that survive Puya `O2`, not constant expressions that both Puya `O2` and `rust-avm`'s SCCP fold away.
 - **Out-of-scope Puya internals (skipped):** Puya/Python-only host tests (`test_mypy_behaviour.py`, `test_puyapy_ls.py`, `test_puya_service.py`, `test_pytypes.py`, `test_cattrs.py`, `test_ts_code_gen.py`, `test_stableset.py`, `test_graph_algorithms.py`) and Python-typing-only diagnostics in `tests/test_expected_output/*.test` that Rust's type/borrow checker already enforces natively.
-- **Applicable diagnostics & unit tests:** AVM-specific compile-time rejections from `tests/test_expected_output/*.test` (invalid ARC-4 types, invalid scratch slot reservations, invalid box/storage keys, invalid itxn fields, invalid logged error prefixes, statically failing ops) map to `crates/cargo-avm/tests/validation_errors.rs` and `avm-teal-ir` / `avm-sdk` unit tests.
+- **Applicable diagnostics & unit tests:** AVM-specific compile-time rejections from `tests/test_expected_output/*.test` (invalid ARC-4 types, invalid scratch slot reservations, invalid box/storage keys, invalid itxn fields, invalid logged error prefixes, statically failing ops) map to `crates/cargo-avm/tests/validation_errors.rs`, `crates/rustc_codegen_avm/src/puya_backend/validation.rs`, and `avm-sdk` unit tests.
 
 ### 2.4 Verification Bar for Every Phase
 Before closing any phase:
 1. `cargo +nightly-2026-12-27 build`
 2. `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings`
-3. `cargo +nightly-2026-12-27 test --offline` (including new parity compile tests and `avm-teal-ir` unit tests)
+3. `cargo +nightly-2026-12-27 test --offline` (including parity compile tests and `rustc_codegen_avm` Puya IR/gap/validation unit tests)
 4. Verify emitted `.teal` compiles cleanly via `algod` (`tests/localnet/verify_teal.sh` / `/v2/teal/compile`) and passes LocalNet execution checks matching Puya's `tests/onchain/` where LocalNet is available.
 5. Run the automated Puya vs. `rust-avm` comparison harness across all contracts ported so far, recording assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget against `tests/puya/**/out_O2/*.teal`.
 
@@ -62,7 +62,7 @@ Before closing any phase:
   - Complete `AvmString` (`String`) operations: concat, equality, slicing/byte conversion, UTF-8 literal helpers.
   - Add `size_of::<T>()` helper for fixed AVM/ARC-4 types and zero-cost reinterpret/checked byte-length validation (`Address::from_bytes` 32 B check, etc.).
   - Support unary ops (`!`, bitwise NOT `~`, `b~`) and sub-64-bit integer widening/narrowing without `debug_assert!` `u128` traps.
-- **`avm-teal-ir` / lowering:**
+- **`rustc_codegen_avm` Puya IR lowering / gap passes:**
   - Ensure `log` accepts arbitrary `Bytes`/numeric/string conversions cleanly; discarded expression side effects are preserved without leaving dead values on the stack.
   - Support `u64` ranges, `enumerate`, `contains`, nested loops, recursion/reentrancy, `#[inline(always)]`/`#[inline(never)]`, and parameter reassignment.
   - Port early constant-folding soundness guardrails (`statically_failing_ops` + numeric/bit/extract/replace/shift OOB regression guards).
@@ -147,7 +147,7 @@ Before closing any phase:
 - **Box Storage & Large Box (>4 KB) Operations (`avm-sdk` + `rustc_codegen_avm`):**
   - Single-key `Box<T>` and low-level `BoxRef` (`create`, `resize`, `splice`, `extract`, `replace`, `get`, `put`, `delete`, `maybe`, `length`).
   - **In-place >4 KB Box mutation:** Direct field and array-element reads/writes/appends on nested structs & arrays stored in boxes exceeding the 4096-byte AVM stack limit using `box_extract`, `box_replace`, `box_splice`, and `box_resize` (updating ARC-4 dynamic tail offsets in-place when dynamic fields resize).
-- **Box optimizer awareness (`avm-teal-ir`):**
+- **Box optimizer awareness (`puya_backend/gap.rs` / Puya optimizer):**
   - Sound box-read caching / forwarding with mutation & `itxn_submit` optimization barriers.
 
 #### Contracts to Port (`tests/puya_parity/`)
@@ -162,7 +162,7 @@ Before closing any phase:
 **Categories covered:** Cat 7 (AVM Intrinsics, Crypto, Ledger Queries, Resource References & AVM Versions 11–13).
 
 #### Compiler / SDK / Macro Deliverables
-- **Full Ledger & Transaction Field Coverage (`avm-sdk` + `rustc_codegen_avm` + `avm-teal-ir`):**
+- **Full Ledger & Transaction Field Coverage (`avm-sdk` + `rustc_codegen_avm`):**
   - Complete `Account` (`balance`, `min_balance`, `auth_address`, `total_num_uint`, `total_num_byte_slice`, `total_extra_app_pages`, `total_apps_created`, `total_apps_opted_in`, `total_assets_created`, `total_assets`, `total_boxes`, `total_box_bytes`, `is_opted_in_app`, `is_opted_in_asset`, `asset_balance`, `asset_frozen`).
   - Complete `Asset` (`total`, `decimals`, `default_frozen`, `unit_name`, `name`, `url`, `metadata_hash`, `manager`, `reserve`, `freeze`, `clawback`, `creator`, `balance`, `frozen`).
   - Complete `Application` (`id`, `address`, `approval_program`, `clear_state_program`, `global_num_uint`, `global_num_byte_slice`, `local_num_uint`, `local_num_byte_slice`, `extra_program_pages`, `creator`, `version`).
@@ -172,11 +172,11 @@ Before closing any phase:
   - `logged_assert(cond, code, msg)` / `logged_err(...)` emitting `ERR:<code/msg>` logs before `err` (ARC-65 / Puya logged-error format).
   - `reject_version` (`txn RejectVersion` / contract version guards).
   - Scratch slot reservations (`#[avm::contract(scratch_slots = ...)]` + `scratch::load` / `scratch::store` with conflict checking against compiler-used scratch slots).
-- **Crypto & AVM 11 / 12 / 13 Opcodes (`avm-teal-ir` + `rustc_codegen_avm` + `avm-sdk`):**
+- **Crypto & AVM 11 / 12 / 13 Opcodes (`rustc_codegen_avm` + `avm-sdk`):**
   - All crypto ops (`sha256`, `sha512_256`, `sha3_256`, `keccak256`, `ed25519verify`, `ed25519verify_bare`, `ecdsa_verify`, `ecdsa_pk_decompress`, `ecdsa_pk_recover`, `vrf_verify`, `ec_add`, `ec_scalar_mul`, `ec_pairing_check`, `ec_multi_scalar_mul`, `ec_subgroup_check`, `ec_map_to`).
   - AVM 11: `online_stake`, `mimc`.
   - AVM 12: `falcon_verify`, `txn RejectVersion`, `app_params_get AppVersion`.
-  - AVM 13: `sha512`, `poseidon2` (update `TealOp::encoded_len` and `emit.rs` for every new opcode).
+  - AVM 13: `sha512`, `poseidon2` (supported through the Puya IR/AVMOp mapping; verify emitted TEAL widths/source maps against `algod`).
 
 #### Contracts to Port (`tests/puya_parity/`)
 - [x] **DevPortal (10):** `devportal/crypto_ops`, `devportal/op_budget`, `devportal/logged_errors`, `devportal/reject_version`, `devportal/reference_account`, `devportal/reference_account_app`, `devportal/reference_account_asset`, `devportal/reference_app`, `devportal/reference_asset`, `devportal/reference_box`
@@ -218,7 +218,7 @@ Before closing any phase:
 **Categories covered:** Cat 12 (Remaining Optimizer/Stack-Scheduling Stress & Regressions) and Cat 13 (Full Real-World Applications).
 
 #### Compiler / Optimizer Deliverables
-- Harden `avm-teal-ir` against all Puya SSA/phi-web, deep stack-permutation, load/store aliasing, and branch-elimination stress cases.
+- Harden the MIR → Puya IR lowering and gap passes against all Puya SSA/phi-web, deep stack-permutation, load/store aliasing, and branch-elimination stress cases (Puya's optimizer now owns stack scheduling/aliasing passes).
 - Close remaining Phase A+ per-contract size gaps surfaced in `tests/puya_parity/BENCHMARKS.md`:
   - Cross-block / loop-carried evaluation-stack scheduling (`examples_merkle`, `cf_nested_loops`, `cf_loop_else`).
   - `select`-based clamped slicing and constant-arg inlining through `FrameDig` (`primitives_stubs_bytes`, `reg_bytes_slice_negative_start`).
@@ -246,7 +246,7 @@ Introduced in **Phase A** and updated incrementally at the end of every phase:
   1. **Assembled bytecode size** (bytes returned by `algod` `/v2/teal/compile` for approval and clear programs).
   2. **TEAL instruction count** (non-comment, non-label executable ops).
   3. **LocalNet execution opcode budget** (live execution / dryrun opcode cost for matching onchain test invocations).
-- **Rolling benchmark report:** Generates/updates a markdown report (`tests/puya_parity/BENCHMARKS.md`) summarizing per-contract deltas (`rust-avm` vs. Puya `O2`) so optimization opportunities in `avm-teal-ir` and `rustc_codegen_avm` are surfaced immediately in each phase.
+- **Rolling benchmark report:** Generates/updates a markdown report (`tests/puya_parity/BENCHMARKS.md`) summarizing per-contract deltas (`rust-avm` vs. Puya `O2`) so optimization opportunities in `puya_backend/gap.rs`, the Puya optimizer, and `rustc_codegen_avm` lowering are surfaced immediately in each phase.
 - **Phase A+ milestone (80 tracked, 70 paired, 80/80 `algod` OK):** **12,865 B** vs. Puya `O2` **13,101 B** (**-1.8%**), **3,643** vs. **3,642** TEAL ops (**+0.0%**).
 - **Phase B milestone (103 tracked, 92 paired, 103/103 `algod` OK):** **33,987 B** vs. Puya `O2` **27,577 B** (**+23.2%**), **15,907** vs. **12,383** TEAL ops (**+28.5%**); optimized down to **-9.0%** overall after Phase B Waves 1–4.
 - **Phase C milestone (149 tracked, 129 paired, 149/149 `algod` OK):** **36,167 B** vs. Puya `O2` **40,036 B** (**-9.7%**), **17,085** vs. **18,506** TEAL ops (**-7.7%**). Highlights: `arc4_validation` 900 B vs. 1,220 B (-26.2%), `arc4_dynamic_arrays` 885 B vs. 1,064 B (-16.8%), `abi_routing_contract` 1,491 B vs. 1,838 B (-18.9%), `arc4_types_mutation` 657 B vs. 1,055 B (-37.7%), `arc4_signature_one` 68 B vs. 71 B (-4.2%), `avm_types_in_abi` 325 B vs. 336 B (-3.3%), `reg_router_override_non_noop_oca` 93 B vs. 121 B (-23.1%), and exact 0.0% size parity on `arc4_types_dynamic_string_array` (70 B), `arc4_types_mutable_params2` (35 B), `arc4_types_structs2` (8 B), `arc4_types_tuples` (4 B), and `arc4_numeric_comparisons` (4 B). Remaining Phase C optimization headroom (`awst_emit`, `arc4_signature_two`, `arc4_types_reference_types`) is tracked in [`PHASE_C_OPTIMIZATION_PLAN.md`](PHASE_C_OPTIMIZATION_PLAN.md).

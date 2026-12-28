@@ -15,9 +15,9 @@ extern crate rustc_structures;
 
 mod arc56;
 mod attrs;
-mod intrinsics;
 mod layout;
 mod lower;
+mod puya_backend;
 mod sha512_256;
 mod validate;
 

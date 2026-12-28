@@ -1,0 +1,20 @@
+---
+source: crates/cargo-avm/tests/teal_snapshots.rs
+expression: teal
+---
+#pragma version 11
+#pragma typetrack false
+
+// main() -> uint64:
+main:
+    bytecblock 0xabababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+    txna ApplicationArgs 1
+    txna ApplicationArgs 0
+    bytec_0 // 0xabababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+    !=
+    assert
+    bytec_0 // 0xabababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab
+    ==
+    assert
+    pushint 1
+    return

@@ -4,7 +4,8 @@
 
 Replace `crates/avm-teal-ir` and its custom lowering/emission pipeline with the Rust Puya
 crates vendored in the `puya/` submodule (`puya-common`, `puya-ir`, `puya-mir`, `puya-teal`,
-`puya-ussemble`).
+`puya-ussemble`). **Status: complete (Phases 0–5).** See
+[`PARITY_REPORT.md`](PARITY_REPORT.md) for the parity/benchmark record.
 
 Decisions:
 
@@ -12,7 +13,9 @@ Decisions:
 |---|---|
 | IR granularity | Scalar Puya IR (`uint64`/`bool`/`bytes` registers) + `IrNodeKind::Intrinsic { op: AVMOp, immediates, args }` for AVM/SDK intrinsics. Keep MIR-level SROA/ARC-4/box layout in `rustc_codegen_avm`; promote selected ops to richer Puya nodes later only when beneficial. |
 | Optimization policy | Always run Puya `optimization_level = 2` by default, overridable with `AVM_PUYA_OPT_LEVEL`. Run `optimize_program_ir`, `destructure_ssa`, `puya-mir`, `puya-teal`, and `puya-ussemble`. |
-| Migration strategy | Keep the legacy `avm-teal-ir` pipeline temporarily selectable (`AVM_TEAL_BACKEND=legacy|puya`) while bringing up the new path, then switch the default and delete the legacy path. |
+| Migration strategy | Completed: kept the legacy `avm-teal-ir` pipeline temporarily selectable (`AVM_TEAL_BACKEND=legacy|puya`) during bring-up, switched the default to `puya` in Phase 4, and deleted the legacy path/crate/toggle in Phase 5. |
+| Final status (Phase 5) | Default and only backend is `puya` (`rustc_codegen_avm/src/puya_backend/`). `crates/avm-teal-ir/`, legacy MIR lowering (`src/lower.rs` body; shared entry/helpers remain), legacy `src/intrinsics.rs`, and `AVM_TEAL_BACKEND` selection were removed. `AVM_PUYA_OPT_LEVEL` remains (default `2`). |
+| Pinned `puya` submodule | `d975dbe0812919106931f36c09371db55671399b` (`git -C puya rev-parse HEAD`; clean working tree, recorded in Phase 5). |
 | Puya submodule changes | Small generic additions (e.g. reusable SSA/IR builder helpers or pass APIs) are allowed on the fork branch; rustc-specific lowering stays in `rustc_codegen_avm`. |
 | Entry points/scope | One `puya_ir::Program` per approval/clear/logicsig entry. Keep existing rustc MIR validation and `arc56.rs` metadata emission (template-var collection adapted). |
 | Licensing note | `puya` crates are `AGPL-3.0-or-later`; linking them into `rustc_codegen_avm` changes combined distribution obligations. |
@@ -66,34 +69,34 @@ introduce a way to select the new backend during bring-up.
 
 ### Tasks
 
-- [ ] Add path dependencies in `crates/rustc_codegen_avm/Cargo.toml` to:
-  - [ ] `puya/crates/puya-common`
-  - [ ] `puya/crates/puya-ir`
-  - [ ] `puya/crates/puya-mir`
-  - [ ] `puya/crates/puya-teal`
-  - [ ] `puya/crates/puya-ussemble`
-  - [ ] Do **not** add `puya-awst` or `puya-compiler`.
-- [ ] Add `puya` to root `Cargo.toml`'s `workspace.exclude` so the submodule's own workspace
+- [x] Add path dependencies in `crates/rustc_codegen_avm/Cargo.toml` to:
+  - [x] `puya/crates/puya-common`
+  - [x] `puya/crates/puya-ir`
+  - [x] `puya/crates/puya-mir`
+  - [x] `puya/crates/puya-teal`
+  - [x] `puya/crates/puya-ussemble`
+  - [x] Do **not** add `puya-awst` or `puya-compiler`.
+- [x] Add `puya` to root `Cargo.toml`'s `workspace.exclude` so the submodule's own workspace
       resolves independently; update and commit `Cargo.lock`.
-- [ ] Record/pin the `puya` submodule commit used for the migration.
-- [ ] Add backend selection plumbing in `rustc_codegen_avm`:
-  - [ ] `AVM_TEAL_BACKEND=legacy|puya` (default `legacy` during bring-up).
-  - [ ] `AVM_PUYA_OPT_LEVEL` (default `2`).
-- [ ] Create compile-ready module skeletons for the new IR builder/pipeline (details filled in
+- [x] Record/pin the `puya` submodule commit used for the migration (`d975dbe0812919106931f36c09371db55671399b`).
+- [x] Add backend selection plumbing in `rustc_codegen_avm`:
+  - [x] `AVM_TEAL_BACKEND=legacy|puya` (default `legacy` during bring-up; default switched to `puya` in Phase 4, then removed entirely in Phase 5).
+  - [x] `AVM_PUYA_OPT_LEVEL` (default `2`).
+- [x] Create compile-ready module skeletons for the new IR builder/pipeline (details filled in
       Phases 1–3).
-- [ ] Move `decode_pc_mappings` usage out of `crates/cargo-avm/tests/teal_snapshots.rs` into a
+- [x] Move `decode_pc_mappings` usage out of `crates/cargo-avm/tests/teal_snapshots.rs` into a
       test-local helper (or small test utility module) so `cargo-avm` no longer needs a
       dev-dependency on `avm-teal-ir`.
-- [ ] Verify host build offline dependency resolution with the new path dependencies and commit
+- [x] Verify host build offline dependency resolution with the new path dependencies and commit
       the lockfile.
 
 ### Exit criteria
 
-- [ ] `cargo +nightly-2026-12-27 build` and `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings` pass.
-- [ ] `cargo +nightly-2026-12-27 test --offline` passes with the legacy path still selected by default.
-- [ ] `cargo metadata` shows the Puya crates as path dependencies with no nested-workspace conflict.
-- [ ] `crates/cargo-avm` tests compile without depending on `avm-teal-ir`.
-- [ ] Pin/lockfile changes are committed and reproducible.
+- [x] `cargo +nightly-2026-12-27 build` and `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings` pass.
+- [x] `cargo +nightly-2026-12-27 test --offline` passes with the legacy path still selected by default.
+- [x] `cargo metadata` shows the Puya crates as path dependencies with no nested-workspace conflict.
+- [x] `crates/cargo-avm` tests compile without depending on `avm-teal-ir`.
+- [x] Pin/lockfile changes are committed and reproducible.
 
 ---
 
@@ -109,53 +112,53 @@ fan out.
 
 ### Tasks
 
-- [ ] Define scalar IR type/value abstractions:
-  - [ ] Rust scalar/AVM slot -> `puya_ir::IrType` mapping (`uint64`, `bool`, `bytes`).
-  - [ ] Helpers for constants (`UInt64Constant`, `BytesConstant`, `AddressConstant`,
+- [x] Define scalar IR type/value abstractions:
+  - [x] Rust scalar/AVM slot -> `puya_ir::IrType` mapping (`uint64`, `bool`, `bytes`).
+  - [x] Helpers for constants (`UInt64Constant`, `BytesConstant`, `AddressConstant`,
         `MethodConstant`, `TemplateVar`) and comments/assert flags.
-  - [ ] Value/register/node wrapper helpers so lowering works with values rather than a TEAL
+  - [x] Value/register/node wrapper helpers so lowering works with values rather than a TEAL
         operand stack.
-- [ ] Implement generic block/SSA construction helpers (prefer a small generic addition in
+- [x] Implement generic block/SSA construction helpers (prefer a small generic addition in
       `puya-ir::builder`; otherwise keep in `rustc_codegen_avm`):
-  - [ ] Register/version allocation (`Register::new`, `new_register`).
-  - [ ] Variable read/write, phi insertion, block sealing/activation, predecessor wiring.
-  - [ ] `Assignment` (including multi-target results), `InvokeSubroutine`,
+  - [x] Register/version allocation (`Register::new`, `new_register`).
+  - [x] Variable read/write, phi insertion, block sealing/activation, predecessor wiring.
+  - [x] `Assignment` (including multi-target results), `InvokeSubroutine`,
         `ConditionalBranch`, `Goto`, `Switch`, `GotoNth`, `SubroutineReturn`, `ProgramExit`,
         `Fail`.
-- [ ] Implement `puya_ir::Program` construction skeleton:
-  - [ ] Entry discovery and call-graph/subroutine collection.
-  - [ ] `ProgramKind`, `main`/subroutine parameters and explicit returns, stable IDs/labels.
-  - [ ] AVM version, autosalt, slot-allocation strategy/reserved scratch slots.
-  - [ ] Inline hints (`#[inline(always)]`/`#[inline(never)]` -> `Some(true/false)`).
-- [ ] Implement source-location conversion from rustc `Span` to
+- [x] Implement `puya_ir::Program` construction skeleton:
+  - [x] Entry discovery and call-graph/subroutine collection.
+  - [x] `ProgramKind`, `main`/subroutine parameters and explicit returns, stable IDs/labels.
+  - [x] AVM version, autosalt, slot-allocation strategy/reserved scratch slots.
+  - [x] Inline hints (`#[inline(always)]`/`#[inline(never)]` -> `Some(true/false)`).
+- [x] Implement source-location conversion from rustc `Span` to
       `puya_common::SourceLocation` (including end line/column), while retaining the original
       remapped path string for source-map output.
-- [ ] Implement the Puya pipeline runner:
-  - [ ] Build `PuyaOptions` (`optimization_level`, `target_avm_version`, output flags off) and
+- [x] Implement the Puya pipeline runner:
+  - [x] Build `PuyaOptions` (`optimization_level`, `target_avm_version`, output flags off) and
         `IrCompileContext` / `ProgramMirContext` / `TealContext` / `CompileContext`.
-  - [ ] Run `optimize_program_ir` (plus `lower_aggregate_nodes_with_context` if needed) and
+  - [x] Run `optimize_program_ir` (plus `lower_aggregate_nodes_with_context` if needed) and
         `destructure_ssa`.
-  - [ ] Run `puya-ir` validation.
-  - [ ] Run `program_ir_to_mir`, `mir_to_teal`, `emit_teal`, and `assemble_program`.
-  - [ ] Map `PuyaError` and logged validator/pass errors to rustc `dcx` diagnostics with spans;
+  - [x] Run `puya-ir` validation.
+  - [x] Run `program_ir_to_mir`, `mir_to_teal`, `emit_teal`, and `assemble_program`.
+  - [x] Map `PuyaError` and logged validator/pass errors to rustc `dcx` diagnostics with spans;
         drain logging contexts deterministically.
-- [ ] Port a minimal MIR lowering path sufficient for a simple scalar entry function:
-  - [ ] Arguments/return slots, constants, scalar binary/unary/compare/cast ops.
-  - [ ] `Assign`/`Use`, `Assert`, `Goto`/`Branch`/`Return`.
-- [ ] Add tests that construct a small `puya_ir::Program` by hand and run the entire backend
+- [x] Port a minimal MIR lowering path sufficient for a simple scalar entry function:
+  - [x] Arguments/return slots, constants, scalar binary/unary/compare/cast ops.
+  - [x] `Assign`/`Use`, `Assert`, `Goto`/`Branch`/`Return`.
+- [x] Add tests that construct a small `puya_ir::Program` by hand and run the entire backend
       pipeline to TEAL (plus source-map/assembly smoke checks).
-- [ ] Wire `AVM_TEAL_BACKEND=puya` to the new runner while keeping `legacy` default.
+- [x] Wire `AVM_TEAL_BACKEND=puya` to the new runner while keeping `legacy` default.
 
 ### Exit criteria
 
-- [ ] Synthetic Puya IR test program passes optimize → destructure → MIR → TEAL → assemble in
+- [x] Synthetic Puya IR test program passes optimize → destructure → MIR → TEAL → assemble in
       unit/integration tests.
-- [ ] `AVM_TEAL_BACKEND=puya` compiles at least one simple fixture (e.g.
+- [x] `AVM_TEAL_BACKEND=puya` compiles at least one simple fixture (e.g.
       `examples/hello_arith` or a minimal `tests/fixtures/*` entry) to TEAL accepted by `algod`.
-- [ ] Errors from Puya passes become rustc diagnostics with a source span; no panics on malformed
+- [x] Errors from Puya passes become rustc diagnostics with a source span; no panics on malformed
       IR paths covered by tests.
-- [ ] Legacy path remains default with existing snapshots unchanged.
-- [ ] Build, clippy, and tests pass with the new module skeleton integrated.
+- [x] Legacy path remains default with existing snapshots unchanged.
+- [x] Build, clippy, and tests pass with the new module skeleton integrated.
 
 ---
 
@@ -177,83 +180,83 @@ layouts, SROA, ARC-4/storage/box semantics, and diagnostics.
 
 #### 2A — Core MIR statements, rvalues, operands, places
 
-- [ ] Port `FnLowerCtx` place resolution (`resolve_place`, borrow-alias expansion, SROA field
+- [x] Port `FnLowerCtx` place resolution (`resolve_place`, borrow-alias expansion, SROA field
       slicing, enum downcasts, packed-field offsets, byte-index places) to value-based
       emission.
-- [ ] Port read/write helpers (`emit_operand`, `emit_read_resolved`,
+- [x] Port read/write helpers (`emit_operand`, `emit_read_resolved`,
       `emit_write_resolved_from_stack`) to consume/produce Puya IR values/registers.
-- [ ] Lower MIR statements: `Assign`, `SetDiscriminant`, `Intrinsic(Assume)`, ignored storage/nop
+- [x] Lower MIR statements: `Assign`, `SetDiscriminant`, `Intrinsic(Assume)`, ignored storage/nop
       statements.
-- [ ] Lower MIR rvalues/operands: `Use`, `BinaryOp`, `UnaryOp`, checked arithmetic,
+- [x] Lower MIR rvalues/operands: `Use`, `BinaryOp`, `UnaryOp`, checked arithmetic,
       `Cast`, `Ref`/`AddressOf`/`Borrow` aliases, aggregate construction, repeats, constants
       (including niche-packed/enum/promoted constants).
-- [ ] Lower MIR terminators covered by 2A: `Return`, `Unreachable`, `Assert`, `Drop`, panics.
+- [x] Lower MIR terminators covered by 2A: `Return`, `Unreachable`, `Assert`, `Drop`, panics.
 
 #### 2B — Layouts, aggregates, borrows, `&mut`
 
-- [ ] Preserve SROA aggregate, enum, packed-struct, transparent-newtype, and scalar-byte layouts.
-- [ ] Preserve checked-arithmetic tuple fusion and flag/assert elision.
-- [ ] Preserve panic-doomed block collapsing.
-- [ ] Preserve `&T` borrow aliases and `&mut` copy-in/copy-out lowering across calls, including
+- [x] Preserve SROA aggregate, enum, packed-struct, transparent-newtype, and scalar-byte layouts.
+- [x] Preserve checked-arithmetic tuple fusion and flag/assert elision.
+- [x] Preserve panic-doomed block collapsing.
+- [x] Preserve `&T` borrow aliases and `&mut` copy-in/copy-out lowering across calls, including
       nested field/element mutations.
-- [ ] Preserve constant byte slices / promoted `&'static T` / packed constant layout decoding.
-- [ ] Preserve static-byte/ARC-4/storage/box intrinsic sequences that are currently emitted as
+- [x] Preserve constant byte slices / promoted `&'static T` / packed constant layout decoding.
+- [x] Preserve static-byte/ARC-4/storage/box intrinsic sequences that are currently emitted as
       small multi-op lowering patterns.
 
 #### 2C — Control flow, calls, subroutines
 
-- [ ] Lower `Goto`, `SwitchInt` (dense `Switch` table, sparse comparisons, bool/zero fast paths),
+- [x] Lower `Goto`, `SwitchInt` (dense `Switch` table, sparse comparisons, bool/zero fast paths),
       and `Branch` lowering to Puya blocks/terminators.
-- [ ] Lower direct Rust calls to `InvokeSubroutine`:
-  - [ ] Call graph discovery/labels/sanitization and stable subroutine IDs.
-  - [ ] Argument slot passing, normal return + `&mut` copy-out ordering/writebacks.
-  - [ ] Recursion and `#[inline(always)]`/`#[inline(never)]` semantics.
-  - [ ] Panicking/fmt-helper calls and diverging calls.
-  - [ ] Intrinsic calls (see 2D).
-- [ ] Preserve explicit/implicit return ordering expected by `puya-mir` and `puya-teal`.
+- [x] Lower direct Rust calls to `InvokeSubroutine`:
+  - [x] Call graph discovery/labels/sanitization and stable subroutine IDs.
+  - [x] Argument slot passing, normal return + `&mut` copy-out ordering/writebacks.
+  - [x] Recursion and `#[inline(always)]`/`#[inline(never)]` semantics.
+  - [x] Panicking/fmt-helper calls and diverging calls.
+  - [x] Intrinsic calls (see 2D).
+- [x] Preserve explicit/implicit return ordering expected by `puya-mir` and `puya-teal`.
 
 #### 2D — SDK intrinsics (parallel once Phase 1 API exists)
 
-- [ ] Replace `TealBlock`/`TealOp` emission in `intrinsics.rs` with Puya IR
+- [x] Replace `TealBlock`/`TealOp` emission in `intrinsics.rs` with Puya IR
       `Intrinsic { op: AVMOp, immediates, args }` construction.
-- [ ] Map every existing intrinsic name to `puya_ir::AVMOp` + `IntrinsicImmediate`:
-  - [ ] txn/gtxn/gaid/global/block/arg/template ops
-  - [ ] byte/bit/int/biguint/arithmetic/crypto ops
-  - [ ] state/local/box/app_box/optimized ops
-  - [ ] inner transaction ops and itxn field aliases
-  - [ ] abi/helper/substring/extract special sequences
-- [ ] Preserve multi-return intrinsic assignment lists (e.g. `app_global_get_ex`,
+- [x] Map every existing intrinsic name to `puya_ir::AVMOp` + `IntrinsicImmediate`:
+  - [x] txn/gtxn/gaid/global/block/arg/template ops
+  - [x] byte/bit/int/biguint/arithmetic/crypto ops
+  - [x] state/local/box/app_box/optimized ops
+  - [x] inner transaction ops and itxn field aliases
+  - [x] abi/helper/substring/extract special sequences
+- [x] Preserve multi-return intrinsic assignment lists (e.g. `app_global_get_ex`,
       `divmodw`, `asset_holding_get`).
-- [ ] Preserve `intrinsic_skips_arg`, diverging intrinsic handling, constant-argument folding
+- [x] Preserve `intrinsic_skips_arg`, diverging intrinsic handling, constant-argument folding
       helpers (e.g. immediate `txna`/`extract` selection, template vars).
-- [ ] Ensure intrinsic result types match `AVMOp` variant signatures or provide explicit types
+- [x] Ensure intrinsic result types match `AVMOp` variant signatures or provide explicit types
       where rust-avm uses an AVM overload.
 
 #### 2E — Spans, comments, explicit checks (parallel once emitters exist)
 
-- [ ] Attach source locations/comments to all emitted Puya IR nodes and terminators consistently
+- [x] Attach source locations/comments to all emitted Puya IR nodes and terminators consistently
       with existing lowering spans.
-- [ ] Preserve `Assert`/`Fail` `explicit` flags and messages so Puya passes keep the
+- [x] Preserve `Assert`/`Fail` `explicit` flags and messages so Puya passes keep the
       explicit-check invariant.
-- [ ] Ensure deterministic block/register ordering for reproducible TEAL/snapshots.
+- [x] Ensure deterministic block/register ordering for reproducible TEAL/snapshots.
 
 #### 2F — ARC-56 template variables (parallel)
 
-- [ ] Replace `TealOp::TemplateInt/Bytes` scanning in `collect_template_vars` with Puya IR
+- [x] Replace `TealOp::TemplateInt/Bytes` scanning in `collect_template_vars` with Puya IR
       `TemplateVar` node scanning (or shared metadata) while keeping ARC-56 JSON identical.
-- [ ] Verify template var types (`AVMUint64`/`AVMBytes`) and key prefix strips (`TMPL_`).
+- [x] Verify template var types (`AVMUint64`/`AVMBytes`) and key prefix strips (`TMPL_`).
 
 ### Exit criteria
 
-- [ ] All existing snapshot fixtures and examples compile with `AVM_TEAL_BACKEND=puya` (except
+- [x] All existing snapshot fixtures and examples compile with `AVM_TEAL_BACKEND=puya` (except
       documented intentionally changed output/unsupported paths).
-- [ ] Legacy vs Puya backend semantic parity verified on structs, enums, packed structs, loops,
+- [x] Legacy vs Puya backend semantic parity verified on structs, enums, packed structs, loops,
       recursion, `&mut`, storage/box/ARC-4 fixtures, and SDK intrinsics.
-- [ ] No legacy stack-manipulation (`Dig`/`Swap`/`Cover` etc.) emission remains in MIR lowering;
+- [x] No legacy stack-manipulation (`Dig`/`Swap`/`Cover` etc.) emission remains in MIR lowering;
       such operations are generated solely by the Puya backend.
-- [ ] `#[inline(always)]`, `#[inline(never)]`, recursion, panic collapsing, and `Assert` messages
+- [x] `#[inline(always)]`, `#[inline(never)]`, recursion, panic collapsing, and `Assert` messages
       behave correctly.
-- [ ] `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings` and
+- [x] `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings` and
       `cargo +nightly-2026-12-27 test --offline` pass (with legacy default or puya selected).
 
 ---
@@ -271,71 +274,71 @@ template metadata, inline/entry behavior, and gap passes replacing lost `avm-tea
 
 #### 3A — Pipeline orchestration/options
 
-- [ ] Finalize `PuyaOptions` mapping: O2 default, `AVM_PUYA_OPT_LEVEL`, AVM version per
+- [x] Finalize `PuyaOptions` mapping: O2 default, `AVM_PUYA_OPT_LEVEL`, AVM version per
       contract/logicsig, `optimizations_override` hook if a Puya pass needs disabling.
-- [ ] Map approval/clear/logicsig entries to `ProgramKind`, `main`, and mode-specific behavior.
-- [ ] Verify entry/trampoline behavior, `return` lowering, `autosalt` pragma behavior for
+- [x] Map approval/clear/logicsig entries to `ProgramKind`, `main`, and mode-specific behavior.
+- [x] Verify entry/trampoline behavior, `return` lowering, `autosalt` pragma behavior for
       AVM v11–v13, and reserved scratch slot propagation.
-- [ ] Run required Puya stages in the correct order:
+- [x] Run required Puya stages in the correct order:
       optimize → (aggregate lowering if used) → optimize → destructure → validate → MIR → TEAL →
       assemble.
 
 #### 3B — Validation & diagnostics parity
 
-- [ ] Run existing rust-avm MIR validation plus `puya-ir` `validate_program`.
-- [ ] Port any validation checks that currently live only in `avm-teal-ir/validate.rs`
+- [x] Run existing rust-avm MIR validation plus `puya-ir` `validate_program`.
+- [x] Port any validation checks that currently live only in `avm-teal-ir/validate.rs`
       (e.g. static mode restrictions and box/state key length checks) into rust-avm IR/MIR
       validation if Puya validators do not cover them.
-- [ ] Map Puya validator logs/errors (run mode, min AVM version, itxn result fields,
+- [x] Map Puya validator logs/errors (run mode, min AVM version, itxn result fields,
       slot reservation, infinite loops, statically failing ops) to rustc diagnostics with
       spans and expected substrings.
-- [ ] Keep `crates/cargo-avm/tests/validation_errors.rs` passing for both backends during the
+- [x] Keep `crates/cargo-avm/tests/validation_errors.rs` passing for both backends during the
       transition.
 
 #### 3C — Source maps / debug info
 
-- [ ] Emit `.teal.map` from `puya_ussemble::assemble_program` debug info (PC-indexed Source Map
+- [x] Emit `.teal.map` from `puya_ussemble::assemble_program` debug info (PC-indexed Source Map
       v3 Base64-VLQ) instead of `avm-teal-ir` PC-span scanning.
-- [ ] Preserve expected `"file"`, `"sources"`, line/column encoding, and remapped/relative path
+- [x] Preserve expected `"file"`, `"sources"`, line/column encoding, and remapped/relative path
       format (`src/lib.rs` style) or update tests intentionally.
-- [ ] Update `teal_snapshots` source map assertions/decoder for the new emission.
-- [ ] Verify debug info matches assembled bytecode PCs for v11–v13 op widths.
+- [x] Update `teal_snapshots` source map assertions/decoder for the new emission.
+- [x] Verify debug info matches assembled bytecode PCs for v11–v13 op widths.
 
 #### 3D — Template variables, autosalt, AVM version, ARC-56
 
-- [ ] Gather template vars/types from IR `TemplateVar` nodes or assembled output for ARC-56.
-- [ ] Preserve AVM version and autosalt selection per entry; verify `#pragma` output.
-- [ ] Keep ARC-56 JSON byte-for-byte/structurally identical for all fixtures.
+- [x] Gather template vars/types from IR `TemplateVar` nodes or assembled output for ARC-56.
+- [x] Preserve AVM version and autosalt selection per entry; verify `#pragma` output.
+- [x] Keep ARC-56 JSON byte-for-byte/structurally identical for all fixtures.
 
 #### 3E — Gap passes for lost `avm-teal-ir` features (parallel)
 
-- [ ] Add an ICF pass on `puya_ir::Subroutine`s (canonical structural comparison, target rewrite,
+- [x] Add an ICF pass on `puya_ir::Subroutine`s (canonical structural comparison, target rewrite,
       preserve `#[inline(never)]`) so `icf_monomorph` still folds identical monomorphizations.
-- [ ] Adapt `crypto_fold` (constant `Sha256`/`Sha512_256`/`Sha3_256`/`Keccak256`, comparison-only
+- [x] Adapt `crypto_fold` (constant `Sha256`/`Sha512_256`/`Sha3_256`/`Keccak256`, comparison-only
       `Sha512`, preserving `Itob`/`BZero`/literal concat origins) as a Puya IR prepass or small
       `puya-ir` addition.
-- [ ] Use parity/bytecode benchmarks to identify remaining optimizer gaps previously handled by
+- [x] Use parity/bytecode benchmarks to identify remaining optimizer gaps previously handled by
       `avm-teal-ir` (symbolic slice reconstruction/SCCP, box/global-state CSE, entry trampoline,
       etc.) and implement only the needed targeted passes/hooks.
-- [ ] Document any Puya `optimizations_override` exclusions required for correctness or size.
+- [x] Document any Puya `optimizations_override` exclusions required for correctness or size (none required; all Puya passes run with the configured optimization level).
 
 #### 3F — Error/assert/panic/return semantics (parallel)
 
-- [ ] Verify `Fail`/`Err`, `Assert`, `ProgramExit`, panic collapsing, and diverging intrinsic
+- [x] Verify `Fail`/`Err`, `Assert`, `ProgramExit`, panic collapsing, and diverging intrinsic
       paths.
-- [ ] Ensure explicit condition checks are never removed by Puya optimization/destructuring/TEAL
+- [x] Ensure explicit condition checks are never removed by Puya optimization/destructuring/TEAL
       passes (mirror existing invariant checks).
-- [ ] Confirm recursion/`no_inline` subroutine retention across Puya passes.
+- [x] Confirm recursion/`no_inline` subroutine retention across Puya passes.
 
 ### Exit criteria
 
-- [ ] `AVM_TEAL_BACKEND=puya` builds all fixtures/examples and emits TEAL accepted by `algod`.
-- [ ] `.teal.map` files are valid Source Map v3 with expected source/line mappings.
-- [ ] ARC-56 outputs match legacy output across fixtures.
-- [ ] `validation_errors` pass under both backends during transition.
-- [ ] ICF/crypto-fold/parity regressions are fixed or documented with benchmark evidence.
-- [ ] Explicit checks preserved; inline/no-inline behavior matches expectations.
-- [ ] Build/clippy/tests pass with `AVM_TEAL_BACKEND=puya` used in local runs.
+- [x] `AVM_TEAL_BACKEND=puya` builds all fixtures/examples and emits TEAL accepted by `algod`.
+- [x] `.teal.map` files are valid Source Map v3 with expected source/line mappings.
+- [x] ARC-56 outputs match legacy output across fixtures.
+- [x] `validation_errors` pass under both backends during transition.
+- [x] ICF/crypto-fold/parity regressions are fixed or documented with benchmark evidence.
+- [x] Explicit checks preserved; inline/no-inline behavior matches expectations.
+- [x] Build/clippy/tests pass with `AVM_TEAL_BACKEND=puya` used in local runs.
 
 ---
 
@@ -350,35 +353,35 @@ verification, validation/error test fixes, and parity/bytecode benchmark runs.
 
 ### Tasks
 
-- [ ] Switch the default backend to `puya` (keep legacy toggle only for the final comparison
+- [x] Switch the default backend to `puya` (keep legacy toggle only for the final comparison
       window).
-- [ ] Regenerate `tests/snapshots/*.snap` intentionally:
-  - [ ] Inspect representative diffs before accepting.
-  - [ ] Update tests that encode legacy optimizer shape (e.g. ICF/subroutine naming/instruction
+- [x] Regenerate `tests/snapshots/*.snap` intentionally:
+  - [x] Inspect representative diffs before accepting.
+  - [x] Update tests that encode legacy optimizer shape (e.g. ICF/subroutine naming/instruction
         counts) where the new output is correct.
-  - [ ] Update source-map fixture helper/assertions.
-- [ ] Run `cargo +nightly-2026-12-27 test --offline` across all workspace tests.
-- [ ] Run LocalNet/`algod` verification on emitted TEAL (at minimum representative contract,
+  - [x] Update source-map fixture helper/assertions.
+- [x] Run `cargo +nightly-2026-12-27 test --offline` across all workspace tests.
+- [x] Run LocalNet/`algod` verification on emitted TEAL (at minimum representative contract,
       struct/box/ARC-4 fixtures, and logicsigs) via `tests/localnet/verify_teal.sh` and
       `/v2/teal/compile`.
-- [ ] Run full Puya parity comparison (`tests/puya_parity/compare.py`, or
+- [x] Run full Puya parity comparison (`tests/puya_parity/compare.py`, or
       `PUYA_PARITY_FILTER=...` first) and record assembled bytecode size, instruction count, and
       LocalNet opcode budget versus `tests/puya/**/out_O2/*.teal`.
-- [ ] Fix any high-impact parity regressions surfaced by benchmarks (loop back to Phase 3E).
-- [ ] Verify debug/release and `cargo-avm build --offline` contract builds.
-- [ ] Document new backend env vars/pipeline in `AGENTS.md` and relevant planning docs.
+- [x] Fix any high-impact parity regressions surfaced by benchmarks (loop back to Phase 3E).
+- [x] Verify debug/release and `cargo-avm build --offline` contract builds.
+- [x] Document new backend env vars/pipeline in `AGENTS.md` and relevant planning docs.
 
 ### Exit criteria
 
-- [ ] Default backend is `puya`; `cargo +nightly-2026-12-27 build`,
+- [x] Default backend is `puya`; `cargo +nightly-2026-12-27 build`,
       `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings`, and
       `cargo +nightly-2026-12-27 test --offline` all pass.
-- [ ] All generated `.teal` passes `algod` compilation; LocalNet execution checks pass.
-- [ ] Puya parity benchmark results are recorded; no unexplained major size/runtime regressions.
-- [ ] Snapshots regenerated and reviewed; deterministic outputs.
-- [ ] ARC-56 output preserved; template vars/source maps verified.
-- [ ] Legacy backend is no longer needed by default tests (`AVM_TEAL_BACKEND` only used for
-      temporary comparison if still present).
+- [x] All generated `.teal` passes `algod` compilation; LocalNet execution checks pass.
+- [x] Puya parity benchmark results are recorded; no unexplained major size/runtime regressions.
+- [x] Snapshots regenerated and reviewed; deterministic outputs.
+- [x] ARC-56 output preserved; template vars/source maps verified.
+- [x] Legacy backend is no longer needed by default tests (`AVM_TEAL_BACKEND` was only used for
+      the temporary comparison window and was removed in Phase 5).
 
 ---
 
@@ -393,23 +396,37 @@ upstreaming of Puya helpers.
 
 ### Tasks
 
-- [ ] Delete `crates/avm-teal-ir/` and remove it from root workspace members and dependencies
+- [x] Delete `crates/avm-teal-ir/` and remove it from root workspace members and dependencies
       (`rustc_codegen_avm`, `cargo-avm`).
-- [ ] Remove the legacy lowering/emission path and obsolete `AVM_TEAL_BACKEND` switch (or leave
+- [x] Remove the legacy lowering/emission path and obsolete `AVM_TEAL_BACKEND` switch (or leave
       only a no-op/puya-only setting if documented).
-- [ ] Remove stale references in `AGENTS.md`, `planning/puya_parity/*`, `planning/initial_plan/*`,
+- [x] Remove stale references in `AGENTS.md`, `planning/puya_parity/*`, `planning/initial_plan/*`,
       and any docs/comments describing `avm-teal-ir`.
-- [ ] Ensure `avm-sdk`/`avm-macros` remain free of external crates and `--offline` contract
+- [x] Ensure `avm-sdk`/`avm-macros` remain free of external crates and `--offline` contract
       builds still work.
-- [ ] Update `Cargo.lock`; verify `cargo metadata` and pinned `puya` submodule state.
-- [ ] If generic helpers/pass APIs were added to the `puya` submodule, ensure they are committed
-      cleanly on the fork branch and record the commit.
-- [ ] Run final verification suite.
+- [x] Update `Cargo.lock`; verify `cargo metadata` and pinned `puya` submodule state.
+- [x] If generic helpers/pass APIs were added to the `puya` submodule, ensure they are committed
+      cleanly on the fork branch and record the commit (pinned at `d975dbe0812919106931f36c09371db55671399b`; working tree clean).
+- [x] Run final verification suite.
 
 ### Exit criteria
 
-- [ ] No `avm-teal-ir` references remain in workspace build config/code.
-- [ ] Final architecture is `MIR -> Puya IR -> Puya backend` per docs/AGENTS.
-- [ ] Build, clippy, `cargo test --offline`, and `cargo-avm build --offline` examples pass.
-- [ ] `algod`/LocalNet verification and parity benchmarks pass on the final tree.
-- [ ] Working tree/docs are consistent and ready for review/commit.
+- [x] No `avm-teal-ir` references remain in workspace build config/code.
+- [x] Final architecture is `MIR -> Puya IR -> Puya backend` per docs/AGENTS.
+- [x] Build, clippy, `cargo test --offline`, and `cargo-avm build --offline` examples pass.
+- [x] `algod`/LocalNet verification and parity benchmarks pass on the final tree.
+- [x] Working tree/docs are consistent and ready for review/commit.
+
+## Final Verification & Parity (Phase 5 — complete)
+
+- **Pinned `puya` submodule:** `d975dbe0812919106931f36c09371db55671399b` (`git -C puya rev-parse HEAD`), `git -C puya status --short` clean (no submodule modifications needed for Phase 5).
+- **Legacy removal:** `crates/avm-teal-ir/` deleted; removed from root workspace members and `rustc_codegen_avm` dependencies; `Cargo.lock` regenerated offline with no `avm-teal-ir` package; legacy `crates/rustc_codegen_avm/src/intrinsics.rs` deleted; `crates/rustc_codegen_avm/src/lower.rs` reduced to shared `CompiledAvmCrate`/`canonical_def_path`/`codegen_avm_crate` delegating directly to `puya_backend::lower::compile_avm_crate_puya`; `AVM_TEAL_BACKEND`/`TealBackend` selection removed (`AVM_PUYA_OPT_LEVEL` remains, default 2). No `avm-teal-ir` references remain in workspace code/build config; only intentional historical/migration notes remain in planning docs and `AGENTS.md`.
+- **Final verification commands (all passing):**
+  - `cargo +nightly-2026-12-27 build --offline` — passed.
+  - `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings` — passed (no warnings).
+  - `cargo +nightly-2026-12-27 test --offline` — passed: `avm-macros` 4 tests, `cargo-avm` `bytecode_benchmarks` 1, `end_to_end` 1, `puya_parity` 1 (all 340 manifest contracts, 70.32s), `teal_snapshots` 18, `validation_errors` 15, `rustc_codegen_avm` unit tests 47 (gap/builder/intrinsics/pipeline/span/template_vars/validation), no failures.
+  - `cargo +nightly-2026-12-27 metadata --offline --no-deps --format-version 1` — passed; `rustc_codegen_avm` depends only on path deps `puya-common`, `puya-ir`, `puya-mir`, `puya-teal`, `puya-ussemble`; workspace members are `rustc_codegen_avm`, `cargo-avm`, `avm-sdk`, `avm-macros`; `puya` excluded independently (no nested-workspace conflict).
+  - `target/debug/cargo-avm build --offline` fresh builds of `examples/hello_arith` (approval TEAL + source map) and `examples/counter_arc4` (approval/clear TEAL + source maps + `arc56.json`) — passed. LogicSig emission (`*.lsig.teal` + `*.lsig.teal.map`) verified by parity contracts (e.g. `lsig_args_simple`).
+  - **TestNet `algod` verification** (`ALGOD_URL=https://testnet-api.algonode.cloud tests/localnet/verify_teal.sh <teal>`) — all HTTP 200 compile OK: `counter_arc4.approval.teal`, `counter_arc4.clear.teal`, `packed_struct.approval.teal`, `sroa_structs_enums.approval.teal`, `sdk_storage_intrinsics.approval.teal`, `bytes_eq_long.approval.teal`, and Logicsig `lsig_args_simple.lsig.teal`.
+  - **SDK/macros offline check:** `avm-sdk` depends only on path `avm-macros`; `avm-macros` has zero external dependencies; fresh `--offline` contract builds succeeded for both examples (and all parity/snapshot fixtures).
+- **Parity record:** see [`PARITY_REPORT.md`](PARITY_REPORT.md) for the Phase 3E/4 benchmark/parity report (340/340 parity contracts compiled, 0 manifest failures; stale inline-policy and `bytes_eq` notes updated with Phase 4/5 resolutions).
