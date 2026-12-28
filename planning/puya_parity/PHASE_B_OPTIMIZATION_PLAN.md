@@ -5,7 +5,7 @@
 
 ## 1. Executive Summary & Quantitative Breakdown
 
-Across the 92 paired contracts in [`tests/puya_parity/BENCHMARKS.md`](../../tests/puya_parity/BENCHMARKS.md) after Phase B:
+Across the 92 paired contracts measured after Phase B:
 
 | Scope | Paired | `rust-avm` Bytes | Puya `O2` Bytes | Byte Delta | `rust-avm` Ops | Puya `O2` Ops | Op Delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -214,7 +214,7 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
 
 ### Wave 4 — Symbolic Byte-Slice Reconstruction (`arc4_decode` → `arc4_encode` Fusion)
 - [x] Add `SliceOf` / `ExtractUint*` symbolic reconstruction in `sccp.rs` to collapse `decode → encode` passthroughs back to validated input `Bytes`.
-- [x] Re-run full `compare.py` against `algod` and update `tests/puya_parity/BENCHMARKS.md`.
+- [x] Re-run full parity/bytecode comparisons against `algod` and regenerate the on-demand benchmark report.
 - **Target after Wave 4:** **~-2% to -5% vs. Puya `O2`** across the full Phase A+B suite. *(Achieved: **-6.0% bytes** / **-437 B** in Wave 4, **-1,650 B** vs. Puya `O2`; **-7.4% ops** / **-313 ops** in Wave 4, **-914 ops** vs. Puya `O2`; **103/103 `algod` OK**.)*
 
 ---
@@ -228,5 +228,5 @@ Wave 4 (Cat 6: Symbolic Byte-Slice Reconstruction / ARC-4 Fusion)   ~ -0.5 to -0
    cargo +nightly-2026-12-27 build
    cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings
    cargo +nightly-2026-12-27 test --offline
-   ALGOD_URL=https://testnet-api.algonode.cloud python3 tests/puya_parity/compare.py
+   ALGOD_URL=https://testnet-api.algonode.cloud tests/localnet/verify_teal.sh <teal>
    ```

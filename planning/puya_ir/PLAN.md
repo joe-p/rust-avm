@@ -4,8 +4,7 @@
 
 Replace `crates/avm-teal-ir` and its custom lowering/emission pipeline with the Rust Puya
 crates vendored in the `puya/` submodule (`puya-common`, `puya-ir`, `puya-mir`, `puya-teal`,
-`puya-ussemble`). **Status: complete (Phases 0–5).** See
-[`PARITY_REPORT.md`](PARITY_REPORT.md) for the parity/benchmark record.
+`puya-ussemble`). **Status: complete (Phases 0–5).** Final verification and parity results are recorded below.
 
 Decisions:
 
@@ -364,9 +363,10 @@ verification, validation/error test fixes, and parity/bytecode benchmark runs.
 - [x] Run LocalNet/`algod` verification on emitted TEAL (at minimum representative contract,
       struct/box/ARC-4 fixtures, and logicsigs) via `tests/localnet/verify_teal.sh` and
       `/v2/teal/compile`.
-- [x] Run full Puya parity comparison (`tests/puya_parity/compare.py`, or
-      `PUYA_PARITY_FILTER=...` first) and record assembled bytecode size, instruction count, and
-      LocalNet opcode budget versus `tests/puya/**/out_O2/*.teal`.
+- [x] Run full Puya parity comparison (`cargo test -p cargo-avm --test puya_parity`, or
+      `PUYA_PARITY_FILTER=...` first; the former `compare.py` script was removed in Phase 5) and
+      record assembled bytecode size, instruction count, and LocalNet opcode budget versus
+      `tests/puya/**/out_O2/*.teal`.
 - [x] Fix any high-impact parity regressions surfaced by benchmarks (loop back to Phase 3E).
 - [x] Verify debug/release and `cargo-avm build --offline` contract builds.
 - [x] Document new backend env vars/pipeline in `AGENTS.md` and relevant planning docs.
@@ -429,4 +429,4 @@ upstreaming of Puya helpers.
   - `target/debug/cargo-avm build --offline` fresh builds of `examples/hello_arith` (approval TEAL + source map) and `examples/counter_arc4` (approval/clear TEAL + source maps + `arc56.json`) — passed. LogicSig emission (`*.lsig.teal` + `*.lsig.teal.map`) verified by parity contracts (e.g. `lsig_args_simple`).
   - **TestNet `algod` verification** (`ALGOD_URL=https://testnet-api.algonode.cloud tests/localnet/verify_teal.sh <teal>`) — all HTTP 200 compile OK: `counter_arc4.approval.teal`, `counter_arc4.clear.teal`, `packed_struct.approval.teal`, `sroa_structs_enums.approval.teal`, `sdk_storage_intrinsics.approval.teal`, `bytes_eq_long.approval.teal`, and Logicsig `lsig_args_simple.lsig.teal`.
   - **SDK/macros offline check:** `avm-sdk` depends only on path `avm-macros`; `avm-macros` has zero external dependencies; fresh `--offline` contract builds succeeded for both examples (and all parity/snapshot fixtures).
-- **Parity record:** see [`PARITY_REPORT.md`](PARITY_REPORT.md) for the Phase 3E/4 benchmark/parity report (340/340 parity contracts compiled, 0 manifest failures; stale inline-policy and `bytes_eq` notes updated with Phase 4/5 resolutions).
+- **Parity results:** 340/340 parity contracts compiled with 0 manifest failures; across the 296 contracts paired against Puya `O2`, assembled approval bytecode was 97,040 B vs. Puya 101,782 B (−4.7%) with 53,374 vs. 49,338 TEAL ops (+8.2%). Inline hints use standard `InlineAttr` semantics (`None`/`Hint` → `None`, `Always` → `Some(true)`, `Never` → `Some(false)`), and `bytes_eq`/`bytes_ne` lower to polymorphic `AVMOp::Eq`/`Neq`.

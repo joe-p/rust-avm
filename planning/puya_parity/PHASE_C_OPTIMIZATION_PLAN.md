@@ -1,6 +1,6 @@
 # Phase C Optimization Plan: Closing Remaining ARC-4, Event & Tuple Codegen Gaps
 
-> **Historical note (Puya IR migration, Phase 5):** This Phase C optimization plan targeted the former `avm-teal-ir` crate/pipeline, which has been deleted. The current implementation uses the vendored Puya optimizer plus `crates/rustc_codegen_avm/src/puya_backend/gap.rs`; see `planning/puya_ir/PLAN.md` and `PARITY_REPORT.md`. References to `avm-teal-ir` below are historical.
+> **Historical note (Puya IR migration, Phase 5):** This Phase C optimization plan targeted the former `avm-teal-ir` crate/pipeline, which has been deleted. The current implementation uses the vendored Puya optimizer plus `crates/rustc_codegen_avm/src/puya_backend/gap.rs`; see `planning/puya_ir/PLAN.md`. References to `avm-teal-ir` below are historical.
 
 
 ## 1. Executive Summary
@@ -84,4 +84,4 @@ Addressing the 5 targeted passes below is expected to reclaim **~250–300 B** a
 3. **Verification:**
    - Add targeted unit tests in `crates/rustc_codegen_avm/src/puya_backend/gap.rs` (or historically `avm-teal-ir`) for each pass (especially `extract S 0` guard, CSE across side effects, and `bzero` vs `ZeroAddress` sizing).
    - Run `cargo +nightly-2026-12-27 build && cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings && cargo +nightly-2026-12-27 test --offline`.
-   - Re-verify all 149 contracts against live `algod` via `ALGOD_URL=https://testnet-api.algonode.cloud python3 tests/puya_parity/compare.py`.
+   - Re-verify all 149 contracts against live `algod` via `tests/localnet/verify_teal.sh` on representative programs (the functionality is now covered by the parity test harness and per-program `algod` checks).
