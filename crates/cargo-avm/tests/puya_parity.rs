@@ -144,7 +144,16 @@ fn sync_backend_stamp(target_dir: &Path, backend: &Path) {
     }
 }
 
-fn stage_case(root: &Path, case: &ParityCase) -> (PathBuf, String) {
+struct StagedCase<'a> {
+    case: &'a ParityCase,
+    manifest_path: PathBuf,
+    crate_name: String,
+    /// True for multi-file crates that must be built standalone with their own
+    /// `[workspace]` manifest instead of as a member of the shared parity workspace.
+    in_place: bool,
+}
+
+fn stage_case<'a>(root: &Path, case: &'a ParityCase) -> StagedCase<'a> {
     let src_path = root.join("tests/puya_parity").join(&case.rust_path);
     assert!(
         src_path.exists(),
@@ -154,18 +163,29 @@ fn stage_case(root: &Path, case: &ParityCase) -> (PathBuf, String) {
 
     // Multi-file crate with its own Cargo.toml: compile in place.
     if src_path.file_name().and_then(|n| n.to_str()) == Some("Cargo.toml") {
-        return (src_path, case.id.clone());
+        return StagedCase {
+            case,
+            manifest_path: src_path,
+            crate_name: case.id.clone(),
+            in_place: true,
+        };
     }
 
-    // Single-file `.rs` fixture: stage into `target/puya-parity-crates/<id>/`.
+    // Single-file `.rs` fixture: stage into
+    // `target/puya-parity-workspace/crates/<id>/` (inside the generated workspace
+    // root so Cargo does not attribute it to the repository workspace).
     let lib_rs = fs::read_to_string(&src_path)
         .unwrap_or_else(|e| panic!("failed to read {}: {e}", src_path.display()));
-    let crate_dir = root.join("target/puya-parity-crates").join(&case.id);
+    let crate_dir = root
+        .join("target/puya-parity-workspace/crates")
+        .join(&case.id);
     let src_dir = crate_dir.join("src");
     fs::create_dir_all(&src_dir).expect("create parity crate src dir");
 
     let macros_path = root.join("crates/avm-macros");
     let sdk_path = root.join("crates/avm-sdk");
+    // No `[workspace]` table here: staged crates are members of the generated
+    // `target/puya-parity-workspace` so Cargo compiles them all in parallel.
     let cargo_toml = format!(
         r#"[package]
 name = "{}"
@@ -178,8 +198,6 @@ crate-type = ["cdylib"]
 [dependencies]
 avm-macros = {{ path = "{}" }}
 avm-sdk = {{ path = "{}" }}
-
-[workspace]
 "#,
         case.id,
         macros_path.display(),
@@ -195,7 +213,67 @@ avm-sdk = {{ path = "{}" }}
         fs::write(&lib_path, lib_rs).expect("write parity src/lib.rs");
     }
 
-    (manifest_path, case.id.clone())
+    StagedCase {
+        case,
+        manifest_path,
+        crate_name: case.id.clone(),
+        in_place: false,
+    }
+}
+
+fn copy_crate_artifacts(target_dir: &Path, crate_name: &str, out_dir: &Path) {
+    fs::create_dir_all(out_dir).expect("create parity out dir");
+    let profile_dir = target_dir.join("avm-unknown-unknown/release");
+    let crate_build_dir = profile_dir.join("build").join(crate_name);
+    let prefix = format!("{crate_name}.");
+    let mut found = Vec::new();
+    find_crate_artifacts(&crate_build_dir, &prefix, &mut found);
+    for src in found {
+        if let Some(name) = src.file_name() {
+            let dest = out_dir.join(name);
+            fs::copy(&src, &dest).unwrap_or_else(|e| {
+                panic!("failed to copy {} to {}: {e}", src.display(), dest.display())
+            });
+        }
+    }
+}
+
+fn find_crate_artifacts(dir: &Path, prefix: &str, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            find_crate_artifacts(&path, prefix, out);
+        } else if let Some(name) = path.file_name().and_then(|s| s.to_str())
+            && name.starts_with(prefix)
+            && (name.ends_with(".approval.teal")
+                || name.ends_with(".approval.teal.map")
+                || name.ends_with(".clear.teal")
+                || name.ends_with(".clear.teal.map")
+                || name.ends_with(".lsig.teal")
+                || name.ends_with(".lsig.teal.map")
+                || name.ends_with(".arc56.json"))
+        {
+            out.push(path);
+        }
+    }
+}
+
+fn write_parity_workspace(root: &Path, members: &[&StagedCase]) -> PathBuf {
+    let ws_dir = root.join("target/puya-parity-workspace");
+    fs::create_dir_all(&ws_dir).expect("create parity workspace dir");
+    let mut manifest = String::from("[workspace]\nresolver = \"2\"\nmembers = [\n");
+    for staged in members {
+        manifest.push_str(&format!("    \"crates/{}\",\n", staged.case.id));
+    }
+    manifest.push_str("]\n");
+    let manifest_path = ws_dir.join("Cargo.toml");
+    if fs::read_to_string(&manifest_path).ok().as_deref() != Some(manifest.as_str()) {
+        fs::write(&manifest_path, manifest).expect("write parity workspace Cargo.toml");
+    }
+    manifest_path
 }
 
 fn count_teal_ops(teal: &str) -> usize {
@@ -229,41 +307,90 @@ fn compile_and_verify_all_puya_parity_contracts() {
     let mut total_rust_ops = 0usize;
     let mut failures: Vec<String> = Vec::new();
 
-    for case in &cases {
-        if let Some(ref f) = filter
-            && !case.id.contains(f.as_str())
-            && !case.category.contains(f.as_str())
-        {
-            continue;
-        }
-        let (manifest_path, crate_name) = stage_case(&root, case);
-        let out_dir = root.join("target/test-out/puya_parity").join(&case.id);
-        let _ = fs::remove_dir_all(&out_dir);
-        invalidate_crate_cache(&shared_target_dir, &crate_name);
+    let selected: Vec<StagedCase> = cases
+        .iter()
+        .filter(|case| match &filter {
+            Some(f) => case.id.contains(f.as_str()) || case.category.contains(f.as_str()),
+            None => true,
+        })
+        .map(|case| stage_case(&root, case))
+        .collect();
 
+    for staged in &selected {
+        let out_dir = root.join("target/test-out/puya_parity").join(&staged.case.id);
+        let _ = fs::remove_dir_all(&out_dir);
+        invalidate_crate_cache(&shared_target_dir, &staged.crate_name);
+    }
+
+    // Single-file fixtures compile as one generated Cargo workspace so Cargo can build
+    // all of them in parallel (sharing the cached `core` / `avm-sdk` artifacts).
+    let workspace_members: Vec<&StagedCase> =
+        selected.iter().filter(|s| !s.in_place).collect();
+    let mut build_failures: Vec<(String, String)> = Vec::new();
+    let mut global_build_stderr = String::new();
+    if !workspace_members.is_empty() {
+        let workspace_manifest = write_parity_workspace(&root, &workspace_members);
         let output = Command::new(cargo_avm)
             .env("CARGO_TARGET_DIR", &shared_target_dir)
             .args(["build", "--offline", "--manifest-path"])
-            .arg(&manifest_path)
+            .arg(&workspace_manifest)
             .arg("--backend")
             .arg(&backend)
-            .arg("--out-dir")
-            .arg(&out_dir)
+            .args(["--", "--keep-going"])
             .output()
             .expect("invoke cargo-avm");
-
         if !output.status.success() {
-            failures.push(format!(
-                "cargo-avm build failed for `{}` ({}):\nstdout:\n{}\nstderr:\n{}",
-                case.id,
-                case.rust_path,
+            global_build_stderr = format!(
+                "stdout:\n{}\nstderr:\n{}",
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr),
+            );
+        }
+    }
+
+    // Multi-file crates with their own workspace manifest still compile one-by-one.
+    for staged in selected.iter().filter(|s| s.in_place) {
+        let output = Command::new(cargo_avm)
+            .env("CARGO_TARGET_DIR", &shared_target_dir)
+            .args(["build", "--offline", "--manifest-path"])
+            .arg(&staged.manifest_path)
+            .arg("--backend")
+            .arg(&backend)
+            .output()
+            .expect("invoke cargo-avm");
+        if !output.status.success() {
+            build_failures.push((
+                staged.case.id.clone(),
+                format!(
+                    "stdout:\n{}\nstderr:\n{}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr),
+                ),
+            ));
+        }
+    }
+
+    for staged in &selected {
+        let case = staged.case;
+        let crate_name = &staged.crate_name;
+        let out_dir = root.join("target/test-out/puya_parity").join(&case.id);
+        copy_crate_artifacts(&shared_target_dir, crate_name, &out_dir);
+
+        let approval_path = out_dir.join(format!("{crate_name}.approval.teal"));
+        let lsig_path = out_dir.join(format!("{crate_name}.lsig.teal"));
+        if !approval_path.exists() && !lsig_path.exists() {
+            let detail = build_failures
+                .iter()
+                .find(|(id, _)| id == &case.id)
+                .map(|(_, msg)| msg.as_str())
+                .unwrap_or(&global_build_stderr);
+            failures.push(format!(
+                "cargo-avm build failed for `{}` ({}):\n{detail}",
+                case.id, case.rust_path,
             ));
             continue;
         }
 
-        let approval_path = out_dir.join(format!("{crate_name}.approval.teal"));
         let lsig_path = out_dir.join(format!("{crate_name}.lsig.teal"));
         let (program_path, map_path) = if approval_path.exists() {
             (
