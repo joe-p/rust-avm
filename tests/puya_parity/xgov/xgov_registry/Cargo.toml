@@ -10,7 +10,4 @@ crate-type = ["cdylib"]
 avm-macros = { path = "../../../../crates/avm-macros" }
 avm-sdk = { path = "../../../../crates/avm-sdk" }
 
-[package.metadata.avm.child_contracts]
-proposal = "../proposal"
-
 [workspace]

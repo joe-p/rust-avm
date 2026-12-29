@@ -379,6 +379,6 @@ The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | `xgov_council` | xgov | 621 B | 620 B | +1 (+0.2%) | 352 | 351 | +1 (+0.3%) | OK |
 | `xgov_proposal` | xgov | 4594 B | 4217 B | +377 (+8.9%) | 2359 | 2107 | +252 (+12.0%) | OK |
-| `xgov_registry` | xgov | 10288 B | 5481 B | +4807 (+87.7%) | 3000 | 2765 | +235 (+8.5%) | OK |
+| `xgov_registry` | xgov | 5730 B | 5481 B | +249 (+4.5%) | 3027 | 2765 | +262 (+9.5%) | OK |
 | `xgov_registry_mock` | xgov | 8078 B | 7389 B | +689 (+9.3%) | 1398 | 1190 | +208 (+17.5%) | OK |
 | `xgov_subscriber_app_mock` | xgov | 156 B | 157 B | -1 (-0.6%) | 81 | 81 | 0 (0.0%) | OK |

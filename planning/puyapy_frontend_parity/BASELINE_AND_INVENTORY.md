@@ -30,8 +30,8 @@ All commands run from the worktree root:
 | `cargo +nightly-2026-12-27 build --offline` | Passed (`Finished dev profile ... in 6.65s`) |
 | `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings` | Passed, no warnings (`Finished dev profile ... in 2.94s`) |
 | `cargo +nightly-2026-12-27 test --offline` | Passed all workspace suites: **126 tests passed, 0 failed**, 2 doctests ignored (`avm-macros` 6, `avm-sdk` 1, `cargo-avm` unit 3, integration suites including `arc56_event_scoping`/`interface_stubs`/`child_contract_artifacts`/`compiled_contract_embedding`/`teal_snapshots` 18/`validation_errors` 15/`puya_parity` 1, `rustc_codegen_avm` 71) |
-| `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture` | Passed: **350 Puya parity contracts** compiled & verified (132208 B total approval bytecode, 65248 TEAL ops) |
-| `PUYA_PARITY_FILTER=xgov cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture` | Passed: **5 xgov contracts** (23736 B total approval bytecode, 7190 TEAL ops) |
+| `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture` | Passed: **350 Puya parity contracts** compiled & verified (127650 B total approval bytecode, 65275 TEAL ops) |
+| `PUYA_PARITY_FILTER=xgov cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture` | Passed: **5 xgov contracts** (19178 B total approval bytecode, 7217 TEAL ops) |
 | `python3 tests/puya_parity/compare.py` | `Loaded 350 parity contracts (algod at http://localhost:4001: ONLINE)`; `BENCHMARKS.md` regenerated; **350/350 compiled cleanly with `algod`** |
 | `cargo +nightly-2026-12-27 metadata --offline --no-deps --format-version 1 >/dev/null` | Passed |
 | `target/debug/cargo-avm build --offline --manifest-path examples/counter_arc4/Cargo.toml` | Passed (`Finished release profile ... in 3.27s`) |
@@ -49,21 +49,23 @@ The manifest grew from 347 to 350 entries with three Phase 1–3 regression fixt
 - Paired aggregate unchanged: 85491 B / 45127 ops vs Puya `O2` 101655 B / 49338 ops.
 - `reti` and other contracts unchanged.
 - `xgov` legacy-baseline deltas changed (restored schema assertions in council/proposal;
-  Box/BoxExt updates and embedded Proposal child contract in registry/mock):
+  Box/BoxExt updates; embedded Proposal child contract in mock; registry keeps
+  box-loaded Proposal pages 1:1 with the legacy reference):
 
 | Contract | Bytes (old -> new) | Ops (old -> new) | Delta vs legacy baseline |
 |---|---|---|---|
 | `xgov_council` | 604 -> 621 | 339 -> 352 | +1 B (+0.2%), +1 op (+0.3%) |
 | `xgov_proposal` | 4574 -> 4594 | 2345 -> 2359 | +377 B (+8.9%), +252 ops (+12.0%) |
-| `xgov_registry` | 5780 -> 10288 | 3047 -> 3000 | +4807 B (+87.7%), +235 ops (+8.5%) |
+| `xgov_registry` | 5780 -> 5730 | 3047 -> 3027 | -50 B (-0.9%), -20 ops (-0.7%) |
 | `xgov_registry_mock` | 7391 -> 8078 | 1247 -> 1398 | +689 B (+9.3%), +208 ops (+17.5%) |
 | `xgov_subscriber_app_mock` | 156 -> 156 | 81 -> 81 | -1 B (-0.6%), 0 ops |
 
-`xgov_registry`'s bytecode growth is the accepted consequence of Phase 5C: `open_proposal`
-now embeds the Proposal child's approval/clear pages via `compile_contract!` + `Arc4Create`
-instead of reading the deploy-time-populated `proposal_approval_program` box, so the parent
-program includes the child bytecode while dropping the manual artifact constants. The
-legacy Puya v10 baseline keeps loading those pages from the box.
+`xgov_registry` mirrors the legacy reference's `open_proposal`: it loads the Proposal
+approval pages from the deploy-time-populated `proposal_approval_program` box and embeds
+only the 4-byte clear-state program (plus schema totals and create selector), avoiding the
+~4.6 KB Proposal child bytecode that Phase 5C's `compile_contract!` + `Arc4Create` would
+add to the parent. `xgov_registry_mock` continues to embed the Proposal child via
+`compile_contract!` + `Arc4Create`, matching its reference's `arc4.arc4_create`.
 
 ## 2. Remaining API inventory
 

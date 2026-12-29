@@ -6,8 +6,8 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Create, Array, Box, BoxMap, Bytes, FixedArray, GlobalState, String,
-    assert, global, intrinsics, itxn, size_of, template_var, tx,
+    Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, FixedArray, GlobalState, String,
+    TxnType, assert, global, intrinsics, itxn, size_of, template_var, tx,
 };
 
 #[path = "../../common.rs"]
@@ -18,8 +18,6 @@ use common::*;
 fn panic(_: &core::panic::PanicInfo) -> ! {
     avm_sdk::abort()
 }
-
-avm_sdk::compile_contract!(pub struct Proposal = "proposal");
 
 #[avm_sdk::contract(
     name = "XGovRegistry",
@@ -826,19 +824,42 @@ impl XGovRegistry {
 
         let mbr_before = global::current_application_address().balance();
 
-        // The Proposal approval pages, clear-state program, schema totals, and create
-        // selector are embedded from the compiled Proposal child contract. Unlike the
-        // legacy Puya v10 baseline, this path does not read the proposal_approval_program
-        // box populated at deploy time; embedded child pages trade parent bytecode size
-        // for removing that deploy-time box dependency.
-        let proposal_id = Arc4Create::new(&Proposal::CONTRACT, Proposal::METHOD_CREATE)
-            .args((tx::sender(),))
-            .submit_created();
+        assert(self.proposal_approval_program.exists());
+
+        let compiled_clear_state = Bytes::from_slice(&PROPOSAL_CLEAR_STATE_PROGRAM);
+
+        let bytes_per_page = BYTES_PER_APP_PAGE;
+        let proposal_approval_len = self.proposal_approval_program.length();
+        let total_size = proposal_approval_len + compiled_clear_state.len();
+        let total_pages = total_size / bytes_per_page;
+
+        assert(total_pages == PROPOSAL_APPROVAL_PAGES);
+        let bytes_last_page = proposal_approval_len - (total_pages - 1) * bytes_per_page;
+        let page_1 = self
+            .proposal_approval_program
+            .extract(0 * bytes_per_page, bytes_per_page);
+        let page_2 = self
+            .proposal_approval_program
+            .extract(1 * bytes_per_page, bytes_last_page);
+
+        itxn::begin();
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_extra_program_pages(total_pages);
+        itxn::field_global_num_byte_slice(PROPOSAL_GLOBAL_BYTES);
+        itxn::field_global_num_uint(PROPOSAL_GLOBAL_UINTS);
+        itxn::field_clear_state_program_pages(compiled_clear_state);
+        itxn::field_approval_program_pages(page_1);
+        itxn::field_approval_program_pages(page_2);
+        itxn::field_application_args(Bytes::from_slice(PROPOSAL_CREATE_SELECTOR));
+        itxn::field_application_args(tx::sender().arc4_encode());
+        itxn::field_fee(0);
+        itxn::submit();
+        let proposal_id = itxn::created_application_id();
 
         let mbr_after = global::current_application_address().balance();
 
         itxn::pay(
-            proposal_id.address(),
+            AppId(proposal_id.0).address(),
             self.open_proposal_fee.value() - (mbr_after - mbr_before),
         );
 
