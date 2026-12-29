@@ -962,3 +962,117 @@ Additional checks:
   - `crates/avm-macros/src/contract.rs` (`#[arc4_struct]` encode/decode generation)
   - `crates/cargo-avm/src/main.rs` (`-Z inline-mir=yes` release flags)
   - `puya/crates/puya-ir/src/optimize/{mod.rs,add_box_extract_replace.rs,assignments.rs,...}`
+
+---
+
+## 9. Implementation Results (Phases 0–5)
+
+Completed on `main` with isolated worktrees per track. All verification commands pass:
+`cargo +nightly-2026-12-27 build --offline`,
+`cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`,
+`cargo +nightly-2026-12-27 test --offline` (including new `arc4_bridge`,
+`arc4_validation`, `box_array_fusion`, `inlining_policy`, `box_array_fusion`, and
+snapshot suites), `PUYA_PARITY_FILTER`/full `puya_parity` (340/340 contracts), and
+`ALGOD_URL=http://localhost:4001 python3 tests/puya_parity/compare.py` (340/340
+compiled via algod).
+
+### Headline outcome (296 paired contracts, algod bytecode)
+
+| Metric | Baseline | Final | Change |
+|---|---:|---:|---:|
+| Contracts larger than Puya | 108 | 72 | -36 |
+| Positive byte excess | 12,961 B | 3,237 B | **-9,724 B (-75.0%)** |
+| Total approval bytecode | 97,055 B | 85,482 B | -11,573 B |
+| Aggregate delta vs Puya `O2` | -4,600 B (-4.5%) | -16,173 B (-15.9%) | ~3.5x smaller |
+| Total approval TEAL ops | 53,374 | 45,120 | -8,254 |
+
+The 50–60% excess-reduction target was exceeded (**75.0%** eliminated), and no
+baseline-negative contract became positive. The only absolute >2% increase is
+`arc4_types_dynamic_bytes` (102 → 128 B), which remains 17 B smaller than Puya
+(baseline margin -43 B → -17 B).
+
+### Excess by category (contracts larger than Puya)
+
+| Category | Baseline contracts / excess | Final contracts / excess |
+|---|---|---|
+| `arrays` | 9 / 2,325 B | 7 / 669 B |
+| `arc4` | 12 / 1,804 B | 10 / 327 B |
+| `large_box` | 7 / 1,623 B | 1 / 15 B |
+| `tuples` | 3 / 1,426 B | 0 / 0 B |
+| `c2c_f` | 6 / 1,407 B | 3 / 180 B |
+| `storage` | 8 / 1,016 B | 8 / 419 B |
+| `logicsig` | 3 / 687 B | 2 / 267 B |
+| `examples` | 8 / 524 B | 5 / 210 B |
+| `awst` | 4 / 520 B | 3 / 431 B |
+| `regression` | 9 / 476 B | 6 / 194 B |
+| all other categories | combined 1,153 B | combined ~525 B |
+
+### Largest per-contract improvements
+
+| Contract | Baseline | Final | Byte delta | Delta vs Puya |
+|---|---:|---:|---:|---|
+| `large_box_nested_item` | 2,852 B | 1,333 B | -1,519 B | +1,459 → -60 B |
+| `tuples_nested` | 2,661 B | 1,356 B | -1,305 B | +1,270 → -35 B |
+| `mutable_call_me` | 1,332 B | 503 B | -829 B | +918 → +89 B |
+| `arc4_dynamic_arrays` | 1,839 B | 1,093 B | -746 B | +775 → +29 B |
+| `arrays_immutable` | 5,111 B | 4,372 B | -739 B | +876 → +137 B |
+| `arrays_static_size` | 1,794 B | 1,470 B | -324 B | +588 → +264 B |
+| `storage_state_mutations` | 1,069 B | 781 B | -288 B | +419 → +131 B |
+| `arc_56` | 1,187 B | 905 B | -282 B | +318 → +36 B |
+| `lsig_args_complex` | 1,248 B | 1,058 B | -190 B | +390 → +200 B |
+
+### Landed work by phase
+
+- **Phase 0:** `tests/puya_parity/analyze_size.py` offline diagnostic (per-contract
+  byte/op deltas, excess opcode histograms, narrow masks, `len == N; assert`
+  guards, assert-heavy blocks, helpers/callsubs, JSON export); guardrail tests added
+  alongside later phases (`arc4_validation`, `arc4_bridge`, `box_array_fusion`,
+  `inlining_policy`).
+- **Phase 1.1:** `bytes_getbyte`/`bytes_extract_u16`/`bytes_extract_u32` return
+  native widths; backend range/bound tracking drops provably redundant narrowing
+  masks while keeping arbitrary `u64 as u16` masking.
+- **Phase 1.2/1.3:** fixed-type `arc4_decode_at` overrides; fixed fields decode
+  unchecked after parent length validation; redundant dynamic-tail asserts removed
+  relying on `substring3` trapping; container accessors use unchecked decode;
+  malformed-input interpreter test covers truncated/OOB/non-monotonic/extra-byte
+  cases.
+- **Phase 2:** release MIR inlining policy tuned (`inline-mir-threshold=5`,
+  `inline-mir-forwarder-threshold=15`, `inline-mir-hint-threshold=100`,
+  `cross-crate-inline-threshold=20`) so unannotated helpers stay calls for Puya's
+  inliner while explicit inline hints (`txna ApplicationArgs K`) still inline;
+  shared helper audit plus `box_dynamic_field_offset`; inline hints retained on
+  thin bridged wrappers where needed for fusion.
+- **Phase 3.1:** sound `gap.rs` constant folding for byte/extract/replace/bit/itob/
+  btoi/concat/bzero/len/comparison/arithmetic ops with trap/OOB/overflow/oversize/
+  key-position/unique-def guardrails, plus bounded-mask elimination.
+- **Phase 3.2:** `diamond_select.rs` Puya IR prepass folds pure straight-line CFG
+  diamonds with phis into branchless `select`, rejecting trapping/effectful arms.
+- **Phase 4.1/4.2:** `arc4_bridge.rs` type→`Encoding`/`IrType` metadata; private
+  `arc4_encode_bridge`/`arc4_decode_bridge` intrinsics lower to Puya
+  `BytesEncode`/`DecodeBytes`; `#[arc4_struct]`/tuple macros and storage checked
+  getters wire strict validation separately from structural bridge decode, enabling
+  Puya `EncodeDecodePairElimination` (e.g. `mutable_call_me` `log_it`, raw storage
+  log/return, ABI echo).
+- **Phase 4.3:** `BoxRead`/`BoxWrite` and `ExtractValue`/`ReplaceValue`/
+  `ArrayConcat`/`ArrayPop`/`ArrayLength` bridges for box/array paths; embedded
+  minimal `_puya_lib` subroutines with >4 KB resize-before-splice /
+  splice-before-resize ordering; post-`ssa.opt` unfused aggregate cleanup and
+  same-block boxed-struct field/array update fusion.
+- **Phase 4.4:** strict validation is kept separate (`validate` then structural
+  decode) so elimination cannot remove required ABI checks; storage/trusted reads
+  use unchecked bridge decode without changing strict malformed-input rejection.
+  No changes were required in the vendored `puya/` submodule (pin unchanged).
+- **Phase 5:** residual audit, snapshot update (`packed_struct.snap`, direct
+  `box_extract` for fused field read), and `BENCHMARKS.md` regeneration.
+
+### Known limitations / residual opportunities
+
+- Dynamic-element arrays (`Array<T>` where `T::IS_DYNAMIC`) and bit-packed
+  `Array<bool>` push/pop/extend still use Rust helper fallbacks (no embedded
+  dynamic-element `_puya_lib`); remaining excess is concentrated in `arrays` and
+  `awst` (constant array construction) categories.
+- Boxed-struct fusion is same-block; cross-block/cross-subroutine patterns (e.g.
+  `examples_struct_in_box`'s separate read/write helpers) remain unfused.
+- `StateBox<Bytes>`/`DynamicBytes`/`String` reads intentionally stay on raw
+  `box_get + assert` to avoid a `BoxRead + Len` fusion regression; writes use
+  `BoxWrite`.
