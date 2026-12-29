@@ -4625,7 +4625,7 @@ fn compile_entry<'tcx>(
     entry: Instance<'tcx>,
     kind: PuyaEntryKind,
     crate_name: &str,
-) -> Option<(String, String, TemplateVars)> {
+) -> Option<(String, String, Vec<u8>, TemplateVars)> {
     let entry_label = kind.label();
     let mut program = match lower_program_for_entry(tcx, entry, entry_label, kind) {
         Ok(Some(program)) => program,
@@ -4646,7 +4646,8 @@ fn compile_entry<'tcx>(
         .with_teal_filename(Some(suffix));
     let output = run_pipeline_with_dcx(tcx, &mut program, config)?;
     let template_vars = collect_template_vars_from_teal(&output.teal_program);
-    Some((output.teal, output.source_map, template_vars))
+    let bytecode = output.assembled.bytecode.clone();
+    Some((output.teal, output.source_map, bytecode, template_vars))
 }
 
 /// Puya backend crate compilation entry point (equivalent of legacy `codegen_avm_crate`).
@@ -4667,31 +4668,34 @@ pub fn compile_avm_crate_puya<'tcx>(tcx: TyCtxt<'tcx>) -> crate::lower::Compiled
     let mut template_vars: TemplateVars = BTreeMap::new();
 
     if let Some(entry) = logicsig_entry {
-        if let Some((teal, map, vars)) =
+        if let Some((teal, map, bytecode, vars)) =
             compile_entry(tcx, entry.instance, PuyaEntryKind::LogicSig, &crate_name)
         {
             out.logicsig_teal = Some(teal);
             out.logicsig_sourcemap = Some(map);
+            out.logicsig_bytecode = Some(bytecode);
             template_vars.extend(vars);
         }
         return out;
     }
 
     if let Some(entry) = approval_entry
-        && let Some((teal, map, vars)) =
+        && let Some((teal, map, bytecode, vars)) =
             compile_entry(tcx, entry.instance, PuyaEntryKind::Approval, &crate_name)
     {
         out.approval_teal = Some(teal);
         out.approval_sourcemap = Some(map);
+        out.approval_bytecode = Some(bytecode);
         template_vars.extend(vars);
     }
 
     if let Some(entry) = clear_entry
-        && let Some((teal, map, vars)) =
+        && let Some((teal, map, bytecode, vars)) =
             compile_entry(tcx, entry.instance, PuyaEntryKind::Clear, &crate_name)
     {
         out.clear_teal = Some(teal);
         out.clear_sourcemap = Some(map);
+        out.clear_bytecode = Some(bytecode);
         template_vars.extend(vars);
     }
 

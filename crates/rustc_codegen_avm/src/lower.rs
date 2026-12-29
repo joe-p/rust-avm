@@ -5,16 +5,20 @@
 use rustc_hir::def_id::DefId;
 use rustc_middle::ty::TyCtxt;
 
-/// Compiled outputs produced for a crate (approval TEAL + source map, optional clear TEAL
-/// + source map, optional standalone LogicSig TEAL + source map, optional ARC-56 JSON).
+/// Compiled outputs produced for a crate (approval TEAL + source map + assembled
+/// bytecode, optional clear TEAL + source map + bytecode, optional standalone LogicSig
+/// TEAL + source map + bytecode, optional ARC-56 JSON).
 #[derive(Clone, Debug, Default)]
 pub struct CompiledAvmCrate {
     pub approval_teal: Option<String>,
     pub approval_sourcemap: Option<String>,
+    pub approval_bytecode: Option<Vec<u8>>,
     pub clear_teal: Option<String>,
     pub clear_sourcemap: Option<String>,
+    pub clear_bytecode: Option<Vec<u8>>,
     pub logicsig_teal: Option<String>,
     pub logicsig_sourcemap: Option<String>,
+    pub logicsig_bytecode: Option<Vec<u8>>,
     pub arc56_json: Option<String>,
 }
 
