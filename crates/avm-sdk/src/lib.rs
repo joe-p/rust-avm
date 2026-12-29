@@ -318,7 +318,17 @@ pub mod tx {
     }
 
     #[inline(always)]
+    pub fn num_applications() -> u64 {
+        intrinsics::txn_num_applications()
+    }
+
+    #[inline(always)]
     pub fn app_arg(index: u64) -> Bytes {
+        intrinsics::txn_app_arg(index)
+    }
+
+    #[inline(always)]
+    pub fn application_args(index: u64) -> Bytes {
         intrinsics::txn_app_arg(index)
     }
 
@@ -348,6 +358,11 @@ pub mod tx {
     }
 
     #[inline(always)]
+    pub fn first_valid_time() -> u64 {
+        intrinsics::txn_first_valid_time()
+    }
+
+    #[inline(always)]
     pub fn last_valid() -> u64 {
         intrinsics::txn_last_valid()
     }
@@ -365,6 +380,11 @@ pub mod tx {
     #[inline(always)]
     pub fn type_enum() -> u64 {
         intrinsics::txn_type_enum()
+    }
+
+    #[inline(always)]
+    pub fn type_bytes() -> Bytes {
+        intrinsics::txn_type()
     }
 
     #[inline(always)]
@@ -400,6 +420,191 @@ pub mod tx {
     #[inline(always)]
     pub fn tx_id() -> Bytes {
         intrinsics::txn_tx_id()
+    }
+
+    #[inline(always)]
+    pub fn vote_pk() -> Bytes {
+        intrinsics::txn_vote_pk()
+    }
+
+    #[inline(always)]
+    pub fn selection_pk() -> Bytes {
+        intrinsics::txn_selection_pk()
+    }
+
+    #[inline(always)]
+    pub fn vote_first() -> u64 {
+        intrinsics::txn_vote_first()
+    }
+
+    #[inline(always)]
+    pub fn vote_last() -> u64 {
+        intrinsics::txn_vote_last()
+    }
+
+    #[inline(always)]
+    pub fn vote_key_dilution() -> u64 {
+        intrinsics::txn_vote_key_dilution()
+    }
+
+    #[inline(always)]
+    pub fn asset_sender() -> Address {
+        intrinsics::txn_asset_sender()
+    }
+
+    #[inline(always)]
+    pub fn asset_close_to() -> Address {
+        intrinsics::txn_asset_close_to()
+    }
+
+    #[inline(always)]
+    pub fn approval_program() -> Bytes {
+        intrinsics::txn_approval_program()
+    }
+
+    #[inline(always)]
+    pub fn clear_state_program() -> Bytes {
+        intrinsics::txn_clear_state_program()
+    }
+
+    #[inline(always)]
+    pub fn config_asset() -> AssetId {
+        intrinsics::txn_config_asset()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_total() -> u64 {
+        intrinsics::txn_config_asset_total()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_decimals() -> u64 {
+        intrinsics::txn_config_asset_decimals()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_default_frozen() -> bool {
+        intrinsics::txn_config_asset_default_frozen()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_unit_name() -> Bytes {
+        intrinsics::txn_config_asset_unit_name()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_name() -> Bytes {
+        intrinsics::txn_config_asset_name()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_url() -> Bytes {
+        intrinsics::txn_config_asset_url()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_metadata_hash() -> Bytes {
+        intrinsics::txn_config_asset_metadata_hash()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_manager() -> Address {
+        intrinsics::txn_config_asset_manager()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_reserve() -> Address {
+        intrinsics::txn_config_asset_reserve()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_freeze() -> Address {
+        intrinsics::txn_config_asset_freeze()
+    }
+
+    #[inline(always)]
+    pub fn config_asset_clawback() -> Address {
+        intrinsics::txn_config_asset_clawback()
+    }
+
+    #[inline(always)]
+    pub fn freeze_asset() -> AssetId {
+        intrinsics::txn_freeze_asset()
+    }
+
+    #[inline(always)]
+    pub fn freeze_asset_account() -> Address {
+        intrinsics::txn_freeze_asset_account()
+    }
+
+    #[inline(always)]
+    pub fn freeze_asset_frozen() -> bool {
+        intrinsics::txn_freeze_asset_frozen()
+    }
+
+    #[inline(always)]
+    pub fn global_num_uint() -> u64 {
+        intrinsics::txn_global_num_uint()
+    }
+
+    #[inline(always)]
+    pub fn global_num_byte_slice() -> u64 {
+        intrinsics::txn_global_num_byte_slice()
+    }
+
+    #[inline(always)]
+    pub fn local_num_uint() -> u64 {
+        intrinsics::txn_local_num_uint()
+    }
+
+    #[inline(always)]
+    pub fn local_num_byte_slice() -> u64 {
+        intrinsics::txn_local_num_byte_slice()
+    }
+
+    #[inline(always)]
+    pub fn extra_program_pages() -> u64 {
+        intrinsics::txn_extra_program_pages()
+    }
+
+    #[inline(always)]
+    pub fn nonparticipation() -> bool {
+        intrinsics::txn_nonparticipation()
+    }
+
+    #[inline(always)]
+    pub fn num_logs() -> u64 {
+        intrinsics::txn_num_logs()
+    }
+
+    #[inline(always)]
+    pub fn created_asset_id() -> AssetId {
+        intrinsics::txn_created_asset_id()
+    }
+
+    #[inline(always)]
+    pub fn created_application_id() -> AppId {
+        intrinsics::txn_created_application_id()
+    }
+
+    #[inline(always)]
+    pub fn last_log() -> Bytes {
+        intrinsics::txn_last_log()
+    }
+
+    #[inline(always)]
+    pub fn state_proof_pk() -> Bytes {
+        intrinsics::txn_state_proof_pk()
+    }
+
+    #[inline(always)]
+    pub fn num_approval_program_pages() -> u64 {
+        intrinsics::txn_num_approval_program_pages()
+    }
+
+    #[inline(always)]
+    pub fn num_clear_state_program_pages() -> u64 {
+        intrinsics::txn_num_clear_state_program_pages()
     }
 
     #[inline(always)]
@@ -1335,13 +1540,473 @@ pub mod gtxn {
         }
 
         #[inline(always)]
-        pub fn created_asset(self) -> AssetId {
+        pub fn txn_id(self) -> Bytes {
+            intrinsics::gtxn_tx_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn sender(self) -> Address {
+            intrinsics::gtxn_sender(self.0)
+        }
+
+        #[inline(always)]
+        pub fn fee(self) -> u64 {
+            intrinsics::gtxn_fee(self.0)
+        }
+
+        #[inline(always)]
+        pub fn type_enum(self) -> u64 {
+            intrinsics::gtxn_type_enum(self.0)
+        }
+
+        #[inline(always)]
+        pub fn type_bytes(self) -> Bytes {
+            intrinsics::gtxn_type(self.0)
+        }
+
+        #[inline(always)]
+        pub fn note(self) -> Bytes {
+            intrinsics::gtxn_note(self.0)
+        }
+
+        #[inline(always)]
+        pub fn group_index(self) -> u64 {
+            intrinsics::gtxn_group_index(self.0)
+        }
+
+        #[inline(always)]
+        pub fn first_valid(self) -> u64 {
+            intrinsics::gtxn_first_valid(self.0)
+        }
+
+        #[inline(always)]
+        pub fn first_valid_time(self) -> u64 {
+            intrinsics::gtxn_first_valid_time(self.0)
+        }
+
+        #[inline(always)]
+        pub fn last_valid(self) -> u64 {
+            intrinsics::gtxn_last_valid(self.0)
+        }
+
+        #[inline(always)]
+        pub fn lease(self) -> Bytes {
+            intrinsics::gtxn_lease(self.0)
+        }
+
+        #[inline(always)]
+        pub fn rekey_to(self) -> Address {
+            intrinsics::gtxn_rekey_to(self.0)
+        }
+
+        #[inline(always)]
+        pub fn amount(self) -> u64 {
+            intrinsics::gtxn_amount(self.0)
+        }
+
+        #[inline(always)]
+        pub fn receiver(self) -> Address {
+            intrinsics::gtxn_receiver(self.0)
+        }
+
+        #[inline(always)]
+        pub fn close_remainder_to(self) -> Address {
+            intrinsics::gtxn_close_remainder_to(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_pk(self) -> Bytes {
+            intrinsics::gtxn_vote_pk(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_key(self) -> Bytes {
+            self.vote_pk()
+        }
+
+        #[inline(always)]
+        pub fn selection_pk(self) -> Bytes {
+            intrinsics::gtxn_selection_pk(self.0)
+        }
+
+        #[inline(always)]
+        pub fn selection_key(self) -> Bytes {
+            self.selection_pk()
+        }
+
+        #[inline(always)]
+        pub fn vote_first(self) -> u64 {
+            intrinsics::gtxn_vote_first(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_last(self) -> u64 {
+            intrinsics::gtxn_vote_last(self.0)
+        }
+
+        #[inline(always)]
+        pub fn vote_key_dilution(self) -> u64 {
+            intrinsics::gtxn_vote_key_dilution(self.0)
+        }
+
+        #[inline(always)]
+        pub fn nonparticipation(self) -> bool {
+            intrinsics::gtxn_nonparticipation(self.0)
+        }
+
+        #[inline(always)]
+        pub fn non_participation(self) -> bool {
+            self.nonparticipation()
+        }
+
+        #[inline(always)]
+        pub fn state_proof_pk(self) -> Bytes {
+            intrinsics::gtxn_state_proof_pk(self.0)
+        }
+
+        #[inline(always)]
+        pub fn state_proof_key(self) -> Bytes {
+            self.state_proof_pk()
+        }
+
+        #[inline(always)]
+        pub fn config_asset(self) -> AssetId {
+            intrinsics::gtxn_config_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_total(self) -> u64 {
+            intrinsics::gtxn_config_asset_total(self.0)
+        }
+
+        #[inline(always)]
+        pub fn total(self) -> u64 {
+            self.config_asset_total()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_decimals(self) -> u64 {
+            intrinsics::gtxn_config_asset_decimals(self.0)
+        }
+
+        #[inline(always)]
+        pub fn decimals(self) -> u64 {
+            self.config_asset_decimals()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_default_frozen(self) -> bool {
+            intrinsics::gtxn_config_asset_default_frozen(self.0)
+        }
+
+        #[inline(always)]
+        pub fn default_frozen(self) -> bool {
+            self.config_asset_default_frozen()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_unit_name(self) -> Bytes {
+            intrinsics::gtxn_config_asset_unit_name(self.0)
+        }
+
+        #[inline(always)]
+        pub fn unit_name(self) -> Bytes {
+            self.config_asset_unit_name()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_name(self) -> Bytes {
+            intrinsics::gtxn_config_asset_name(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_name(self) -> Bytes {
+            self.config_asset_name()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_url(self) -> Bytes {
+            intrinsics::gtxn_config_asset_url(self.0)
+        }
+
+        #[inline(always)]
+        pub fn url(self) -> Bytes {
+            self.config_asset_url()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_metadata_hash(self) -> Bytes {
+            intrinsics::gtxn_config_asset_metadata_hash(self.0)
+        }
+
+        #[inline(always)]
+        pub fn metadata_hash(self) -> Bytes {
+            self.config_asset_metadata_hash()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_manager(self) -> Address {
+            intrinsics::gtxn_config_asset_manager(self.0)
+        }
+
+        #[inline(always)]
+        pub fn manager(self) -> Address {
+            self.config_asset_manager()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_reserve(self) -> Address {
+            intrinsics::gtxn_config_asset_reserve(self.0)
+        }
+
+        #[inline(always)]
+        pub fn reserve(self) -> Address {
+            self.config_asset_reserve()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_freeze(self) -> Address {
+            intrinsics::gtxn_config_asset_freeze(self.0)
+        }
+
+        #[inline(always)]
+        pub fn freeze(self) -> Address {
+            self.config_asset_freeze()
+        }
+
+        #[inline(always)]
+        pub fn config_asset_clawback(self) -> Address {
+            intrinsics::gtxn_config_asset_clawback(self.0)
+        }
+
+        #[inline(always)]
+        pub fn clawback(self) -> Address {
+            self.config_asset_clawback()
+        }
+
+        #[inline(always)]
+        pub fn xfer_asset(self) -> AssetId {
+            intrinsics::gtxn_xfer_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_amount(self) -> u64 {
+            intrinsics::gtxn_asset_amount(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_sender(self) -> Address {
+            intrinsics::gtxn_asset_sender(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_receiver(self) -> Address {
+            intrinsics::gtxn_asset_receiver(self.0)
+        }
+
+        #[inline(always)]
+        pub fn asset_close_to(self) -> Address {
+            intrinsics::gtxn_asset_close_to(self.0)
+        }
+
+        #[inline(always)]
+        pub fn freeze_asset(self) -> AssetId {
+            intrinsics::gtxn_freeze_asset(self.0)
+        }
+
+        #[inline(always)]
+        pub fn freeze_asset_account(self) -> Address {
+            intrinsics::gtxn_freeze_asset_account(self.0)
+        }
+
+        #[inline(always)]
+        pub fn freeze_account(self) -> Address {
+            self.freeze_asset_account()
+        }
+
+        #[inline(always)]
+        pub fn freeze_asset_frozen(self) -> bool {
+            intrinsics::gtxn_freeze_asset_frozen(self.0)
+        }
+
+        #[inline(always)]
+        pub fn frozen(self) -> bool {
+            self.freeze_asset_frozen()
+        }
+
+        #[inline(always)]
+        pub fn application_id(self) -> AppId {
+            intrinsics::gtxn_application_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn app_id(self) -> AppId {
+            self.application_id()
+        }
+
+        #[inline(always)]
+        pub fn on_completion(self) -> u64 {
+            intrinsics::gtxn_on_completion(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_app_args(self) -> u64 {
+            intrinsics::gtxn_num_app_args(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_accounts(self) -> u64 {
+            intrinsics::gtxn_num_accounts(self.0)
+        }
+
+        #[inline(always)]
+        pub fn approval_program(self) -> Bytes {
+            intrinsics::gtxn_approval_program(self.0)
+        }
+
+        #[inline(always)]
+        pub fn clear_state_program(self) -> Bytes {
+            intrinsics::gtxn_clear_state_program(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_assets(self) -> u64 {
+            intrinsics::gtxn_num_assets(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_applications(self) -> u64 {
+            intrinsics::gtxn_num_applications(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_apps(self) -> u64 {
+            self.num_applications()
+        }
+
+        #[inline(always)]
+        pub fn global_num_uint(self) -> u64 {
+            intrinsics::gtxn_global_num_uint(self.0)
+        }
+
+        #[inline(always)]
+        pub fn global_num_byte_slice(self) -> u64 {
+            intrinsics::gtxn_global_num_byte_slice(self.0)
+        }
+
+        #[inline(always)]
+        pub fn global_num_bytes(self) -> u64 {
+            self.global_num_byte_slice()
+        }
+
+        #[inline(always)]
+        pub fn local_num_uint(self) -> u64 {
+            intrinsics::gtxn_local_num_uint(self.0)
+        }
+
+        #[inline(always)]
+        pub fn local_num_byte_slice(self) -> u64 {
+            intrinsics::gtxn_local_num_byte_slice(self.0)
+        }
+
+        #[inline(always)]
+        pub fn local_num_bytes(self) -> u64 {
+            self.local_num_byte_slice()
+        }
+
+        #[inline(always)]
+        pub fn extra_program_pages(self) -> u64 {
+            intrinsics::gtxn_extra_program_pages(self.0)
+        }
+
+        #[inline(always)]
+        pub fn last_log(self) -> Bytes {
+            intrinsics::gtxn_last_log(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_logs(self) -> u64 {
+            intrinsics::gtxn_num_logs(self.0)
+        }
+
+        #[inline(always)]
+        pub fn created_asset_id(self) -> AssetId {
             intrinsics::gtxn_created_asset_id(self.0)
         }
 
         #[inline(always)]
-        pub fn created_app(self) -> AppId {
+        pub fn created_asset(self) -> AssetId {
+            self.created_asset_id()
+        }
+
+        #[inline(always)]
+        pub fn created_application_id(self) -> AppId {
             intrinsics::gtxn_created_application_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn created_app(self) -> AppId {
+            self.created_application_id()
+        }
+
+        #[inline(always)]
+        pub fn num_approval_program_pages(self) -> u64 {
+            intrinsics::gtxn_num_approval_program_pages(self.0)
+        }
+
+        #[inline(always)]
+        pub fn num_clear_state_program_pages(self) -> u64 {
+            intrinsics::gtxn_num_clear_state_program_pages(self.0)
+        }
+
+        #[inline(always)]
+        pub fn reject_version(self) -> u64 {
+            intrinsics::gtxn_reject_version(self.0)
+        }
+
+        #[inline(always)]
+        pub fn app_args(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_application_args(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn application_args(self, idx: u64) -> Bytes {
+            self.app_args(idx)
+        }
+
+        #[inline(always)]
+        pub fn accounts(self, idx: u64) -> Address {
+            intrinsics::gtxna_accounts(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn assets(self, idx: u64) -> AssetId {
+            intrinsics::gtxna_assets(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn apps(self, idx: u64) -> AppId {
+            intrinsics::gtxna_applications(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn applications(self, idx: u64) -> AppId {
+            self.apps(idx)
+        }
+
+        #[inline(always)]
+        pub fn logs(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_logs(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn approval_program_pages(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_approval_program_pages(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn clear_state_program_pages(self, idx: u64) -> Bytes {
+            intrinsics::gtxna_clear_state_program_pages(self.0, idx)
         }
     }
 
@@ -1447,6 +2112,26 @@ pub mod gtxn {
         pub fn state_proof_key(self) -> Bytes {
             intrinsics::gtxn_state_proof_pk(self.0)
         }
+
+        #[inline(always)]
+        pub fn vote_pk(self) -> Bytes {
+            self.vote_key()
+        }
+
+        #[inline(always)]
+        pub fn selection_pk(self) -> Bytes {
+            self.selection_key()
+        }
+
+        #[inline(always)]
+        pub fn nonparticipation(self) -> bool {
+            self.non_participation()
+        }
+
+        #[inline(always)]
+        pub fn state_proof_pk(self) -> Bytes {
+            self.state_proof_key()
+        }
     }
 
     /// AssetConfig group transaction reference (`acfg`).
@@ -1481,8 +2166,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn created_asset_id(self) -> AssetId {
+            self.created_asset()
+        }
+
+        #[inline(always)]
         pub fn total(self) -> u64 {
             intrinsics::gtxn_config_asset_total(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_total(self) -> u64 {
+            self.total()
         }
 
         #[inline(always)]
@@ -1491,8 +2186,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn config_asset_decimals(self) -> u64 {
+            self.decimals()
+        }
+
+        #[inline(always)]
         pub fn default_frozen(self) -> bool {
             intrinsics::gtxn_config_asset_default_frozen(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_default_frozen(self) -> bool {
+            self.default_frozen()
         }
 
         #[inline(always)]
@@ -1501,8 +2206,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn config_asset_unit_name(self) -> Bytes {
+            self.unit_name()
+        }
+
+        #[inline(always)]
         pub fn asset_name(self) -> Bytes {
             intrinsics::gtxn_config_asset_name(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_name(self) -> Bytes {
+            self.asset_name()
         }
 
         #[inline(always)]
@@ -1511,8 +2226,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn config_asset_url(self) -> Bytes {
+            self.url()
+        }
+
+        #[inline(always)]
         pub fn metadata_hash(self) -> Bytes {
             intrinsics::gtxn_config_asset_metadata_hash(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_metadata_hash(self) -> Bytes {
+            self.metadata_hash()
         }
 
         #[inline(always)]
@@ -1521,8 +2246,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn config_asset_manager(self) -> Address {
+            self.manager()
+        }
+
+        #[inline(always)]
         pub fn reserve(self) -> Address {
             intrinsics::gtxn_config_asset_reserve(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_reserve(self) -> Address {
+            self.reserve()
         }
 
         #[inline(always)]
@@ -1531,8 +2266,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn config_asset_freeze(self) -> Address {
+            self.freeze()
+        }
+
+        #[inline(always)]
         pub fn clawback(self) -> Address {
             intrinsics::gtxn_config_asset_clawback(self.0)
+        }
+
+        #[inline(always)]
+        pub fn config_asset_clawback(self) -> Address {
+            self.clawback()
         }
     }
 
@@ -1618,6 +2363,16 @@ pub mod gtxn {
         pub fn frozen(self) -> bool {
             intrinsics::gtxn_freeze_asset_frozen(self.0)
         }
+
+        #[inline(always)]
+        pub fn freeze_asset_account(self) -> Address {
+            self.freeze_account()
+        }
+
+        #[inline(always)]
+        pub fn freeze_asset_frozen(self) -> bool {
+            self.frozen()
+        }
     }
 
     /// ApplicationCall group transaction reference (`appl`).
@@ -1657,8 +2412,18 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn application_id(self) -> AppId {
+            self.app_id()
+        }
+
+        #[inline(always)]
         pub fn created_app(self) -> AppId {
             intrinsics::gtxn_created_application_id(self.0)
+        }
+
+        #[inline(always)]
+        pub fn created_application_id(self) -> AppId {
+            self.created_app()
         }
 
         #[inline(always)]
@@ -1697,6 +2462,11 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn num_applications(self) -> u64 {
+            self.num_apps()
+        }
+
+        #[inline(always)]
         pub fn global_num_uint(self) -> u64 {
             intrinsics::gtxn_global_num_uint(self.0)
         }
@@ -1707,6 +2477,11 @@ pub mod gtxn {
         }
 
         #[inline(always)]
+        pub fn global_num_byte_slice(self) -> u64 {
+            self.global_num_bytes()
+        }
+
+        #[inline(always)]
         pub fn local_num_uint(self) -> u64 {
             intrinsics::gtxn_local_num_uint(self.0)
         }
@@ -1714,6 +2489,11 @@ pub mod gtxn {
         #[inline(always)]
         pub fn local_num_bytes(self) -> u64 {
             intrinsics::gtxn_local_num_byte_slice(self.0)
+        }
+
+        #[inline(always)]
+        pub fn local_num_byte_slice(self) -> u64 {
+            self.local_num_bytes()
         }
 
         #[inline(always)]
@@ -1749,6 +2529,11 @@ pub mod gtxn {
         #[inline(always)]
         pub fn app_args(self, idx: u64) -> Bytes {
             intrinsics::gtxna_application_args(self.0, idx)
+        }
+
+        #[inline(always)]
+        pub fn application_args(self, idx: u64) -> Bytes {
+            self.app_args(idx)
         }
 
         #[inline(always)]

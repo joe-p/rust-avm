@@ -158,6 +158,12 @@ pub struct XGovRegistry {
 impl XGovRegistry {
     #[avm_sdk::init]
     pub fn init(&mut self) {
+        // Preconditions (matching contract.py __init__ schema assertions).
+        assert(tx::global_num_byte_slice() == REGISTRY_GLOBAL_BYTES);
+        assert(tx::global_num_uint() == REGISTRY_GLOBAL_UINTS);
+        assert(tx::local_num_byte_slice() == LOCAL_BYTES);
+        assert(tx::local_num_uint() == LOCAL_UINTS);
+
         self.xgov_manager.set(Address::zero());
         self.xgov_subscriber.set(Address::zero());
         self.xgov_payor.set(Address::zero());

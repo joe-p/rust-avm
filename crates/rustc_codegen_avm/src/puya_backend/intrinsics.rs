@@ -1609,6 +1609,30 @@ mod tests {
     }
 
     #[test]
+    fn txn_schema_and_gtxn_field_mappings() {
+        for (snake, field) in [
+            ("global_num_uint", "GlobalNumUint"),
+            ("global_num_byte_slice", "GlobalNumByteSlice"),
+            ("local_num_uint", "LocalNumUint"),
+            ("local_num_byte_slice", "LocalNumByteSlice"),
+            ("application_id", "ApplicationID"),
+            ("vote_pk", "VotePK"),
+            ("selection_pk", "SelectionPK"),
+            ("nonparticipation", "Nonparticipation"),
+            ("state_proof_pk", "StateProofPK"),
+            ("num_applications", "NumApplications"),
+            ("created_asset_id", "CreatedAssetID"),
+            ("created_application_id", "CreatedApplicationID"),
+            ("last_log", "LastLog"),
+            ("num_logs", "NumLogs"),
+            ("num_approval_program_pages", "NumApprovalProgramPages"),
+            ("num_clear_state_program_pages", "NumClearStateProgramPages"),
+        ] {
+            assert_eq!(txn_scalar_field(snake), Some(field));
+        }
+    }
+
+    #[test]
     fn field_mappings_match_puya_variants() {
         let scalar_fields = [
             "Sender", "Fee", "FirstValid", "FirstValidTime", "LastValid", "Note", "Lease",

@@ -34,6 +34,12 @@ pub struct Council {
 impl Council {
     #[avm_sdk::init]
     pub fn init(&mut self) {
+        // Preconditions (matching contract.py __init__ schema assertions).
+        assert(tx::global_num_byte_slice() == COUNCIL_GLOBAL_BYTES);
+        assert(tx::global_num_uint() == COUNCIL_GLOBAL_UINTS);
+        assert(tx::local_num_byte_slice() == LOCAL_BYTES);
+        assert(tx::local_num_uint() == LOCAL_UINTS);
+
         self.registry_app_id.set(0);
         self.member_count.set(0);
     }

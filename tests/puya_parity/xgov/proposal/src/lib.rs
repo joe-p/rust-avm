@@ -4,10 +4,9 @@
 #![no_std]
 
 use avm_sdk::arc4;
-use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
+use avm_sdk::gtxn::{PaymentTransaction, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, BoxMap, Bytes, GlobalState, StateBox, String, assert, global,
-    intrinsics, itxn, tx,
+    Address, AppId, Array, BoxMap, Bytes, GlobalState, StateBox, String, assert, global, itxn, tx,
 };
 
 #[path = "../../common.rs"]
@@ -121,6 +120,12 @@ pub struct Proposal {
 impl Proposal {
     #[avm_sdk::init]
     pub fn init(&mut self) {
+        // Preconditions (matching contract.py __init__ schema assertions).
+        assert(tx::global_num_byte_slice() == PROPOSAL_GLOBAL_BYTES);
+        assert(tx::global_num_uint() == PROPOSAL_GLOBAL_UINTS);
+        assert(tx::local_num_byte_slice() == LOCAL_BYTES);
+        assert(tx::local_num_uint() == LOCAL_UINTS);
+
         // Base State
         self.proposer.set(Address::zero());
         self.registry_app_id.set(0);
@@ -412,7 +417,7 @@ impl Proposal {
     }
 
     fn assert_same_app_and_method(&self, group_index: u64) {
-        assert(intrinsics::gtxn_application_id(group_index) == global::current_application_id());
+        assert(Transaction(group_index).application_id() == global::current_application_id());
         assert(tx::group_app_arg(group_index, 0) == tx::app_arg(0));
     }
 

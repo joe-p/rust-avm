@@ -1019,6 +1019,196 @@ pub fn txn_clear_state_program_pages(_index: u64) -> Bytes {
     unreachable!()
 }
 
+#[avm_macros::intrinsic("txn_vote_pk")]
+pub fn txn_vote_pk() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_selection_pk")]
+pub fn txn_selection_pk() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_vote_first")]
+pub fn txn_vote_first() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_vote_last")]
+pub fn txn_vote_last() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_vote_key_dilution")]
+pub fn txn_vote_key_dilution() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_asset_sender")]
+pub fn txn_asset_sender() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_asset_close_to")]
+pub fn txn_asset_close_to() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_approval_program")]
+pub fn txn_approval_program() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_clear_state_program")]
+pub fn txn_clear_state_program() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset")]
+pub fn txn_config_asset() -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_total")]
+pub fn txn_config_asset_total() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_decimals")]
+pub fn txn_config_asset_decimals() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_default_frozen")]
+pub fn txn_config_asset_default_frozen() -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_unit_name")]
+pub fn txn_config_asset_unit_name() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_name")]
+pub fn txn_config_asset_name() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_url")]
+pub fn txn_config_asset_url() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_metadata_hash")]
+pub fn txn_config_asset_metadata_hash() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_manager")]
+pub fn txn_config_asset_manager() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_reserve")]
+pub fn txn_config_asset_reserve() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_freeze")]
+pub fn txn_config_asset_freeze() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_config_asset_clawback")]
+pub fn txn_config_asset_clawback() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_freeze_asset")]
+pub fn txn_freeze_asset() -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_freeze_asset_account")]
+pub fn txn_freeze_asset_account() -> Address {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_freeze_asset_frozen")]
+pub fn txn_freeze_asset_frozen() -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_num_applications")]
+pub fn txn_num_applications() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_global_num_uint")]
+pub fn txn_global_num_uint() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_global_num_byte_slice")]
+pub fn txn_global_num_byte_slice() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_local_num_uint")]
+pub fn txn_local_num_uint() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_local_num_byte_slice")]
+pub fn txn_local_num_byte_slice() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_extra_program_pages")]
+pub fn txn_extra_program_pages() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_nonparticipation")]
+pub fn txn_nonparticipation() -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_num_logs")]
+pub fn txn_num_logs() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_created_asset_id")]
+pub fn txn_created_asset_id() -> AssetId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_created_application_id")]
+pub fn txn_created_application_id() -> AppId {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_last_log")]
+pub fn txn_last_log() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_state_proof_pk")]
+pub fn txn_state_proof_pk() -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_num_approval_program_pages")]
+pub fn txn_num_approval_program_pages() -> u64 {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("txn_num_clear_state_program_pages")]
+pub fn txn_num_clear_state_program_pages() -> u64 {
+    unreachable!()
+}
+
 // --- Complete GTxn scalar & array fields ---
 
 #[avm_macros::intrinsic("gtxn_tx_id")]
