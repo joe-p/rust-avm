@@ -1,8 +1,10 @@
-//! Phase 3 fixture: `avm-sdk` opaque types (`Bytes`, `Address`, `UInt512`),
+//! Phase 3 fixture: `avm-sdk` opaque types (`Bytes`, `Address`, `BigUInt`),
 //! storage (`GlobalState`, `BoxMap`), transaction/global fields, inner txns, and crypto.
 #![no_std]
 
-use avm_sdk::{Address, BoxMap, Bytes, GlobalState, UInt512, approval, crypto, global, itxn, tx};
+use avm_sdk::{
+    Address, BigUInt, BoxMap, Bytes, GlobalState, approval, crypto, global, itxn, tx,
+};
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -24,7 +26,7 @@ pub fn approval() -> u64 {
     let new_dep = prev_dep + tx::amount();
     deposits.set(sender, new_dep);
 
-    let big_sum = UInt512::from_u64(next) + UInt512::from_u64(global::round());
+    let big_sum = BigUInt::from_u64(next) + BigUInt::from_u64(global::round());
     let digest = crypto::sha256(big_sum.as_bytes().concat(Bytes::from_str("ok")));
     digest.log();
 

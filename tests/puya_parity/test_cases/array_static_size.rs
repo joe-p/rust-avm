@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, Array, GlobalState, ImmutableArray, ReferenceArray, StateBox, UInt512, arc4_struct,
+    Address, Array, GlobalState, ImmutableArray, ReferenceArray, StateBox, BigUInt, arc4_struct,
     assert, contract, method, ops, tx,
 };
 
@@ -24,7 +24,7 @@ pub struct Xtra {
     pub b: u64,
     pub c: Address,
     pub d: More,
-    pub e: UInt512,
+    pub e: BigUInt,
 }
 
 #[arc4_struct]
@@ -190,7 +190,7 @@ impl StaticSizeContract {
             b: c,
             c: tx::sender(),
             d: self.more(),
-            e: UInt512::from_u64(c),
+            e: BigUInt::from_u64(c),
         }
     }
 

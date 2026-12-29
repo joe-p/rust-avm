@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, UInt512, approval, clear, log_many, log_val, tx};
+use avm_sdk::{Bytes, BigUInt, approval, clear, log_many, log_val, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -22,7 +22,7 @@ pub fn approval() -> bool {
         b"5",
         6u64,
         tx::num_app_args() + 7,
-        UInt512::from_u64(8),
+        BigUInt::from_u64(8),
         if tx::num_app_args() != 0 {
             Bytes::from_slice(b"9")
         } else {
@@ -34,7 +34,7 @@ pub fn approval() -> bool {
         b"5",
         6u64,
         tx::num_app_args() + 7,
-        UInt512::from_u64(8),
+        BigUInt::from_u64(8),
         if tx::num_app_args() != 0 {
             Bytes::from_slice(b"9")
         } else {
@@ -46,7 +46,7 @@ pub fn approval() -> bool {
         b"5",
         6u64,
         tx::num_app_args() + 7,
-        UInt512::from_u64(8),
+        BigUInt::from_u64(8),
         if tx::num_app_args() != 0 {
             Bytes::from_slice(b"9")
         } else {

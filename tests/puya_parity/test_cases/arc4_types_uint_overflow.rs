@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{UInt8, UInt16, UInt32, UInt128};
-use avm_sdk::{UInt512 as BigUInt, contract, method, tx};
+use avm_sdk::{BigUInt, contract, method, tx};
 
 #[contract]
 pub struct UIntOverflow;

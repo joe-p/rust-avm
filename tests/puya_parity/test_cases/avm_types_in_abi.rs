@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{Address, UInt8};
-use avm_sdk::{Bytes, String, UInt512 as BigUInt, assert, contract, method};
+use avm_sdk::{Bytes, String, BigUInt, assert, contract, method};
 
 #[contract]
 pub struct TestContract;

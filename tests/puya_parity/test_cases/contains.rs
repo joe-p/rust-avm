@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AppId, AvmString, Bytes, UInt512, approval, assert, clear};
+use avm_sdk::{AppId, AvmString, Bytes, BigUInt, approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -15,8 +15,8 @@ fn two_u8() -> u8 {
     2
 }
 
-fn three_u512() -> UInt512 {
-    UInt512::from_u64(3)
+fn three_u512() -> BigUInt {
+    BigUInt::from_u64(3)
 }
 
 fn foo_string() -> AvmString {
@@ -39,7 +39,7 @@ fn test_numeric_types() {
     assert(is_in_u64_tuple(2, t));
     assert(!is_in_u64_tuple(5, t));
 
-    assert(UInt512::from_u64(3) == three_u512());
+    assert(BigUInt::from_u64(3) == three_u512());
     assert(AppId(1) == AppId(one_u64()));
 }
 

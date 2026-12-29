@@ -3,7 +3,7 @@
 use avm_sdk::arc4::{
     self, BigUFixed, BigUIntN, Byte, UFixed, UInt, UInt8, UInt16, UInt32, UInt64, UInt512,
 };
-use avm_sdk::{Bytes, OnCompletion, UInt512 as NativeBigUInt, approval, assert, clear, tx};
+use avm_sdk::{Bytes, OnCompletion, BigUInt, approval, assert, clear, tx};
 
 type Decimal = UFixed<64, 10>;
 
@@ -11,7 +11,7 @@ type Decimal = UFixed<64, 10>;
 pub fn approval() -> u64 {
     let u8_v = UInt8::from_u64(255);
     assert(u8_v.as_u64() == 255);
-    assert(u8_v.as_biguint() == NativeBigUInt::from_u64(255));
+    assert(u8_v.as_biguint() == BigUInt::from_u64(255));
 
     let b8 = Bytes::from_slice(&[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02]);
     assert(UInt8::from_bytes(b8.extract(7, 1)).as_u64() == 2);
@@ -48,13 +48,13 @@ pub fn approval() -> u64 {
     assert(max_ufixed.len() == 64);
 
     let one_512 = UInt512::from_u64(1);
-    let two_512 = UInt512::from_biguint(one_512.as_biguint() + NativeBigUInt::from_u64(1));
+    let two_512 = UInt512::from_biguint(one_512.as_biguint() + BigUInt::from_u64(1));
     assert(two_512.as_u64() == 2);
-    assert(BigUIntN::<32>::from_u64(1).as_biguint() == NativeBigUInt::from_u64(1));
+    assert(BigUIntN::<32>::from_u64(1).as_biguint() == BigUInt::from_u64(1));
 
     let max_u64_512 = UInt512::from_u64(u64::MAX);
     assert(max_u64_512.as_u64() == u64::MAX);
-    assert(max_u64_512.as_biguint() == NativeBigUInt::from_u64(u64::MAX));
+    assert(max_u64_512.as_biguint() == BigUInt::from_u64(u64::MAX));
 
     let tup = (UInt64::from_u64(OnCompletion::ClearState as u64),);
     assert(arc4::encode(tup) == Bytes::from_u64(3));

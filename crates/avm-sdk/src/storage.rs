@@ -7,7 +7,7 @@ use core::marker::PhantomData;
 use crate::arc4::Arc4Codec;
 use crate::arrays::{Array, FixedArray, ReferenceArray};
 use crate::intrinsics;
-use crate::types::{Address, AppId, AssetId, Bytes, FixedBytes, String, UInt512};
+use crate::types::{Address, AppId, AssetId, BigUInt, Bytes, FixedBytes, String};
 
 /// Fixed-size or byte-serializable AVM value used in `BoxMap`, `BoxVec`, `GlobalMap`,
 /// `LocalMap`, and `AvmVec`.
@@ -174,7 +174,7 @@ impl Packable for String {
     }
 }
 
-impl Packable for UInt512 {
+impl Packable for BigUInt {
     const ENCODED_LEN: u64 = 64;
 
     #[inline(always)]
@@ -190,7 +190,7 @@ impl Packable for UInt512 {
 
     #[inline(always)]
     fn from_bytes(bytes: Bytes) -> Self {
-        UInt512::from_bytes(bytes)
+        BigUInt::from_bytes(bytes)
     }
 }
 
@@ -700,19 +700,19 @@ impl StateValue for String {
     }
 }
 
-impl StateValue for UInt512 {
+impl StateValue for BigUInt {
     #[inline(always)]
     fn global_get(key: Bytes) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::app_global_get_bytes(key))
+        intrinsics::bytes_as_biguint(intrinsics::app_global_get_bytes(key))
     }
 
     #[inline(always)]
     fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
         if ok {
-            (intrinsics::bytes_as_uint512(raw), true)
+            (intrinsics::bytes_as_biguint(raw), true)
         } else {
-            (UInt512::zero(), false)
+            (BigUInt::zero(), false)
         }
     }
 
@@ -723,16 +723,16 @@ impl StateValue for UInt512 {
 
     #[inline(always)]
     fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
-        intrinsics::bytes_as_uint512(account.local_get_bytes(key))
+        intrinsics::bytes_as_biguint(account.local_get_bytes(key))
     }
 
     #[inline(always)]
     fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
         let (raw, ok) = account.local_get_ex_bytes(app_id, key);
         if ok {
-            (intrinsics::bytes_as_uint512(raw), true)
+            (intrinsics::bytes_as_biguint(raw), true)
         } else {
-            (UInt512::zero(), false)
+            (BigUInt::zero(), false)
         }
     }
 
@@ -744,13 +744,13 @@ impl StateValue for UInt512 {
     #[inline(always)]
     fn global_get_or(key: Bytes, default: Self) -> Self {
         let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
-        intrinsics::bytes_as_uint512(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+        intrinsics::bytes_as_biguint(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 
     #[inline(always)]
     fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
         let (raw, ok) = account.local_get_ex_bytes(0, key);
-        intrinsics::bytes_as_uint512(intrinsics::select_bytes(default.as_bytes(), raw, ok))
+        intrinsics::bytes_as_biguint(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 

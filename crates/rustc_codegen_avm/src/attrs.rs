@@ -26,7 +26,7 @@ pub fn intrinsic_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
         .find_map(|s| s.strip_prefix("__avm_intrinsic:").map(str::to_string))
 }
 
-/// Returns `true` if `def_id` is an AVM opaque `bytes` type (`Bytes`, `Address`, `String`, `UInt512`).
+/// Returns `true` if `def_id` is an AVM opaque `bytes` type (`Bytes`, `Address`, `String`, `BigUInt`).
 pub fn is_opaque_bytes(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
     doc_aliases(tcx, def_id)
         .iter()

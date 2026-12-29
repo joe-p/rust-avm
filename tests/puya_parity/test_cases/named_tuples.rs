@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, String, UInt512, arc4_struct, assert, contract, log_val, method, tx};
+use avm_sdk::{Bytes, String, BigUInt, arc4_struct, assert, contract, log_val, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -11,7 +11,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct TestTuple {
     pub a: u64,
-    pub b: UInt512,
+    pub b: BigUInt,
     pub c: String,
     pub d: Bytes,
 }
@@ -30,18 +30,18 @@ pub struct NamedTuplesContract;
 #[contract]
 impl NamedTuplesContract {
     #[method]
-    pub fn build_tuple(&self, a: u64, b: UInt512, c: String, d: Bytes) -> TestTuple {
+    pub fn build_tuple(&self, a: u64, b: BigUInt, c: String, d: Bytes) -> TestTuple {
         let t1 = self.build_tuple_by_name(a, b, c, d);
         let t2 = self.build_tuple_by_position(a, b, c, d);
         assert(t1 == t2);
         t1
     }
 
-    fn build_tuple_by_name(&self, a: u64, b: UInt512, c: String, d: Bytes) -> TestTuple {
+    fn build_tuple_by_name(&self, a: u64, b: BigUInt, c: String, d: Bytes) -> TestTuple {
         TestTuple { a, b, c, d }
     }
 
-    fn build_tuple_by_position(&self, a: u64, b: UInt512, c: String, d: Bytes) -> TestTuple {
+    fn build_tuple_by_position(&self, a: u64, b: BigUInt, c: String, d: Bytes) -> TestTuple {
         TestTuple { a, b, c, d }
     }
 
@@ -56,7 +56,7 @@ impl NamedTuplesContract {
     #[method]
     pub fn test_tuple(&self, value: TestTuple) {
         assert(value.a < 1000);
-        let two_pow_65 = UInt512::from_bytes_unchecked(Bytes::from_slice(&[
+        let two_pow_65 = BigUInt::from_bytes_unchecked(Bytes::from_slice(&[
             0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         ]));
         assert(value.b < two_pow_65);

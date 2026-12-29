@@ -2,7 +2,7 @@
 
 use avm_sdk::arc4::{self, UInt64};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, StaticArray, String, UInt512 as BigUInt, approval,
+    Address, AppId, AssetId, Bytes, DynamicArray, StaticArray, String, BigUInt, approval,
     arc4_struct, assert, clear, global,
 };
 

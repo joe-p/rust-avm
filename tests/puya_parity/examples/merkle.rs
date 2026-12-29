@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Arc4Vec, Bytes, FixedBytes, GlobalState, UInt512, contract, crypto, method};
+use avm_sdk::{Arc4Vec, Bytes, FixedBytes, GlobalState, BigUInt, contract, crypto, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -37,7 +37,7 @@ fn compute_root_hash(proof: Arc4Vec<FixedBytes<32>>, leaf: Bytes) -> Bytes {
 }
 
 fn hash_pair(a: Bytes, b: Bytes) -> Bytes {
-    let combined = if UInt512::from_bytes_unchecked(a) < UInt512::from_bytes_unchecked(b) {
+    let combined = if BigUInt::from_bytes_unchecked(a) < BigUInt::from_bytes_unchecked(b) {
         a + b
     } else {
         b + a

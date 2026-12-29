@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, UInt512, approval, assert, clear, hex};
+use avm_sdk::{Bytes, BigUInt, approval, assert, clear, hex};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -20,7 +20,7 @@ pub fn approval() -> bool {
     check_invert(150);
     check_invert(u64::MAX);
 
-    let zero_big = UInt512::zero();
+    let zero_big = BigUInt::zero();
     assert(!zero_big.to_bool());
 
     let empty = Bytes::empty();

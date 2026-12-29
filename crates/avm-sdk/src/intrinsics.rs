@@ -4,7 +4,7 @@
 //! `#[inline(never)] #[doc(alias = "__avm_intrinsic:<name>")]`). Its body is never
 //! lowered; calls emit the corresponding TEAL v11 opcode sequence directly.
 
-use crate::types::{Address, AppId, AssetId, Bytes, FixedBytes, String, UInt512};
+use crate::types::{Address, AppId, AssetId, BigUInt, Bytes, FixedBytes, String};
 
 // --- Control flow & logging ---
 
@@ -56,12 +56,12 @@ pub fn string_as_bytes(_s: String) -> Bytes {
 }
 
 #[avm_macros::intrinsic("identity")]
-pub fn bytes_as_uint512(_b: Bytes) -> UInt512 {
+pub fn bytes_as_biguint(_b: Bytes) -> BigUInt {
     unreachable!()
 }
 
 #[avm_macros::intrinsic("identity")]
-pub fn uint512_as_bytes(_u: UInt512) -> Bytes {
+pub fn biguint_as_bytes(_u: BigUInt) -> Bytes {
     unreachable!()
 }
 
@@ -347,7 +347,7 @@ pub fn btoi(_b: Bytes) -> u64 {
     unreachable!()
 }
 
-// --- Big-int byte arithmetic (UInt512) ---
+// --- Big-int byte arithmetic (BigUInt) ---
 
 #[avm_macros::intrinsic("b_add")]
 pub fn b_add(_a: Bytes, _b: Bytes) -> Bytes {

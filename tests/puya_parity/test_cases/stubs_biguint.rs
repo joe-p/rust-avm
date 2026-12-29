@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{UInt512, approval, assert, clear, tx};
+use avm_sdk::{BigUInt, approval, assert, clear, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-fn compare_biguints(one: UInt512, two: UInt512) {
+fn compare_biguints(one: BigUInt, two: BigUInt) {
     assert(one < two);
     assert(one <= two);
     assert(one == one);
@@ -18,24 +18,24 @@ fn compare_biguints(one: UInt512, two: UInt512) {
 
 #[approval]
 pub fn approval() -> bool {
-    let one = UInt512::from_u64(1);
-    let two = UInt512::from_u64(2);
+    let one = BigUInt::from_u64(1);
+    let two = BigUInt::from_u64(2);
     compare_biguints(one, two);
-    compare_biguints(one, UInt512::from_u64(2));
-    compare_biguints(UInt512::from_u64(1), two);
+    compare_biguints(one, BigUInt::from_u64(2));
+    compare_biguints(BigUInt::from_u64(1), two);
 
     let cond = if tx::num_app_args() != 0 {
-        UInt512::from_slice(&[1])
+        BigUInt::from_slice(&[1])
     } else {
-        UInt512::from_slice(&[5])
+        BigUInt::from_slice(&[5])
     };
-    assert(cond == UInt512::from_slice(&[5]));
-    assert(UInt512::from_u64(9).sqrt() == UInt512::from_u64(10).sqrt());
+    assert(cond == BigUInt::from_slice(&[5]));
+    assert(BigUInt::from_u64(9).sqrt() == BigUInt::from_u64(10).sqrt());
     true
 }
 
 #[clear]
 pub fn clear() -> bool {
-    assert(UInt512::zero() == UInt512::from_u64(0));
+    assert(BigUInt::zero() == BigUInt::from_u64(0));
     true
 }

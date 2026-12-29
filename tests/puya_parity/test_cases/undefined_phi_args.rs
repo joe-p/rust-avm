@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, UInt512, approval, assert, clear, tx};
+use avm_sdk::{Bytes, BigUInt, approval, assert, clear, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -20,37 +20,37 @@ fn test_uint_undefined(x: bool, y: bool) -> u64 {
     }
 }
 
-fn test_bytes_undefined(x: bool, y: bool) -> UInt512 {
-    let a = if x { Some(UInt512::from_u64(7)) } else { None };
+fn test_bytes_undefined(x: bool, y: bool) -> BigUInt {
+    let a = if x { Some(BigUInt::from_u64(7)) } else { None };
     let b = if x {
-        UInt512::from_u64(11)
+        BigUInt::from_u64(11)
     } else {
-        UInt512::from_u64(11)
+        BigUInt::from_u64(11)
     };
     if y {
         match a {
-            Some(v) => v + UInt512::from_u64(1),
+            Some(v) => v + BigUInt::from_u64(1),
             None => avm_sdk::abort(),
         }
     } else {
-        b - UInt512::from_u64(1)
+        b - BigUInt::from_u64(1)
     }
 }
 
-fn test_mixed_undefined(x: bool, y: bool) -> UInt512 {
+fn test_mixed_undefined(x: bool, y: bool) -> BigUInt {
     let a = if x { Some(7u64) } else { None };
     let b = if x {
-        UInt512::from_u64(11)
+        BigUInt::from_u64(11)
     } else {
-        UInt512::from_u64(11)
+        BigUInt::from_u64(11)
     };
     if y {
         match a {
-            Some(v) => UInt512::from_u64(v) + UInt512::from_u64(1),
+            Some(v) => BigUInt::from_u64(v) + BigUInt::from_u64(1),
             None => avm_sdk::abort(),
         }
     } else {
-        b - UInt512::from_u64(1)
+        b - BigUInt::from_u64(1)
     }
 }
 
@@ -64,21 +64,21 @@ pub fn approval() -> bool {
             assert(test_uint_undefined(true, false) == 10);
             assert(test_uint_undefined(false, true) == 8);
         } else if test_case == Bytes::from_slice(b"bytes") {
-            assert(test_bytes_undefined(true, false) == UInt512::from_u64(10));
-            assert(test_bytes_undefined(false, true) == UInt512::from_u64(8));
+            assert(test_bytes_undefined(true, false) == BigUInt::from_u64(10));
+            assert(test_bytes_undefined(false, true) == BigUInt::from_u64(8));
         } else {
-            assert(test_mixed_undefined(true, false) == UInt512::from_u64(10));
-            assert(test_mixed_undefined(false, true) == UInt512::from_u64(8));
+            assert(test_mixed_undefined(true, false) == BigUInt::from_u64(10));
+            assert(test_mixed_undefined(false, true) == BigUInt::from_u64(8));
         }
     } else if test_case == Bytes::from_slice(b"uint") {
         assert(test_uint_undefined(true, true) == 8);
         assert(test_uint_undefined(false, false) == 10);
     } else if test_case == Bytes::from_slice(b"bytes") {
-        assert(test_bytes_undefined(true, true) == UInt512::from_u64(8));
-        assert(test_bytes_undefined(false, false) == UInt512::from_u64(10));
+        assert(test_bytes_undefined(true, true) == BigUInt::from_u64(8));
+        assert(test_bytes_undefined(false, false) == BigUInt::from_u64(10));
     } else {
-        assert(test_mixed_undefined(true, true) == UInt512::from_u64(8));
-        assert(test_mixed_undefined(false, false) == UInt512::from_u64(10));
+        assert(test_mixed_undefined(true, true) == BigUInt::from_u64(8));
+        assert(test_mixed_undefined(false, false) == BigUInt::from_u64(10));
     }
     true
 }

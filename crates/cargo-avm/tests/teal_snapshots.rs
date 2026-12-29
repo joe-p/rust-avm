@@ -373,7 +373,7 @@ fn snapshot_sdk_storage_intrinsics() {
     assert!(teal.contains("    app_global_put\n"), "missing app_global_put:\n{teal}");
     assert!(teal.contains("    box_get\n"), "missing box_get:\n{teal}");
     assert!(teal.contains("    box_put\n"), "missing box_put:\n{teal}");
-    assert!(teal.contains("    b+\n"), "missing UInt512 b+:\n{teal}");
+    assert!(teal.contains("    b+\n"), "missing BigUInt b+:\n{teal}");
     assert!(teal.contains("    sha256\n"), "missing sha256:\n{teal}");
     assert!(teal.contains("    itxn_submit\n"), "missing itxn_submit:\n{teal}");
     assert_teal_snapshot!("sdk_storage_intrinsics", teal);

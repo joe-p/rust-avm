@@ -1,4 +1,4 @@
-//! AVM-native opaque types (`Bytes`, `String`, `Address`, `UInt512`, `AppId`, `AssetId`)
+//! AVM-native opaque types (`Bytes`, `String`, `Address`, `BigUInt`, `AppId`, `AssetId`)
 //! and `OnCompletion` / `TxnType` enums.
 
 use core::cmp::Ordering;
@@ -337,15 +337,15 @@ impl TemplateVarType for String {
     }
 }
 
-impl TemplateVarType for UInt512 {
+impl TemplateVarType for BigUInt {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        UInt512::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+        BigUInt::from_bytes_unchecked(intrinsics::template_var_bytes(name))
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        UInt512::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
+        BigUInt::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
     }
 }
 
@@ -1145,17 +1145,17 @@ impl Eq for String {}
 #[derive(Copy, Clone)]
 #[repr(transparent)]
 #[doc(alias = "__avm_opaque_bytes")]
-pub struct UInt512(#[allow(dead_code)] u64);
+pub struct BigUInt(#[allow(dead_code)] u64);
 
-impl UInt512 {
+impl BigUInt {
     #[inline(always)]
     pub fn zero() -> Self {
-        intrinsics::bytes_as_uint512(Bytes::empty())
+        intrinsics::bytes_as_biguint(Bytes::empty())
     }
 
     #[inline(always)]
     pub fn from_u64(v: u64) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::itob(v))
+        intrinsics::bytes_as_biguint(intrinsics::itob(v))
     }
 
     #[inline(always)]
@@ -1166,22 +1166,22 @@ impl UInt512 {
     #[inline(always)]
     pub fn from_bytes(b: Bytes) -> Self {
         intrinsics::assert(b.len() <= 64);
-        intrinsics::bytes_as_uint512(b)
+        intrinsics::bytes_as_biguint(b)
     }
 
     #[inline(always)]
     pub fn from_bytes_unchecked(b: Bytes) -> Self {
-        intrinsics::bytes_as_uint512(b)
+        intrinsics::bytes_as_biguint(b)
     }
 
     #[inline(always)]
     pub fn from_slice(s: &[u8]) -> Self {
-        intrinsics::bytes_as_uint512(Bytes::from_slice(s))
+        intrinsics::bytes_as_biguint(Bytes::from_slice(s))
     }
 
     #[inline(always)]
     pub fn as_bytes(self) -> Bytes {
-        intrinsics::uint512_as_bytes(self)
+        intrinsics::biguint_as_bytes(self)
     }
 
     pub fn to_u64(self) -> u64 {
@@ -1213,7 +1213,7 @@ impl UInt512 {
 
     #[inline(always)]
     pub fn sqrt(self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_sqrt(self.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_sqrt(self.as_bytes()))
     }
 
     #[inline(always)]
@@ -1237,7 +1237,7 @@ impl UInt512 {
     }
 }
 
-impl PartialOrd for UInt512 {
+impl PartialOrd for BigUInt {
     #[inline(always)]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
@@ -1264,7 +1264,7 @@ impl PartialOrd for UInt512 {
     }
 }
 
-impl Ord for UInt512 {
+impl Ord for BigUInt {
     fn cmp(&self, other: &Self) -> Ordering {
         if intrinsics::b_lt(self.as_bytes(), other.as_bytes()) {
             Ordering::Less
@@ -1276,7 +1276,7 @@ impl Ord for UInt512 {
     }
 }
 
-impl PartialEq for UInt512 {
+impl PartialEq for BigUInt {
     #[inline(always)]
     fn eq(&self, other: &Self) -> bool {
         intrinsics::b_eq(self.as_bytes(), other.as_bytes())
@@ -1289,133 +1289,133 @@ impl PartialEq for UInt512 {
     }
 }
 
-impl Eq for UInt512 {}
+impl Eq for BigUInt {}
 
-impl Add for UInt512 {
+impl Add for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn add(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_add(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_add(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl Sub for UInt512 {
+impl Sub for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn sub(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_sub(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_sub(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl Mul for UInt512 {
+impl Mul for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_mul(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_mul(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl Div for UInt512 {
+impl Div for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn div(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_div(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_div(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl Rem for UInt512 {
+impl Rem for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn rem(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_mod(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_mod(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl AddAssign for UInt512 {
+impl AddAssign for BigUInt {
     #[inline(always)]
     fn add_assign(&mut self, rhs: Self) {
         *self = *self + rhs;
     }
 }
 
-impl SubAssign for UInt512 {
+impl SubAssign for BigUInt {
     #[inline(always)]
     fn sub_assign(&mut self, rhs: Self) {
         *self = *self - rhs;
     }
 }
 
-impl MulAssign for UInt512 {
+impl MulAssign for BigUInt {
     #[inline(always)]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
 }
 
-impl DivAssign for UInt512 {
+impl DivAssign for BigUInt {
     #[inline(always)]
     fn div_assign(&mut self, rhs: Self) {
         *self = *self / rhs;
     }
 }
 
-impl RemAssign for UInt512 {
+impl RemAssign for BigUInt {
     #[inline(always)]
     fn rem_assign(&mut self, rhs: Self) {
         *self = *self % rhs;
     }
 }
 
-impl BitAnd for UInt512 {
+impl BitAnd for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn bitand(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_and(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_and(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl BitAndAssign for UInt512 {
+impl BitAndAssign for BigUInt {
     #[inline(always)]
     fn bitand_assign(&mut self, rhs: Self) {
         *self = *self & rhs;
     }
 }
 
-impl BitOr for UInt512 {
+impl BitOr for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn bitor(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_or(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_or(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl BitOrAssign for UInt512 {
+impl BitOrAssign for BigUInt {
     #[inline(always)]
     fn bitor_assign(&mut self, rhs: Self) {
         *self = *self | rhs;
     }
 }
 
-impl BitXor for UInt512 {
+impl BitXor for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn bitxor(self, rhs: Self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_xor(self.as_bytes(), rhs.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_xor(self.as_bytes(), rhs.as_bytes()))
     }
 }
 
-impl BitXorAssign for UInt512 {
+impl BitXorAssign for BigUInt {
     #[inline(always)]
     fn bitxor_assign(&mut self, rhs: Self) {
         *self = *self ^ rhs;
     }
 }
 
-impl Not for UInt512 {
+impl Not for BigUInt {
     type Output = Self;
     #[inline(always)]
     fn not(self) -> Self {
-        intrinsics::bytes_as_uint512(intrinsics::b_not(self.as_bytes()))
+        intrinsics::bytes_as_biguint(intrinsics::b_not(self.as_bytes()))
     }
 }
 
@@ -1455,7 +1455,7 @@ impl AvmSize for AssetId {
 impl AvmSize for Address {
     const SIZE: u64 = 32;
 }
-impl AvmSize for UInt512 {
+impl AvmSize for BigUInt {
     const SIZE: u64 = 64;
 }
 impl<const N: usize> AvmSize for FixedBytes<N> {
@@ -1520,7 +1520,7 @@ impl ToLogBytes for Address {
     }
 }
 
-impl ToLogBytes for UInt512 {
+impl ToLogBytes for BigUInt {
     #[inline(always)]
     fn to_log_bytes(self) -> Bytes {
         self.as_bytes()

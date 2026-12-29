@@ -2,7 +2,7 @@
 
 use avm_sdk::{
     Bytes, FixedArray, GlobalState, ImmutableArray, ImmutableFixedArray, ReferenceArray, StateBox,
-    String, UInt512, arc4, arc4_struct, assert, contract, log_val, method, selector, tx,
+    String, BigUInt, arc4, arc4_struct, assert, contract, log_val, method, selector, tx,
 };
 
 #[panic_handler]
@@ -149,29 +149,29 @@ impl ImmutableArrayContract {
 
     #[method]
     pub fn test_biguint_array(&mut self) {
-        let mut arr = ImmutableArray::<UInt512>::new();
+        let mut arr = ImmutableArray::<BigUInt>::new();
         assert(arr.is_empty());
 
-        arr = arr.append(UInt512::from_u64(tx::num_app_args() - 1));
+        arr = arr.append(BigUInt::from_u64(tx::num_app_args() - 1));
         assert(arr.len() == 1);
-        assert(arr.get_last() == UInt512::from_u64(0));
+        assert(arr.get_last() == BigUInt::from_u64(0));
 
         arr = add_xb(arr, 5);
         assert(arr.len() == 6);
-        assert(arr.get_last() == UInt512::from_u64(4));
+        assert(arr.get_last() == BigUInt::from_u64(4));
 
-        let max_512 = UInt512::from_bytes_unchecked(!Bytes::bzero(64));
-        arr = arr.append(max_512 - UInt512::from_u64(tx::num_app_args()));
+        let max_512 = BigUInt::from_bytes_unchecked(!Bytes::bzero(64));
+        arr = arr.append(max_512 - BigUInt::from_u64(tx::num_app_args()));
         assert(arr.len() == 7);
-        assert(arr.get_last() == max_512 - UInt512::from_u64(1));
-        assert(arr.get(0) == UInt512::from_u64(0));
+        assert(arr.get_last() == max_512 - BigUInt::from_u64(1));
+        assert(arr.get(0) == BigUInt::from_u64(0));
 
         arr = arr.append(max_512);
         assert(arr.len() == 8);
         assert(arr.get_last() == max_512);
-        assert(arr.get(0) == UInt512::from_u64(0));
+        assert(arr.get(0) == BigUInt::from_u64(0));
 
-        StateBox::<ImmutableArray<UInt512>>::new(b"biguint").set(arr);
+        StateBox::<ImmutableArray<BigUInt>>::new(b"biguint").set(arr);
     }
 
     #[method]
@@ -657,10 +657,10 @@ fn pop_x(mut arr: ImmutableArray<u64>, x: u64) -> ImmutableArray<u64> {
     arr
 }
 
-fn add_xb(mut arr: ImmutableArray<UInt512>, x: u64) -> ImmutableArray<UInt512> {
+fn add_xb(mut arr: ImmutableArray<BigUInt>, x: u64) -> ImmutableArray<BigUInt> {
     let mut i = 0u64;
     while i < x {
-        arr = arr.append(UInt512::from_u64(i));
+        arr = arr.append(BigUInt::from_u64(i));
         i += 1;
     }
     arr

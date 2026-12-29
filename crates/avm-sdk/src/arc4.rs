@@ -8,8 +8,8 @@ use core::ops::{Add, AddAssign};
 use crate::intrinsics;
 use crate::storage::{AvmVec, LocalAccount, Packable, StateValue};
 use crate::types::{
-    AppId, AssetId, AvmSize, Bytes, FixedBytes, String as NativeString, ToLogBytes, TxnType,
-    UInt512 as NativeUInt512,
+    AppId, AssetId, AvmSize, BigUInt, Bytes, FixedBytes, String as NativeString, ToLogBytes,
+    TxnType,
 };
 
 /// ARC-4 32-byte address (alias for [`crate::types::Address`]).
@@ -538,29 +538,29 @@ impl Arc4Codec for NativeString {
     }
 }
 
-impl Arc4Codec for NativeUInt512 {
+impl Arc4Codec for BigUInt {
     const IS_DYNAMIC: bool = false;
     const FIXED_LEN: u64 = 64;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         intrinsics::assert(bytes.len() == 64);
-        NativeUInt512::from_bytes_unchecked(bytes)
+        BigUInt::from_bytes_unchecked(bytes)
     }
 
     #[inline(always)]
     fn arc4_decode_unchecked(bytes: Bytes) -> Self {
-        NativeUInt512::from_bytes_unchecked(bytes)
+        BigUInt::from_bytes_unchecked(bytes)
     }
 
     #[inline(always)]
     fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
-        NativeUInt512::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+        BigUInt::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
     }
 
     #[inline(always)]
     fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
-        NativeUInt512::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+        BigUInt::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
     }
 
     #[inline(always)]
@@ -572,7 +572,7 @@ impl Arc4Codec for NativeUInt512 {
 
     #[inline(always)]
     fn arc4_default() -> Self {
-        NativeUInt512::zero()
+        BigUInt::zero()
     }
 }
 
@@ -1022,7 +1022,7 @@ impl<const BITS: usize> UInt<BITS> {
     }
 
     #[inline(always)]
-    pub fn from_biguint(v: NativeUInt512) -> Self {
+    pub fn from_biguint(v: BigUInt) -> Self {
         let raw = v.as_bytes();
         intrinsics::assert(intrinsics::bitlen_bytes(raw) <= Self::BITS_U64);
         let len = raw.len();
@@ -1077,13 +1077,13 @@ impl<const BITS: usize> UInt<BITS> {
         if BITS <= 64 {
             self.data.as_u64()
         } else {
-            NativeUInt512::from_bytes_unchecked(self.data).to_u64()
+            BigUInt::from_bytes_unchecked(self.data).to_u64()
         }
     }
 
     #[inline(always)]
-    pub fn as_biguint(self) -> NativeUInt512 {
-        NativeUInt512::from_bytes_unchecked(self.data)
+    pub fn as_biguint(self) -> BigUInt {
+        BigUInt::from_bytes_unchecked(self.data)
     }
 
     #[inline(always)]
@@ -1317,7 +1317,7 @@ impl<const BITS: usize> ToLogBytes for UInt<BITS> {
     }
 }
 
-/// Cross-width numeric comparison trait unifying `arc4::UInt<BITS>`, `u64`, and `UInt512`.
+/// Cross-width numeric comparison trait unifying `arc4::UInt<BITS>`, `u64`, and `BigUInt`.
 pub trait Arc4Numeric: Copy {
     const FITS_U64: bool;
     fn to_cmp_u64(self) -> u64;
@@ -1352,7 +1352,7 @@ impl Arc4Numeric for u64 {
     }
 }
 
-impl Arc4Numeric for NativeUInt512 {
+impl Arc4Numeric for BigUInt {
     const FITS_U64: bool = false;
 
     #[inline(always)]
@@ -1447,7 +1447,7 @@ impl<const BITS: usize, const M: usize> UFixed<BITS, M> {
     }
 
     #[inline(always)]
-    pub fn from_raw_biguint(v: NativeUInt512) -> Self {
+    pub fn from_raw_biguint(v: BigUInt) -> Self {
         Self {
             data: UInt::<BITS>::from_biguint(v).as_bytes(),
         }
@@ -2280,16 +2280,16 @@ pub fn checked_u64_to_u32(v: u64) -> u32 {
     v as u32
 }
 
-/// Checked narrowing from `UInt512` to `u32` (asserts `bitlen <= 32`).
+/// Checked narrowing from `BigUInt` to `u32` (asserts `bitlen <= 32`).
 #[inline(always)]
-pub fn checked_uint512_to_u32(v: NativeUInt512) -> u32 {
+pub fn checked_biguint_to_u32(v: BigUInt) -> u32 {
     intrinsics::assert(v.bit_len() <= 32);
     v.to_u64() as u32
 }
 
-/// Checked narrowing from `UInt512` to `u64` (asserts `bitlen <= 64`).
+/// Checked narrowing from `BigUInt` to `u64` (asserts `bitlen <= 64`).
 #[inline(always)]
-pub fn checked_uint512_to_u64(v: NativeUInt512) -> u64 {
+pub fn checked_biguint_to_u64(v: BigUInt) -> u64 {
     v.to_u64()
 }
 

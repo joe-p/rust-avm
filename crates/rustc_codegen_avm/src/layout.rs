@@ -1,7 +1,7 @@
 //! AVM stack/slot layout classification for monomorphized Rust types:
 //! - ZSTs (`()`, `PhantomData<T>`, unit structs) -> 0 slots.
 //! - Scalars (`u8`/`u16`/`u32`/`u64`/`usize`/`bool`/`char`) -> 1 `uint64` slot.
-//! - Opaque AVM bytes (`Bytes`, `Address`, `String`, `UInt512`, `&[u8]`, `&str`, `[u8; N]`) -> 1 `bytes` slot.
+//! - Opaque AVM bytes (`Bytes`, `Address`, `String`, `BigUInt`, `&[u8]`, `&str`, `[u8; N]`) -> 1 `bytes` slot.
 //! - Packed structs (`#[avm_macros::packed]`) -> 1 `bytes` slot with fixed field byte offsets.
 //! - Local structs & tuples (SROA) -> flattened leaf slots (`N` slots).
 //! - Simple & tagged enums -> discriminant slot 0 + max variant payload slots.
@@ -133,7 +133,7 @@ pub fn packed_field_info<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Option<(u64, 
                 if path.ends_with("::Address") {
                     return Some((32, PackedFieldKind::FixedBytes));
                 }
-                if path.ends_with("::UInt512") {
+                if path.ends_with("::BigUInt") {
                     return Some((64, PackedFieldKind::FixedBytes));
                 }
                 if path.ends_with("::FixedBytes") {

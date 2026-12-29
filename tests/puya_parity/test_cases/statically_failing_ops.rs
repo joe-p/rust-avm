@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, UInt512, global, intrinsics, log, ops, scratch, tx};
+use avm_sdk::{Bytes, BigUInt, global, intrinsics, log, ops, scratch, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -8,8 +8,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 #[inline(never)]
-fn runtime_biguint() -> UInt512 {
-    UInt512::from_u64(1)
+fn runtime_biguint() -> BigUInt {
+    BigUInt::from_u64(1)
 }
 
 #[avm_sdk::contract(scratch_slots = "0")]
@@ -39,25 +39,25 @@ impl StaticallyFailingOps {
         log(Bytes::from_u64(ops::exp(2, 64)));
 
         // biguint sub underflow / oversized constant / div-mod by zero
-        log((UInt512::from_u64(0) - UInt512::from_u64(1)).as_bytes());
-        let max_512 = UInt512::from_bytes_unchecked(Bytes::from_slice(&[0xff; 64]));
-        let huge = max_512 + UInt512::from_u64(1);
+        log((BigUInt::from_u64(0) - BigUInt::from_u64(1)).as_bytes());
+        let max_512 = BigUInt::from_bytes_unchecked(Bytes::from_slice(&[0xff; 64]));
+        let huge = max_512 + BigUInt::from_u64(1);
         let one_big = runtime_biguint();
         log((one_big + huge).as_bytes());
-        log((one_big / UInt512::from_u64(0)).as_bytes());
-        log((one_big % UInt512::from_u64(0)).as_bytes());
+        log((one_big / BigUInt::from_u64(0)).as_bytes());
+        log((one_big % BigUInt::from_u64(0)).as_bytes());
         log(
-            (UInt512::from_bytes_unchecked(Bytes::from_slice(&[0xff; 65]))
-                + UInt512::from_bytes_unchecked(runtime_bytes))
+            (BigUInt::from_bytes_unchecked(Bytes::from_slice(&[0xff; 65]))
+                + BigUInt::from_bytes_unchecked(runtime_bytes))
             .as_bytes(),
         );
         log(
-            (UInt512::from_bytes_unchecked(Bytes::from_slice(&[0x00]))
-                - UInt512::from_bytes_unchecked(Bytes::from_slice(&[0x01])))
+            (BigUInt::from_bytes_unchecked(Bytes::from_slice(&[0x00]))
+                - BigUInt::from_bytes_unchecked(Bytes::from_slice(&[0x01])))
             .as_bytes(),
         );
-        log((one_big / UInt512::from_bytes_unchecked(Bytes::empty())).as_bytes());
-        log((one_big % UInt512::from_bytes_unchecked(Bytes::empty())).as_bytes());
+        log((one_big / BigUInt::from_bytes_unchecked(Bytes::empty())).as_bytes());
+        log((one_big % BigUInt::from_bytes_unchecked(Bytes::empty())).as_bytes());
 
         // shl / shr
         log(Bytes::from_u64(ops::shl(1, 64)));

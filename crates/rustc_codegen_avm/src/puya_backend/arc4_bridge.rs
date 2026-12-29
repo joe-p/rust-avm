@@ -10,7 +10,7 @@
 //!   `Address`-sized wrappers, `FixedBytes`, ...) map to
 //!   `IrType::Encoded { encoding }` (or `Primitive(Account)` for `Address`), matching Rust's
 //!   identity encode/decode.
-//! - Native `Bytes`/`String`/`UInt512` map to their native Puya primitives so length
+//! - Native `Bytes`/`String`/`BigUInt` map to their native Puya primitives so length
 //!   prefixing / padding behavior matches the Rust SDK.
 //! - `#[arc4_struct]` structs and Rust tuples flatten to `IrType::Tuple` whose leaves
 //!   align with the Rust SROA slot layout.
@@ -121,7 +121,7 @@ fn encoding_for<'tcx>(
                 if path.ends_with("::String") {
                     return Ok(string_encoding());
                 }
-                if path.ends_with("::UInt512") {
+                if path.ends_with("::BigUInt") {
                     return Ok(Encoding::UInt { n: 512 });
                 }
                 if path.ends_with("::FixedBytes") {
@@ -263,7 +263,7 @@ fn ir_type_for<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Result<IrType, String> 
                 if path.ends_with("::String") {
                     return Ok(IrType::Primitive(PrimitiveIrType::String));
                 }
-                if path.ends_with("::UInt512") {
+                if path.ends_with("::BigUInt") {
                     return Ok(IrType::Primitive(PrimitiveIrType::BigUint));
                 }
                 // Opaque bytes-backed ARC-4 values (FixedBytes, Bytes) are

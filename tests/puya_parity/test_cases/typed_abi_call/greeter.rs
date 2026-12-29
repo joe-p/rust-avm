@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, UInt512, arc4, assert,
+    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, BigUInt, arc4, assert,
     global, itxn,
 };
 
@@ -84,8 +84,8 @@ fn call_native_tuple(
     s: String,
     b: Bytes,
     u: u64,
-    bu: UInt512,
-) -> (String, Bytes, u64, UInt512) {
+    bu: BigUInt,
+) -> (String, Bytes, u64, BigUInt) {
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(app);
@@ -98,7 +98,7 @@ fn call_native_tuple(
     itxn::field_application_args(bu.arc4_encode());
     itxn::field_fee(0);
     itxn::submit();
-    arc4::abi_return::<(String, Bytes, u64, UInt512)>()
+    arc4::abi_return::<(String, Bytes, u64, BigUInt)>()
 }
 
 #[avm_macros::contract]
@@ -307,12 +307,12 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_biguint(uint512)uint512");
-        let r1 = arc4::abi_call_1_ret::<UInt512, UInt512>(app, sel, UInt512::from_u64(2));
-        assert(r1 == UInt512::from_u64(3));
-        let r2 = arc4::abi_call_1_ret::<UInt512, UInt512>(app, sel, UInt512::from_u64(2));
+        let r1 = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, BigUInt::from_u64(2));
+        assert(r1 == BigUInt::from_u64(3));
+        let r2 = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, BigUInt::from_u64(2));
         assert(r2 == r1);
         let r3 =
-            arc4::abi_call_1_ret::<arc4::UInt512, UInt512>(app, sel, arc4::UInt512::from_u64(2));
+            arc4::abi_call_1_ret::<arc4::UInt512, BigUInt>(app, sel, arc4::UInt512::from_u64(2));
         assert(r3 == r1);
     }
 
@@ -323,18 +323,18 @@ impl Greeter {
             String::from_str("s1"),
             Bytes::from_str("b1"),
             1,
-            UInt512::from_u64(2),
+            BigUInt::from_u64(2),
         );
         assert(r1.0 == String::from_str("echo: s1"));
         assert(r1.1 == Bytes::from_str("echo: b1"));
         assert(r1.2 == 2);
-        assert(r1.3 == UInt512::from_u64(3));
+        assert(r1.3 == BigUInt::from_u64(3));
         let r2 = call_native_tuple(
             app,
             String::from_str("s1"),
             Bytes::from_str("b1"),
             1,
-            UInt512::from_u64(2),
+            BigUInt::from_u64(2),
         );
         assert(r1 == r2);
     }

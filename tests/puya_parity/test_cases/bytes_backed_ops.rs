@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AvmString, Bytes, FixedBytes, UInt512, approval, assert, clear, crypto, intrinsics,
+    Address, AvmString, Bytes, FixedBytes, BigUInt, approval, assert, clear, crypto, intrinsics,
     ops, packed, tx,
 };
 
@@ -22,7 +22,7 @@ pub fn approval() -> bool {
     let fb = FixedBytes::<4>::from_slice(b"abcd");
     let s = AvmString::from_str("hello");
     let addr = Address::zero();
-    let big = UInt512::from_u64(12345);
+    let big = BigUInt::from_u64(12345);
     let st = MyStruct { a: 42, b: true };
 
     // Hashing ops across bytes-backed types

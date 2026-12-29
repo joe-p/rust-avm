@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, Bytes, GlobalState, LocalState, OnCompletion, UInt512, approval, assert, clear, tx,
+    Address, Bytes, GlobalState, LocalState, OnCompletion, BigUInt, approval, assert, clear, tx,
 };
 
 #[panic_handler]
@@ -29,7 +29,7 @@ pub fn approval() -> bool {
     }
 
     if tx::application_id() != 0 {
-        let _big_bytes = UInt512::from_u64(tx::num_app_args()).as_bytes();
+        let _big_bytes = BigUInt::from_u64(tx::num_app_args()).as_bytes();
         global_uint.set(global_uint.get() + 1);
         global_bytes.set(global_bytes.get() + Bytes::from_slice(b"a"));
 

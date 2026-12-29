@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, Bytes, GlobalState, UInt512, address, approval, clear, log, tx,
+    Address, Bytes, GlobalState, BigUInt, address, approval, clear, log, tx,
 };
 
 #[panic_handler]
@@ -17,8 +17,8 @@ fn match_uint64(x: u64) {
     }
 }
 
-fn match_biguint(x: UInt512) {
-    if x == UInt512::from_u64(10) {
+fn match_biguint(x: BigUInt) {
+    if x == BigUInt::from_u64(10) {
         log(Bytes::from_slice(b"Hello There biguint"));
     }
 }
@@ -64,7 +64,7 @@ pub fn approval() -> bool {
 
     let n = tx::num_app_args();
     match_uint64(n);
-    match_biguint(UInt512::from_u64(n) * UInt512::from_u64(10));
+    match_biguint(BigUInt::from_u64(n) * BigUInt::from_u64(10));
     if n > 0 {
         match_bytes(tx::app_arg(0));
     }

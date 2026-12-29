@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, UInt512, arc4, assert, template_var, template_var_arc4};
+use avm_sdk::{Bytes, BigUInt, arc4, assert, template_var, template_var_arc4};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -33,7 +33,7 @@ impl TemplateVariablesContract {
 
     #[avm_macros::method]
     pub fn get_big_uint(&self) -> arc4::UInt512 {
-        let x = template_var::<UInt512>("SOME_BIG_UINT");
+        let x = template_var::<BigUInt>("SOME_BIG_UINT");
         arc4::UInt512::from_biguint(x)
     }
 

@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{self, BigUIntN, Byte, UInt64, UInt256};
-use avm_sdk::{UInt512 as BigUInt, approval, assert, clear};
+use avm_sdk::{BigUInt, approval, assert, clear};
 
 fn check_both_uint_n(one: Byte, two: UInt64) {
     assert(one.eq_num(1u64));

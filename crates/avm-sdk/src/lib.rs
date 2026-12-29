@@ -25,7 +25,7 @@ pub use storage::{
 };
 pub use types::{
     Address, AppId, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion, OpUpFeeSource,
-    String, TemplateVarType, ToLogBytes, TxnType, UInt512, size_of,
+    String, TemplateVarType, ToLogBytes, TxnType, BigUInt, size_of,
 };
 
 /// Loads a compile-time deploy template variable (`TMPL_<name>`) of type `T`.
@@ -160,7 +160,7 @@ macro_rules! log_many {
 /// Low-level AVM math, bitwise, and encoding op wrappers (`exp`, `sqrt`, `bsqrt`, `addw`, `getbit`, `setbit`, `bitlen`, `shl`, `shr`).
 pub mod ops {
     use crate::intrinsics;
-    use crate::types::{Bytes, UInt512};
+    use crate::types::{BigUInt, Bytes};
 
     #[inline(always)]
     pub fn exp(base: u64, pow: u64) -> u64 {
@@ -173,7 +173,7 @@ pub mod ops {
     }
 
     #[inline(always)]
-    pub fn bsqrt(v: UInt512) -> UInt512 {
+    pub fn bsqrt(v: BigUInt) -> BigUInt {
         v.sqrt()
     }
 

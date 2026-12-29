@@ -8,7 +8,7 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType, UInt512,
+    Address, AppId, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType, BigUInt,
     assert, block, global, itxn, log, selector, template_var, tx,
 };
 
@@ -754,10 +754,10 @@ impl StakingPool {
         itxn::submit();
     }
 
-    fn stake_for_rest_of_bin(&self, amount: u64) -> UInt512 {
+    fn stake_for_rest_of_bin(&self, amount: u64) -> BigUInt {
         let rounds_left_in_bin =
             self.bin_round_start.get() + self.rounds_per_day.get() - global::round();
-        UInt512::from_u64(amount) * UInt512::from_u64(rounds_left_in_bin)
+        BigUInt::from_u64(amount) * BigUInt::from_u64(rounds_left_in_bin)
     }
 
     fn accumulate_stake(&self, amount: u64) {
@@ -775,23 +775,23 @@ impl StakingPool {
         }
         ensure_opcode_budget(300);
 
-        let hundred = UInt512::from_u64(100);
-        let current_bin_size = UInt512::from_u64(rounds_per_day);
-        let approx_rounds_per_year = current_bin_size * UInt512::from_u64(365);
+        let hundred = BigUInt::from_u64(100);
+        let current_bin_size = BigUInt::from_u64(rounds_per_day);
+        let approx_rounds_per_year = current_bin_size * BigUInt::from_u64(365);
         let avg_stake = self.stake_accumulator.get().as_biguint() / current_bin_size;
         if !avg_stake.is_zero() {
             // APR in hundredths of a percent, with extra precision before dividing by avg_stake
-            let apr = UInt512::from_u64(self.reward_accumulator.get())
-                * UInt512::from_u64(1_000_000)
+            let apr = BigUInt::from_u64(self.reward_accumulator.get())
+                * BigUInt::from_u64(1_000_000)
                 / avg_stake
                 * (approx_rounds_per_year / current_bin_size)
                 / hundred;
 
             // alpha of .1, going to .9 at 300k algo
-            let alpha = if avg_stake > UInt512::from_u64(300_000_000_000) {
-                UInt512::from_u64(90)
+            let alpha = if avg_stake > BigUInt::from_u64(300_000_000_000) {
+                BigUInt::from_u64(90)
             } else {
-                UInt512::from_u64(10)
+                BigUInt::from_u64(10)
             };
             let average = self.weighted_moving_average.get().as_biguint();
             // the first time, set the average directly instead of slowly trending there
@@ -808,7 +808,7 @@ impl StakingPool {
         self.set_rounds_per_day();
         let rounds_per_day = self.rounds_per_day.get();
         self.stake_accumulator.set(arc4::UInt128::from_biguint(
-            UInt512::from_u64(self.total_algo_staked.get()) * UInt512::from_u64(rounds_per_day),
+            BigUInt::from_u64(self.total_algo_staked.get()) * BigUInt::from_u64(rounds_per_day),
         ));
         self.reward_accumulator.set(0);
         self.bin_round_start

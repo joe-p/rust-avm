@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, Arc4Codec, Array, Bytes, DynamicBytes, FixedArray, String, UInt512, arc4, assert,
+    Address, Arc4Codec, Array, Bytes, DynamicBytes, FixedArray, String, BigUInt, arc4, assert,
     global, lsig,
 };
 
@@ -43,7 +43,7 @@ pub struct OverwriteStruct {
 pub fn args_complex_no_validation(
     mut arg0: u64,
     mut arg1: Bytes,
-    mut arg2: UInt512,
+    mut arg2: BigUInt,
     mut arg3: String,
     mut arg4: bool,
     mut arg5: arc4::UInt8,
@@ -94,13 +94,13 @@ pub fn args_complex_no_validation(
 
     arg0 += 1;
     arg1 = arg1.concat(Bytes::from_str("!"));
-    arg2 = arg2 + UInt512::from_u64(1);
+    arg2 = arg2 + BigUInt::from_u64(1);
     arg3 = String::from_str("hello_").concat(arg3);
     arg4 = !arg4;
     let _ = arg4;
     arg5 = arc4::UInt8::from_u64(arg5.as_u64() + 1);
     arg6 = arc4::UInt64::from_u64(arg6.as_u64() + 1);
-    arg7 = arc4::UInt128::from_biguint(arg7.as_biguint() + UInt512::from_u64(1));
+    arg7 = arc4::UInt128::from_biguint(arg7.as_biguint() + BigUInt::from_u64(1));
     arg8 = global::zero_address();
     arg9 = arc4::Bool::new(!arg9.native());
     arg10 = arc4::String::from_native(arg10.native().concat(String::from_str(" world")));
@@ -135,11 +135,11 @@ pub fn args_complex_no_validation(
 
     assert(arg0 > 0);
     assert(arg1.len() > 0);
-    assert(arg2 > UInt512::from_u64(0));
+    assert(arg2 > BigUInt::from_u64(0));
     assert(arg3.as_bytes().len() > 0);
     assert(arg5.as_u64() > 0);
     assert(arg6.as_u64() > 0);
-    assert(arg7.as_biguint() > UInt512::from_u64(0));
+    assert(arg7.as_biguint() > BigUInt::from_u64(0));
     assert(arg8 == global::zero_address());
     assert(arg10.native().as_bytes().len() > 0);
     assert(arg11.len() > 0);

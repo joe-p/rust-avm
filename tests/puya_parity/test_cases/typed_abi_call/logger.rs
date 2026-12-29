@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, UInt512, arc4, assert, tx,
+    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, BigUInt, arc4, assert, tx,
 };
 
 #[panic_handler]
@@ -99,8 +99,8 @@ impl Logger {
     }
 
     #[avm_macros::method]
-    pub fn echo_native_biguint(&self, value: UInt512) -> UInt512 {
-        value + UInt512::from_u64(1)
+    pub fn echo_native_biguint(&self, value: BigUInt) -> BigUInt {
+        value + BigUInt::from_u64(1)
     }
 
     #[avm_macros::method(resource_encoding = "index")]
@@ -141,13 +141,13 @@ impl Logger {
         s: String,
         b: Bytes,
         u: u64,
-        bu: UInt512,
-    ) -> (String, Bytes, u64, UInt512) {
+        bu: BigUInt,
+    ) -> (String, Bytes, u64, BigUInt) {
         (
             String::from_str("echo: ").concat(s),
             Bytes::from_str("echo: ").concat(b),
             u + 1,
-            bu + UInt512::from_u64(1),
+            bu + BigUInt::from_u64(1),
         )
     }
 

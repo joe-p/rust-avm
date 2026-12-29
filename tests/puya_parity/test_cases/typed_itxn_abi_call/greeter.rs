@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, UInt512, arc4, assert,
+    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, BigUInt, arc4, assert,
     global, itxn,
 };
 
@@ -81,16 +81,16 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_biguint(uint512)uint512");
-        let r1 = arc4::abi_call_1_ret::<UInt512, UInt512>(app, sel, UInt512::from_u64(2));
-        assert(r1 == UInt512::from_u64(3));
+        let r1 = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, BigUInt::from_u64(2));
+        assert(r1 == BigUInt::from_u64(3));
         // Max-width uint512: (2^512 - 2) + 1 == 2^512 - 1
-        let max_minus_1 = UInt512::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
+        let max_minus_1 = BigUInt::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
             "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
         )));
-        let max_u512 = UInt512::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
+        let max_u512 = BigUInt::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
             "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         )));
-        let r_max = arc4::abi_call_1_ret::<UInt512, UInt512>(app, sel, max_minus_1);
+        let r_max = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, max_minus_1);
         assert(r_max == max_u512);
     }
 
