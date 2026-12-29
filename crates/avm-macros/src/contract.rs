@@ -648,12 +648,14 @@ impl avm_sdk::Arc4Codec for {name_str} {{
         avm_sdk::intrinsics::arc4_encode_bridge(self)
     }}
 
+    #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode(bytes: avm_sdk::Bytes) -> Self {{
         <Self as avm_sdk::Arc4Codec>::arc4_validate(bytes);
         <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(bytes)
     }}
 
+    #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode_unchecked(bytes: avm_sdk::Bytes) -> Self {{
         avm_sdk::intrinsics::arc4_decode_bridge::<Self>(bytes)
@@ -665,6 +667,7 @@ impl avm_sdk::Arc4Codec for {name_str} {{
 {default_struct_fields}        }}
     }}
 
+    #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_validate(bytes: avm_sdk::Bytes) {{
         let __total_len = bytes.len();

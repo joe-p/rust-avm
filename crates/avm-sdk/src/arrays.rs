@@ -549,6 +549,7 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
         }
     }
 
+    #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
         if T::IS_BOOL {
             intrinsics::assert(idx < N as u64);
@@ -1137,12 +1138,14 @@ impl<T: Arc4Codec> Array<T> {
         }
     }
 
+    #[inline(always)]
     pub fn get_last(&self) -> T {
         let count = self.len();
         intrinsics::assert(count > 0);
         self.get(count - 1)
     }
 
+    #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
         if T::IS_BOOL {
             intrinsics::assert(idx < self.len());
@@ -1167,6 +1170,7 @@ impl<T: Arc4Codec> Array<T> {
         }
     }
 
+    #[inline(always)]
     pub fn push(&mut self, val: T) {
         if T::IS_BOOL {
             self.data = bool_array_push(self.data, val.arc4_to_bool());
@@ -1186,6 +1190,7 @@ impl<T: Arc4Codec> Array<T> {
         self.push(val);
     }
 
+    #[inline(always)]
     pub fn pop(&mut self) -> T {
         if T::IS_BOOL {
             let (new_data, popped) = bool_array_pop(self.data);
@@ -1207,6 +1212,7 @@ impl<T: Arc4Codec> Array<T> {
         }
     }
 
+    #[inline(always)]
     pub fn extend(&mut self, other: Array<T>) {
         if T::IS_BOOL {
             self.data = bool_array_concat(self.data, other.data);
