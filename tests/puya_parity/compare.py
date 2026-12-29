@@ -249,7 +249,14 @@ def main() -> int:
             f"| Contract ID | Category | {baseline} Bytes | `rust-avm` Bytes | Byte Delta | `algod` |",
             "|---|---|---:|---:|---:|---|",
         ])
-        for c, rb, pb, status in table_rows:
+        ordered = sorted(
+            table_rows,
+            key=lambda r: (
+                r[1] is None or r[2] is None,
+                -((r[1] or 0) - (r[2] or 0)),
+            ),
+        )
+        for c, rb, pb, status in ordered:
             rb_s = f"{rb} B" if rb is not None else "—"
             pb_s = f"{pb} B" if pb is not None else "—"
             lines.append(
