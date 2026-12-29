@@ -7,8 +7,7 @@ the Puya O2 baselines referenced by tests/puya_parity/manifest.tsv, so it works
 without algod or LocalNet.
 
 For every paired contract it reports:
-  - rust vs. Puya bytecode size / TEAL op counts and deltas,
-  - top excess TEAL opcodes,
+  - rust vs. Puya bytecode size and deltas,
   - narrow-integer mask sequences (`& 65535`, `& 255`, `& 0xffffffff`),
   - `len == N; assert` guards (candidate redundant per-field validation),
   - assert-heavy blocks,
@@ -50,8 +49,6 @@ class Case:
 
 @dataclass
 class TealStats:
-    ops: list[str] = field(default_factory=list)
-    op_counts: Counter[str] = field(default_factory=Counter)
     masks: Counter[str] = field(default_factory=Counter)
     len_eq_asserts: int = 0
     assert_count: int = 0
@@ -156,8 +153,6 @@ def analyze_teal(teal_text: str) -> TealStats:
             continue
         # executable TEAL line
         token = s.split(None, 1)[0]
-        stats.ops.append(token)
-        stats.op_counts[token] += 1
         if token == "assert":
             stats.assert_count += 1
             block_asserts += 1
@@ -236,10 +231,6 @@ def analyze_teal(teal_text: str) -> TealStats:
     return stats
 
 
-def count_teal_ops(teal_text: str) -> int:
-    return len(analyze_teal(teal_text).ops)
-
-
 def find_rust_artifacts(case: Case) -> tuple[Optional[Path], Optional[Path]]:
     case_dir = OUT_DIR / case.id
     approval = case_dir / f"{case.id}.approval.teal"
@@ -257,7 +248,6 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=20, help="Number of top positive deltas to show")
     parser.add_argument("--only-positive", action="store_true", help="Only include contracts larger than Puya")
     parser.add_argument("--json", type=Path, default=None, help="Write full JSON metrics to this path")
-    parser.add_argument("--opcodes", type=int, default=15, help="Number of excess opcodes to print")
     args = parser.parse_args()
 
     cases = parse_manifest()
@@ -266,11 +256,9 @@ def main() -> int:
 
     rows = []
     total_rust_bytes = total_puya_bytes = 0
-    total_rust_ops = total_puya_ops = 0
     paired = 0
     positive_excess = 0
     positive_count = 0
-    excess_ops_positive: Counter[str] = Counter()
     category_excess: Counter[str] = Counter()
     category_counts: Counter[str] = Counter()
     global_masks: Counter[str] = Counter()
@@ -284,13 +272,11 @@ def main() -> int:
         rust_bytes = bytecode_size_from_map(rust_map_path) if rust_map_path else None
 
         puya_bytes: Optional[int] = None
-        puya_ops: Optional[int] = None
         puya_stats: Optional[TealStats] = None
         if case.puya_approval:
             puya_path = PUYA_DIR / case.puya_approval
             if puya_path.exists():
                 puya_stats = analyze_teal(puya_path.read_text())
-                puya_ops = len(puya_stats.ops)
                 puya_bytes = puya_stats_bytes(puya_path)
 
         row = {
@@ -298,8 +284,6 @@ def main() -> int:
             "category": case.category,
             "rust_bytes": rust_bytes,
             "puya_bytes": puya_bytes,
-            "rust_ops": len(rust_stats.ops),
-            "puya_ops": puya_ops,
             "rust_masks": dict(rust_stats.masks),
             "puya_masks": dict(puya_stats.masks) if puya_stats else {},
             "rust_len_eq_asserts": rust_stats.len_eq_asserts,
@@ -314,17 +298,13 @@ def main() -> int:
             "puya_subroutines": puya_stats.subroutines if puya_stats else None,
             "rust_callsubs": rust_stats.callsubs,
             "puya_callsubs": puya_stats.callsubs if puya_stats else None,
-            "excess_opcodes": {},
         }
 
         if rust_bytes is not None:
             total_rust_bytes += rust_bytes
-        if rust_ops := row["rust_ops"]:
-            total_rust_ops += rust_ops
-        if puya_bytes is not None and puya_ops is not None:
+        if puya_bytes is not None:
             paired += 1
             total_puya_bytes += puya_bytes
-            total_puya_ops += puya_ops
             for k, v in rust_stats.masks.items():
                 global_masks[k] += v
             if rust_bytes is not None and rust_bytes > puya_bytes:
@@ -332,9 +312,6 @@ def main() -> int:
                 positive_excess += rust_bytes - puya_bytes
                 category_excess[case.category] += rust_bytes - puya_bytes
                 category_counts[case.category] += 1
-                diff = rust_stats.op_counts - puya_stats.op_counts
-                excess_ops_positive.update(diff)
-                row["excess_opcodes"] = diff.most_common(args.opcodes)
 
         if args.only_positive:
             if not (rust_bytes is not None and puya_bytes is not None and rust_bytes > puya_bytes):
@@ -350,8 +327,7 @@ def main() -> int:
 
     print(
         f"Paired contracts: {paired}/{len(cases)} | "
-        f"bytes {total_rust_bytes} vs {total_puya_bytes} ({fmt_delta(total_rust_bytes, total_puya_bytes)}) | "
-        f"ops {total_rust_ops} vs {total_puya_ops} ({fmt_delta(total_rust_ops, total_puya_ops)})"
+        f"bytes {total_rust_bytes} vs {total_puya_bytes} ({fmt_delta(total_rust_bytes, total_puya_bytes)})"
     )
     print(
         f"Contracts larger than Puya: {positive_count} (excess {positive_excess} B) | "
@@ -365,10 +341,6 @@ def main() -> int:
         for cat, excess in category_excess.most_common():
             print(f"{cat:<22} {category_counts[cat]:>9} {excess:>10}")
 
-        print("\nTop excess opcodes across larger contracts (rust - puya):")
-        for op, diff in excess_ops_positive.most_common(args.opcodes):
-            print(f"  {op:<18} {diff:+d}")
-
     rows_sorted = sorted(
         rows,
         key=lambda r: (
@@ -379,7 +351,7 @@ def main() -> int:
     print(f"\nTop {min(args.top, len(rows_sorted))} contracts by byte delta:")
     header = (
         f"{'contract':<42} {'cat':<12} {'rustB':>6} {'puyaB':>6} {'delta':>11} "
-        f"{'rOps':>5} {'pOps':>5} {'mask':>5} {'len==':>5} {'subs':>5} {'calls':>5}"
+        f"{'mask':>5} {'len==':>5} {'subs':>5} {'calls':>5}"
     )
     print(header)
     print("-" * len(header))
@@ -387,11 +359,10 @@ def main() -> int:
         mask_total = sum(r["rust_masks"].values())
         rust_b = str(r["rust_bytes"]) if r["rust_bytes"] is not None else "—"
         puya_b = str(r["puya_bytes"]) if r["puya_bytes"] is not None else "—"
-        puya_ops = str(r["puya_ops"]) if r["puya_ops"] is not None else "—"
         print(
             f"{r['id']:<42} {r['category']:<12} {rust_b:>6} {puya_b:>6} "
             f"{fmt_delta(r['rust_bytes'], r['puya_bytes']):>11} "
-            f"{r['rust_ops']:>5} {puya_ops:>5} {mask_total:>5} "
+            f"{mask_total:>5} "
             f"{r['rust_len_eq_asserts']:>5} {r['rust_subroutines']:>5} {r['rust_callsubs']:>5}"
         )
 

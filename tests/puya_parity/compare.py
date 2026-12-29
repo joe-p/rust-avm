@@ -10,8 +10,7 @@ Compares every contract in tests/puya_parity/manifest.tsv against its Puya out_O
 counterpart across:
   1. Assembled bytecode size (via algod /v2/teal/compile when reachable, or exact
      AVM v11 assembled size from rust-avm *.teal.map and Puya *.stats.txt).
-  2. TEAL instruction count (executable non-comment, non-label ops).
-  3. Optional algod compilation verification and LocalNet dryrun/execution opcode budget
+  2. Optional algod compilation verification and LocalNet dryrun/execution opcode budget
      checks when ALGOD_URL (default http://localhost:4001) is reachable.
 
 Cases in NON_PUYA_BASELINES have a baseline from another compiler or a legacy/incomparable
@@ -84,16 +83,6 @@ def parse_manifest() -> list[Case]:
             )
         )
     return cases
-
-
-def count_teal_ops(teal_text: str) -> int:
-    count = 0
-    for raw in teal_text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or line.startswith("//") or line.endswith(":"):
-            continue
-        count += 1
-    return count
 
 
 def bytecode_size_from_map(map_path: Path) -> Optional[int]:
@@ -183,8 +172,6 @@ def main() -> int:
 
     tot_rust_bytes = 0
     tot_puya_bytes = 0
-    tot_rust_ops = 0
-    tot_puya_ops = 0
     paired_count = 0
     other_count = 0
     algod_ok_count = 0
@@ -203,7 +190,6 @@ def main() -> int:
                 return 1
 
         rust_teal = rust_approval_path.read_text()
-        rust_ops = count_teal_ops(rust_teal)
         rust_bytes = bytecode_size_from_map(rust_map_path)
         algod_status = "offline"
 
@@ -225,12 +211,10 @@ def main() -> int:
                     compile_failures.append((c.id, "clear", err_c))
 
         puya_bytes: Optional[int] = None
-        puya_ops: Optional[int] = None
         if c.puya_approval:
             puya_path = PUYA_DIR / c.puya_approval
             if puya_path.exists():
                 puya_teal = puya_path.read_text()
-                puya_ops = count_teal_ops(puya_teal)
                 if has_algod:
                     ok_p, len_p, _ = algod_compile(puya_teal)
                     if ok_p:
@@ -238,17 +222,15 @@ def main() -> int:
                 if puya_bytes is None:
                     puya_bytes = puya_stats_bytes(puya_path)
 
-        if rust_bytes is not None and puya_bytes is not None and puya_ops is not None:
+        if rust_bytes is not None and puya_bytes is not None:
             if c.category in NON_PUYA_BASELINES:
                 other_count += 1
             else:
                 tot_rust_bytes += rust_bytes
                 tot_puya_bytes += puya_bytes
-                tot_rust_ops += rust_ops
-                tot_puya_ops += puya_ops
                 paired_count += 1
 
-        rows.append((c, rust_bytes, puya_bytes, rust_ops, puya_ops, algod_status))
+        rows.append((c, rust_bytes, puya_bytes, algod_status))
 
     lines = [
         "# Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)",
@@ -270,24 +252,22 @@ def main() -> int:
         lines.extend([
             "## Aggregate Summary (Paired Contracts)",
             "",
-            "| Metric | `rust-avm` | Puya `O2` | Delta |",
+            "| Metric | Puya `O2` | `rust-avm` | Delta |",
             "|---|---:|---:|---:|",
-            f"| Total Approval Bytecode | {tot_rust_bytes} B | {tot_puya_bytes} B | {fmt_delta(tot_rust_bytes, tot_puya_bytes)} |",
-            f"| Total Approval TEAL Ops | {tot_rust_ops} | {tot_puya_ops} | {fmt_delta(tot_rust_ops, tot_puya_ops)} |",
+            f"| Total Approval Bytecode | {tot_puya_bytes} B | {tot_rust_bytes} B | {fmt_delta(tot_rust_bytes, tot_puya_bytes)} |",
             "",
         ])
 
     def add_table(baseline: str, table_rows: list) -> None:
         lines.extend([
-            f"| Contract ID | Category | `rust-avm` Bytes | {baseline} Bytes | Byte Delta | `rust-avm` Ops | {baseline} Ops | Op Delta | `algod` |",
-            "|---|---|---:|---:|---:|---:|---:|---:|---|",
+            f"| Contract ID | Category | {baseline} Bytes | `rust-avm` Bytes | Byte Delta | `algod` |",
+            "|---|---|---:|---:|---:|---|",
         ])
-        for c, rb, pb, ro, po, status in table_rows:
+        for c, rb, pb, status in table_rows:
             rb_s = f"{rb} B" if rb is not None else "—"
             pb_s = f"{pb} B" if pb is not None else "—"
-            po_s = str(po) if po is not None else "—"
             lines.append(
-                f"| `{c.id}` | {c.category} | {rb_s} | {pb_s} | {fmt_delta(rb, pb)} | {ro} | {po_s} | {fmt_delta(ro, po)} | {status} |"
+                f"| `{c.id}` | {c.category} | {pb_s} | {rb_s} | {fmt_delta(rb, pb)} | {status} |"
             )
 
     lines.extend(["## Per-Contract Comparison", ""])
