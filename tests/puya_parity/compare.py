@@ -41,8 +41,8 @@ REPORT_PATH = ROOT / "BENCHMARKS.md"
 
 # Manifest categories with a non-Puya-O2 (or legacy/incomparable) baseline -> baseline label.
 NON_PUYA_BASELINES = {
-    "reti": "TEALScript",
     "xgov": "Puya (legacy AVM v10 artifacts)",
+    "reti": "TEALScript",
 }
 
 ALGOD_URL = os.environ.get("ALGOD_URL", "http://localhost:4001").rstrip("/")
@@ -256,21 +256,21 @@ def main() -> int:
                 f"| `{c.id}` | {c.category} | {pb_s} | {rb_s} | {fmt_delta(rb, pb)} | {status} |"
             )
 
-    lines.extend(["## Per-Contract Comparison", ""])
-    add_table("Puya `O2`", [r for r in rows if r[0].category not in NON_PUYA_BASELINES])
-
     for category, compiler in NON_PUYA_BASELINES.items():
         category_rows = [r for r in rows if r[0].category == category]
         if category_rows:
             lines.extend([
-                "",
                 f"## `{category}` vs. {compiler}",
                 "",
                 f"The baseline of these contracts uses {compiler}, not Puya `O2`, "
-                "so they aren't part of the tables above.",
+                "so they are listed separately from the Puya `O2` table below.",
                 "",
             ])
             add_table(compiler, category_rows)
+            lines.append("")
+
+    lines.extend(["## Per-Contract Comparison", ""])
+    add_table("Puya `O2`", [r for r in rows if r[0].category not in NON_PUYA_BASELINES])
 
     REPORT_PATH.write_text("\n".join(lines) + "\n")
     print(f"Wrote benchmark report to {REPORT_PATH.relative_to(ROOT)}")

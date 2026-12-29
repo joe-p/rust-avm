@@ -7,6 +7,27 @@
 - **Size source:** `algod /v2/teal/compile` (http://localhost:4001)
 - **Algod verification:** 350/350 compiled cleanly
 
+## `xgov` vs. Puya (legacy AVM v10 artifacts)
+
+The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `O2`, so they are listed separately from the Puya `O2` table below.
+
+| Contract ID | Category | Puya (legacy AVM v10 artifacts) Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
+|---|---|---:|---:|---:|---|
+| `xgov_council` | xgov | 620 B | 621 B | +1 (+0.2%) | OK |
+| `xgov_proposal` | xgov | 4217 B | 4594 B | +377 (+8.9%) | OK |
+| `xgov_registry` | xgov | 5481 B | 5730 B | +249 (+4.5%) | OK |
+| `xgov_registry_mock` | xgov | 7389 B | 8078 B | +689 (+9.3%) | OK |
+| `xgov_subscriber_app_mock` | xgov | 157 B | 156 B | -1 (-0.6%) | OK |
+
+## `reti` vs. TEALScript
+
+The baseline of these contracts uses TEALScript, not Puya `O2`, so they are listed separately from the Puya `O2` table below.
+
+| Contract ID | Category | TEALScript Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
+|---|---|---:|---:|---:|---|
+| `reti_staking_pool` | reti | 4573 B | 3947 B | -626 (-13.7%) | OK |
+| `reti_validator_registry` | reti | 6327 B | 5015 B | -1312 (-20.7%) | OK |
+
 ## Per-Contract Comparison
 
 | Contract ID | Category | Puya `O2` Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
@@ -354,24 +375,3 @@
 | `reg_jira_241` | reg_g | 54 B | 64 B | +10 (+18.5%) | OK |
 | `reg_jira_ak_752` | reg_g | 102 B | 120 B | +18 (+17.6%) | OK |
 | `abi_call_ergonomics` | c2c_f | — | 940 B | — | OK |
-
-## `reti` vs. TEALScript
-
-The baseline of these contracts uses TEALScript, not Puya `O2`, so they aren't part of the tables above.
-
-| Contract ID | Category | TEALScript Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
-|---|---|---:|---:|---:|---|
-| `reti_staking_pool` | reti | 4573 B | 3947 B | -626 (-13.7%) | OK |
-| `reti_validator_registry` | reti | 6327 B | 5015 B | -1312 (-20.7%) | OK |
-
-## `xgov` vs. Puya (legacy AVM v10 artifacts)
-
-The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `O2`, so they aren't part of the tables above.
-
-| Contract ID | Category | Puya (legacy AVM v10 artifacts) Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
-|---|---|---:|---:|---:|---|
-| `xgov_council` | xgov | 620 B | 621 B | +1 (+0.2%) | OK |
-| `xgov_proposal` | xgov | 4217 B | 4594 B | +377 (+8.9%) | OK |
-| `xgov_registry` | xgov | 5481 B | 5730 B | +249 (+4.5%) | OK |
-| `xgov_registry_mock` | xgov | 7389 B | 8078 B | +689 (+9.3%) | OK |
-| `xgov_subscriber_app_mock` | xgov | 157 B | 156 B | -1 (-0.6%) | OK |
