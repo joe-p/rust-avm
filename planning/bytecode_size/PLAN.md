@@ -52,7 +52,7 @@ completing Phases 1–4, with no regressions on currently smaller-than-Puya cont
 - Source: `BENCHMARKS.md` (296 paired contracts; sizes from `algod /v2/teal/compile`,
   340/340 compiled cleanly).
 - Rust artifacts inspected from `target/test-out/puya_parity/<id>/*.approval.teal` /
-  `*.lsig.teal`; Puya baselines from `tests/puya/**/out_O2/*.teal`.
+  `*.lsig.teal`; Puya baselines from `tests/references/puya/**/out_O2/*.teal`.
 - Metrics computed by parsing the benchmark table and counting executable TEAL ops
   (ignoring comments, labels, and `#pragma` lines), plus per-contract opcode histograms
   and subroutine/block sizes.

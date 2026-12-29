@@ -305,7 +305,7 @@ fn compile_and_verify_all_puya_parity_contracts() {
         }
 
         if let Some(puya_rel) = &case.puya_approval {
-            let puya_file = root.join("tests/puya").join(puya_rel);
+            let puya_file = root.join("tests/references/puya").join(puya_rel);
             assert!(
                 puya_file.exists(),
                 "manifest entry `{}` references missing Puya approval TEAL: {}",
@@ -314,7 +314,7 @@ fn compile_and_verify_all_puya_parity_contracts() {
             );
         }
         if let Some(puya_rel) = &case.puya_clear {
-            let puya_file = root.join("tests/puya").join(puya_rel);
+            let puya_file = root.join("tests/references/puya").join(puya_rel);
             assert!(
                 puya_file.exists(),
                 "manifest entry `{}` references missing Puya clear TEAL: {}",

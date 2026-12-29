@@ -35,7 +35,7 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST = ROOT / "tests/puya_parity/manifest.tsv"
 OUT_DIR = ROOT / "target/test-out/puya_parity"
-PUYA_DIR = ROOT / "tests/puya"
+PUYA_DIR = ROOT / "tests/references/puya"
 
 
 @dataclass

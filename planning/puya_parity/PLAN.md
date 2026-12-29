@@ -2,10 +2,10 @@
 
 ## 1. Objective & Scope
 
-Achieve full feature and behavioral parity between `rust-avm` (`rustc_codegen_avm` MIR → TEAL v11+) and the Algorand Puya compiler test & example suite in [`tests/puya`](../../tests/puya), implemented incrementally in **7 phases (Phases A–G)**.
+Achieve full feature and behavioral parity between `rust-avm` (`rustc_codegen_avm` MIR → TEAL v11+) and the Algorand Puya compiler test & example suite in [`tests/references/puya`](../../tests/references/puya), implemented incrementally in **7 phases (Phases A–G)**.
 
 - **Total Puya contract surface analyzed:** **141 directories** (`13` top-level `examples/`, `24` `examples/devportal/`, `95` feature `test_cases/`, `1` `test_cases/regression_tests/` containing `47` files, `8` `test_cases_awst/`) plus **7 inline onchain contracts** (`148` distinct contract targets), backed by **114** LocalNet onchain test suites.
-- **Continuous comparison from Phase A onward:** Starting in **Phase A**, build and maintain an automated comparison script/test comparing assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget for every contract in `tests/puya_parity/` against `tests/puya/**/out_O2/*.teal`. Every subsequent phase (B–G) extends this suite so bytecode size, opcode count, and runtime budget parity are tracked continuously rather than deferred to the end.
+- **Continuous comparison from Phase A onward:** Starting in **Phase A**, build and maintain an automated comparison script/test comparing assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget for every contract in `tests/puya_parity/` against `tests/references/puya/**/out_O2/*.teal`. Every subsequent phase (B–G) extends this suite so bytecode size, opcode count, and runtime budget parity are tracked continuously rather than deferred to the end.
 
 ---
 
@@ -22,7 +22,7 @@ tests/puya_parity/
 ├── test_cases/            # 95 feature & compiler test contracts
 │   └── regression_tests/  # 47 targeted optimizer/codegen regression contracts
 ├── test_cases_awst/       # 8 backend/IR edge-case contracts
-└── onchain_inline/        # 7 contracts that live inline in tests/puya/tests/onchain/
+└── onchain_inline/        # 7 contracts that live inline in tests/references/puya/tests/onchain/
 ```
 
 ### 2.2 Fast Build & Workspace Policy
@@ -45,7 +45,7 @@ Before closing any phase:
 2. `cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings`
 3. `cargo +nightly-2026-12-27 test --offline` (including parity compile tests and `rustc_codegen_avm` Puya IR/gap/validation unit tests)
 4. Verify emitted `.teal` compiles cleanly via `algod` (`tests/localnet/verify_teal.sh` / `/v2/teal/compile`) and passes LocalNet execution checks matching Puya's `tests/onchain/` where LocalNet is available.
-5. Run the automated Puya vs. `rust-avm` comparison harness across all contracts ported so far, recording assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget against `tests/puya/**/out_O2/*.teal`.
+5. Run the automated Puya vs. `rust-avm` comparison harness across all contracts ported so far, recording assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget against `tests/references/puya/**/out_O2/*.teal`.
 
 ---
 
@@ -68,7 +68,7 @@ Before closing any phase:
   - Port early constant-folding soundness guardrails (`statically_failing_ops` + numeric/bit/extract/replace/shift OOB regression guards).
 - **Parity & comparison harness (built in Phase A, expanded in Phases B–G):**
   - Create `crates/cargo-avm/tests/puya_parity.rs` with shared `CARGO_TARGET_DIR` (`target/avm-puya-parity-target`) and cache invalidation.
-  - Build an automated comparison script/test comparing assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget for every contract in `tests/puya_parity/` against `tests/puya/**/out_O2/*.teal`, emitting a rolling markdown benchmark report.
+  - Build an automated comparison script/test comparing assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget for every contract in `tests/puya_parity/` against `tests/references/puya/**/out_O2/*.teal`, emitting a rolling markdown benchmark report.
 
 #### Contracts to Port (`tests/puya_parity/`)
 - [x] **Examples (4):** `examples/hello_world`, `examples/hello_world_arc4`, `examples/calculator`, `examples/merkle`
@@ -242,7 +242,7 @@ Before closing any phase:
 ## 4. Continuous Comparison & Benchmarking Harness (Phases A–G)
 
 Introduced in **Phase A** and updated incrementally at the end of every phase:
-- **Automated comparison script/test:** Compares every contract in `tests/puya_parity/` against its corresponding `tests/puya/**/out_O2/*.teal` artifact on three metrics:
+- **Automated comparison script/test:** Compares every contract in `tests/puya_parity/` against its corresponding `tests/references/puya/**/out_O2/*.teal` artifact on three metrics:
   1. **Assembled bytecode size** (bytes returned by `algod` `/v2/teal/compile` for approval and clear programs).
   2. **TEAL instruction count** (non-comment, non-label executable ops).
   3. **LocalNet execution opcode budget** (live execution / dryrun opcode cost for matching onchain test invocations).

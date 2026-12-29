@@ -366,7 +366,7 @@ verification, validation/error test fixes, and parity/bytecode benchmark runs.
 - [x] Run full Puya parity comparison (`cargo test -p cargo-avm --test puya_parity`, or
       `PUYA_PARITY_FILTER=...` first; the former `compare.py` script was removed in Phase 5) and
       record assembled bytecode size, instruction count, and LocalNet opcode budget versus
-      `tests/puya/**/out_O2/*.teal`.
+      `tests/references/puya/**/out_O2/*.teal`.
 - [x] Fix any high-impact parity regressions surfaced by benchmarks (loop back to Phase 3E).
 - [x] Verify debug/release and `cargo-avm build --offline` contract builds.
 - [x] Document new backend env vars/pipeline in `AGENTS.md` and relevant planning docs.

@@ -11,8 +11,8 @@
 
 | Metric | `rust-avm` | Puya `O2` | Delta |
 |---|---:|---:|---:|
-| Total Approval Bytecode | 85482 B | 101655 B | -16173 (-15.9%) |
-| Total Approval TEAL Ops | 45120 | 49338 | -4218 (-8.5%) |
+| Total Approval Bytecode | 85491 B | 101655 B | -16164 (-15.9%) |
+| Total Approval TEAL Ops | 45127 | 49338 | -4211 (-8.5%) |
 
 ## Per-Contract Comparison
 
@@ -81,7 +81,7 @@
 | `reg_conditional_expression_order` | regression | 17 B | 17 B | 0 (0.0%) | 10 | 10 | 0 (0.0%) | OK |
 | `reg_never_returns_inlining` | regression | 33 B | 36 B | -3 (-8.3%) | 18 | 18 | 0 (0.0%) | OK |
 | `reg_never_returns_fstack` | regression | 101 B | 112 B | -11 (-9.8%) | 50 | 52 | -2 (-3.8%) | OK |
-| `reg_numeric_encode_round_trips` | regression | 478 B | 317 B | +161 (+50.8%) | 286 | 186 | +100 (+53.8%) | OK |
+| `reg_numeric_encode_round_trips` | regression | 487 B | 317 B | +170 (+53.6%) | 293 | 186 | +107 (+57.5%) | OK |
 | `reg_uint64_overflow_fold` | regression | 7 B | 19 B | -12 (-63.2%) | 4 | 5 | -1 (-20.0%) | OK |
 | `reg_uint64_triple_overflow_fold` | regression | 23 B | 23 B | 0 (0.0%) | 9 | 9 | 0 (0.0%) | OK |
 | `reg_biguint_const_divzero` | regression | 15 B | 15 B | 0 (0.0%) | 10 | 7 | +3 (+42.9%) | OK |
@@ -365,5 +365,5 @@ The baseline of these contracts was compiled by TEALScript, not Puya `O2`, so th
 
 | Contract ID | Category | `rust-avm` Bytes | TEALScript Bytes | Byte Delta | `rust-avm` Ops | TEALScript Ops | Op Delta | `algod` |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `reti_staking_pool` | reti | 3862 B | 4573 B | -711 (-15.5%) | 2125 | 2417 | -292 (-12.1%) | OK |
+| `reti_staking_pool` | reti | 3947 B | 4573 B | -626 (-13.7%) | 2179 | 2417 | -238 (-9.8%) | OK |
 | `reti_validator_registry` | reti | 5015 B | 6327 B | -1312 (-20.7%) | 2987 | 3625 | -638 (-17.6%) | OK |

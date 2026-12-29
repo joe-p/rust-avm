@@ -1,10 +1,10 @@
-[submodule "tests/puya"]
-	path = tests/puya
+[submodule "tests/references/puya"]
+	path = tests/references/puya
 	url = https://github.com/algorandfoundation/puya
 [submodule "puya"]
 	path = puya
 	url = https://github.com/joe-p/puya
 	branch = rust
-[submodule "tests/reti"]
-	path = tests/reti
+[submodule "tests/references/reti"]
+	path = tests/references/reti
 	url = https://github.com/algorandfoundation/reti

@@ -1,4 +1,4 @@
-//! Port of reti's `ValidatorRegistry` (`tests/reti/contracts/contracts/validatorRegistry.algo.ts`).
+//! Port of reti's `ValidatorRegistry` (`tests/references/reti/contracts/contracts/validatorRegistry.algo.ts`).
 //!
 //! The 'master contract' of the reti pooling protocol: tracks all validators, their pools and
 //! nodes, and creates new `StakingPool` instances.

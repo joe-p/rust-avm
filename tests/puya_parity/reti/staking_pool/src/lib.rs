@@ -1,4 +1,4 @@
-//! Port of reti's `StakingPool` (`tests/reti/contracts/contracts/stakingPool.algo.ts`).
+//! Port of reti's `StakingPool` (`tests/references/reti/contracts/contracts/stakingPool.algo.ts`).
 //!
 //! One instance is deployed per staking pool added by a validator. Each instance is linked to the
 //! `ValidatorRegistry` that created it, and the two only accept calls from each other.
