@@ -47,6 +47,13 @@ pub fn is_arc4_struct(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
         .any(|s| s == "__avm_arc4_struct")
 }
 
+/// Returns `true` if `def_id` is a `#[avm_macros::interface]` trait.
+pub fn is_interface_trait(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    doc_aliases(tcx, def_id)
+        .iter()
+        .any(|s| s == "__avm_interface")
+}
+
 /// Returns the contract name if `def_id` is a `#[avm_macros::contract]` struct.
 pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
     doc_aliases(tcx, def_id)

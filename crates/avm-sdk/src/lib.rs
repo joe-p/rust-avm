@@ -15,8 +15,8 @@ pub use arrays::{
 };
 pub use avm_macros::{
     address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, event,
-    hex, init, intrinsic, logged_assert, logged_err, logicsig, logicsig_address,
-    match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
+    hex, init, interface, interface_stub_impl, intrinsic, logged_assert, logged_err, logicsig,
+    logicsig_address, match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
 };
 pub use storage::{
     Arc4Vec, AvmBox, AvmVec, Box, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap,

@@ -5,6 +5,7 @@
 //! - `#[contract]`, `#[method]`, `#[bare]`: ARC-4/ARC-56 contract & router generation.
 
 mod contract;
+mod interface;
 mod literals;
 mod sha512_256;
 
@@ -93,6 +94,21 @@ pub fn contract(attr: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn method(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
+}
+
+/// Marks a trait as an ARC-4 contract interface: its `#[method(...)]` declarations become
+/// default no-op/abort stubs, ARC-56 metadata, and a hidden selector dispatcher consumed by
+/// `#[contract(interfaces = [Trait, ...])]` routers.
+#[proc_macro_attribute]
+pub fn interface(_attr: TokenStream, item: TokenStream) -> TokenStream {
+    interface::expand_interface(item)
+}
+
+/// `interface_stub_impl!(InterfaceTrait for Contract)` generates the empty trait impl that
+/// activates all default interface stubs and dispatcher metadata for `Contract`.
+#[proc_macro]
+pub fn interface_stub_impl(input: TokenStream) -> TokenStream {
+    interface::expand_interface_stub_impl(input)
 }
 
 /// Marker attribute for a bare application call handler inside `#[avm_macros::contract] impl ...`.

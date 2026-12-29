@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 
 use rustc_hir::def::DefKind;
-use rustc_hir::def_id::DefId;
+use rustc_hir::def_id::{DefId, LOCAL_CRATE};
 use rustc_middle::mir::TerminatorKind;
 use rustc_middle::ty::{self, Ty, TyCtxt, TypingEnv, UintTy};
 
@@ -45,6 +45,104 @@ struct MethodMeta {
     events: Vec<EventMeta>,
 }
 
+#[allow(clippy::too_many_arguments)]
+fn method_meta_from_def<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    def_id: DefId,
+    attr: &attrs::AbiMethodAttr,
+    contract_parent: Option<DefId>,
+    events_by_name: &BTreeMap<String, EventMeta>,
+    event_def_names: &HashMap<DefId, String>,
+    struct_names: &mut HashMap<DefId, String>,
+    structs: &mut BTreeMap<String, Vec<StructFieldMeta>>,
+    allow_event_inference: bool,
+) -> MethodMeta {
+    let fn_sig = tcx.fn_sig(def_id).instantiate_identity().skip_binder();
+    let arg_idents = tcx.fn_arg_idents(def_id);
+    let default_args = attrs::default_arg_attrs(tcx, def_id);
+    let method_ev_names = attrs::method_event_attrs(tcx, def_id);
+
+    let mut args = Vec::new();
+    for (idx, &param_ty) in fn_sig.inputs().iter().enumerate() {
+        let ident_name = arg_idents
+            .get(idx)
+            .and_then(|opt| *opt)
+            .map(|id| id.name.as_str().to_string())
+            .unwrap_or_else(|| format!("arg_{idx}"));
+        // Skip `self` receiver.
+        if idx == 0 && ident_name == "self" {
+            continue;
+        }
+        let arc56_ty = ty_to_arc56(
+            tcx,
+            param_ty,
+            attr.resource_index,
+            contract_parent,
+            struct_names,
+            structs,
+        );
+        let default_value = default_args
+            .iter()
+            .find(|d| d.arg_name == ident_name)
+            .map(|d| (d.source.clone(), d.data.clone()));
+        args.push(MethodArgMeta {
+            name: ident_name,
+            arc56_ty,
+            default_value,
+        });
+    }
+
+    let return_ty = ty_to_arc56(
+        tcx,
+        fn_sig.output(),
+        false,
+        contract_parent,
+        struct_names,
+        structs,
+    );
+    let filter_create_ocs = |ocs: &[String]| -> Vec<String> {
+        ocs.iter()
+            .filter(|oc| matches!(oc.as_str(), "NoOp" | "OptIn" | "DeleteApplication"))
+            .cloned()
+            .collect()
+    };
+    let (create_actions, call_actions) = match attr.create_mode.as_str() {
+        "require" => (filter_create_ocs(&attr.on_completions), Vec::new()),
+        "allow" => (
+            filter_create_ocs(&attr.on_completions),
+            attr.on_completions.clone(),
+        ),
+        _ => (Vec::new(), attr.on_completions.clone()),
+    };
+
+    let mut method_events = Vec::new();
+    if method_ev_names.is_empty() {
+        if allow_event_inference {
+            for ev_name in infer_emitted_event_names(tcx, def_id, event_def_names) {
+                if let Some(ev) = events_by_name.get(&ev_name) {
+                    method_events.push(ev.clone());
+                }
+            }
+        }
+    } else {
+        for ev_name in method_ev_names {
+            if let Some(ev) = events_by_name.get(&ev_name) {
+                method_events.push(ev.clone());
+            }
+        }
+    }
+
+    MethodMeta {
+        name: attr.abi_name.clone(),
+        args,
+        return_ty,
+        create_actions,
+        call_actions,
+        readonly: attr.readonly,
+        events: method_events,
+    }
+}
+
 #[derive(Clone, Debug)]
 struct StorageKeyMeta {
     name: String,
@@ -70,10 +168,16 @@ pub fn emit_arc56_json<'tcx>(
     let mut abi_method_defs: Vec<(DefId, attrs::AbiMethodAttr)> = Vec::new();
     let mut bare_action_defs: Vec<(DefId, attrs::BareActionAttr)> = Vec::new();
     let mut event_defs: Vec<(DefId, attrs::EventAttr)> = Vec::new();
+    let mut interface_trait_defs: Vec<DefId> = Vec::new();
 
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_id = local_def_id.to_def_id();
         match tcx.def_kind(def_id) {
+            DefKind::Trait => {
+                if attrs::is_interface_trait(tcx, def_id) {
+                    interface_trait_defs.push(def_id);
+                }
+            }
             DefKind::Struct => {
                 if let Some(cname) = attrs::contract_name(tcx, def_id) {
                     contract_def_id = Some(def_id);
@@ -108,6 +212,22 @@ pub fn emit_arc56_json<'tcx>(
     let mut events_by_name: BTreeMap<String, EventMeta> = BTreeMap::new();
     let mut event_def_names: HashMap<DefId, String> = HashMap::new();
     let contract_parent = contract_def_id.and_then(|did| tcx.opt_parent(did));
+
+    let mut interface_methods: HashMap<DefId, Vec<(DefId, attrs::AbiMethodAttr)>> =
+        HashMap::new();
+    let mut interface_method_ids: HashSet<DefId> = HashSet::new();
+    for &trait_did in &interface_trait_defs {
+        let mut trait_methods = Vec::new();
+        for item in tcx.associated_items(trait_did).in_definition_order() {
+            if item.is_fn()
+                && let Some(m) = attrs::abi_method_attr(tcx, item.def_id)
+            {
+                interface_method_ids.insert(item.def_id);
+                trait_methods.push((item.def_id, m));
+            }
+        }
+        interface_methods.insert(trait_did, trait_methods);
+    }
 
     // 0. Extract ARC-28 `#[event]` struct definitions.
     {
@@ -148,85 +268,86 @@ pub fn emit_arc56_json<'tcx>(
 
     // 1. Extract ABI methods using `tcx.fn_sig` and `tcx.fn_arg_idents`.
     for (def_id, attr) in &abi_method_defs {
-        if attr.contract_name != contract_name {
+        if interface_method_ids.contains(def_id) || attr.contract_name != contract_name {
             continue;
         }
-        let fn_sig = tcx.fn_sig(*def_id).instantiate_identity().skip_binder();
-        let arg_idents = tcx.fn_arg_idents(*def_id);
-        let default_args = attrs::default_arg_attrs(tcx, *def_id);
-        let method_ev_names = attrs::method_event_attrs(tcx, *def_id);
-
-        let mut args = Vec::new();
-        for (idx, &param_ty) in fn_sig.inputs().iter().enumerate() {
-            let ident_name = arg_idents
-                .get(idx)
-                .and_then(|opt| *opt)
-                .map(|id| id.name.as_str().to_string())
-                .unwrap_or_else(|| format!("arg_{idx}"));
-            // Skip `self` receiver.
-            if idx == 0 && ident_name == "self" {
-                continue;
-            }
-            let arc56_ty = ty_to_arc56(
-                tcx,
-                param_ty,
-                attr.resource_index,
-                contract_parent,
-                &mut struct_names,
-                &mut structs,
-            );
-            let default_value = default_args
-                .iter()
-                .find(|d| d.arg_name == ident_name)
-                .map(|d| (d.source.clone(), d.data.clone()));
-            args.push(MethodArgMeta {
-                name: ident_name,
-                arc56_ty,
-                default_value,
-            });
-        }
-
-        let return_ty = ty_to_arc56(
+        let meta = method_meta_from_def(
             tcx,
-            fn_sig.output(),
-            false,
+            *def_id,
+            attr,
             contract_parent,
+            &events_by_name,
+            &event_def_names,
             &mut struct_names,
             &mut structs,
+            true,
         );
-        let (create_actions, call_actions) = match attr.create_mode.as_str() {
-            "require" => (filter_create_ocs(&attr.on_completions), Vec::new()),
-            "allow" => (
-                filter_create_ocs(&attr.on_completions),
-                attr.on_completions.clone(),
-            ),
-            _ => (Vec::new(), attr.on_completions.clone()),
-        };
+        methods.push(meta);
+    }
 
-        let mut method_events = Vec::new();
-        if method_ev_names.is_empty() {
-            for ev_name in infer_emitted_event_names(tcx, *def_id, &event_def_names) {
-                if let Some(ev) = events_by_name.get(&ev_name) {
-                    method_events.push(ev.clone());
+    // 1b. Include methods declared by interface traits implemented for the contract in
+    // interface declaration order, preferring explicit contract overrides at the same position
+    // and appending contract-only methods afterwards.
+    if let Some(struct_did) = contract_def_id {
+        let mut implemented: HashSet<DefId> = HashSet::new();
+        for &impl_def_id in tcx.trait_impls_in_crate(LOCAL_CRATE) {
+            let Some(trait_ref) = tcx.impl_opt_trait_ref(impl_def_id) else {
+                continue;
+            };
+            let trait_did = trait_ref.skip_binder().def_id;
+            if !interface_methods.contains_key(&trait_did) {
+                continue;
+            }
+            let self_ty = tcx.normalize_erasing_regions(
+                TypingEnv::fully_monomorphized(),
+                tcx.type_of(impl_def_id).instantiate_identity(),
+            );
+            if let ty::Adt(adt_def, _) = self_ty.kind()
+                && adt_def.did() == struct_did
+            {
+                implemented.insert(trait_did);
+            }
+        }
+        if !implemented.is_empty() {
+            let explicit_methods = std::mem::take(&mut methods);
+            let mut explicit_overrides: HashMap<String, MethodMeta> = explicit_methods
+                .iter()
+                .cloned()
+                .map(|m| (m.name.clone(), m))
+                .collect();
+            let mut emitted_names: HashSet<String> = HashSet::new();
+            for &trait_did in &interface_trait_defs {
+                if !implemented.contains(&trait_did) {
+                    continue;
+                }
+                let Some(trait_methods) = interface_methods.get(&trait_did) else {
+                    continue;
+                };
+                for (def_id, attr) in trait_methods {
+                    let meta = method_meta_from_def(
+                        tcx,
+                        *def_id,
+                        attr,
+                        contract_parent,
+                        &events_by_name,
+                        &event_def_names,
+                        &mut struct_names,
+                        &mut structs,
+                        false,
+                    );
+                    if !emitted_names.insert(meta.name.clone()) {
+                        continue;
+                    }
+                    let chosen = explicit_overrides.remove(&meta.name).unwrap_or(meta);
+                    methods.push(chosen);
                 }
             }
-        } else {
-            for ev_name in method_ev_names {
-                if let Some(ev) = events_by_name.get(&ev_name) {
-                    method_events.push(ev.clone());
+            for explicit in explicit_methods {
+                if emitted_names.insert(explicit.name.clone()) {
+                    methods.push(explicit);
                 }
             }
         }
-
-        methods.push(MethodMeta {
-            name: attr.abi_name.clone(),
-            args,
-            return_ty,
-            create_actions,
-            call_actions,
-            readonly: attr.readonly,
-            events: method_events,
-        });
     }
 
     // 2. Extract bare actions.

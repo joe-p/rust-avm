@@ -112,7 +112,7 @@ pub struct XgovRegistryMock {
     committee_last_anchor: GlobalState<u64>,
 }
 
-#[avm_sdk::contract(name = "XgovRegistryMock")]
+#[avm_sdk::contract(name = "XgovRegistryMock", interfaces = [XGovRegistryInterface])]
 impl XgovRegistryMock {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -166,133 +166,71 @@ impl XgovRegistryMock {
         self.committee_last_anchor.set(0);
     }
 
-    #[avm_sdk::method(create = "require")]
-    pub fn create(&self) {}
-
     #[avm_sdk::method]
-    pub fn init_proposal_contract(&self, size: u64) {}
+    pub fn create_empty_proposal(&self, proposer: Address) -> u64 {
+        let mbr_before = global::current_application_address().min_balance();
 
-    #[avm_sdk::method]
-    pub fn load_proposal_contract(&self, offset: u64, data: Bytes) {}
+        itxn::begin();
+        itxn::field_extra_program_pages(2);
+        itxn::field_global_num_byte_slice(PROPOSAL_GLOBAL_BYTES);
+        itxn::field_global_num_uint(PROPOSAL_GLOBAL_UINTS);
+        itxn::field_clear_state_program_pages(Bytes::from_slice(&PROPOSAL_CLEAR_STATE_PROGRAM));
+        itxn::field_approval_program_pages(Bytes::from_slice(PROPOSAL_APPROVAL_PAGE1));
+        itxn::field_approval_program_pages(Bytes::from_slice(PROPOSAL_APPROVAL_PAGE2));
+        itxn::field_application_args(Bytes::from_slice(PROPOSAL_CREATE_SELECTOR));
+        itxn::field_application_args(proposer.arc4_encode());
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_fee(0);
+        itxn::submit();
 
-    #[avm_sdk::method]
-    pub fn delete_proposal_contract_box(&self) {}
+        let created_app = itxn::created_application_id();
+        let mbr_after = global::current_application_address().min_balance();
 
-    #[avm_sdk::method]
-    pub fn pause_registry(&self) {
+        itxn::pay(
+            created_app.address(),
+            self.open_proposal_fee.value() - (mbr_after - mbr_before),
+        );
+
+        created_app.0
+    }
+}
+
+impl XGovRegistryInterface for XgovRegistryMock {
+    fn pause_registry(&self) {
         self.paused_registry.set(true);
     }
 
-    #[avm_sdk::method]
-    pub fn pause_proposals(&self) {
+    fn pause_proposals(&self) {
         self.paused_proposals.set(true);
     }
 
-    #[avm_sdk::method]
-    pub fn resume_registry(&self) {
+    fn resume_registry(&self) {
         self.paused_registry.set(false);
     }
 
-    #[avm_sdk::method]
-    pub fn resume_proposals(&self) {
+    fn resume_proposals(&self) {
         self.paused_proposals.set(false);
     }
 
-    #[avm_sdk::method]
-    pub fn set_xgov_manager(&self, manager: Address) {}
-
-    #[avm_sdk::method]
-    pub fn set_payor(&self, payor: Address) {}
-
-    #[avm_sdk::method]
-    pub fn set_xgov_council(&self, council: Address) {
+    fn set_xgov_council(&self, council: Address) {
         self.xgov_council.set(council);
     }
 
-    #[avm_sdk::method]
-    pub fn set_xgov_subscriber(&self, subscriber: Address) {}
-
-    #[avm_sdk::method]
-    pub fn set_kyc_provider(&self, provider: Address) {}
-
-    #[avm_sdk::method]
-    pub fn set_committee_manager(&self, manager: Address) {}
-
-    #[avm_sdk::method]
-    pub fn set_xgov_daemon(&self, xgov_daemon: Address) {
+    fn set_xgov_daemon(&self, xgov_daemon: Address) {
         self.xgov_daemon.set(xgov_daemon);
     }
 
-    #[avm_sdk::method]
-    pub fn config_xgov_registry(&self, config: XGovRegistryConfig) {}
-
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update_xgov_registry(&self) {}
-
-    #[avm_sdk::method]
-    pub fn subscribe_xgov(&self, voting_address: Address, payment: PaymentTransaction) {}
-
-    #[avm_sdk::method]
-    pub fn unsubscribe_xgov(&self) {}
-
-    #[avm_sdk::method]
-    pub fn unsubscribe_absentee(&self, xgov_address: Address) {}
-
-    #[avm_sdk::method]
-    pub fn approve_subscribe_xgov(&self, request_id: u64) {}
-
-    #[avm_sdk::method]
-    pub fn reject_subscribe_xgov(&self, request_id: u64) {}
-
-    #[avm_sdk::method]
-    pub fn request_subscribe_xgov(
-        &self,
-        xgov_address: Address,
-        owner_address: Address,
-        relation_type: u64,
-        payment: PaymentTransaction,
-    ) {
-    }
-
-    #[avm_sdk::method]
-    pub fn request_unsubscribe_xgov(
-        &self,
-        xgov_address: Address,
-        owner_address: Address,
-        relation_type: u64,
-        payment: PaymentTransaction,
-    ) {
-    }
-
-    #[avm_sdk::method]
-    pub fn approve_unsubscribe_xgov(&self, request_id: u64) {}
-
-    #[avm_sdk::method]
-    pub fn reject_unsubscribe_xgov(&self, request_id: u64) {}
-
-    #[avm_sdk::method]
-    pub fn set_voting_account(&self, xgov_address: Address, voting_address: Address) {}
-
-    #[avm_sdk::method]
-    pub fn subscribe_proposer(&self, payment: PaymentTransaction) {}
-
-    #[avm_sdk::method]
-    pub fn set_proposer_kyc(&self, proposer: Address, kyc_status: bool, kyc_expiring: u64) {}
-
-    #[avm_sdk::method]
-    pub fn declare_committee(&self, committee_id: Bytes32, size: u64, votes: u64) {
+    fn declare_committee(&self, committee_id: Bytes32, size: u64, votes: u64) {
         self.committee_id.set(committee_id);
         self.committee_members.set(size);
         self.committee_votes.set(votes);
     }
 
-    #[avm_sdk::method]
-    pub fn open_proposal(&self, payment: PaymentTransaction) -> u64 {
+    fn open_proposal(&self, payment: PaymentTransaction) -> u64 {
         0
     }
 
-    #[avm_sdk::method]
-    pub fn vote_proposal(
+    fn vote_proposal(
         &self,
         proposal_id: u64,
         xgov_address: Address,
@@ -320,8 +258,7 @@ impl XgovRegistryMock {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: Array<Address>) {
+    fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: Array<Address>) {
         let error = arc4::abi_call_1_ret::<Array<Address>, String>(
             AppId(proposal_id),
             UNASSIGN_ABSENTEES_SELECTOR,
@@ -337,8 +274,7 @@ impl XgovRegistryMock {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn pay_grant_proposal(&self, proposal_id: u64) {
+    fn pay_grant_proposal(&self, proposal_id: u64) {
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FUND_SELECTOR);
 
         arc4::match_arc65_error!(
@@ -349,8 +285,7 @@ impl XgovRegistryMock {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn finalize_proposal(&self, proposal_id: u64) {
+    fn finalize_proposal(&self, proposal_id: u64) {
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FINALIZE_SELECTOR);
 
         arc4::match_arc65_error!(
@@ -362,8 +297,7 @@ impl XgovRegistryMock {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn drop_proposal(&self, proposal_id: u64) {
+    fn drop_proposal(&self, proposal_id: u64) {
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), DROP_SELECTOR);
 
         arc4::match_arc65_error!(
@@ -373,22 +307,11 @@ impl XgovRegistryMock {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn deposit_funds(&self, payment: PaymentTransaction) {}
-
-    #[avm_sdk::method]
-    pub fn withdraw_funds(&self, amount: u64) {}
-
-    #[avm_sdk::method]
-    pub fn withdraw_available_funds(&self, amount: u64) {}
-
-    #[avm_sdk::method(readonly)]
-    pub fn get_available_funds(&self) -> u64 {
+    fn get_available_funds(&self) -> u64 {
         0
     }
 
-    #[avm_sdk::method(readonly)]
-    pub fn get_state(&self) -> TypedGlobalState {
+    fn get_state(&self) -> TypedGlobalState {
         TypedGlobalState {
             paused_registry: self.paused_registry.value(),
             paused_proposals: self.paused_proposals.value(),
@@ -444,57 +367,19 @@ impl XgovRegistryMock {
         }
     }
 
-    #[avm_sdk::method(readonly)]
-    pub fn get_xgov_box(&self, xgov_address: Address) -> ((Address, u64, u64, u64), bool) {
+    fn get_xgov_box(&self, xgov_address: Address) -> ((Address, u64, u64, u64), bool) {
         ((global::zero_address(), 0, 0, 0), false)
     }
 
-    #[avm_sdk::method(readonly)]
-    pub fn get_proposer_box(&self, proposer_address: Address) -> ((bool, bool, u64), bool) {
+    fn get_proposer_box(&self, proposer_address: Address) -> ((bool, bool, u64), bool) {
         ((false, false, 0), false)
     }
 
-    #[avm_sdk::method(readonly)]
-    pub fn get_request_box(&self, request_id: u64) -> ((Address, Address, u64), bool) {
+    fn get_request_box(&self, request_id: u64) -> ((Address, Address, u64), bool) {
         ((global::zero_address(), global::zero_address(), 0), false)
     }
 
-    #[avm_sdk::method(readonly)]
-    pub fn get_request_unsubscribe_box(&self, request_id: u64) -> ((Address, Address, u64), bool) {
+    fn get_request_unsubscribe_box(&self, request_id: u64) -> ((Address, Address, u64), bool) {
         ((global::zero_address(), global::zero_address(), 0), false)
     }
-
-    #[avm_sdk::method]
-    pub fn is_proposal(&self, proposal_id: u64) {}
-
-    #[avm_sdk::method]
-    pub fn create_empty_proposal(&self, proposer: Address) -> u64 {
-        let mbr_before = global::current_application_address().min_balance();
-
-        itxn::begin();
-        itxn::field_extra_program_pages(2);
-        itxn::field_global_num_byte_slice(PROPOSAL_GLOBAL_BYTES);
-        itxn::field_global_num_uint(PROPOSAL_GLOBAL_UINTS);
-        itxn::field_clear_state_program_pages(Bytes::from_slice(&PROPOSAL_CLEAR_STATE_PROGRAM));
-        itxn::field_approval_program_pages(Bytes::from_slice(PROPOSAL_APPROVAL_PAGE1));
-        itxn::field_approval_program_pages(Bytes::from_slice(PROPOSAL_APPROVAL_PAGE2));
-        itxn::field_application_args(Bytes::from_slice(PROPOSAL_CREATE_SELECTOR));
-        itxn::field_application_args(proposer.arc4_encode());
-        itxn::field_type_enum(TxnType::ApplicationCall);
-        itxn::field_fee(0);
-        itxn::submit();
-
-        let created_app = itxn::created_application_id();
-        let mbr_after = global::current_application_address().min_balance();
-
-        itxn::pay(
-            created_app.address(),
-            self.open_proposal_fee.value() - (mbr_after - mbr_before),
-        );
-
-        created_app.0
-    }
-
-    #[avm_sdk::method]
-    pub fn op_up(&self) {}
 }

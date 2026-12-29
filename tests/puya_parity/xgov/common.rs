@@ -502,6 +502,177 @@ pub struct VotingState {
 }
 
 // ============================================================================
+// XGovRegistryInterface (puyapy `smart_contracts/interfaces/xgov_registry.py`)
+//
+// Shared ABI/interface definition for registry implementations and mocks. The
+// `#[avm_sdk::interface]` macro supplies default stubs, dispatch, selectors and ARC-56
+// metadata; contracts override custom behavior in a normal trait impl and opt into router
+// dispatch with `#[avm_sdk::contract(interfaces = [XGovRegistryInterface])]`.
+// ============================================================================
+
+#[avm_sdk::interface]
+pub trait XGovRegistryInterface {
+    #[avm_sdk::method(create = "require")]
+    fn create(&self);
+
+    #[avm_sdk::method]
+    fn init_proposal_contract(&self, size: u64);
+
+    #[avm_sdk::method]
+    fn load_proposal_contract(&self, offset: u64, data: Bytes);
+
+    #[avm_sdk::method]
+    fn delete_proposal_contract_box(&self);
+
+    #[avm_sdk::method]
+    fn pause_registry(&self);
+
+    #[avm_sdk::method]
+    fn pause_proposals(&self);
+
+    #[avm_sdk::method]
+    fn resume_registry(&self);
+
+    #[avm_sdk::method]
+    fn resume_proposals(&self);
+
+    #[avm_sdk::method]
+    fn set_xgov_manager(&self, manager: Address);
+
+    #[avm_sdk::method]
+    fn set_payor(&self, payor: Address);
+
+    #[avm_sdk::method]
+    fn set_xgov_council(&self, council: Address);
+
+    #[avm_sdk::method]
+    fn set_xgov_subscriber(&self, subscriber: Address);
+
+    #[avm_sdk::method]
+    fn set_kyc_provider(&self, provider: Address);
+
+    #[avm_sdk::method]
+    fn set_committee_manager(&self, manager: Address);
+
+    #[avm_sdk::method]
+    fn set_xgov_daemon(&self, xgov_daemon: Address);
+
+    #[avm_sdk::method]
+    fn config_xgov_registry(&self, config: XGovRegistryConfig);
+
+    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    fn update_xgov_registry(&self);
+
+    #[avm_sdk::method]
+    fn subscribe_xgov(&self, voting_address: Address, payment: avm_sdk::gtxn::PaymentTransaction);
+
+    #[avm_sdk::method]
+    fn unsubscribe_xgov(&self);
+
+    #[avm_sdk::method]
+    fn unsubscribe_absentee(&self, xgov_address: Address);
+
+    #[avm_sdk::method]
+    fn request_subscribe_xgov(
+        &self,
+        xgov_address: Address,
+        owner_address: Address,
+        relation_type: u64,
+        payment: avm_sdk::gtxn::PaymentTransaction,
+    );
+
+    #[avm_sdk::method]
+    fn approve_subscribe_xgov(&self, request_id: u64);
+
+    #[avm_sdk::method]
+    fn reject_subscribe_xgov(&self, request_id: u64);
+
+    #[avm_sdk::method]
+    fn request_unsubscribe_xgov(
+        &self,
+        xgov_address: Address,
+        owner_address: Address,
+        relation_type: u64,
+        payment: avm_sdk::gtxn::PaymentTransaction,
+    );
+
+    #[avm_sdk::method]
+    fn approve_unsubscribe_xgov(&self, request_id: u64);
+
+    #[avm_sdk::method]
+    fn reject_unsubscribe_xgov(&self, request_id: u64);
+
+    #[avm_sdk::method]
+    fn set_voting_account(&self, xgov_address: Address, voting_address: Address);
+
+    #[avm_sdk::method]
+    fn subscribe_proposer(&self, payment: avm_sdk::gtxn::PaymentTransaction);
+
+    #[avm_sdk::method]
+    fn set_proposer_kyc(&self, proposer: Address, kyc_status: bool, kyc_expiring: u64);
+
+    #[avm_sdk::method]
+    fn declare_committee(&self, committee_id: Bytes32, size: u64, votes: u64);
+
+    #[avm_sdk::method]
+    fn open_proposal(&self, payment: avm_sdk::gtxn::PaymentTransaction) -> u64;
+
+    #[avm_sdk::method]
+    fn vote_proposal(
+        &self,
+        proposal_id: u64,
+        xgov_address: Address,
+        approval_votes: u64,
+        rejection_votes: u64,
+    );
+
+    #[avm_sdk::method]
+    fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: avm_sdk::Array<Address>);
+
+    #[avm_sdk::method]
+    fn pay_grant_proposal(&self, proposal_id: u64);
+
+    #[avm_sdk::method]
+    fn finalize_proposal(&self, proposal_id: u64);
+
+    #[avm_sdk::method]
+    fn drop_proposal(&self, proposal_id: u64);
+
+    #[avm_sdk::method]
+    fn deposit_funds(&self, payment: avm_sdk::gtxn::PaymentTransaction);
+
+    #[avm_sdk::method]
+    fn withdraw_funds(&self, amount: u64);
+
+    #[avm_sdk::method]
+    fn withdraw_available_funds(&self, amount: u64);
+
+    #[avm_sdk::method(readonly)]
+    fn get_available_funds(&self) -> u64;
+
+    #[avm_sdk::method(readonly)]
+    fn get_state(&self) -> TypedGlobalState;
+
+    #[avm_sdk::method(readonly)]
+    fn get_xgov_box(&self, xgov_address: Address) -> ((Address, u64, u64, u64), bool);
+
+    #[avm_sdk::method(readonly)]
+    fn get_proposer_box(&self, proposer_address: Address) -> ((bool, bool, u64), bool);
+
+    #[avm_sdk::method(readonly)]
+    fn get_request_box(&self, request_id: u64) -> ((Address, Address, u64), bool);
+
+    #[avm_sdk::method(readonly)]
+    fn get_request_unsubscribe_box(&self, request_id: u64) -> ((Address, Address, u64), bool);
+
+    #[avm_sdk::method]
+    fn is_proposal(&self, proposal_id: u64);
+
+    #[avm_sdk::method]
+    fn op_up(&self);
+}
+
+// ============================================================================
 // Cross-contract method selectors
 // ============================================================================
 

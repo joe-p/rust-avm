@@ -5,7 +5,7 @@ use proc_macro::{Delimiter, Group, Punct, Spacing, TokenStream, TokenTree};
 
 use crate::sha512_256::arc4_selector;
 
-fn compile_err(msg: &str) -> TokenStream {
+pub(crate) fn compile_err(msg: &str) -> TokenStream {
     let escaped = msg.replace('\\', "\\\\").replace('"', "\\\"");
     format!("compile_error!(\"{escaped}\");")
         .parse()
@@ -13,14 +13,14 @@ fn compile_err(msg: &str) -> TokenStream {
 }
 
 /// Converts a slice of `TokenTree` back into a clean Rust source string.
-fn tokens_to_string(tokens: &[TokenTree]) -> String {
+pub(crate) fn tokens_to_string(tokens: &[TokenTree]) -> String {
     let mut ts = TokenStream::new();
     ts.extend(tokens.iter().cloned());
     ts.to_string()
 }
 
 /// Extracts a string literal value (stripping quotes and unescaping basic escapes).
-fn parse_string_lit(tt: &TokenTree) -> Option<String> {
+pub(crate) fn parse_string_lit(tt: &TokenTree) -> Option<String> {
     let TokenTree::Literal(lit) = tt else {
         return None;
     };
@@ -34,7 +34,7 @@ fn parse_string_lit(tt: &TokenTree) -> Option<String> {
 
 /// Parses an attribute like `#[name]` or `#[path::name(...)]`, returning
 /// `(last_segment_name, optional_paren_inner_tokens)`.
-fn parse_outer_attr(tokens: &[TokenTree], idx: usize) -> Option<(String, Option<Vec<TokenTree>>, usize)> {
+pub(crate) fn parse_outer_attr(tokens: &[TokenTree], idx: usize) -> Option<(String, Option<Vec<TokenTree>>, usize)> {
     if idx + 1 >= tokens.len() {
         return None;
     }
@@ -92,7 +92,7 @@ fn parse_outer_attr(tokens: &[TokenTree], idx: usize) -> Option<(String, Option<
 }
 
 #[derive(Clone, Debug)]
-enum AttrVal {
+pub(crate) enum AttrVal {
     Flag,
     Str(String),
     List(Vec<String>),
@@ -100,7 +100,7 @@ enum AttrVal {
 }
 
 /// Parses comma-separated flags, `key = "val"`, `key = [a, b]`, and `key(k = v, ...)` items.
-fn parse_attr_items(args: &[TokenTree]) -> Vec<(String, AttrVal)> {
+pub(crate) fn parse_attr_items(args: &[TokenTree]) -> Vec<(String, AttrVal)> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -179,7 +179,7 @@ fn parse_attr_kv(args: &[TokenTree]) -> Vec<(String, Option<String>)> {
 }
 
 /// Splits a token slice by top-level commas (outside angle brackets `<>`).
-fn split_top_level_commas(tokens: &[TokenTree]) -> Vec<Vec<TokenTree>> {
+pub(crate) fn split_top_level_commas(tokens: &[TokenTree]) -> Vec<Vec<TokenTree>> {
     let mut parts = Vec::new();
     let mut current = Vec::new();
     let mut angle_depth: usize = 0;
@@ -1368,7 +1368,7 @@ impl {name_str} {{
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ParamKind {
+pub(crate) enum ParamKind {
     Abi,
     TxnPayment,
     TxnKeyReg,
@@ -1380,21 +1380,21 @@ enum ParamKind {
 }
 
 #[derive(Clone, Debug)]
-struct MethodParam {
-    ty_str: String,
-    kind: ParamKind,
-    resource_kind: Option<&'static str>, // "account" | "asset" | "application"
+pub(crate) struct MethodParam {
+    pub(crate) ty_str: String,
+    pub(crate) kind: ParamKind,
+    pub(crate) resource_kind: Option<&'static str>, // "account" | "asset" | "application"
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CreateMode {
+pub(crate) enum CreateMode {
     Disallow,
     Require,
     Allow,
 }
 
 impl CreateMode {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             CreateMode::Disallow => "disallow",
             CreateMode::Require => "require",
@@ -1404,15 +1404,15 @@ impl CreateMode {
 }
 
 #[derive(Clone, Debug)]
-struct AbiMethodSpec {
-    rust_name: String,
-    create_mode: CreateMode,
-    on_completions: Vec<String>,
-    params: Vec<MethodParam>,
-    ret_is_unit: bool,
-    ret_is_never: bool,
-    explicit_selector: Option<(String, [u8; 4])>,
-    validate_encoding: bool,
+pub(crate) struct AbiMethodSpec {
+    pub(crate) rust_name: String,
+    pub(crate) create_mode: CreateMode,
+    pub(crate) on_completions: Vec<String>,
+    pub(crate) params: Vec<MethodParam>,
+    pub(crate) ret_is_unit: bool,
+    pub(crate) ret_is_never: bool,
+    pub(crate) explicit_selector: Option<(String, [u8; 4])>,
+    pub(crate) validate_encoding: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1423,7 +1423,7 @@ struct BareMethodSpec {
     on_completions: Vec<String>,
 }
 
-fn classify_param_kind(ty_str: &str) -> ParamKind {
+pub(crate) fn classify_param_kind(ty_str: &str) -> ParamKind {
     let s: String = ty_str.chars().filter(|c| !c.is_whitespace()).collect();
     let base = s.rsplit("::").next().unwrap_or(s.as_str());
     match base {
@@ -1438,7 +1438,7 @@ fn classify_param_kind(ty_str: &str) -> ParamKind {
     }
 }
 
-fn classify_resource_kind(ty_str: &str) -> Option<&'static str> {
+pub(crate) fn classify_resource_kind(ty_str: &str) -> Option<&'static str> {
     let s: String = ty_str.chars().filter(|c| !c.is_whitespace()).collect();
     if s.contains('<') || s.starts_with('(') || s.starts_with('[') {
         return None;
@@ -1464,7 +1464,7 @@ fn on_completion_const(name: &str) -> Option<&'static str> {
     }
 }
 
-fn canonical_oc_name(name: &str) -> Option<&'static str> {
+pub(crate) fn canonical_oc_name(name: &str) -> Option<&'static str> {
     match name {
         "NoOp" | "no_op" => Some("NoOp"),
         "OptIn" | "opt_in" => Some("OptIn"),
@@ -1487,11 +1487,13 @@ fn expand_contract_impl(
     };
     let contract_name = ty_name.to_string();
     let mut display_contract_name = contract_name.clone();
+    let mut interfaces: Vec<String> = Vec::new();
     for (k, v) in parse_attr_items(attr_tokens) {
-        if k == "name"
-            && let AttrVal::Str(s) = v
-        {
-            display_contract_name = s;
+        match (k.as_str(), v) {
+            ("name", AttrVal::Str(s)) => display_contract_name = s,
+            ("interfaces", AttrVal::List(list)) => interfaces.extend(list),
+            ("interfaces", AttrVal::Str(s)) => interfaces.push(s),
+            _ => {}
         }
     }
 
@@ -1914,6 +1916,7 @@ fn expand_contract_impl(
         &bare_methods,
         init_method.as_deref(),
         custom_approval,
+        &interfaces,
     );
     let router_ts: TokenStream = router.parse().expect("valid generated ARC-4 router");
     out.extend(router_ts);
@@ -1970,7 +1973,7 @@ fn emit_single_abi_arg_decode(
     }
 }
 
-fn emit_abi_method_body(
+pub(crate) fn emit_abi_method_body(
     code: &mut String,
     contract_name: &str,
     m: &AbiMethodSpec,
@@ -2115,7 +2118,7 @@ fn emit_abi_method_body(
     }
 }
 
-fn emit_selector_expr(contract_name: &str, m: &AbiMethodSpec) -> String {
+pub(crate) fn emit_selector_expr(contract_name: &str, m: &AbiMethodSpec) -> String {
     if let Some((_, [s0, s1, s2, s3])) = &m.explicit_selector {
         format!("avm_sdk::Bytes::from_slice(&[0x{s0:02x}, 0x{s1:02x}, 0x{s2:02x}, 0x{s3:02x}])")
     } else {
@@ -2126,7 +2129,7 @@ fn emit_selector_expr(contract_name: &str, m: &AbiMethodSpec) -> String {
     }
 }
 
-fn emit_selector_comment(code: &mut String, indent: &str, m: &AbiMethodSpec) {
+pub(crate) fn emit_selector_comment(code: &mut String, indent: &str, m: &AbiMethodSpec) {
     if let Some((sig, [s0, s1, s2, s3])) = &m.explicit_selector {
         code.push_str(&format!(
             "{indent}// ARC-4 `{sig}` -> 0x{s0:02x}{s1:02x}{s2:02x}{s3:02x}\n"
@@ -2419,13 +2422,229 @@ fn emit_router_body(
     }
 }
 
+
+/// Emits the approval/clear router for a contract that composes one or more
+/// `#[avm_sdk::interface]` traits. Explicit `#[method]` impl methods are dispatched first via
+/// `__avm_dispatch_explicit`; unmatched selectors then fall through to each interface's
+/// generated `__avm_interface_dispatch` default trait method.
+fn generate_interface_router(
+    contract_name: &str,
+    abi_methods: &[AbiMethodSpec],
+    bare_methods: &[BareMethodSpec],
+    init_method: Option<&str>,
+    custom_approval: Option<bool>,
+    interfaces: &[String],
+) -> String {
+    let approval_bares: Vec<&BareMethodSpec> = bare_methods.iter().filter(|b| !b.clear).collect();
+    let explicit_has_create = abi_methods
+        .iter()
+        .any(|m| matches!(m.create_mode, CreateMode::Require | CreateMode::Allow));
+    let has_default_bare_create = approval_bares.is_empty() && !explicit_has_create;
+    let has_any_bare = !approval_bares.is_empty() || has_default_bare_create;
+    let interface_create_expr = interfaces
+        .iter()
+        .map(|iface| format!("<{contract_name} as {iface}>::__AVM_INTERFACE_HAS_CREATE"))
+        .collect::<Vec<_>>()
+        .join(" || ");
+
+    let mut code = String::new();
+
+    // Explicit method dispatch helper (returns true when handled, false on selector miss or
+    // create-mode mismatch so the interface fallback gets a chance).
+    code.push_str(&format!(
+        r#"
+impl {contract_name} {{
+    #[allow(dead_code, unused_mut)]
+    pub fn __avm_dispatch_explicit(&mut self) -> bool {{
+        let __avm_selector = avm_sdk::tx::app_arg(0);
+"#
+    ));
+    for m in abi_methods {
+        let sel_expr = emit_selector_expr(contract_name, m);
+        emit_selector_comment(&mut code, "        ", m);
+        code.push_str(&format!("        if __avm_selector == {sel_expr} {{\n"));
+        match m.create_mode {
+            CreateMode::Require => {
+                code.push_str(
+                    "            if avm_sdk::tx::application_id() != 0 { return false; }\n",
+                );
+            }
+            CreateMode::Disallow => {
+                code.push_str(
+                    "            if avm_sdk::tx::application_id() == 0 { return false; }\n",
+                );
+            }
+            CreateMode::Allow => {}
+        }
+        emit_abi_method_body(&mut code, contract_name, m, true, true, true, "            ");
+        if m.ret_is_never {
+            code.push_str("            return true;\n");
+        }
+        code.push_str("        }\n");
+    }
+    code.push_str("        false\n    }\n");
+
+    // Full dispatch router shared by standard/custom-approval entry points.
+    code.push_str(
+        r#"
+    #[allow(dead_code, unused_mut)]
+    pub fn __avm_dispatch_router(&mut self) -> bool {
+"#,
+    );
+    if has_any_bare {
+        code.push_str("        if avm_sdk::tx::num_app_args() == 0 {\n");
+        if has_default_bare_create {
+            code.push_str(&format!(
+                "            if !({interface_create_expr}) {{\n                return (avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0);\n            }}\n"
+            ));
+            code.push_str("            return false;\n");
+        } else if approval_bares.len() == 1 {
+            let bare = approval_bares[0];
+            match bare.create_mode {
+                CreateMode::Require => {
+                    code.push_str(
+                        "            avm_sdk::assert(avm_sdk::tx::application_id() == 0);\n",
+                    );
+                }
+                CreateMode::Disallow => {
+                    code.push_str(
+                        "            avm_sdk::assert(avm_sdk::tx::application_id() != 0);\n",
+                    );
+                }
+                CreateMode::Allow => {}
+            }
+            let oc_cond = generate_oc_condition_with_expr(
+                "avm_sdk::tx::on_completion()",
+                &bare.on_completions,
+            );
+            code.push_str(&format!("            avm_sdk::assert({oc_cond});\n"));
+            code.push_str(&format!("            self.{}();\n", bare.rust_name));
+            code.push_str("            return true;\n");
+        } else {
+            code.push_str("            let __avm_is_create = avm_sdk::tx::application_id() == 0;\n");
+            code.push_str("            let __avm_oc = avm_sdk::tx::on_completion();\n");
+            for bare in &approval_bares {
+                let oc_cond = generate_oc_condition_with_expr("__avm_oc", &bare.on_completions);
+                let full_cond = match bare.create_mode {
+                    CreateMode::Require => format!("__avm_is_create && ({oc_cond})"),
+                    CreateMode::Disallow => format!("!__avm_is_create && ({oc_cond})"),
+                    CreateMode::Allow => oc_cond,
+                };
+                code.push_str(&format!(
+                    "            if {full_cond} {{\n                self.{}();\n                return true;\n            }}\n",
+                    bare.rust_name
+                ));
+            }
+            code.push_str("            return false;\n");
+        }
+        code.push_str("        }\n");
+    }
+    code.push_str(
+        "        if self.__avm_dispatch_explicit() { return true; }\n        let __avm_iface_sel = avm_sdk::tx::app_arg(0);\n",
+    );
+    for iface in interfaces {
+        code.push_str(&format!(
+            "        if <{contract_name} as {iface}>::__avm_interface_dispatch(self, __avm_iface_sel) {{ return true; }}\n"
+        ));
+    }
+    code.push_str("        false\n    }\n");
+
+    if custom_approval.is_some() {
+        code.push_str(
+            r#"
+    #[allow(dead_code, unused_mut)]
+    pub fn __avm_abi_router(&mut self) -> bool {
+        self.__avm_dispatch_router()
+    }
+}
+"#,
+        );
+    } else {
+        code.push_str("}\n");
+    }
+
+    if let Some(returns_bool) = custom_approval {
+        code.push_str(
+            r#"
+#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {
+"#,
+        );
+        code.push_str(&format!(
+            "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n"
+        ));
+        if let Some(init_fn) = init_method {
+            code.push_str(&format!(
+                "    if avm_sdk::tx::application_id() == 0 {{\n        __avm_self.{init_fn}();\n    }}\n"
+            ));
+        }
+        if returns_bool {
+            code.push_str("    __avm_self.approval_program() as u64\n}\n");
+        } else {
+            code.push_str("    __avm_self.approval_program()\n}\n");
+        }
+    } else {
+        code.push_str(
+            r#"
+#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {
+"#,
+        );
+        if let Some(init_fn) = init_method {
+            code.push_str(&format!(
+                "    if avm_sdk::tx::application_id() == 0 {{\n        #[allow(unused_mut)]\n        let mut __avm_init_self = {contract_name}::__avm_init();\n        __avm_init_self.{init_fn}();\n    }}\n"
+            ));
+        }
+        code.push_str(&format!(
+            "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n    if __avm_self.__avm_dispatch_router() {{\n        1\n    }} else {{\n        avm_sdk::abort();\n    }}\n}}\n"
+        ));
+    }
+
+    let clear_bare = bare_methods.iter().find(|b| b.clear);
+    if let Some(cb) = clear_bare {
+        code.push_str(&format!(
+            r#"
+#[unsafe(export_name = "__avm_clear")]
+pub fn __avm_contract_clear() -> u64 {{
+    #[allow(unused_mut)]
+    let mut __avm_self = {contract_name}::__avm_init();
+    __avm_self.{}();
+    1
+}}
+"#,
+            cb.rust_name
+        ));
+    } else {
+        code.push_str(
+            r#"
+#[unsafe(export_name = "__avm_clear")]
+pub fn __avm_contract_clear() -> u64 {
+    1
+}
+"#,
+        );
+    }
+    code
+}
+
 fn generate_router(
     contract_name: &str,
     abi_methods: &[AbiMethodSpec],
     bare_methods: &[BareMethodSpec],
     init_method: Option<&str>,
     custom_approval: Option<bool>,
+    interfaces: &[String],
 ) -> String {
+    if !interfaces.is_empty() {
+        return generate_interface_router(
+            contract_name,
+            abi_methods,
+            bare_methods,
+            init_method,
+            custom_approval,
+            interfaces,
+        );
+    }
     let mut code = String::new();
 
     if let Some(returns_bool) = custom_approval {
