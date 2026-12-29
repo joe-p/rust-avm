@@ -171,8 +171,6 @@ pub const MAX_MBR_PER_APP: u64 =
     MAX_PAGES_PER_APP * PER_PAGE_MBR + MAX_GLOBAL_STATE_ENTRIES * PER_BYTE_SLICE_ENTRY_MBR;
 pub const MAX_MBR_PER_BOX: u64 =
     (MAX_BOX_SIZE + MAX_BOX_KEY_SIZE) * PER_BYTE_IN_BOX_MBR + PER_BOX_MBR;
-pub const BYTES_PER_APP_PAGE: u64 = 2048;
-pub const PROPOSAL_APPROVAL_PAGES: u64 = 2;
 pub const MAX_APP_TOTAL_ARG_LEN: u64 = 2048;
 pub const METHOD_SELECTOR_LENGTH: u64 = 4;
 pub const UINT64_LENGTH: u64 = 8;
@@ -686,10 +684,6 @@ pub const FINALIZE_SELECTOR: &[u8; 4] = avm_sdk::selector!("finalize()string");
 pub const DROP_SELECTOR: &[u8; 4] = avm_sdk::selector!("drop()string");
 pub const SUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = avm_sdk::selector!("subscribe_xgov(address,pay)void");
 pub const UNSUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = avm_sdk::selector!("unsubscribe_xgov()void");
-pub const PROPOSAL_CREATE_SELECTOR: &[u8; 4] = avm_sdk::selector!("create(address)void");
-
-/// The Proposal port's clear-state program (base64 `CoEBQw==` from the artifact).
-pub const PROPOSAL_CLEAR_STATE_PROGRAM: [u8; 4] = [0x0a, 0x81, 0x01, 0x43];
 
 // ============================================================================
 // Helpers

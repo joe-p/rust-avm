@@ -4,10 +4,9 @@
 #![no_std]
 
 use avm_sdk::arc4;
-use avm_sdk::arc4::Arc4Codec;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Array, Bytes, FixedArray, GlobalState, String, TxnType, assert, global, itxn,
+    Address, AppId, Arc4Create, Array, Bytes, FixedArray, GlobalState, String, assert, global, itxn,
 };
 
 #[path = "../../common.rs"]
@@ -19,8 +18,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     avm_sdk::abort()
 }
 
-const PROPOSAL_APPROVAL_PAGE1: &[u8] = include_bytes!("proposal_approval_page1.bin");
-const PROPOSAL_APPROVAL_PAGE2: &[u8] = include_bytes!("proposal_approval_page2.bin");
+avm_sdk::compile_contract!(pub struct Proposal = "proposal");
 
 const ZERO_COMMITTEE_ID: &[u8; 32] = b"00000000000000000000000000000000";
 
@@ -170,20 +168,10 @@ impl XgovRegistryMock {
     pub fn create_empty_proposal(&self, proposer: Address) -> u64 {
         let mbr_before = global::current_application_address().min_balance();
 
-        itxn::begin();
-        itxn::field_extra_program_pages(2);
-        itxn::field_global_num_byte_slice(PROPOSAL_GLOBAL_BYTES);
-        itxn::field_global_num_uint(PROPOSAL_GLOBAL_UINTS);
-        itxn::field_clear_state_program_pages(Bytes::from_slice(&PROPOSAL_CLEAR_STATE_PROGRAM));
-        itxn::field_approval_program_pages(Bytes::from_slice(PROPOSAL_APPROVAL_PAGE1));
-        itxn::field_approval_program_pages(Bytes::from_slice(PROPOSAL_APPROVAL_PAGE2));
-        itxn::field_application_args(Bytes::from_slice(PROPOSAL_CREATE_SELECTOR));
-        itxn::field_application_args(proposer.arc4_encode());
-        itxn::field_type_enum(TxnType::ApplicationCall);
-        itxn::field_fee(0);
-        itxn::submit();
+        let created_app = Arc4Create::new(&Proposal::CONTRACT, Proposal::METHOD_CREATE)
+            .args((proposer,))
+            .submit_created();
 
-        let created_app = itxn::created_application_id();
         let mbr_after = global::current_application_address().min_balance();
 
         itxn::pay(
