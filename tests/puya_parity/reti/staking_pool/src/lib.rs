@@ -8,8 +8,8 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4UInt128, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType,
-    UInt512, assert, block, global, itxn, log, selector, template_var, tx,
+    Address, AppId, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType, UInt512,
+    assert, block, global, itxn, log, selector, template_var, tx,
 };
 
 #[path = "../../common.rs"]
@@ -73,12 +73,12 @@ pub struct StakingPool {
     bin_round_start: GlobalState<u64>,
     /// Stake weighted by the rounds left in the current (daily) bin.
     #[state(key = "stakeAccumulator")]
-    stake_accumulator: GlobalState<Arc4UInt128>,
+    stake_accumulator: GlobalState<arc4::UInt128>,
     #[state(key = "rewardAccumulator")]
     reward_accumulator: GlobalState<u64>,
     /// Moving average based on approximate APR of rewards.
     #[state(key = "ewma")]
-    weighted_moving_average: GlobalState<Arc4UInt128>,
+    weighted_moving_average: GlobalState<arc4::UInt128>,
 }
 
 #[avm_sdk::contract]
@@ -114,9 +114,9 @@ impl StakingPool {
         self.set_rounds_per_day();
         self.bin_round_start
             .set(global::round() - (global::round() % self.rounds_per_day.get()));
-        self.stake_accumulator.set(Arc4UInt128::from_u64(0));
+        self.stake_accumulator.set(arc4::UInt128::from_u64(0));
         self.reward_accumulator.set(0);
-        self.weighted_moving_average.set(Arc4UInt128::from_u64(0));
+        self.weighted_moving_average.set(arc4::UInt128::from_u64(0));
     }
 
     /// Dummy no-op call that can be used to pool-up resource references and opcode cost.
@@ -263,8 +263,8 @@ impl StakingPool {
                 }
                 stakers.set_item(i, cmp_staker);
 
-                self.stake_accumulator.set(Arc4UInt128::from_uint512(
-                    self.stake_accumulator.get().to_uint512()
+                self.stake_accumulator.set(arc4::UInt128::from_biguint(
+                    self.stake_accumulator.get().as_biguint()
                         - self.stake_for_rest_of_bin(amount_to_unstake),
                 ));
 
@@ -761,8 +761,8 @@ impl StakingPool {
     }
 
     fn accumulate_stake(&self, amount: u64) {
-        self.stake_accumulator.set(Arc4UInt128::from_uint512(
-            self.stake_accumulator.get().to_uint512() + self.stake_for_rest_of_bin(amount),
+        self.stake_accumulator.set(arc4::UInt128::from_biguint(
+            self.stake_accumulator.get().as_biguint() + self.stake_for_rest_of_bin(amount),
         ));
     }
 
@@ -778,7 +778,7 @@ impl StakingPool {
         let hundred = UInt512::from_u64(100);
         let current_bin_size = UInt512::from_u64(rounds_per_day);
         let approx_rounds_per_year = current_bin_size * UInt512::from_u64(365);
-        let avg_stake = self.stake_accumulator.get().to_uint512() / current_bin_size;
+        let avg_stake = self.stake_accumulator.get().as_biguint() / current_bin_size;
         if !avg_stake.is_zero() {
             // APR in hundredths of a percent, with extra precision before dividing by avg_stake
             let apr = UInt512::from_u64(self.reward_accumulator.get())
@@ -793,7 +793,7 @@ impl StakingPool {
             } else {
                 UInt512::from_u64(10)
             };
-            let average = self.weighted_moving_average.get().to_uint512();
+            let average = self.weighted_moving_average.get().as_biguint();
             // the first time, set the average directly instead of slowly trending there
             let new_average = if average.is_zero() {
                 apr
@@ -801,13 +801,13 @@ impl StakingPool {
                 average * (hundred - alpha) / hundred + apr * alpha / hundred
             };
             self.weighted_moving_average
-                .set(Arc4UInt128::from_uint512(new_average));
+                .set(arc4::UInt128::from_biguint(new_average));
         }
 
         // Re-calc the avg rounds per day to set new binning numbers
         self.set_rounds_per_day();
         let rounds_per_day = self.rounds_per_day.get();
-        self.stake_accumulator.set(Arc4UInt128::from_uint512(
+        self.stake_accumulator.set(arc4::UInt128::from_biguint(
             UInt512::from_u64(self.total_algo_staked.get()) * UInt512::from_u64(rounds_per_day),
         ));
         self.reward_accumulator.set(0);

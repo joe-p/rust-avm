@@ -1419,72 +1419,6 @@ impl Not for UInt512 {
     }
 }
 
-/// Fixed-width 16-byte big-endian ARC-4 `uint128` backed by an AVM `bytes` stack slot.
-#[derive(Copy, Clone)]
-#[repr(transparent)]
-#[doc(alias = "__avm_opaque_bytes")]
-pub struct Arc4UInt128(#[allow(dead_code)] u64);
-
-impl Arc4UInt128 {
-    pub const LEN: u64 = 16;
-
-    #[inline(always)]
-    pub fn from_bytes(b: Bytes) -> Self {
-        intrinsics::assert(b.len() == Self::LEN);
-        intrinsics::bytes_as_arc4_u128(b)
-    }
-
-    #[inline(always)]
-    pub fn as_bytes(self) -> Bytes {
-        intrinsics::arc4_u128_as_bytes(self)
-    }
-
-    #[inline(always)]
-    pub fn from_u64(v: u64) -> Self {
-        let padded = Bytes::bzero(8).concat(Bytes::from_u64(v));
-        intrinsics::bytes_as_arc4_u128(padded)
-    }
-
-    #[inline(always)]
-    pub fn to_u64(self) -> u64 {
-        let raw = self.as_bytes();
-        intrinsics::assert(intrinsics::bitlen_bytes(raw) <= 64);
-        raw.extract_u64(8)
-    }
-
-    pub fn from_uint512(v: UInt512) -> Self {
-        let raw = v.as_bytes();
-        intrinsics::assert(intrinsics::bitlen_bytes(raw) <= 128);
-        let len = raw.len();
-        let fixed = if len > 16 {
-            raw.extract(len - 16, 16)
-        } else {
-            intrinsics::b_or(Bytes::bzero(16), raw)
-        };
-        intrinsics::bytes_as_arc4_u128(fixed)
-    }
-
-    #[inline(always)]
-    pub fn to_uint512(self) -> UInt512 {
-        UInt512::from_bytes_unchecked(self.as_bytes())
-    }
-}
-
-impl PartialEq for Arc4UInt128 {
-    #[inline(always)]
-    fn eq(&self, other: &Self) -> bool {
-        intrinsics::bytes_eq(self.as_bytes(), other.as_bytes())
-    }
-
-    #[inline(always)]
-    #[allow(clippy::partialeq_ne_impl)]
-    fn ne(&self, other: &Self) -> bool {
-        intrinsics::bytes_ne(self.as_bytes(), other.as_bytes())
-    }
-}
-
-impl Eq for Arc4UInt128 {}
-
 /// Compile-time AVM / ARC-4 byte size for fixed-size types (matching Puya's `size_of`).
 pub trait AvmSize {
     const SIZE: u64;
@@ -1520,9 +1454,6 @@ impl AvmSize for AssetId {
 }
 impl AvmSize for Address {
     const SIZE: u64 = 32;
-}
-impl AvmSize for Arc4UInt128 {
-    const SIZE: u64 = 16;
 }
 impl AvmSize for UInt512 {
     const SIZE: u64 = 64;

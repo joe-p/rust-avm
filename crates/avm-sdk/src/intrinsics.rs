@@ -4,7 +4,7 @@
 //! `#[inline(never)] #[doc(alias = "__avm_intrinsic:<name>")]`). Its body is never
 //! lowered; calls emit the corresponding TEAL v11 opcode sequence directly.
 
-use crate::types::{Address, AppId, Arc4UInt128, AssetId, Bytes, FixedBytes, String, UInt512};
+use crate::types::{Address, AppId, AssetId, Bytes, FixedBytes, String, UInt512};
 
 // --- Control flow & logging ---
 
@@ -72,16 +72,6 @@ pub fn bytes_as_fixed<const N: usize>(_b: Bytes) -> FixedBytes<N> {
 
 #[avm_macros::intrinsic("identity")]
 pub fn fixed_as_bytes<const N: usize>(_f: FixedBytes<N>) -> Bytes {
-    unreachable!()
-}
-
-#[avm_macros::intrinsic("identity")]
-pub fn bytes_as_arc4_u128(_b: Bytes) -> Arc4UInt128 {
-    unreachable!()
-}
-
-#[avm_macros::intrinsic("identity")]
-pub fn arc4_u128_as_bytes(_u: Arc4UInt128) -> Bytes {
     unreachable!()
 }
 

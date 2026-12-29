@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Arc4UInt128, UInt512, arc4, contract, method};
+use avm_sdk::{UInt512, arc4, contract, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -23,8 +23,8 @@ impl NumericEncodeRoundTrips {
     }
 
     #[method]
-    pub fn arc4_uint128_via_uint64(&self, x: Arc4UInt128) -> Arc4UInt128 {
-        Arc4UInt128::from_u64(x.to_u64())
+    pub fn arc4_uint128_via_uint64(&self, x: arc4::UInt128) -> arc4::UInt128 {
+        arc4::UInt128::from_u64(x.as_u64())
     }
 
     #[method]
@@ -39,7 +39,7 @@ impl NumericEncodeRoundTrips {
 
     #[method]
     pub fn uint64_via_arc4_uint128(&self, x: u64) -> u64 {
-        Arc4UInt128::from_u64(x).to_u64()
+        arc4::UInt128::from_u64(x).as_u64()
     }
 
     #[method]
@@ -53,8 +53,8 @@ impl NumericEncodeRoundTrips {
     }
 
     #[method]
-    pub fn arc4_uint128_via_biguint(&self, x: Arc4UInt128) -> Arc4UInt128 {
-        Arc4UInt128::from_uint512(x.to_uint512())
+    pub fn arc4_uint128_via_biguint(&self, x: arc4::UInt128) -> arc4::UInt128 {
+        arc4::UInt128::from_biguint(x.as_biguint())
     }
 
     #[method]
@@ -69,6 +69,6 @@ impl NumericEncodeRoundTrips {
 
     #[method]
     pub fn biguint_via_arc4_uint128(&self, x: UInt512) -> UInt512 {
-        Arc4UInt128::from_uint512(x).to_uint512()
+        arc4::UInt128::from_biguint(x).as_biguint()
     }
 }

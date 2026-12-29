@@ -24,8 +24,8 @@ pub use storage::{
     StorageKey,
 };
 pub use types::{
-    Address, AppId, Arc4UInt128, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion,
-    OpUpFeeSource, String, TemplateVarType, ToLogBytes, TxnType, UInt512, size_of,
+    Address, AppId, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion, OpUpFeeSource,
+    String, TemplateVarType, ToLogBytes, TxnType, UInt512, size_of,
 };
 
 /// Loads a compile-time deploy template variable (`TMPL_<name>`) of type `T`.

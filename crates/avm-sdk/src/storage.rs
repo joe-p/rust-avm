@@ -7,7 +7,7 @@ use core::marker::PhantomData;
 use crate::arc4::Arc4Codec;
 use crate::arrays::{Array, FixedArray, ReferenceArray};
 use crate::intrinsics;
-use crate::types::{Address, AppId, Arc4UInt128, AssetId, Bytes, FixedBytes, String, UInt512};
+use crate::types::{Address, AppId, AssetId, Bytes, FixedBytes, String, UInt512};
 
 /// Fixed-size or byte-serializable AVM value used in `BoxMap`, `BoxVec`, `GlobalMap`,
 /// `LocalMap`, and `AvmVec`.
@@ -230,25 +230,6 @@ impl<const N: usize> Packable for FixedBytes<N> {
     #[inline(always)]
     fn from_bytes_unchecked(bytes: Bytes) -> Self {
         intrinsics::bytes_as_fixed(bytes)
-    }
-}
-
-impl Packable for Arc4UInt128 {
-    const ENCODED_LEN: u64 = 16;
-
-    #[inline(always)]
-    fn to_bytes(self) -> Bytes {
-        self.as_bytes()
-    }
-
-    #[inline(always)]
-    fn from_bytes(bytes: Bytes) -> Self {
-        Arc4UInt128::from_bytes(bytes)
-    }
-
-    #[inline(always)]
-    fn from_bytes_unchecked(bytes: Bytes) -> Self {
-        intrinsics::bytes_as_arc4_u128(bytes)
     }
 }
 
@@ -824,60 +805,6 @@ impl<const N: usize> StateValue for FixedBytes<N> {
     fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
         let (raw, ok) = account.local_get_ex_bytes(0, key);
         intrinsics::bytes_as_fixed(intrinsics::select_bytes(default.as_bytes(), raw, ok))
-    }
-}
-
-impl StateValue for Arc4UInt128 {
-    #[inline(always)]
-    fn global_get(key: Bytes) -> Self {
-        intrinsics::bytes_as_arc4_u128(intrinsics::app_global_get_bytes(key))
-    }
-
-    #[inline(always)]
-    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
-        if ok {
-            (intrinsics::bytes_as_arc4_u128(raw), true)
-        } else {
-            (Arc4UInt128::from_u64(0), false)
-        }
-    }
-
-    #[inline(always)]
-    fn global_put(key: Bytes, val: Self) {
-        intrinsics::app_global_put_bytes(key, val.as_bytes());
-    }
-
-    #[inline(always)]
-    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
-        intrinsics::bytes_as_arc4_u128(account.local_get_bytes(key))
-    }
-
-    #[inline(always)]
-    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
-        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
-        if ok {
-            (intrinsics::bytes_as_arc4_u128(raw), true)
-        } else {
-            (Arc4UInt128::from_u64(0), false)
-        }
-    }
-
-    #[inline(always)]
-    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
-        account.local_put_bytes(key, val.as_bytes());
-    }
-
-    #[inline(always)]
-    fn global_get_or(key: Bytes, default: Self) -> Self {
-        let (raw, ok) = intrinsics::app_global_get_ex_bytes(0, key);
-        intrinsics::bytes_as_arc4_u128(intrinsics::select_bytes(default.as_bytes(), raw, ok))
-    }
-
-    #[inline(always)]
-    fn local_get_or<A: LocalAccount>(account: A, key: Bytes, default: Self) -> Self {
-        let (raw, ok) = account.local_get_ex_bytes(0, key);
-        intrinsics::bytes_as_arc4_u128(intrinsics::select_bytes(default.as_bytes(), raw, ok))
     }
 }
 

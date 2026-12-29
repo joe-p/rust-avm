@@ -7,7 +7,7 @@
 //! The mapping mirrors `puya_awst::ir_types`:
 //! - SDK wrapper types that already store ARC-4-encoded bytes in a single AVM bytes slot
 //!   (`arc4::UInt`, `UFixed`, `Bool`, `String`, `DynamicBytes`, `FixedArray`, `Array`,
-//!   `Address`-sized wrappers, `FixedBytes`, `Arc4UInt128`, ...) map to
+//!   `Address`-sized wrappers, `FixedBytes`, ...) map to
 //!   `IrType::Encoded { encoding }` (or `Primitive(Account)` for `Address`), matching Rust's
 //!   identity encode/decode.
 //! - Native `Bytes`/`String`/`UInt512` map to their native Puya primitives so length
@@ -123,9 +123,6 @@ fn encoding_for<'tcx>(
                 }
                 if path.ends_with("::UInt512") {
                     return Ok(Encoding::UInt { n: 512 });
-                }
-                if path.ends_with("::Arc4UInt128") {
-                    return Ok(Encoding::UInt { n: 128 });
                 }
                 if path.ends_with("::FixedBytes") {
                     let n = args
@@ -269,7 +266,7 @@ fn ir_type_for<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Result<IrType, String> 
                 if path.ends_with("::UInt512") {
                     return Ok(IrType::Primitive(PrimitiveIrType::BigUint));
                 }
-                // Opaque bytes-backed ARC-4 values (FixedBytes, Arc4UInt128, Bytes) are
+                // Opaque bytes-backed ARC-4 values (FixedBytes, Bytes) are
                 // all one encoded bytes slot.
                 if path.ends_with("::Bytes") {
                     return Ok(IrType::bytes());

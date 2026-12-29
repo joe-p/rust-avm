@@ -8,8 +8,8 @@ use core::ops::{Add, AddAssign};
 use crate::intrinsics;
 use crate::storage::{AvmVec, LocalAccount, Packable, StateValue};
 use crate::types::{
-    AppId, Arc4UInt128, AssetId, AvmSize, Bytes, FixedBytes, String as NativeString, ToLogBytes,
-    TxnType, UInt512 as NativeUInt512,
+    AppId, AssetId, AvmSize, Bytes, FixedBytes, String as NativeString, ToLogBytes, TxnType,
+    UInt512 as NativeUInt512,
 };
 
 /// ARC-4 32-byte address (alias for [`crate::types::Address`]).
@@ -573,41 +573,6 @@ impl Arc4Codec for NativeUInt512 {
     #[inline(always)]
     fn arc4_default() -> Self {
         NativeUInt512::zero()
-    }
-}
-
-impl Arc4Codec for Arc4UInt128 {
-    const IS_DYNAMIC: bool = false;
-    const FIXED_LEN: u64 = 16;
-
-    #[inline(always)]
-    fn arc4_decode(bytes: Bytes) -> Self {
-        Arc4UInt128::from_bytes(bytes)
-    }
-
-    #[inline(always)]
-    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
-        intrinsics::bytes_as_arc4_u128(bytes)
-    }
-
-    #[inline(always)]
-    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
-        intrinsics::bytes_as_arc4_u128(bytes.extract(offset, Self::FIXED_LEN))
-    }
-
-    #[inline(always)]
-    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
-        intrinsics::bytes_as_arc4_u128(bytes.extract(offset, Self::FIXED_LEN))
-    }
-
-    #[inline(always)]
-    fn arc4_encode(self) -> Bytes {
-        self.as_bytes()
-    }
-
-    #[inline(always)]
-    fn arc4_default() -> Self {
-        Arc4UInt128::from_bytes(Bytes::bzero(16))
     }
 }
 

@@ -768,9 +768,6 @@ fn ty_to_arc56<'tcx>(
                 if path.ends_with("::UInt512") {
                     return "uint512".to_string();
                 }
-                if path.ends_with("::Arc4UInt128") {
-                    return "uint128".to_string();
-                }
                 if path.ends_with("::FixedBytes") {
                     let n = args
                         .consts()
@@ -1031,9 +1028,6 @@ fn ty_to_arc4_inner<'tcx>(
                 }
                 if path.ends_with("::UInt512") {
                     return Ok("uint512".to_string());
-                }
-                if path.ends_with("::Arc4UInt128") {
-                    return Ok("uint128".to_string());
                 }
                 if path.ends_with("::FixedBytes") {
                     let n = args
