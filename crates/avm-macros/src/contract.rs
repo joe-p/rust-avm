@@ -970,6 +970,7 @@ fn build_contract_meta_attrs(
     let mut lu: Option<String> = None;
     let mut lb: Option<String> = None;
     let mut scratch_slots: Option<String> = None;
+    let mut contract_events: Vec<String> = Vec::new();
 
     for (k, v) in parse_attr_items(attr_tokens) {
         match (k.as_str(), v) {
@@ -1019,6 +1020,9 @@ fn build_contract_meta_attrs(
                 }
                 scratch_slots = Some(s);
             }
+            ("events", AttrVal::List(list)) => {
+                contract_events.extend(list);
+            }
             (other, _) => {
                 return Err(compile_err(&format!(
                     "unknown option `{other}` in #[contract]"
@@ -1045,6 +1049,12 @@ fn build_contract_meta_attrs(
     }
     if let Some(ss) = scratch_slots {
         attrs.push_str(&format!("#[doc(alias = \"__avm_scratch_slots:{ss}\")]\n"));
+    }
+    for ev in &contract_events {
+        let safe_ev = ev.replace('"', "\\\"");
+        attrs.push_str(&format!(
+            "#[doc(alias = \"__avm_contract_event:{safe_ev}\")]\n"
+        ));
     }
     Ok((display_name, attrs))
 }

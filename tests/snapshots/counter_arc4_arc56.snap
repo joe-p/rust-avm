@@ -64,5 +64,6 @@ expression: arc56
       }
     }
   },
-  "bareActions": { "create": ["NoOp"], "call": [] }
+  "bareActions": { "create": ["NoOp"], "call": [] },
+  "events": []
 }

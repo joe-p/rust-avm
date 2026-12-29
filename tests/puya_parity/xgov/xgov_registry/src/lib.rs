@@ -14,10 +14,6 @@ use avm_sdk::{
 mod common;
 use common::*;
 
-#[path = "../../registry_events.rs"]
-mod registry_events;
-use registry_events::*;
-
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     avm_sdk::abort()

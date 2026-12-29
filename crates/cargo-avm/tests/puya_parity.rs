@@ -276,6 +276,29 @@ fn write_parity_workspace(root: &Path, members: &[&StagedCase]) -> PathBuf {
     manifest_path
 }
 
+/// Extracts top-level contract event names from a generated ARC-56 JSON string.
+fn top_level_event_names(arc56: &str) -> Vec<String> {
+    let mut lines = arc56.lines();
+    let Some(first) = lines.find(|line| line.starts_with("  \"events\":")) else {
+        return Vec::new();
+    };
+    if first.contains("[]") {
+        return Vec::new();
+    }
+    let mut names = Vec::new();
+    for line in lines {
+        if line == "  ]" || line == "  ]," {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("      \"name\": \"")
+            && let Some(end) = rest.find('"')
+        {
+            names.push(rest[..end].to_string());
+        }
+    }
+    names
+}
+
 fn count_teal_ops(teal: &str) -> usize {
     teal.lines()
         .map(str::trim)
@@ -467,23 +490,41 @@ fn compile_and_verify_all_puya_parity_contracts() {
                 }
             }
         };
+        let check_arc56_events = |case_id: &str, expected: &[&str], failures: &mut Vec<String>| {
+            let arc56_path = out_dir.join(format!("{crate_name}.arc56.json"));
+            let arc56 = fs::read_to_string(&arc56_path)
+                .unwrap_or_else(|e| panic!("missing {case_id} arc56.json: {e}"));
+            let actual = top_level_event_names(&arc56);
+            let expected: Vec<String> = expected.iter().map(|name| (*name).to_string()).collect();
+            if actual != expected {
+                failures.push(format!(
+                    "case `{case_id}` ARC-56 contract events mismatch: expected {expected:?}, got {actual:?}:\n{arc56}"
+                ));
+            }
+        };
         match case.id.as_str() {
             "tuples_struct_by_name" => check_arc56(
                 &case.id,
                 &["\"StructOne\":", "\"StructTwo\":", "sub::StructTwo"],
                 &mut failures,
             ),
-            "examples_arc_28" => check_arc56(
-                &case.id,
-                &[
-                    "\"events\": [",
-                    "\"name\": \"Swapped\"",
-                    "\"name\": \"NativeSwapped\"",
-                    "\"ufixed256x16\"",
-                    "\"ufixed64x2\"",
-                ],
-                &mut failures,
-            ),
+            "examples_arc_28" => {
+                check_arc56(
+                    &case.id,
+                    &[
+                        "\"events\": [",
+                        "\"name\": \"Swapped\"",
+                        "\"name\": \"NativeSwapped\"",
+                        "\"ufixed256x16\"",
+                        "\"ufixed64x2\"",
+                    ],
+                    &mut failures,
+                );
+                check_arc56_events(&case.id, &["Swapped", "NativeSwapped"], &mut failures);
+            }
+            "devportal_events" => {
+                check_arc56_events(&case.id, &["Swapped", "NativeStruct"], &mut failures);
+            }
             "devportal_abimethod_options" => check_arc56(
                 &case.id,
                 &[
@@ -596,6 +637,26 @@ fn compile_and_verify_all_puya_parity_contracts() {
                     "\"name\": \"say_hello\"",
                     "\"name\": \"calculate\"",
                     "\"name\": \"close_out\"",
+                ],
+                &mut failures,
+            ),
+            "xgov_council" | "xgov_registry_mock" | "xgov_subscriber_app_mock" => {
+                check_arc56_events(&case.id, &[], &mut failures);
+            }
+            "xgov_proposal" => check_arc56_events(
+                &case.id,
+                &["Opened", "Submitted", "Vote", "Scrutiny", "Review"],
+                &mut failures,
+            ),
+            "xgov_registry" => check_arc56_events(
+                &case.id,
+                &[
+                    "XGovSubscribed",
+                    "XGovUnsubscribed",
+                    "ProposerSubscribed",
+                    "ProposerKYC",
+                    "NewCommittee",
+                    "NewProposal",
                 ],
                 &mut failures,
             ),

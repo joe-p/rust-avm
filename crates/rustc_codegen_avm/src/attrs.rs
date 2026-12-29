@@ -129,6 +129,14 @@ pub fn contract_scratch_slots(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> 
         .find_map(|s| s.strip_prefix("__avm_scratch_slots:").map(str::to_string))
 }
 
+/// Event names declared at the contract level via `#[doc(alias = "__avm_contract_event:<name>")]`.
+pub fn contract_event_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
+    doc_aliases(tcx, def_id)
+        .into_iter()
+        .filter_map(|s| s.strip_prefix("__avm_contract_event:").map(str::to_string))
+        .collect()
+}
+
 /// ARC-28 event metadata parsed from `#[doc(alias = "__avm_event:<name>:<sig>")]`.
 #[derive(Clone, Debug)]
 pub struct EventAttr {

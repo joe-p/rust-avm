@@ -5,11 +5,12 @@
 //! and referenced `#[avm_macros::packed]` structs, then renders a deterministic,
 //! AlgoKit-compatible `<crate>.arc56.json` manifest with zero external dependencies.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
+use rustc_middle::mir::TerminatorKind;
 use rustc_middle::ty::{self, Ty, TyCtxt, TypingEnv, UintTy};
 
 use crate::attrs;
@@ -105,6 +106,7 @@ pub fn emit_arc56_json<'tcx>(
     let mut struct_names: HashMap<DefId, String> = HashMap::new();
     let mut methods: Vec<MethodMeta> = Vec::new();
     let mut events_by_name: BTreeMap<String, EventMeta> = BTreeMap::new();
+    let mut event_def_names: HashMap<DefId, String> = HashMap::new();
     let contract_parent = contract_def_id.and_then(|did| tcx.opt_parent(did));
 
     // 0. Extract ARC-28 `#[event]` struct definitions.
@@ -133,6 +135,7 @@ pub fn emit_arc56_json<'tcx>(
                     args: ev_args,
                 },
             );
+            event_def_names.insert(*ev_def_id, ev_attr.name.clone());
         }
     }
 
@@ -201,9 +204,17 @@ pub fn emit_arc56_json<'tcx>(
         };
 
         let mut method_events = Vec::new();
-        for ev_name in method_ev_names {
-            if let Some(ev) = events_by_name.get(&ev_name) {
-                method_events.push(ev.clone());
+        if method_ev_names.is_empty() {
+            for ev_name in infer_emitted_event_names(tcx, *def_id, &event_def_names) {
+                if let Some(ev) = events_by_name.get(&ev_name) {
+                    method_events.push(ev.clone());
+                }
+            }
+        } else {
+            for ev_name in method_ev_names {
+                if let Some(ev) = events_by_name.get(&ev_name) {
+                    method_events.push(ev.clone());
+                }
             }
         }
 
@@ -572,26 +583,43 @@ pub fn emit_arc56_json<'tcx>(
     writeln!(out, "  }},").unwrap();
 
     // bareActions
-    let all_events: Vec<EventMeta> = events_by_name.values().cloned().collect();
+    // Contract-level events are scoped to the contract: the ordered union of any explicit
+    // `#[contract(events = [...])]` declarations and the events declared (or inferred from
+    // reachable event emissions) for this contract's methods.
+    let mut contract_events: Vec<EventMeta> = Vec::new();
+    let mut seen_contract_events: HashSet<String> = HashSet::new();
+    if let Some(did) = contract_def_id {
+        for ev_name in attrs::contract_event_attrs(tcx, did) {
+            if seen_contract_events.insert(ev_name.clone())
+                && let Some(ev) = events_by_name.get(&ev_name)
+            {
+                contract_events.push(ev.clone());
+            }
+        }
+    }
+    for method in &methods {
+        for ev in &method.events {
+            if seen_contract_events.insert(ev.name.clone()) {
+                contract_events.push(ev.clone());
+            }
+        }
+    }
     let scratch_slots = contract_def_id.and_then(|did| attrs::contract_scratch_slots(tcx, did));
     let has_tmpl = !template_vars.is_empty();
-    let has_trailing_sections = !all_events.is_empty() || scratch_slots.is_some() || has_tmpl;
-    let bare_comma = if has_trailing_sections { "," } else { "" };
+    let has_trailing_sections = scratch_slots.is_some() || has_tmpl;
     writeln!(
         out,
-        "  \"bareActions\": {{ \"create\": {}, \"call\": {} }}{bare_comma}",
+        "  \"bareActions\": {{ \"create\": {}, \"call\": {} }},",
         json_string_array(&bare_create),
         json_string_array(&bare_call)
     )
     .unwrap();
-    if !all_events.is_empty() {
-        write_events_array(
-            &mut out,
-            "  ",
-            &all_events,
-            scratch_slots.is_some() || has_tmpl,
-        );
-    }
+    write_events_array(
+        &mut out,
+        "  ",
+        &contract_events,
+        has_trailing_sections,
+    );
     if let Some(ss) = scratch_slots {
         let ss_comma = if has_tmpl { "," } else { "" };
         writeln!(
@@ -623,6 +651,10 @@ pub fn emit_arc56_json<'tcx>(
 
 fn write_events_array(out: &mut String, indent: &str, events: &[EventMeta], trailing_comma: bool) {
     let end_comma = if trailing_comma { "," } else { "" };
+    if events.is_empty() {
+        writeln!(out, "{indent}\"events\": []{end_comma}").unwrap();
+        return;
+    }
     writeln!(out, "{indent}\"events\": [").unwrap();
     for (i, ev) in events.iter().enumerate() {
         let ev_comma = if i + 1 < events.len() { "," } else { "" };
@@ -940,6 +972,73 @@ pub fn compute_method_selector<'tcx>(
     let ret_sig = ty_to_arc4_inner(tcx, fn_sig.output(), false, true, &mut visiting)?;
     let sig = format!("{abi_name}({}){ret_sig}", arg_sigs.join(","));
     Ok(crate::sha512_256::arc4_selector(&sig))
+}
+
+/// Returns true if calling `def_id` logs an ARC-28 event with a concrete event type.
+fn is_event_emission_call(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    if attrs::intrinsic_name(tcx, def_id).as_deref() == Some("arc28_event_selector") {
+        return true;
+    }
+    let path = crate::lower::canonical_def_path(tcx, def_id);
+    path.ends_with("::arc4::emit") || path.ends_with("::Arc28Event::event_selector")
+}
+
+/// Infers ARC-28 event names emitted by `method_def_id`, walking calls to local helper
+/// functions that may perform the actual `arc4::emit` / selector intrinsic calls.
+fn infer_emitted_event_names<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    method_def_id: DefId,
+    event_def_names: &HashMap<DefId, String>,
+) -> Vec<String> {
+    if !matches!(tcx.def_kind(method_def_id), DefKind::Fn | DefKind::AssocFn)
+        || tcx.generics_of(method_def_id).own_requires_monomorphization()
+    {
+        return Vec::new();
+    }
+    let typing_env = TypingEnv::fully_monomorphized();
+    let mut names: Vec<String> = Vec::new();
+    let mut seen_names: HashSet<String> = HashSet::new();
+    let mut visited: HashSet<ty::Instance<'tcx>> = HashSet::new();
+    let mut worklist: VecDeque<ty::Instance<'tcx>> = VecDeque::new();
+    worklist.push_back(ty::Instance::mono(tcx, method_def_id));
+    while let Some(instance) = worklist.pop_front() {
+        if !visited.insert(instance) || !matches!(instance.def, ty::InstanceKind::Item(_)) {
+            continue;
+        }
+        let body = tcx.instance_mir(instance.def);
+        for bb_data in body.basic_blocks.iter() {
+            let TerminatorKind::Call { func, .. } = &bb_data.terminator.kind else {
+                continue;
+            };
+            let func_ty = instance.instantiate_mir_and_normalize_erasing_regions(
+                tcx,
+                typing_env,
+                ty::EarlyBinder::bind(tcx, func.ty(body, tcx)),
+            );
+            let ty::FnDef(callee_def_id, callee_args) = func_ty.kind() else {
+                continue;
+            };
+            let callee_args = callee_args.skip_binder();
+            if is_event_emission_call(tcx, callee_def_id) {
+                if let Some(event_ty) = callee_args.types().next()
+                    && let ty::Adt(adt_def, _) = event_ty.kind()
+                    && let Some(name) = event_def_names.get(&adt_def.did())
+                    && seen_names.insert(name.clone())
+                {
+                    names.push(name.clone());
+                }
+                continue;
+            }
+            if callee_def_id.is_local()
+                && matches!(tcx.def_kind(callee_def_id), DefKind::Fn | DefKind::AssocFn)
+                && let Ok(Some(callee_instance)) =
+                    ty::Instance::try_resolve(tcx, typing_env, callee_def_id, callee_args)
+            {
+                worklist.push_back(callee_instance);
+            }
+        }
+    }
+    names
 }
 
 /// Computes the 4-byte ARC-28 event selector for `event_ty` (`EventName(t1,t2,...)`)
