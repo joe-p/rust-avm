@@ -4,6 +4,7 @@
 //! - `#[packed]`: marks fixed-layout packed-bytes structs for storage and ABI boundaries.
 //! - `#[contract]`, `#[method]`, `#[bare]`: ARC-4/ARC-56 contract & router generation.
 
+mod compiled;
 mod contract;
 mod interface;
 mod literals;
@@ -115,6 +116,29 @@ pub fn interface_stub_impl(input: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn bare(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
+}
+
+/// Embeds a compiled child contract produced by `cargo-avm`'s child-contract pipeline
+/// (`[package.metadata.avm.child_contracts]`, see `crates/cargo-avm/CHILD_ARTIFACTS.md`).
+///
+/// Expression form returns a zero-sized `EmbeddedContract<C>` handle:
+/// `let child = avm_sdk::compile_contract!("child_alias");`
+///
+/// Item form generates a named descriptor type (plus `METHOD_<NAME>` selector constants and
+/// `CONTRACT` handle):
+/// `avm_sdk::compile_contract!(pub struct Child = "child_alias");`
+///
+/// Optional arguments (expression and item forms):
+/// - `template_vars = { "GREETING": "hey", "NUM": 5u64 }`
+/// - `template_vars_prefix = "PRFX_"` (default `"TMPL_"`)
+///
+/// Template values must be string/byte-string/integer literals; the macro validates names and
+/// kinds against the child ARC-56 metadata and builds a cached child variant via
+/// `cargo-avm`. See `crates/avm-sdk/COMPILED_CONTRACTS.md` for generated constants, page
+/// splitting/extra-page rules, `Arc4Create`, and limitations.
+#[proc_macro]
+pub fn compile_contract(input: TokenStream) -> TokenStream {
+    compiled::expand_compile_contract(input)
 }
 
 /// Decodes a compile-time hexadecimal string literal into a `&'static [u8; N]` byte literal.

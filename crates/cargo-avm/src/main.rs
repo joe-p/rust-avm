@@ -658,6 +658,17 @@ impl Builder<'_> {
             cmd.env(key, value);
         }
 
+        // Export build context for proc-macros (e.g. `compile_contract!` template variants).
+        if let Ok(exe) = env::current_exe() {
+            cmd.env("AVM_CARGO_AVM_BIN", exe);
+        }
+        cmd.env("AVM_BUILD_BACKEND", &self.resolved.backend);
+        cmd.env("AVM_BUILD_TARGET_SPEC", &self.resolved.target_spec);
+        cmd.env("AVM_BUILD_TOOLCHAIN", &self.resolved.toolchain);
+        cmd.env("AVM_BUILD_DEBUG", if args.debug { "1" } else { "0" });
+        cmd.env("AVM_BUILD_OFFLINE", if args.offline { "1" } else { "0" });
+        cmd.env("AVM_BUILD_TARGET_ROOT", &self.target_root);
+
         cmd.arg("build");
         cmd.arg("--target").arg(&self.resolved.target_spec);
         cmd.arg("-Z").arg("build-std=core");

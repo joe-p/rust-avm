@@ -4,6 +4,7 @@
 
 pub mod arc4;
 pub mod arrays;
+pub mod compiled;
 pub mod intrinsics;
 pub mod storage;
 pub mod types;
@@ -14,9 +15,14 @@ pub use arrays::{
     StaticArray,
 };
 pub use avm_macros::{
-    address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, event,
-    hex, init, interface, interface_stub_impl, intrinsic, logged_assert, logged_err, logicsig,
-    logicsig_address, match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
+    address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, compile_contract,
+    contract, event, hex, init, interface, interface_stub_impl, intrinsic, logged_assert, logged_err,
+    logicsig, logicsig_address, match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
+};
+pub use compiled::{
+    APP_PAGE_BYTES, Arc4Create, CompiledContract, EmbeddedContract, MAX_PROGRAM_BYTES,
+    MAX_PROGRAM_PAGES, MAX_PROGRAM_PAGE_BYTES, TemplateVarKind, arc4_create, arc4_create_app,
+    arc4_create_ret,
 };
 pub use storage::{
     Arc4Vec, AvmBox, AvmVec, Box, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap,

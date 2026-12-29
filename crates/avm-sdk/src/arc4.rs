@@ -7,6 +7,7 @@ use core::ops::{Add, AddAssign};
 
 use crate::intrinsics;
 
+pub use crate::compiled::{Arc4Create, arc4_create, arc4_create_app, arc4_create_ret};
 pub use crate::match_arc65_error;
 use crate::storage::{AvmVec, LocalAccount, Packable, StateValue};
 use crate::types::{
