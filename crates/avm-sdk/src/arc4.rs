@@ -82,6 +82,13 @@ pub trait Arc4Codec: Sized {
 
 /// Computes compile-time ARC-4 head layout `([(byte_offset, bit_offset); N], head_len)`
 /// given field specs `(is_dynamic, is_bool, fixed_len)`.
+///
+/// # Const-context requirement
+///
+/// This function uses interior array indexing (`specs[i]`). Calling it from a regular
+/// runtime `let` binding makes `rustc` lower the indexing at runtime, which AVM rejects
+/// (no dynamic stack/global index). Always evaluate it in a const context, e.g. an
+/// associated `const` (as `#[arc4_struct]` generates) or `const { compute_arc4_head_layout(&specs) }`.
 pub const fn compute_arc4_head_layout<const N: usize>(
     specs: &[(bool, bool, u64); N],
 ) -> ([(u64, u64); N], u64) {

@@ -496,6 +496,10 @@ impl<'a, 'tcx> MirValidator<'a, 'tcx> {
                 let f_ty = self.subst_ty(f.ty(self.tcx, args).skip_normalization());
                 self.ty_contains_dynamic(f_ty, visited)
             }),
+            ty::Closure(_, args) => {
+                let upvars_ty = self.subst_ty(args.as_closure().tupled_upvars_ty());
+                self.ty_contains_dynamic(upvars_ty, visited)
+            }
             _ => false,
         }
     }

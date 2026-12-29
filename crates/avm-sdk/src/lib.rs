@@ -19,9 +19,9 @@ pub use avm_macros::{
     selector, ufixed, ufixed_bytes,
 };
 pub use storage::{
-    Arc4Vec, AvmVec, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap, GlobalState,
-    LocalAccount, LocalMap, LocalState, Packable, RootHook, RuntimeKey, StateBox, StateValue,
-    StorageKey,
+    Arc4Vec, AvmBox, AvmVec, Box, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap,
+    GlobalState, LocalAccount, LocalMap, LocalState, Packable, RootHook, RuntimeKey, StateBox,
+    StateValue, StorageKey,
 };
 pub use types::{
     Address, AppId, AssetId, AvmSize, AvmString, Bytes, FixedBytes, OnCompletion, OpUpFeeSource,

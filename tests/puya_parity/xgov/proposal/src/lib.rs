@@ -6,8 +6,8 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, BoxMap, Bytes, GlobalState, StateBox, String, assert, global,
-    intrinsics, itxn, tx,
+    Address, AppId, Array, Box, BoxMap, Bytes, GlobalState, String, assert, global, intrinsics,
+    itxn, tx,
 };
 
 #[path = "../../common.rs"]
@@ -114,7 +114,7 @@ pub struct Proposal {
     #[state(key_prefix = "V")]
     voters: BoxMap<Address, u64>,
     #[state(key = "M")]
-    metadata: StateBox<Bytes>,
+    metadata: Box<Bytes>,
 }
 
 #[avm_sdk::contract(name = "Proposal")]
@@ -552,10 +552,10 @@ impl Proposal {
         if is_first_in_group {
             // clear and write the metadata to the box
             let _ = self.metadata.delete();
-            self.metadata.set_raw(payload);
+            self.metadata.set(payload);
         } else {
             // append the metadata to the box
-            let old_size = self.metadata.length_checked();
+            let old_size = self.metadata.length();
             self.metadata.resize(old_size + payload.len());
             self.metadata.replace(old_size, payload);
         }

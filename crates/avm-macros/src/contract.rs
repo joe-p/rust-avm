@@ -760,6 +760,13 @@ impl avm_sdk::AvmSize for {name_str} {{
     const SIZE: u64 = <Self as avm_sdk::Arc4Codec>::FIXED_LEN;
 }}
 {box_hook_defs}
+/// Field-level in-place accessors for `{name_str}` stored in a box.
+///
+/// Generated `field_*` methods return composable [`avm_sdk::BoxView`] handles that
+/// mutate fields directly with `box_extract`/`box_replace` (and resize hooks for dynamic
+/// fields) instead of loading the whole box value. Use whole-box `get`/`set` or
+/// `BoxMap::modify` only for small values or bulk value transforms; field-level access is
+/// required when the enclosing box can exceed AVM's 4 KB stack limit.
 #[allow(dead_code)]
 {vis_str} trait {name_str}BoxExt<K: avm_sdk::StorageKey, H: avm_sdk::BoxResizeHook> {{
 {box_ext_sigs}}}
@@ -768,6 +775,9 @@ impl<K: avm_sdk::StorageKey, H: avm_sdk::BoxResizeHook> {name_str}BoxExt<K, H> f
 {box_ext_view_impls}}}
 
 impl<K: avm_sdk::StorageKey> {name_str}BoxExt<K, avm_sdk::RootHook> for avm_sdk::StateBox<{name_str}, K> {{
+{box_ext_statebox_impls}}}
+
+impl<K: avm_sdk::StorageKey> {name_str}BoxExt<K, avm_sdk::RootHook> for avm_sdk::Box<{name_str}, K> {{
 {box_ext_statebox_impls}}}
 "#
     );
@@ -883,7 +893,7 @@ struct StorageFieldSpec {
     key: String,
 }
 
-fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
+fn storage_type_head(ty_tokens: &[TokenTree]) -> Option<String> {
     // Find the last ident before `<` (e.g. `avm_sdk::GlobalState<u64>` -> `GlobalState`).
     let mut last_ident = None;
     for tt in ty_tokens {
@@ -893,12 +903,16 @@ fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
             _ => {}
         }
     }
-    match last_ident.as_deref() {
+    last_ident
+}
+
+fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
+    match storage_type_head(ty_tokens).as_deref() {
         Some("GlobalState") => Some("global"),
         Some("GlobalMap") => Some("global_map"),
         Some("LocalState") => Some("local"),
         Some("LocalMap") => Some("local_map"),
-        Some("StateBox") | Some("AvmBox") => Some("box"),
+        Some("StateBox") | Some("AvmBox") | Some("Box") => Some("box"),
         Some("BoxRef") => Some("box_ref"),
         Some("BoxMap") => Some("box_map"),
         Some("BoxVec") => Some("box_vec"),
@@ -1205,13 +1219,18 @@ fn expand_contract_struct(
                 }
             }
             Some("box") => {
+                let box_ctor = if storage_type_head(ty_tokens).as_deref() == Some("Box") {
+                    "avm_sdk::Box"
+                } else {
+                    "avm_sdk::StateBox"
+                };
                 if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
                     (
-                        format!("avm_sdk::StateBox::from_key({zst_key_ident})"),
+                        format!("{box_ctor}::from_key({zst_key_ident})"),
                         Some(rewritten),
                     )
                 } else {
-                    (format!("avm_sdk::StateBox::new(b\"{escaped_key}\")"), None)
+                    (format!("{box_ctor}::new(b\"{escaped_key}\")"), None)
                 }
             }
             Some("box_ref") => {
