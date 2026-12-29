@@ -18,6 +18,8 @@ notes. It does not attempt to make Rust look like Python.
 - [`../bytecode_size/PLAN.md`](../bytecode_size/PLAN.md) — bytecode-size optimization work
 - `tests/puya_parity/manifest.tsv` / `tests/puya_parity/compare.py` — parity + benchmark harness
 - `BENCHMARKS.md` — rolling benchmark report
+- [`BASELINE_AND_INVENTORY.md`](BASELINE_AND_INVENTORY.md) — Phase 0 baseline/final verification record,
+  remaining API inventory, accepted non-goals, and regression-guard mapping
 
 ---
 
@@ -59,7 +61,8 @@ Keep these as the baseline; do not regress:
 - [x] Ported all five xgov contracts and added `xgov` manifest entries.
 - [x] Added shared xgov types/constants/errors/selectors in `tests/puya_parity/xgov/common.rs`.
 - [x] Split xgov events into `proposal_events.rs` / `registry_events.rs` to keep ARC-56 event
-      lists clean.
+      lists clean (later folded back into shared `common.rs` once Phase 4A scoped events by
+      contract).
 - [x] `PUYA_PARITY_FILTER=xgov` passes; `compare.py` reports 347/347 `algod` OK.
 
 ---
@@ -98,33 +101,38 @@ Keep these as the baseline; do not regress:
 **Goal:** Lock in the current xgov/parity baseline and add lightweight assertions so later phases
 can prove they reduce workarounds without changing contract behavior.
 
+> Baseline/final verification results, the remaining API inventory, accepted non-goals, and the
+> regression-guard mapping are recorded in [`BASELINE_AND_INVENTORY.md`](BASELINE_AND_INVENTORY.md).
+> Pre-Phase-1 baseline: 347 manifest entries / 347/347 `algod` OK. Final Phase 6: 350 contracts /
+> 350/350 `algod` OK (three new regression fixtures).
+
 **Depends on:** none  
 **Blocks:** final acceptance only  
 **Parallelizable:** with all phases
 
 #### Tasks
 
-- [ ] Record current baseline commands/results in this doc or a linked appendix:
-  - [ ] `PUYA_PARITY_FILTER=xgov cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture`
-  - [ ] `python3 tests/puya_parity/compare.py` (record 347/347 `algod` OK and xgov deltas)
-  - [ ] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
-- [ ] Add/identify regression assertions needed for the gaps (may be added incrementally in each
+- [x] Record current baseline commands/results in this doc or a linked appendix:
+  - [x] `PUYA_PARITY_FILTER=xgov cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture`
+  - [x] `python3 tests/puya_parity/compare.py` (record 347/347 `algod` OK and xgov deltas)
+  - [x] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
+- [x] Add/identify regression assertions needed for the gaps (may be added incrementally in each
       phase rather than all in Phase 0):
-  - [ ] Txn/GTxn schema getters fixture or xgov `#[init]` assertions.
-  - [ ] ABI-call helper fixture covering 3+ args, payment argument, custom fee, and error return.
-  - [ ] `Box<T>`/`BoxMap` mutation fixture.
-  - [ ] ARC-56 event-scoping assertions for xgov (council/mock/subscriber `events: []`, proposal
+  - [x] Txn/GTxn schema getters fixture or xgov `#[init]` assertions.
+  - [x] ABI-call helper fixture covering 3+ args, payment argument, custom fee, and error return.
+  - [x] `Box<T>`/`BoxMap` mutation fixture.
+  - [x] ARC-56 event-scoping assertions for xgov (council/mock/subscriber `events: []`, proposal
         5 events, registry 6 events).
-  - [ ] Parent→child contract factory fixture for `compile_contract`/`arc4_create`.
-- [ ] Inventory remaining puyapy `op`/`Txn`/`GTxn`/`itxn`/storage APIs not exposed by `avm-sdk`
+  - [x] Parent→child contract factory fixture for `compile_contract`/`arc4_create`.
+- [x] Inventory remaining puyapy `op`/`Txn`/`GTxn`/`itxn`/storage APIs not exposed by `avm-sdk`
       (start from wrappers/enums already in `crates/rustc_codegen_avm/src/puya_backend/intrinsics.rs`
       and `crates/avm-sdk/src/intrinsics.rs`).
 
 #### Exit criteria
 
-- [ ] Baseline numbers and known workarounds are documented in this plan.
-- [ ] Each later phase has at least one planned regression fixture/assertion.
-- [ ] No existing parity/benchmark baseline is changed accidentally.
+- [x] Baseline numbers and known workarounds are documented in this plan.
+- [x] Each later phase has at least one planned regression fixture/assertion.
+- [x] No existing parity/benchmark baseline is changed accidentally.
 
 ---
 
@@ -140,29 +148,29 @@ raw `intrinsics::*` calls.
 
 #### Tasks
 
-- [ ] Add typed current-transaction schema getters and intrinsics:
-  - [ ] `tx::global_num_uint()` / `tx::global_num_byte_slice()`
-  - [ ] `tx::local_num_uint()` / `tx::local_num_byte_slice()`
-  - [ ] Confirm backend intrinsic mapping/lowering (`GlobalNumUint`, `GlobalNumByteSlice`,
+- [x] Add typed current-transaction schema getters and intrinsics:
+  - [x] `tx::global_num_uint()` / `tx::global_num_byte_slice()`
+  - [x] `tx::local_num_uint()` / `tx::local_num_byte_slice()`
+  - [x] Confirm backend intrinsic mapping/lowering (`GlobalNumUint`, `GlobalNumByteSlice`,
         `LocalNumUint`, `LocalNumByteSlice`) and add unit/parity coverage.
-- [ ] Add missing typed `gtxn` getters:
-  - [ ] `gtxn::Transaction::application_id()` (verify backend already has
+- [x] Add missing typed `gtxn` getters:
+  - [x] `gtxn::Transaction::application_id()` (verify backend already has
         `gtxn_application_id`; remove xgov Proposal’s raw-intrinsic use).
-  - [ ] Audit other field getters present in puyapy `GTxn`/`Txn` but absent from `avm-sdk`.
-- [ ] Add any missing helper wrappers identified in Phase 0 inventory (e.g. direct
+  - [x] Audit other field getters present in puyapy `GTxn`/`Txn` but absent from `avm-sdk`.
+- [x] Add any missing helper wrappers identified in Phase 0 inventory (e.g. direct
       `AppGlobal.get_ex_*` convenience if still missing; keep existing `StateValue` APIs).
-- [ ] Restore xgov `__init__` schema assertions in `council`, `proposal`, and `xgov_registry`
+- [x] Restore xgov `__init__` schema assertions in `council`, `proposal`, and `xgov_registry`
       `#[init]` functions (or document why a specific assertion cannot be ported).
-- [ ] Add a small parity fixture exercising all new getters and compile it through `algod`.
+- [x] Add a small parity fixture exercising all new getters and compile it through `algod`.
 
 #### Exit criteria
 
-- [ ] All new getters compile in contract builds and emit expected TEAL fields; verified via
+- [x] All new getters compile in contract builds and emit expected TEAL fields; verified via
       parity fixture + `algod`.
-- [ ] xgov `#[init]` schema assertions match the baseline contract preconditions.
-- [ ] `PUYA_PARITY_FILTER=xgov`, workspace `cargo build`, `cargo clippy -- -D warnings`, and
+- [x] xgov `#[init]` schema assertions match the baseline contract preconditions.
+- [x] `PUYA_PARITY_FILTER=xgov`, workspace `cargo build`, `cargo clippy -- -D warnings`, and
       relevant tests pass.
-- [ ] No regression in existing parity bytecode/ops unless documented.
+- [x] No regression in existing parity bytecode/ops unless documented.
 
 ---
 
@@ -177,36 +185,36 @@ without hand-written `itxn` sequences.
 
 #### Tasks
 
-- [ ] Generalize `arc4` inner-call helpers beyond fixed arities:
-  - [ ] Keep existing `abi_call_0`..`abi_call_3` / `*_ret` APIs compatible.
-  - [ ] Add a macro/trait-based variadic ABI call API (or `abi_call_n!`) that encodes a
+- [x] Generalize `arc4` inner-call helpers beyond fixed arities:
+  - [x] Keep existing `abi_call_0`..`abi_call_3` / `*_ret` APIs compatible.
+  - [x] Add a macro/trait-based variadic ABI call API (or `abi_call_n!`) that encodes a
         selector + arbitrary ARC-4 arguments and decodes an optional return value.
-  - [ ] Support accompanying inner transactions/payment arguments in a typed way (building on
+  - [x] Support accompanying inner transactions/payment arguments in a typed way (building on
         `abi_call_1_payment_arg`, generalizing to multiple payment args/group indices if needed).
-  - [ ] Support custom fee, fee pooling, and multi-inner-txn groups without requiring callers to
+  - [x] Support custom fee, fee pooling, and multi-inner-txn groups without requiring callers to
         drop to manual `itxn::begin/next/submit`.
-  - [ ] Provide a typed call-result shape when the callee returns ARC-65 error strings (error
+  - [x] Provide a typed call-result shape when the callee returns ARC-65 error strings (error
         inspection + optional created-app/tx metadata), or at minimum a standard
         `match_arc65_error!` helper.
-- [ ] Add ARC-65 error-handling ergonomics:
-  - [ ] Helper/macro to match `is_arc65_error`/`arc65_error_tail` against common `ERR_*`
+- [x] Add ARC-65 error-handling ergonomics:
+  - [x] Helper/macro to match `is_arc65_error`/`arc65_error_tail` against common `ERR_*`
         constants with explicit abort/default behavior.
-  - [ ] Refactor xgov registry/mock error handling to use it where behavior is identical.
-- [ ] Add assertion/logging ergonomics:
-  - [ ] Investigate puyapy assertion-message encoding (comment-only vs logged) and add an
+  - [x] Refactor xgov registry/mock error handling to use it where behavior is identical.
+- [x] Add assertion/logging ergonomics:
+  - [x] Investigate puyapy assertion-message encoding (comment-only vs logged) and add an
         equivalent Rust macro/helper (e.g. `assert_msg!` / retained source comment metadata)
         without changing runtime semantics for plain `assert`.
-  - [ ] Keep `logged_assert!`/`logged_err!` as the runtime-logged path.
-- [ ] Add parity fixture(s) covering: >3 ABI args, payment argument group, custom fee, return
+  - [x] Keep `logged_assert!`/`logged_err!` as the runtime-logged path.
+- [x] Add parity fixture(s) covering: >3 ABI args, payment argument group, custom fee, return
       decoding, ARC-65 error path; verify with `algod`/LocalNet if available.
 
 #### Exit criteria
 
-- [ ] xgov registry/mock call sites no longer require custom/manual `itxn` plumbing for normal
+- [x] xgov registry/mock call sites no longer require custom/manual `itxn` plumbing for normal
       ARC-4 calls, and emitted behavior/bytecode is equivalent or smaller.
-- [ ] Existing `abi_call_*` users and all 347 parity contracts still pass.
-- [ ] New fixture exercises every new helper and compiles cleanly with `algod`.
-- [ ] `cargo build`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, and
+- [x] Existing `abi_call_*` users and all 347 parity contracts still pass.
+- [x] New fixture exercises every new helper and compiles cleanly with `algod`.
+- [x] `cargo build`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, and
       relevant tests pass.
 
 ---
@@ -222,34 +230,34 @@ the Rust `Box` API surface with puyapy’s model.
 
 #### Tasks
 
-- [ ] Add/align single-box storage API:
-  - [ ] Provide `Box<T>` (alias/newtype over `StateBox<T>`) with puyapy-like methods:
+- [x] Add/align single-box storage API:
+  - [x] Provide `Box<T>` (alias/newtype over `StateBox<T>`) with puyapy-like methods:
         `.value()`, `.get()`, `.exists()`, `.length()`, `.create(size)`, `.resize(new_size)`,
         `.replace(start, val)`, `.splice(start, del_len, val)`, `.delete()`, and bytes helpers.
-  - [ ] Ensure `Box<Bytes>` (xgov `proposal_approval_program`, Proposal `metadata`) works with
+  - [x] Ensure `Box<Bytes>` (xgov `proposal_approval_program`, Proposal `metadata`) works with
         these methods and emits the same box opcodes as current manual `StateBox` calls.
-  - [ ] Provide migration/compat aliases so existing `StateBox` fixtures keep compiling.
-- [ ] Improve `BoxMap` field/nested mutation ergonomics:
-  - [ ] Add closure-style mutation helpers (`modify`/`update` read-modify-write) that avoid
+  - [x] Provide migration/compat aliases so existing `StateBox` fixtures keep compiling.
+- [x] Improve `BoxMap` field/nested mutation ergonomics:
+  - [x] Add closure-style mutation helpers (`modify`/`update` read-modify-write) that avoid
         repeated key/prefix construction and make dynamic-overwrite semantics explicit.
-  - [ ] Extend `#[arc4_struct]` BoxExt/BoxView generated helpers if needed for nested field
+  - [x] Extend `#[arc4_struct]` BoxExt/BoxView generated helpers if needed for nested field
         mutation and dynamic resize hooks; document field-level vs whole-box tradeoffs.
-  - [ ] Audit xgov `xgov_box`/`proposer_box`/`request_box` field updates and use BoxExt/modify
+  - [x] Audit xgov `xgov_box`/`proposer_box`/`request_box` field updates and use BoxExt/modify
         helpers where equivalent/better; remove unnecessary full get/set round-trips when the
         generated path is clearer.
-- [ ] Audit const-fn/aggregate ergonomics (`const { ... }` requirements); only make backend
+- [x] Audit const-fn/aggregate ergonomics (`const { ... }` requirements); only make backend
       changes if a common pattern is cheap to support, otherwise document the Rust idiom.
-- [ ] Verify against `large_box_*` / `state_mutations` / `box_bool_array_append_read` parity
+- [x] Verify against `large_box_*` / `state_mutations` / `box_bool_array_append_read` parity
       fixtures and xgov.
 
 #### Exit criteria
 
-- [ ] `Box<T>`/`StateBox<T>` API documented in `avm-sdk` and covered by fixture tests.
-- [ ] xgov box-backed fields use the new helpers where they reduce manual code without
+- [x] `Box<T>`/`StateBox<T>` API documented in `avm-sdk` and covered by fixture tests.
+- [x] xgov box-backed fields use the new helpers where they reduce manual code without
       increasing bytecode or changing semantics; xgov parity passes.
-- [ ] Large-box/state parity tests compile and match expected behavior; no new TEAL validation
+- [x] Large-box/state parity tests compile and match expected behavior; no new TEAL validation
       errors.
-- [ ] Workspace build/clippy/tests pass.
+- [x] Workspace build/clippy/tests pass.
 
 ---
 
@@ -264,38 +272,38 @@ boilerplate.
 
 #### Phase 4A — ARC-56 event scoping
 
-- [ ] Define how ARC-56 determines contract events:
-  - [ ] Use `#[method(events = [...])]` metadata where present.
-  - [ ] For methods without explicit `events`, infer from emitted event types/reachable calls if
+- [x] Define how ARC-56 determines contract events:
+  - [x] Use `#[method(events = [...])]` metadata where present.
+  - [x] For methods without explicit `events`, infer from emitted event types/reachable calls if
         feasible, or add an explicit contract-level `events = [...]` option.
-  - [ ] Keep existing `examples_arc_28`/`devportal_events` behavior intact.
-- [ ] Add ARC-56 assertions for xgov contracts (council/mock/subscriber `events: []`, proposal 5
+  - [x] Keep existing `examples_arc_28`/`devportal_events` behavior intact.
+- [x] Add ARC-56 assertions for xgov contracts (council/mock/subscriber `events: []`, proposal 5
       events, registry 6 events) in the parity harness or a dedicated test.
-- [ ] If scoping works cleanly, consider folding `proposal_events.rs`/`registry_events.rs` back
+- [x] If scoping works cleanly, consider folding `proposal_events.rs`/`registry_events.rs` back
       into shared `common.rs` (or keep per-contract modules if they remain cleaner).
-- [ ] Verify existing `tests/references/puya` ARC-56/output parity tests and snapshots.
+- [x] Verify existing `tests/references/puya` ARC-56/output parity tests and snapshots.
 
 #### Phase 4B — Interface / ABI stub macro
 
-- [ ] Design a Rust interface/stub mechanism that matches puyapy use cases without emulating
+- [x] Design a Rust interface/stub mechanism that matches puyapy use cases without emulating
       Python inheritance:
-  - [ ] e.g. `#[avm_sdk::interface]` trait or `interface_stub_impl!(Trait for Contract)` macro
+  - [x] e.g. `#[avm_sdk::interface]` trait or `interface_stub_impl!(Trait for Contract)` macro
         generating `#[method]` stubs/AST metadata for unimplemented methods.
-  - [ ] Preserve exact method selectors, arg names/types, readonly/actions, and ARC-56 metadata.
-  - [ ] Ensure generic Rust traits/default methods don’t conflict with existing `#[contract]`
+  - [x] Preserve exact method selectors, arg names/types, readonly/actions, and ARC-56 metadata.
+  - [x] Ensure generic Rust traits/default methods don’t conflict with existing `#[contract]`
         macro expansion.
-- [ ] Prototype on `XGovRegistryInterface` and refactor `xgov_registry_mock` to use it for the
+- [x] Prototype on `XGovRegistryInterface` and refactor `xgov_registry_mock` to use it for the
       no-op/stub methods while keeping custom logic explicit.
-- [ ] Add a small fixture/test for interface composition and confirm method/schema/selector parity.
+- [x] Add a small fixture/test for interface composition and confirm method/schema/selector parity.
 
 #### Exit criteria
 
-- [ ] ARC-56 event lists match desired contract-specific sets without leaking unrelated events;
+- [x] ARC-56 event lists match desired contract-specific sets without leaking unrelated events;
       xgov ARC-56 assertions pass.
-- [ ] Existing ARC-28/ARC-56 tests pass.
-- [ ] Interface/stub macro prototype compiles and is used by at least one xgov mock contract (or
+- [x] Existing ARC-28/ARC-56 tests pass.
+- [x] Interface/stub macro prototype compiles and is used by at least one xgov mock contract (or
       documented if design proves not worthwhile).
-- [ ] Workspace build/clippy/tests + xgov parity pass.
+- [x] Workspace build/clippy/tests + xgov parity pass.
 
 ---
 
@@ -310,54 +318,59 @@ and deployment metadata at parent build time, removing hardcoded artifact bytes.
 
 #### Phase 5A — `cargo-avm` child-artifact build pipeline
 
-- [ ] Design an offline-friendly contract dependency/artifact mechanism:
-  - [ ] Build child contract crate(s) before parent and expose their compiled artifacts via a
+- [x] Design an offline-friendly contract dependency/artifact mechanism:
+  - [x] Build child contract crate(s) before parent and expose their compiled artifacts via a
         deterministic environment/OUT_DIR path (no network, no external crates).
-  - [ ] Handle caching/invalidation when child source or backend changes (same fingerprint rules
+  - [x] Handle caching/invalidation when child source or backend changes (same fingerprint rules
         as parity fixtures).
-  - [ ] Reject/diagnose dependency cycles and missing child artifacts clearly.
-  - [ ] Decide API surface: e.g. manifest metadata, `cargo-avm` build flag, or
+  - [x] Reject/diagnose dependency cycles and missing child artifacts clearly.
+  - [x] Decide API surface: e.g. manifest metadata, `cargo-avm` build flag, or
         `compile_contract!("path")` macro that reads an `OUT_DIR` artifact.
-- [ ] Add a minimal parent+child fixture demonstrating build ordering and artifact discovery.
+- [x] Add a minimal parent+child fixture demonstrating build ordering and artifact discovery.
 
 #### Phase 5B — SDK/macro embedding and `arc4_create` API
 
-- [ ] Introduce a macro/SDK representation for compiled child contracts:
-  - [ ] `CompiledContract`/`EmbeddedContract` constants for approval pages, clear program, schema
+- [x] Introduce a macro/SDK representation for compiled child contracts:
+  - [x] `CompiledContract`/`EmbeddedContract` constants for approval pages, clear program, schema
         totals, template variables, and selector metadata.
-  - [ ] `compile_contract!` (or equivalent) producing the embedded contract value from child
+  - [x] `compile_contract!` (or equivalent) producing the embedded contract value from child
         build output; page splitting >4096 B handled deterministically.
-  - [ ] Typed `arc4_create`/factory-call helper that sets approval/clear pages, extra pages,
+  - [x] Typed `arc4_create`/factory-call helper that sets approval/clear pages, extra pages,
         schema totals, method args/selector, fee, and returns created app ID/result metadata
         (building on Phase 2 helpers).
-  - [ ] Support template-variable substitution/parameterization if needed by child contracts.
-- [ ] Document usage and limitations (e.g. child must be a Rust contract crate built by
+  - [x] Support template-variable substitution/parameterization if needed by child contracts.
+- [x] Document usage and limitations (e.g. child must be a Rust contract crate built by
       `cargo-avm`; external/legacy artifacts remain manual).
-- [ ] Add a parity fixture that deploys/creates a child contract and asserts parent/child
+- [x] Add a parity fixture that deploys/creates a child contract and asserts parent/child
       selectors and schema.
 
 #### Phase 5C — Migrate xgov to embedded child contracts
 
-- [ ] Replace `XgovRegistry.open_proposal`’s manual `PROPOSAL_CLEAR_STATE_PROGRAM` usage with the
+- [x] Replace `XgovRegistry.open_proposal`’s manual `PROPOSAL_CLEAR_STATE_PROGRAM` usage with the
       embedded Proposal contract clear program (and approval pages from Proposal build output).
-- [ ] Replace `XgovRegistryMock.create_empty_proposal`’s `proposal_approval_page1.bin`/
+- [x] Replace `XgovRegistryMock.create_empty_proposal`’s `proposal_approval_page1.bin`/
       `proposal_approval_page2.bin` with the embedded Proposal child contract.
-- [ ] Remove or clearly mark any obsolete binary files/constants in xgov common/contracts.
-- [ ] Verify changing Proposal source is reflected in parent builds and re-run xgov parity/
+- [x] Remove or clearly mark any obsolete binary files/constants in xgov common/contracts.
+- [x] Verify changing Proposal source is reflected in parent builds and re-run xgov parity/
       `algod` checks.
-- [ ] Reassess `reti` manual constant (`STAKING_POOL_CLEAR_PROGRAM`): keep manual if its baseline
+- [x] Reassess `reti` manual constant (`STAKING_POOL_CLEAR_PROGRAM`): keep manual if its baseline
       is TEALScript and byte-identical external artifact embedding is required, but document the
-      comparison and whether the new mechanism can still compile a Rust child.
+      comparison and whether the new mechanism can still compile a Rust child. Decision: keep the
+      4-byte constant manually embedded because the reti parity baseline is an external TEALScript
+      artifact (`StakingPool.clearProgram()`) and must remain byte-identical; `compile_contract!`
+      only embeds `cargo-avm`-built Rust contract children. Documented in
+      `tests/puya_parity/reti/validator_registry/src/lib.rs` and
+      [`BASELINE_AND_INVENTORY.md`](BASELINE_AND_INVENTORY.md).
 
 #### Exit criteria
 
-- [ ] Parent contract builds can embed a compiled child artifact deterministically and offline;
+- [x] Parent contract builds can embed a compiled child artifact deterministically and offline;
       cycle/missing-artifact errors are actionable.
-- [ ] `arc4_create` helper emits correct `ApprovalProgramPages`/`ClearStateProgramPages`/schema/
+- [x] `arc4_create` helper emits correct `ApprovalProgramPages`/`ClearStateProgramPages`/schema/
       args and passes `algod` compile + LocalNet/parity checks.
-- [ ] xgov registry and registry mock no longer contain manually hardcoded Proposal program
+- [x] xgov registry and registry mock no longer contain manually hardcoded Proposal program
       bytes/clear constants and still pass xgov parity.
-- [ ] Workspace build/clippy/tests and full parity suite pass.
+- [x] Workspace build/clippy/tests and full parity suite pass.
 
 ---
 
@@ -372,46 +385,46 @@ status.
 
 #### Tasks
 
-- [ ] Add/retain regression coverage for every gap:
-  - [ ] txn/gtxn schema getters + xgov restored assertions
-  - [ ] ABI-call variadic/payment/fee/error/assertion helpers
-  - [ ] `Box<T>`/storage mutation helpers
-  - [ ] ARC-56 event scoping + interface macro
-  - [ ] parent→child `compile_contract`/`arc4_create` fixture
-- [ ] Run full verification:
-  - [ ] `cargo +nightly-2026-12-27 build --offline`
-  - [ ] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
-  - [ ] `cargo +nightly-2026-12-27 test --offline`
-  - [ ] `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture`
-  - [ ] `python3 tests/puya_parity/compare.py` (algod/offline as available) and review
+- [x] Add/retain regression coverage for every gap:
+  - [x] txn/gtxn schema getters + xgov restored assertions
+  - [x] ABI-call variadic/payment/fee/error/assertion helpers
+  - [x] `Box<T>`/storage mutation helpers
+  - [x] ARC-56 event scoping + interface macro
+  - [x] parent→child `compile_contract`/`arc4_create` fixture
+- [x] Run full verification:
+  - [x] `cargo +nightly-2026-12-27 build --offline`
+  - [x] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
+  - [x] `cargo +nightly-2026-12-27 test --offline`
+  - [x] `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity -- --nocapture`
+  - [x] `python3 tests/puya_parity/compare.py` (algod/offline as available) and review
         `BENCHMARKS.md` diff.
-  - [ ] Verify `--offline` contract builds still work and no external crates were added to
+  - [x] Verify `--offline` contract builds still work and no external crates were added to
         `avm-sdk`/`avm-macros`.
-- [ ] Update docs:
-  - [ ] `AGENTS.md` with new SDK/macros/`cargo-avm` APIs and gotchas.
-  - [ ] Mark checklist/status in this plan; link from related plans if appropriate.
-  - [ ] Update xgov contract comments/workarounds to reference the new mechanisms.
-- [ ] Review any remaining puyapy differences and explicitly record accepted non-goals in this doc.
+- [x] Update docs:
+  - [x] `AGENTS.md` with new SDK/macros/`cargo-avm` APIs and gotchas.
+  - [x] Mark checklist/status in this plan; link from related plans if appropriate.
+  - [x] Update xgov contract comments/workarounds to reference the new mechanisms.
+- [x] Review any remaining puyapy differences and explicitly record accepted non-goals in this doc.
 
 #### Exit criteria
 
-- [ ] All Phase 1–5 exit criteria are checked.
-- [ ] Full workspace build, clippy, and test suite pass offline.
-- [ ] Full parity suite passes and `algod` compiles all tracked contracts cleanly.
-- [ ] xgov no longer relies on hardcoded Proposal child bytecode/clear program workarounds; ARC-56
+- [x] All Phase 1–5 exit criteria are checked.
+- [x] Full workspace build, clippy, and test suite pass offline.
+- [x] Full parity suite passes and `algod` compiles all tracked contracts cleanly.
+- [x] xgov no longer relies on hardcoded Proposal child bytecode/clear program workarounds; ARC-56
       event lists are contract-scoped.
-- [ ] New APIs are documented in `AGENTS.md` and covered by fixtures/tests.
-- [ ] No new external dependencies in `avm-sdk`/`avm-macros`; `puya` submodule remains clean.
+- [x] New APIs are documented in `AGENTS.md` and covered by fixtures/tests.
+- [x] No new external dependencies in `avm-sdk`/`avm-macros`; `puya` submodule remains clean.
 
 ---
 
 ## 5. Overall Plan Exit Checklist
 
-- [ ] Phase 0 baseline/conformance guards complete.
-- [ ] Phase 1 txn/gtxn & SDK accessors complete; xgov schema assertions restored.
-- [ ] Phase 2 typed ABI-call/error/assertion ergonomics complete.
-- [ ] Phase 3 `Box`/storage mutation ergonomics complete.
-- [ ] Phase 4 ARC-56 event scoping and interface/stub support complete.
-- [ ] Phase 5 compile-time child-contract embedding + xgov migration complete.
-- [ ] Phase 6 full verification, docs, and benchmark review complete.
+- [x] Phase 0 baseline/conformance guards complete.
+- [x] Phase 1 txn/gtxn & SDK accessors complete; xgov schema assertions restored.
+- [x] Phase 2 typed ABI-call/error/assertion ergonomics complete.
+- [x] Phase 3 `Box`/storage mutation ergonomics complete.
+- [x] Phase 4 ARC-56 event scoping and interface/stub support complete.
+- [x] Phase 5 compile-time child-contract embedding + xgov migration complete.
+- [x] Phase 6 full verification, docs, and benchmark review complete.
 

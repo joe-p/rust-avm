@@ -827,7 +827,10 @@ impl XGovRegistry {
         let mbr_before = global::current_application_address().balance();
 
         // The Proposal approval pages, clear-state program, schema totals, and create
-        // selector are embedded from the compiled Proposal child contract.
+        // selector are embedded from the compiled Proposal child contract. Unlike the
+        // legacy Puya v10 baseline, this path does not read the proposal_approval_program
+        // box populated at deploy time; embedded child pages trade parent bytecode size
+        // for removing that deploy-time box dependency.
         let proposal_id = Arc4Create::new(&Proposal::CONTRACT, Proposal::METHOD_CREATE)
             .args((tx::sender(),))
             .submit_created();

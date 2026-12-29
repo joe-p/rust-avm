@@ -1,11 +1,11 @@
 # Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)
 
 - **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)
-- **Contracts tracked:** 347
+- **Contracts tracked:** 350
 - **Contracts with Puya `out_O2` baseline:** 296
 - **Contracts with another baseline (listed separately):** 7
 - **Size source:** `algod /v2/teal/compile` (http://localhost:4001)
-- **Algod verification:** 347/347 compiled cleanly
+- **Algod verification:** 350/350 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
@@ -186,6 +186,7 @@
 | `storage_state_totals` | storage | 16 B | 13 B | +3 (+23.1%) | 11 | 9 | +2 (+22.2%) | OK |
 | `storage_state_proxies` | storage | 257 B | 240 B | +17 (+7.1%) | 113 | 108 | +5 (+4.6%) | OK |
 | `storage_state_mutations` | storage | 781 B | 650 B | +131 (+20.2%) | 476 | 398 | +78 (+19.6%) | OK |
+| `storage_box_api` | storage | 651 B | — | — | 422 | — | — | OK |
 | `large_box_array_uint64` | large_box | 387 B | 372 B | +15 (+4.0%) | 245 | 234 | +11 (+4.7%) | OK |
 | `large_box_dynamic_offset_first` | large_box | 625 B | 630 B | -5 (-0.8%) | 373 | 383 | -10 (-2.6%) | OK |
 | `large_box_dynamic_offset_middle` | large_box | 651 B | 661 B | -10 (-1.5%) | 404 | 419 | -15 (-3.6%) | OK |
@@ -213,6 +214,7 @@
 | `intrinsics_application` | intrinsics | 151 B | 139 B | +12 (+8.6%) | 82 | 74 | +8 (+10.8%) | OK |
 | `intrinsics_asset` | intrinsics | 229 B | 220 B | +9 (+4.1%) | 133 | 128 | +5 (+3.9%) | OK |
 | `intrinsics_transaction` | intrinsics | 661 B | 667 B | -6 (-0.9%) | 401 | 397 | +4 (+1.0%) | OK |
+| `intrinsics_txn_schema_getters` | intrinsics | 781 B | — | — | 520 | — | — | OK |
 | `intrinsics_immediate_variants` | intrinsics | 151 B | 152 B | -1 (-0.7%) | 82 | 82 | 0 (0.0%) | OK |
 | `intrinsics_optimizations` | intrinsics | 358 B | 358 B | 0 (0.0%) | 109 | 109 | 0 (0.0%) | OK |
 | `intrinsics_overloaded` | intrinsics | 17 B | 17 B | 0 (0.0%) | 7 | 7 | 0 (0.0%) | OK |
@@ -358,6 +360,7 @@
 | `reg_issue_491_child` | reg_g | 37 B | 37 B | 0 (0.0%) | 14 | 14 | 0 (0.0%) | OK |
 | `reg_jira_241` | reg_g | 64 B | 54 B | +10 (+18.5%) | 32 | 24 | +8 (+33.3%) | OK |
 | `reg_jira_ak_752` | reg_g | 120 B | 102 B | +18 (+17.6%) | 70 | 57 | +13 (+22.8%) | OK |
+| `abi_call_ergonomics` | c2c_f | 940 B | — | — | 496 | — | — | OK |
 
 ## `reti` vs. TEALScript
 
@@ -374,8 +377,8 @@ The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `
 
 | Contract ID | Category | `rust-avm` Bytes | Puya (legacy AVM v10 artifacts) Bytes | Byte Delta | `rust-avm` Ops | Puya (legacy AVM v10 artifacts) Ops | Op Delta | `algod` |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| `xgov_council` | xgov | 604 B | 620 B | -16 (-2.6%) | 339 | 351 | -12 (-3.4%) | OK |
-| `xgov_proposal` | xgov | 4574 B | 4217 B | +357 (+8.5%) | 2345 | 2107 | +238 (+11.3%) | OK |
-| `xgov_registry` | xgov | 5780 B | 5481 B | +299 (+5.5%) | 3047 | 2765 | +282 (+10.2%) | OK |
-| `xgov_registry_mock` | xgov | 7391 B | 7389 B | +2 (+0.0%) | 1247 | 1190 | +57 (+4.8%) | OK |
+| `xgov_council` | xgov | 621 B | 620 B | +1 (+0.2%) | 352 | 351 | +1 (+0.3%) | OK |
+| `xgov_proposal` | xgov | 4594 B | 4217 B | +377 (+8.9%) | 2359 | 2107 | +252 (+12.0%) | OK |
+| `xgov_registry` | xgov | 10288 B | 5481 B | +4807 (+87.7%) | 3000 | 2765 | +235 (+8.5%) | OK |
+| `xgov_registry_mock` | xgov | 8078 B | 7389 B | +689 (+9.3%) | 1398 | 1190 | +208 (+17.5%) | OK |
 | `xgov_subscriber_app_mock` | xgov | 156 B | 157 B | -1 (-0.6%) | 81 | 81 | 0 (0.0%) | OK |

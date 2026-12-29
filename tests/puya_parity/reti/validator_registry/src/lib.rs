@@ -29,7 +29,9 @@ const POOL_GO_OFFLINE: &[u8; 4] = selector!("goOffline()void");
 const NFD_IS_VALID_APP_ID: &[u8; 4] = selector!("isValidNfdAppId(string,uint64)bool");
 
 /// The `StakingPool` port's clear program (`#pragma version 11; pushint 1; return`).
-/// TEALScript compiles this in through `StakingPool.clearProgram()`.
+/// TEALScript compiles this in through `StakingPool.clearProgram()`. Kept as a manual
+/// 4-byte constant (not `compile_contract!`) because the reti parity baseline is an
+/// external TEALScript artifact and this program must stay byte-identical to it.
 const STAKING_POOL_CLEAR_PROGRAM: &[u8] = &[0x0b, 0x81, 0x01, 0x43];
 
 const MAX_PROGRAM_PAGE_SIZE: u64 = 4096;
