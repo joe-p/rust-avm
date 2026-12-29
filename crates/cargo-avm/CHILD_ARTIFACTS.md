@@ -125,3 +125,13 @@ const APPROVAL: &[u8] =
   matching the parity/snapshot harness rules in `AGENTS.md`.
 - Child source changes are detected by Cargo's normal fingerprints; the child is rebuilt
   first, and the content-hash comparison drives parent invalidation.
+
+## Consumption via `compile_contract!` (Phase 5B)
+
+See `crates/avm-sdk/COMPILED_CONTRACTS.md` for the SDK/macro API. `avm_sdk::compile_contract!`
+reads these variables and expands `include_bytes!` against the staged approval/clear
+bytecode plus parsed `<crate>.arc56.json` metadata (schema totals, method selectors,
+template variables). Template-variable substitution (`compile_contract!(..., template_vars = {...})`)
+uses the exported `AVM_BUILD_*` build context to build a cached child variant under
+`<CARGO_TARGET_DIR>/avm-template-variants/<ALIAS>/<hash>/`, passing the overrides to
+`rustc_codegen_avm` through `AVM_TEMPLATE_CONSTANTS_FILE`.

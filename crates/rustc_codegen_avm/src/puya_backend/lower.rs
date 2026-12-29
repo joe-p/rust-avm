@@ -10,13 +10,17 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-use puya_common::{AvmBytesEncoding, AvmType, ProgramKind, SourceAnnotations, SourceLocation};
+use puya_common::collections::OrderedMap;
+use puya_common::{
+    AvmBytesEncoding, AvmType, ProgramKind, SourceAnnotations, SourceLocation, TemplateValue,
+};
 use puya_ir::avm_ops::{AVMOp, RunMode};
 use puya_ir::models::{
     IntrinsicImmediate, IrNode, IrNodeKind, Phi, PhiArgument, Register, SlotAllocationStrategy,
     Subroutine,
 };
 use puya_ir::visitor_mem_replacer::MemoryReplacer;
+use puya_ussemble::TemplateConstant;
 use rustc_abi::VariantIdx;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
@@ -4620,6 +4624,97 @@ fn lower_program_for_entry<'tcx>(
         .map_err(|message| LowerError::new(body.span, message))
 }
 
+/// Loads deploy-time template variable overrides for compiling a child-contract variant.
+///
+/// `cargo-avm`/`compile_contract!` co-ordinates this through `AVM_TEMPLATE_CONSTANTS_FILE`:
+/// each line is `raw_template_name<TAB>{int|bytes}<TAB>decimal-or-hex-value`.
+fn load_template_constants_from_env(
+    tcx: TyCtxt<'_>,
+    span: Span,
+) -> Option<OrderedMap<String, TemplateConstant>> {
+    let path = std::env::var_os("AVM_TEMPLATE_CONSTANTS_FILE")?;
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(err) => {
+            tcx.dcx().span_err(
+                span,
+                format!(
+                    "failed to read AVM_TEMPLATE_CONSTANTS_FILE `{}`: {err}",
+                    std::path::Path::new(&path).display()
+                ),
+            );
+            return None;
+        }
+    };
+    let mut constants: OrderedMap<String, TemplateConstant> = OrderedMap::new();
+    for (line_idx, raw_line) in text.lines().enumerate() {
+        let line = raw_line.trim_end_matches('\r');
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut parts = line.split('\t');
+        let name = parts.next().unwrap_or("");
+        let kind = parts.next().unwrap_or("");
+        let value = parts.next().unwrap_or("");
+        if name.is_empty() || parts.next().is_some() {
+            tcx.dcx().span_err(
+                span,
+                format!(
+                    "malformed template constant line {} in `{}`",
+                    line_idx + 1,
+                    std::path::Path::new(&path).display()
+                ),
+            );
+            return None;
+        }
+        let template_value = match kind {
+            "int" => match value.parse::<i128>() {
+                Ok(v) => TemplateValue::Int(v),
+                Err(_) => {
+                    tcx.dcx().span_err(
+                        span,
+                        format!("invalid integer template constant `{value}` for `{name}`"),
+                    );
+                    return None;
+                }
+            },
+            "bytes" => match decode_hex_bytes(value) {
+                Some(bytes) => TemplateValue::Bytes(bytes),
+                None => {
+                    tcx.dcx().span_err(
+                        span,
+                        format!("invalid hex template constant for `{name}`"),
+                    );
+                    return None;
+                }
+            },
+            _ => {
+                tcx.dcx().span_err(
+                    span,
+                    format!("invalid template constant kind `{kind}` for `{name}`"),
+                );
+                return None;
+            }
+        };
+        constants.insert(name.to_string(), (template_value, None));
+    }
+    Some(constants)
+}
+
+fn decode_hex_bytes(input: &str) -> Option<Vec<u8>> {
+    if !input.len().is_multiple_of(2) {
+        return None;
+    }
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.as_chunks::<2>().0 {
+        let hi = (pair[0] as char).to_digit(16)?;
+        let lo = (pair[1] as char).to_digit(16)?;
+        out.push(((hi << 4) | lo) as u8);
+    }
+    Some(out)
+}
+
 fn compile_entry<'tcx>(
     tcx: TyCtxt<'tcx>,
     entry: Instance<'tcx>,
@@ -4642,8 +4737,11 @@ fn compile_entry<'tcx>(
         PuyaEntryKind::Clear => format!("{crate_name}.clear.teal"),
         PuyaEntryKind::LogicSig => format!("{crate_name}.teal"),
     };
-    let config = PipelineConfig::new(options, SourceAnnotations::new(), entry_label)
+    let mut config = PipelineConfig::new(options, SourceAnnotations::new(), entry_label)
         .with_teal_filename(Some(suffix));
+    if let Some(constants) = load_template_constants_from_env(tcx, rustc_span::DUMMY_SP) {
+        config = config.with_template_constants(Some(constants));
+    }
     let output = run_pipeline_with_dcx(tcx, &mut program, config)?;
     let template_vars = collect_template_vars_from_teal(&output.teal_program);
     let bytecode = output.assembled.bytecode.clone();
