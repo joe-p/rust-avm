@@ -1,11 +1,11 @@
 # Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)
 
 - **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)
-- **Contracts tracked:** 342
+- **Contracts tracked:** 347
 - **Contracts with Puya `out_O2` baseline:** 296
-- **Contracts with another baseline (listed separately):** 2
+- **Contracts with another baseline (listed separately):** 7
 - **Size source:** `algod /v2/teal/compile` (http://localhost:4001)
-- **Algod verification:** 342/342 compiled cleanly
+- **Algod verification:** 347/347 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
@@ -361,9 +361,21 @@
 
 ## `reti` vs. TEALScript
 
-The baseline of these contracts was compiled by TEALScript, not Puya `O2`, so they aren't part of the tables above.
+The baseline of these contracts uses TEALScript, not Puya `O2`, so they aren't part of the tables above.
 
 | Contract ID | Category | `rust-avm` Bytes | TEALScript Bytes | Byte Delta | `rust-avm` Ops | TEALScript Ops | Op Delta | `algod` |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | `reti_staking_pool` | reti | 3947 B | 4573 B | -626 (-13.7%) | 2179 | 2417 | -238 (-9.8%) | OK |
 | `reti_validator_registry` | reti | 5015 B | 6327 B | -1312 (-20.7%) | 2987 | 3625 | -638 (-17.6%) | OK |
+
+## `xgov` vs. Puya (legacy AVM v10 artifacts)
+
+The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `O2`, so they aren't part of the tables above.
+
+| Contract ID | Category | `rust-avm` Bytes | Puya (legacy AVM v10 artifacts) Bytes | Byte Delta | `rust-avm` Ops | Puya (legacy AVM v10 artifacts) Ops | Op Delta | `algod` |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `xgov_council` | xgov | 604 B | 620 B | -16 (-2.6%) | 339 | 351 | -12 (-3.4%) | OK |
+| `xgov_proposal` | xgov | 4574 B | 4217 B | +357 (+8.5%) | 2345 | 2107 | +238 (+11.3%) | OK |
+| `xgov_registry` | xgov | 5780 B | 5481 B | +299 (+5.5%) | 3047 | 2765 | +282 (+10.2%) | OK |
+| `xgov_registry_mock` | xgov | 7391 B | 7389 B | +2 (+0.0%) | 1247 | 1190 | +57 (+4.8%) | OK |
+| `xgov_subscriber_app_mock` | xgov | 156 B | 157 B | -1 (-0.6%) | 81 | 81 | 0 (0.0%) | OK |

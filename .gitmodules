@@ -8,3 +8,6 @@
 [submodule "tests/references/reti"]
 	path = tests/references/reti
 	url = https://github.com/algorandfoundation/reti
+[submodule "tests/references/xgov-beta-sc"]
+	path = tests/references/xgov-beta-sc
+	url = https://github.com/algorandfoundation/xgov-beta-sc

@@ -2372,6 +2372,61 @@ pub fn abi_call_2<A: Arc4Codec, B: Arc4Codec>(
     intrinsics::itxn_submit();
 }
 
+/// Issues a three-argument inner ARC-4 ABI application call with zero fee.
+#[inline(always)]
+pub fn abi_call_3<A: Arc4Codec, B: Arc4Codec, C: Arc4Codec>(
+    app_id: AppId,
+    selector: &[u8; 4],
+    arg1: A,
+    arg2: B,
+    arg3: C,
+) {
+    intrinsics::itxn_begin();
+    intrinsics::itxn_field_application_id(app_id);
+    intrinsics::itxn_field_application_args(Bytes::from_slice(selector));
+    intrinsics::itxn_field_application_args(arg1.arc4_encode());
+    intrinsics::itxn_field_application_args(arg2.arc4_encode());
+    intrinsics::itxn_field_application_args(arg3.arc4_encode());
+    intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
+    intrinsics::itxn_field_fee(0);
+    intrinsics::itxn_submit();
+}
+
+/// Issues a zero-argument inner ARC-4 ABI application call with an explicit fee.
+#[inline(always)]
+pub fn abi_call_0_with_fee(app_id: AppId, selector: &[u8; 4], fee: u64) {
+    intrinsics::itxn_begin();
+    intrinsics::itxn_field_application_id(app_id);
+    intrinsics::itxn_field_application_args(Bytes::from_slice(selector));
+    intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
+    intrinsics::itxn_field_fee(fee);
+    intrinsics::itxn_submit();
+}
+
+/// Issues a two-inner-txn group in one `itxn_submit`: a zero-fee payment to `pay_receiver`
+/// followed by a zero-fee 1-argument inner ARC-4 ABI application call.
+#[inline(always)]
+pub fn abi_call_1_payment_arg<A: Arc4Codec>(
+    app_id: AppId,
+    selector: &[u8; 4],
+    arg1: A,
+    pay_receiver: Address,
+    pay_amount: u64,
+) {
+    intrinsics::itxn_begin();
+    intrinsics::itxn_field_type_enum(TxnType::Payment as u64);
+    intrinsics::itxn_field_receiver(pay_receiver);
+    intrinsics::itxn_field_amount(pay_amount);
+    intrinsics::itxn_field_fee(0);
+    intrinsics::itxn_next();
+    intrinsics::itxn_field_application_id(app_id);
+    intrinsics::itxn_field_application_args(Bytes::from_slice(selector));
+    intrinsics::itxn_field_application_args(arg1.arc4_encode());
+    intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
+    intrinsics::itxn_field_fee(0);
+    intrinsics::itxn_submit();
+}
+
 /// Issues a zero-argument inner ARC-4 ABI call and decodes its `R` return value from `itxn LastLog`.
 #[inline(always)]
 pub fn abi_call_0_ret<R: Arc4Codec>(app_id: AppId, selector: &[u8; 4]) -> R {
@@ -2395,5 +2450,18 @@ pub fn abi_call_2_ret<A: Arc4Codec, B: Arc4Codec, R: Arc4Codec>(
     arg2: B,
 ) -> R {
     abi_call_2(app_id, selector, arg1, arg2);
+    abi_return::<R>()
+}
+
+/// Issues a 3-argument inner ARC-4 ABI call and decodes its `R` return value from `itxn LastLog`.
+#[inline(always)]
+pub fn abi_call_3_ret<A: Arc4Codec, B: Arc4Codec, C: Arc4Codec, R: Arc4Codec>(
+    app_id: AppId,
+    selector: &[u8; 4],
+    arg1: A,
+    arg2: B,
+    arg3: C,
+) -> R {
+    abi_call_3(app_id, selector, arg1, arg2, arg3);
     abi_return::<R>()
 }

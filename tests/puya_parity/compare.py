@@ -14,8 +14,9 @@ counterpart across:
   3. Optional algod compilation verification and LocalNet dryrun/execution opcode budget
      checks when ALGOD_URL (default http://localhost:4001) is reachable.
 
-Cases in NON_PUYA_BASELINES are compared against another compiler's output: they get a
-separate table per category, and are kept out of the Puya O2 table and aggregate.
+Cases in NON_PUYA_BASELINES have a baseline from another compiler or a legacy/incomparable
+Puya artifact set: they get a separate table per category, and are kept out of the Puya O2
+table and aggregate.
 
 Generates/updates BENCHMARKS.md at the repository root.
 """
@@ -39,8 +40,11 @@ OUT_DIR = ROOT / "target/test-out/puya_parity"
 PUYA_DIR = ROOT / "tests/references/puya"
 REPORT_PATH = ROOT / "BENCHMARKS.md"
 
-# Manifest categories whose baseline wasn't compiled by Puya -> compiler that produced it.
-NON_PUYA_BASELINES = {"reti": "TEALScript"}
+# Manifest categories with a non-Puya-O2 (or legacy/incomparable) baseline -> baseline label.
+NON_PUYA_BASELINES = {
+    "reti": "TEALScript",
+    "xgov": "Puya (legacy AVM v10 artifacts)",
+}
 
 ALGOD_URL = os.environ.get("ALGOD_URL", "http://localhost:4001").rstrip("/")
 ALGOD_TOKEN = os.environ.get(
@@ -296,7 +300,7 @@ def main() -> int:
                 "",
                 f"## `{category}` vs. {compiler}",
                 "",
-                f"The baseline of these contracts was compiled by {compiler}, not Puya `O2`, "
+                f"The baseline of these contracts uses {compiler}, not Puya `O2`, "
                 "so they aren't part of the tables above.",
                 "",
             ])
