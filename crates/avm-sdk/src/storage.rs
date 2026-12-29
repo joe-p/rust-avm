@@ -1393,9 +1393,7 @@ impl<K: StorageKey> BoxRef<K> {
     }
 
     pub fn get(&self) -> Bytes {
-        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
-        intrinsics::assert(exists);
-        raw
+        intrinsics::box_read_bridge::<Bytes>(self.key.key_bytes())
     }
 
     pub fn maybe(&self) -> (Bytes, bool) {
@@ -1409,9 +1407,7 @@ impl<K: StorageKey> BoxRef<K> {
 
     #[inline(always)]
     pub fn put(&self, val: Bytes) {
-        let k = self.key.key_bytes();
-        let _ = intrinsics::box_del(k);
-        intrinsics::box_put(k, val);
+        intrinsics::box_write_dynamic_bridge(self.key.key_bytes(), val);
     }
 
     #[inline(always)]
@@ -1592,9 +1588,7 @@ impl<T, K: StorageKey> StateBox<T, K> {
 impl<K: StorageKey> StateBox<Bytes, K> {
     /// Reads raw bytes from a `StateBox<Bytes>` (without ARC-4 2-byte length prefix).
     pub fn get_raw(&self) -> Bytes {
-        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
-        intrinsics::assert(exists);
-        raw
+        intrinsics::box_read_bridge::<Bytes>(self.key.key_bytes())
     }
 
     /// Reads `(raw_bytes, exists)` from a `StateBox<Bytes>` without ARC-4 framing.
@@ -1610,9 +1604,7 @@ impl<K: StorageKey> StateBox<Bytes, K> {
 
     /// Writes raw bytes into a `StateBox<Bytes>` (`box_del` + `box_put`).
     pub fn set_raw(&self, val: Bytes) {
-        let k = self.key.key_bytes();
-        let _ = intrinsics::box_del(k);
-        intrinsics::box_put(k, val);
+        intrinsics::box_write_dynamic_bridge(self.key.key_bytes(), val);
     }
 
     /// Extracts a clamped `[start..end]` slice directly from the box without loading >4 KB.
@@ -1628,8 +1620,7 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
     }
 
     pub fn get(&self) -> T {
-        let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
-        intrinsics::assert(exists);
+        let raw = intrinsics::box_read_bridge::<T>(self.key.key_bytes());
         T::arc4_decode_unchecked(raw)
     }
 
@@ -1658,9 +1649,10 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
     pub fn set(&self, val: T) {
         let encoded = val.arc4_encode();
         if T::IS_DYNAMIC {
-            let _ = intrinsics::box_del(self.key.key_bytes());
+            intrinsics::box_write_dynamic_bridge(self.key.key_bytes(), encoded);
+        } else {
+            intrinsics::box_write_bridge(self.key.key_bytes(), encoded);
         }
-        intrinsics::box_put(self.key.key_bytes(), encoded);
     }
 }
 
@@ -1735,8 +1727,7 @@ impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
 
     #[inline(always)]
     pub fn get(&self, key: K) -> V {
-        let (raw, exists) = intrinsics::box_get(self.box_key(key));
-        intrinsics::assert(exists);
+        let raw = intrinsics::box_read_bridge::<V>(self.box_key(key));
         V::from_bytes_unchecked(raw)
     }
 
@@ -1788,10 +1779,12 @@ impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
     #[inline(always)]
     pub fn set(&self, key: K, val: V) {
         let k = self.box_key(key);
+        let encoded = val.to_bytes();
         if V::ENCODED_LEN == 0 {
-            let _ = intrinsics::box_del(k);
+            intrinsics::box_write_dynamic_bridge(k, encoded);
+        } else {
+            intrinsics::box_write_bridge(k, encoded);
         }
-        intrinsics::box_put(k, val.to_bytes());
     }
 
     #[inline(always)]

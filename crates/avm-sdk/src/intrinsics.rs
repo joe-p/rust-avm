@@ -103,6 +103,71 @@ pub fn arc4_decode_bridge<T>(_bytes: Bytes) -> T {
     unreachable!()
 }
 
+// --- High-level box read/write bridge ---
+//
+// These private stubs lower to Puya IR `BoxRead` / `BoxWrite` aggregate nodes so
+// Puya's box optimization passes (aggregate box op replacement, existence-assert
+// minimization, box read/write forwarding) can reason about whole-box values.
+
+#[avm_macros::intrinsic("box_read_bridge")]
+pub fn box_read_bridge<T>(_key: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("box_write_bridge")]
+pub fn box_write_bridge(_key: Bytes, _val: Bytes) {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("box_write_dynamic_bridge")]
+pub fn box_write_dynamic_bridge(_key: Bytes, _val: Bytes) {
+    unreachable!()
+}
+
+// --- High-level ARC-4 array aggregate bridge ---
+//
+// These lower to Puya IR `ArrayLength`/`ExtractValue`/`ReplaceValue`/`ArrayConcat`/
+// `ArrayPop` nodes using the statically known array encoding derived from the type
+// argument, allowing Puya's aggregate and box-fusion passes to operate on array
+// mutations. Only used for encodings supported by the bridge; callers keep raw byte
+// helper fallbacks for dynamic-element arrays.
+
+#[avm_macros::intrinsic("arc4_array_extract_bridge")]
+pub fn arc4_array_extract_bridge<A>(_data: Bytes, _idx: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc4_bool_array_extract_bridge")]
+pub fn arc4_bool_array_extract_bridge<A>(_data: Bytes, _idx: u64) -> bool {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc4_array_replace_bridge")]
+pub fn arc4_array_replace_bridge<A>(_data: Bytes, _idx: u64, _val: Bytes) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc4_bool_array_replace_bridge")]
+pub fn arc4_bool_array_replace_bridge<A>(_data: Bytes, _idx: u64, _val: bool) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc4_array_concat_bridge")]
+pub fn arc4_array_concat_bridge<A>(_base: Bytes, _items: Bytes, _num_items: u64) -> Bytes {
+    unreachable!()
+}
+
+#[avm_macros::intrinsic("arc4_array_extend_bridge")]
+pub fn arc4_array_extend_bridge<A>(_base: Bytes, _other: Bytes) -> Bytes {
+    unreachable!()
+}
+
+
+#[avm_macros::intrinsic("arc4_array_pop_bridge")]
+pub fn arc4_array_pop_bridge<A>(_base: Bytes) -> Bytes {
+    unreachable!()
+}
+
 // --- Byte operations ---
 
 #[avm_macros::intrinsic("bytes_from_slice")]

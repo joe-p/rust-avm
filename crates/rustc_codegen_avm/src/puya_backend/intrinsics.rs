@@ -12,7 +12,7 @@
 
 use puya_common::{AvmBytesEncoding, SourceLocation};
 use puya_ir::avm_ops::AVMOp;
-use puya_ir::models::{IntrinsicImmediate, IrNode, IrNodeKind, IrType};
+use puya_ir::models::{Encoding, IndexValue, IntrinsicImmediate, IrNode, IrNodeKind, IrType};
 use rustc_middle::mir::interpret::GlobalAlloc;
 use rustc_middle::mir::{Const, ConstValue, Operand};
 use rustc_middle::ty::{self, Instance, TyCtxt, TypingEnv};
@@ -663,6 +663,175 @@ pub fn lower_intrinsic<'tcx>(
                 error_message_override: None,
             };
             Ok(IrNode::new_with_types(loc, kind, types))
+        }
+
+        // --- High-level box read/write bridge ---
+        "box_read_bridge" => {
+            let declared_num_bytes = callee_args
+                .types()
+                .next()
+                .and_then(|ty| super::arc4_bridge::derive_static_num_bytes(tcx, ty));
+            let key = resolved_args.into_iter().next().ok_or_else(|| {
+                "box_read_bridge requires a bytes argument".to_string()
+            })?;
+            let kind = IrNodeKind::BoxRead {
+                key: Box::new(key),
+                value_type: IrType::bytes(),
+                exists_assertion_message: String::new(),
+                declared_num_bytes,
+            };
+            let types = result_types.unwrap_or_else(|| vec![IrType::bytes()]);
+            Ok(IrNode::new_with_types(loc, kind, types))
+        }
+        "box_write_bridge" | "box_write_dynamic_bridge" => {
+            let mut args = resolved_args.into_iter();
+            let key = args.next().ok_or_else(|| {
+                format!("intrinsic `{name}` requires a key argument")
+            })?;
+            let value = args.next().ok_or_else(|| {
+                format!("intrinsic `{name}` requires a value argument")
+            })?;
+            let kind = IrNodeKind::BoxWrite {
+                key: Box::new(key),
+                value: Box::new(value),
+                delete_first: name == "box_write_dynamic_bridge",
+            };
+            Ok(IrNode::new(loc, kind))
+        }
+
+        // --- High-level ARC-4 array aggregate bridge ---
+        "arc4_array_extract_bridge"
+        | "arc4_bool_array_extract_bridge"
+        | "arc4_array_replace_bridge"
+        | "arc4_bool_array_replace_bridge"
+        | "arc4_array_concat_bridge"
+        | "arc4_array_pop_bridge" => {
+            let ty = callee_args.types().next().ok_or_else(|| {
+                format!("intrinsic `{name}` requires a type argument")
+            })?;
+            let ty = tcx.normalize_erasing_regions(
+                TypingEnv::fully_monomorphized(),
+                ty::Unnormalized::new_wip(ty),
+            );
+            let (encoding, _ir_type) =
+                super::arc4_bridge::derive_bridge_type(tcx, ty)?;
+            let array_encoding = match encoding {
+                Encoding::Array { .. } => encoding,
+                other => {
+                    return Err(format!(
+                        "intrinsic `{name}` requires an array encoding, got {}",
+                        other.name()
+                    ));
+                }
+            };
+            let Encoding::Array {
+                element: element_encoding,
+                ..
+            } = &array_encoding
+            else {
+                unreachable!()
+            };
+            let element_encoding = (**element_encoding).clone();
+            match name {
+                "arc4_array_extract_bridge" | "arc4_bool_array_extract_bridge" => {
+                    let is_bool = name == "arc4_bool_array_extract_bridge";
+                    let mut args = resolved_args.into_iter();
+                    let data = args.next().ok_or_else(|| {
+                        format!("intrinsic `{name}` requires a bytes argument")
+                    })?;
+                    let idx = args.next().ok_or_else(|| {
+                        format!("intrinsic `{name}` requires an index argument")
+                    })?;
+                    let extracted_type = if is_bool {
+                        if !element_encoding.is_bit() {
+                            return Err(
+                                "arc4_bool_array_extract_bridge requires a bit-packed bool element"
+                                    .to_string(),
+                            );
+                        }
+                        IrType::bool_()
+                    } else {
+                        IrType::encoded(element_encoding)
+                    };
+                    let kind = IrNodeKind::ExtractValue {
+                        base: Box::new(data),
+                        base_type: IrType::encoded(array_encoding),
+                        indexes: vec![IndexValue::Value(Box::new(idx))],
+                        check_bounds: false,
+                        ir_type: extracted_type,
+                    };
+                    let types = result_types.unwrap_or_else(|| {
+                        if is_bool {
+                            vec![IrType::bool_()]
+                        } else {
+                            vec![IrType::bytes()]
+                        }
+                    });
+                    Ok(IrNode::new_with_types(loc, kind, types))
+                }
+                "arc4_array_replace_bridge" | "arc4_bool_array_replace_bridge" => {
+                    let is_bool = name == "arc4_bool_array_replace_bridge";
+                    let mut args = resolved_args.into_iter();
+                    let data = args.next().ok_or_else(|| {
+                        format!("intrinsic `{name}` requires a bytes argument")
+                    })?;
+                    let idx = args.next().ok_or_else(|| {
+                        format!("intrinsic `{name}` requires an index argument")
+                    })?;
+                    let value = args.next().ok_or_else(|| {
+                        format!("intrinsic `{name}` requires a value argument")
+                    })?;
+                    if is_bool && !element_encoding.is_bit() {
+                        return Err(
+                            "arc4_bool_array_replace_bridge requires a bit-packed bool element"
+                                .to_string(),
+                        );
+                    }
+                    let kind = IrNodeKind::ReplaceValue {
+                        base: Box::new(data),
+                        base_type: IrType::encoded(array_encoding),
+                        indexes: vec![IndexValue::Value(Box::new(idx))],
+                        value: Box::new(value),
+                    };
+                    let types = result_types.unwrap_or_else(|| vec![IrType::bytes()]);
+                    Ok(IrNode::new_with_types(loc, kind, types))
+                }
+                "arc4_array_concat_bridge" => {
+                    let mut args = resolved_args.into_iter();
+                    let base = args.next().ok_or_else(|| {
+                        "arc4_array_concat_bridge requires a base argument".to_string()
+                    })?;
+                    let items = args.next().ok_or_else(|| {
+                        "arc4_array_concat_bridge requires an items argument".to_string()
+                    })?;
+                    let num_items = args.next().ok_or_else(|| {
+                        "arc4_array_concat_bridge requires a num_items argument".to_string()
+                    })?;
+                    let kind = IrNodeKind::ArrayConcat {
+                        base: Box::new(base),
+                        base_type: IrType::encoded(array_encoding.clone()),
+                        array_encoding,
+                        items: Box::new(items),
+                        item_encoding: element_encoding,
+                        num_items: Box::new(num_items),
+                    };
+                    let types = result_types.unwrap_or_else(|| vec![IrType::bytes()]);
+                    Ok(IrNode::new_with_types(loc, kind, types))
+                }
+                "arc4_array_pop_bridge" => {
+                    let base = resolved_args.into_iter().next().ok_or_else(|| {
+                        "arc4_array_pop_bridge requires a base argument".to_string()
+                    })?;
+                    let kind = IrNodeKind::ArrayPop {
+                        base: Box::new(base),
+                        base_type: IrType::encoded(array_encoding.clone()),
+                        array_encoding,
+                    };
+                    let types = result_types.unwrap_or_else(|| vec![IrType::bytes()]);
+                    Ok(IrNode::new_with_types(loc, kind, types))
+                }
+                _ => unreachable!(),
+            }
         }
 
         // --- Zero-cost type conversions / byte slice passthrough ---

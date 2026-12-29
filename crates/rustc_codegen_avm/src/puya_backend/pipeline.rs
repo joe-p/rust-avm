@@ -356,6 +356,21 @@ fn prune_constant_branches(sub: &mut Subroutine) {
     }
 }
 
+/// Adds the minimal embedded `_puya_lib` subroutines referenced by high-level aggregate/box
+/// IR nodes emitted by the Rust bridge. Unused ones are removed by Puya's DCE pass.
+fn add_embedded_puya_lib(program: &mut Program) {
+    let existing: HashSet<String> = program
+        .subroutines
+        .iter()
+        .map(|sub| sub.id.clone())
+        .collect();
+    for sub in super::puya_lib::embedded_subroutines() {
+        if !existing.contains(&sub.id) {
+            program.subroutines.push(sub);
+        }
+    }
+}
+
 /// Runs the complete Puya pipeline on `program`.
 ///
 /// Stage order mirrors Puya's compiler:
@@ -376,6 +391,7 @@ pub fn run_pipeline(
     }
     super::diamond_select::fold_simple_diamonds(program);
     super::gap::run_gap_passes(program);
+    add_embedded_puya_lib(program);
     let optimize_result = puya_ir::optimize::optimize_program_ir(&mut ir_ctx, program, "ssa.opt");
     let stage_logs = drain_logs(&mut ir_ctx.logging);
     check_stage(
@@ -386,6 +402,19 @@ pub fn run_pipeline(
     )?;
 
     if config.run_aggregate_lowering {
+        if super::struct_box_fusion::fuse_box_struct_updates(program) {
+            let result =
+                puya_ir::optimize::optimize_program_ir(&mut ir_ctx, program, "ssa.opt");
+            let stage_logs = drain_logs(&mut ir_ctx.logging);
+            check_stage(
+                result,
+                stage_logs,
+                &mut all_logs,
+                fallback_location.clone(),
+            )?;
+        }
+        add_embedded_puya_lib(program);
+        super::aggregate_cleanup::lower_unfused_aggregate_nodes(program);
         let result = puya_ir::builder::lower_aggregate_nodes_with_context(&mut ir_ctx, program);
         let stage_logs = drain_logs(&mut ir_ctx.logging);
         check_stage(result, stage_logs, &mut all_logs, fallback_location.clone())?;

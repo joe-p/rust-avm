@@ -3663,7 +3663,81 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             }
         }
 
-        let diverging = super::intrinsics::is_diverging_intrinsic(name);
+        let (lower_name, resolved_nodes) = if name == "arc4_array_extend_bridge" {
+            if resolved_nodes.len() != 2 {
+                return Err(LowerError::new(
+                    span,
+                    "arc4_array_extend_bridge requires two arguments",
+                ));
+            }
+            let other = resolved_nodes.pop().unwrap();
+            let base = resolved_nodes.pop().unwrap();
+            let items_reg = self
+                .fb
+                .allocator
+                .fresh("extend_items", bytes_type(), loc.clone());
+            let items_node = IrNode::intrinsic(
+                loc.clone(),
+                AVMOp::Extract,
+                vec![IntrinsicImmediate::Int(2), IntrinsicImmediate::Int(0)],
+                vec![other.clone()],
+                None,
+                None,
+            );
+            self.fb
+                .emit_assignment(
+                    vec![items_reg.clone()],
+                    Value::new(items_node),
+                    loc.clone(),
+                )
+                .map_err(|message| LowerError::new(span, message))?;
+            let count_reg = self
+                .fb
+                .allocator
+                .fresh("extend_count", uint64_type(), loc.clone());
+            let count_node = IrNode::intrinsic(
+                loc.clone(),
+                AVMOp::ExtractUint16,
+                Vec::new(),
+                vec![
+                    other,
+                    IrNode::new(
+                        loc.clone(),
+                        IrNodeKind::UInt64Constant {
+                            value: 0,
+                            teal_alias: None,
+                            ir_type: uint64_type(),
+                        },
+                    ),
+                ],
+                None,
+                None,
+            );
+            self.fb
+                .emit_assignment(
+                    vec![count_reg.clone()],
+                    Value::new(count_node),
+                    loc.clone(),
+                )
+                .map_err(|message| LowerError::new(span, message))?;
+            let items_node = IrNode::new_with_types(
+                loc.clone(),
+                IrNodeKind::Register(items_reg.clone()),
+                vec![items_reg.ir_type.clone()],
+            );
+            let count_node = IrNode::new_with_types(
+                loc.clone(),
+                IrNodeKind::Register(count_reg.clone()),
+                vec![count_reg.ir_type.clone()],
+            );
+            (
+                "arc4_array_concat_bridge",
+                vec![base, items_node, count_node],
+            )
+        } else {
+            (name, resolved_nodes)
+        };
+        let diverging = super::intrinsics::is_diverging_intrinsic(lower_name);
         let dest_resolved = if diverging {
             None
         } else {
@@ -3674,18 +3748,93 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             .map(resolved_place_slot_types)
             .filter(|types| !types.is_empty());
 
-        let mut node = super::intrinsics::lower_intrinsic(
-            self.tcx,
-            self.instance,
-            name,
-            callee_args,
-            args,
-            resolved_nodes,
-            result_types,
-            span,
-            loc.clone(),
-        )
-        .map_err(|message| LowerError::new(span, message))?;
+        let raw_box_read = if lower_name == "box_read_bridge" {
+            callee_args
+                .types()
+                .next()
+                .and_then(|ty| {
+                    let ty = self.tcx.normalize_erasing_regions(
+                        TypingEnv::fully_monomorphized(),
+                        ty::Unnormalized::new_wip(ty),
+                    );
+                    super::arc4_bridge::derive_bridge_type(self.tcx, ty).ok()
+                })
+                .is_some_and(|(encoding, _)| {
+                    matches!(
+                        encoding,
+                        puya_ir::models::Encoding::Array {
+                            element,
+                            size: None,
+                            length_header: true,
+                        } if matches!(element.as_ref(), puya_ir::models::Encoding::UInt { n: 8 })
+                            || matches!(element.as_ref(), puya_ir::models::Encoding::Utf8)
+                    )
+                })
+        } else {
+            false
+        };
+        let mut node = if raw_box_read {
+            let key = resolved_nodes.into_iter().next().ok_or_else(|| {
+                LowerError::new(span, "box_read_bridge requires a bytes argument")
+            })?;
+            let box_get = IrNode::intrinsic(
+                loc.clone(),
+                AVMOp::BoxGet,
+                Vec::new(),
+                vec![key],
+                None,
+                Some(vec![bytes_type(), bool_type()]),
+            );
+            let value_reg = self
+                .fb
+                .allocator
+                .fresh("box_get_value", bytes_type(), loc.clone());
+            let exists_reg = self
+                .fb
+                .allocator
+                .fresh("box_get_exists", bool_type(), loc.clone());
+            self.fb
+                .emit_assignment(
+                    vec![value_reg.clone(), exists_reg.clone()],
+                    Value::new(box_get),
+                    loc.clone(),
+                )
+                .map_err(|message| LowerError::new(span, message))?;
+            let exists_node = IrNode::new_with_types(
+                loc.clone(),
+                IrNodeKind::Register(exists_reg),
+                vec![bool_type()],
+            );
+            let assert = IrNode::new(
+                loc.clone(),
+                IrNodeKind::Assert {
+                    condition: Box::new(exists_node),
+                    message: None,
+                    explicit: true,
+                },
+            );
+            self.fb
+                .append_op(assert)
+                .map_err(|message| LowerError::new(span, message))?;
+            IrNode::new_with_types(
+                loc.clone(),
+                IrNodeKind::Register(value_reg),
+                vec![bytes_type()],
+            )
+        } else {
+            super::intrinsics::lower_intrinsic(
+                self.tcx,
+                self.instance,
+                lower_name,
+                callee_args,
+                args,
+                resolved_nodes,
+                result_types,
+                span,
+                loc.clone(),
+            )
+            .map_err(|message| LowerError::new(span, message))?
+        };
         if node.source_location.is_none() {
             node.source_location = loc.clone();
         }

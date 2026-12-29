@@ -187,26 +187,6 @@ fn dyn_array_validate_elem<T: Arc4Codec>(bytes: Bytes) {
     dyn_body_validate_elem::<T>(bytes.extract_from(2), count);
 }
 
-fn static_array_push(data: Bytes, encoded_elem: Bytes) -> Bytes {
-    let new_count = (data.extract_u16(0) as u64) + 1;
-    data.replace(0, u16_be(new_count)).concat(encoded_elem)
-}
-
-fn static_array_pop(data: Bytes, elem_len: u64) -> (Bytes, Bytes) {
-    let count = data.extract_u16(0) as u64;
-    intrinsics::assert(count > 0);
-    let new_count = count - 1;
-    let last_off = 2 + new_count * elem_len;
-    let popped = data.extract(last_off, elem_len);
-    let new_data = data.replace(0, u16_be(new_count)).extract(0, last_off);
-    (new_data, popped)
-}
-
-fn static_array_concat(a: Bytes, b: Bytes) -> Bytes {
-    let new_count = (a.extract_u16(0) as u64) + (b.extract_u16(0) as u64);
-    a.replace(0, u16_be(new_count)).concat(b.extract_from(2))
-}
-
 fn bool_array_push(data: Bytes, val: bool) -> Bytes {
     let count = data.extract_u16(0) as u64;
     let grown = if count % 8 == 0 {
@@ -556,26 +536,39 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     pub fn get(&self, idx: u64) -> T {
         if T::IS_BOOL {
             intrinsics::assert(idx < N as u64);
-            T::arc4_from_bool(self.data.get_bit(idx))
+            T::arc4_from_bool(intrinsics::arc4_bool_array_extract_bridge::<Self>(
+                self.data, idx,
+            ))
         } else if N > 0 && T::IS_DYNAMIC {
             T::arc4_decode_unchecked(dyn_body_get(self.data, N as u64, idx))
         } else {
             intrinsics::assert(idx < N as u64);
-            let off = idx * T::FIXED_LEN;
-            T::arc4_decode_at_unchecked(self.data, off)
+            intrinsics::arc4_decode_bridge::<T>(
+                intrinsics::arc4_array_extract_bridge::<Self>(self.data, idx),
+            )
         }
     }
 
     pub fn set(&mut self, idx: u64, val: T) {
         if T::IS_BOOL {
             intrinsics::assert(idx < N as u64);
-            self.data = self.data.set_bit(idx, val.arc4_to_bool());
+            self.data = intrinsics::arc4_bool_array_replace_bridge::<Self>(
+                self.data,
+                idx,
+                val.arc4_to_bool(),
+            );
         } else if N > 0 && T::IS_DYNAMIC {
             self.data = dyn_body_set(self.data, N as u64, idx, val.arc4_encode());
+        } else if T::FIXED_LEN == 1 {
+            intrinsics::assert(idx < N as u64);
+            self.data = T::arc4_replace_at(self.data, idx, val);
         } else {
             intrinsics::assert(idx < N as u64);
-            let off = idx * T::FIXED_LEN;
-            self.data = T::arc4_replace_at(self.data, off, val);
+            self.data = intrinsics::arc4_array_replace_bridge::<Self>(
+                self.data,
+                idx,
+                val.arc4_encode(),
+            );
         }
     }
 }
@@ -1131,13 +1124,16 @@ impl<T: Arc4Codec> Array<T> {
     pub fn get(&self, idx: u64) -> T {
         if T::IS_BOOL {
             intrinsics::assert(idx < self.len());
-            T::arc4_from_bool(self.data.get_bit(16 + idx))
+            T::arc4_from_bool(intrinsics::arc4_bool_array_extract_bridge::<Self>(
+                self.data, idx,
+            ))
         } else if T::IS_DYNAMIC {
             T::arc4_decode_unchecked(dyn_array_get(self.data, idx))
         } else {
             intrinsics::assert(idx < self.len());
-            let off = 2 + idx * T::FIXED_LEN;
-            T::arc4_decode_at_unchecked(self.data, off)
+            intrinsics::arc4_decode_bridge::<T>(
+                intrinsics::arc4_array_extract_bridge::<Self>(self.data, idx),
+            )
         }
     }
 
@@ -1150,13 +1146,24 @@ impl<T: Arc4Codec> Array<T> {
     pub fn set(&mut self, idx: u64, val: T) {
         if T::IS_BOOL {
             intrinsics::assert(idx < self.len());
-            self.data = self.data.set_bit(16 + idx, val.arc4_to_bool());
+            self.data = intrinsics::arc4_bool_array_replace_bridge::<Self>(
+                self.data,
+                idx,
+                val.arc4_to_bool(),
+            );
         } else if T::IS_DYNAMIC {
             self.data = dyn_array_set(self.data, idx, val.arc4_encode());
+        } else if T::FIXED_LEN == 1 {
+            intrinsics::assert(idx < self.len());
+            let off = 2 + idx;
+            self.data = T::arc4_replace_at(self.data, off, val);
         } else {
             intrinsics::assert(idx < self.len());
-            let off = 2 + idx * T::FIXED_LEN;
-            self.data = T::arc4_replace_at(self.data, off, val);
+            self.data = intrinsics::arc4_array_replace_bridge::<Self>(
+                self.data,
+                idx,
+                val.arc4_encode(),
+            );
         }
     }
 
@@ -1166,7 +1173,11 @@ impl<T: Arc4Codec> Array<T> {
         } else if T::IS_DYNAMIC {
             self.data = dyn_array_push(self.data, val.arc4_encode());
         } else {
-            self.data = static_array_push(self.data, val.arc4_encode());
+            self.data = intrinsics::arc4_array_concat_bridge::<Self>(
+                self.data,
+                val.arc4_encode(),
+                1,
+            );
         }
     }
 
@@ -1185,9 +1196,14 @@ impl<T: Arc4Codec> Array<T> {
             self.data = new_data;
             T::arc4_decode_unchecked(popped)
         } else {
-            let (new_data, popped) = static_array_pop(self.data, T::FIXED_LEN);
-            self.data = new_data;
-            T::arc4_decode_unchecked(popped)
+            let count = self.len();
+            intrinsics::assert(count > 0);
+            let idx = count - 1;
+            let popped = intrinsics::arc4_decode_bridge::<T>(
+                intrinsics::arc4_array_extract_bridge::<Self>(self.data, idx),
+            );
+            self.data = intrinsics::arc4_array_pop_bridge::<Self>(self.data);
+            popped
         }
     }
 
@@ -1197,7 +1213,8 @@ impl<T: Arc4Codec> Array<T> {
         } else if T::IS_DYNAMIC {
             self.data = dyn_array_concat(self.data, other.data);
         } else {
-            self.data = static_array_concat(self.data, other.data);
+            self.data =
+                intrinsics::arc4_array_extend_bridge::<Self>(self.data, other.data);
         }
     }
 

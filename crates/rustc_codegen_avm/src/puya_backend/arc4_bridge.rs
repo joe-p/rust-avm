@@ -60,6 +60,19 @@ pub fn derive_bridge_type<'tcx>(
     Ok((encoding, ir_type))
 }
 
+/// Derives the static encoded byte length for a bridge type argument, if the type has
+/// a fixed ARC-4 encoding. Returns `None` for dynamic types or types unsupported by the
+/// bridge (used only as optimization metadata for `BoxRead`).
+pub fn derive_static_num_bytes<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Option<u32> {
+    let ty = normalize(tcx, ty);
+    if is_rustc_zst(tcx, ty) {
+        return None;
+    }
+    encoding_for(tcx, ty, false)
+        .ok()
+        .and_then(|encoding| encoding.num_bytes())
+}
+
 fn encoding_for<'tcx>(
     tcx: TyCtxt<'tcx>,
     ty: Ty<'tcx>,
