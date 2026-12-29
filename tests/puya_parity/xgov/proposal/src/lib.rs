@@ -13,10 +13,6 @@ use avm_sdk::{
 mod common;
 use common::*;
 
-#[path = "../../proposal_events.rs"]
-mod proposal_events;
-use proposal_events::*;
-
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     avm_sdk::abort()
