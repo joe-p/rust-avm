@@ -2137,14 +2137,142 @@ pub(crate) fn emit_selector_comment(code: &mut String, indent: &str, m: &AbiMeth
     }
 }
 
-fn emit_abi_dispatch_group(
+#[derive(Clone, Copy)]
+pub(crate) enum DispatchSelector<'a> {
+    /// Fetch `avm_sdk::tx::app_arg(0)` locally where needed.
+    AppArg,
+    /// Use an already-bound selector variable (e.g. `__avm_selector`).
+    Var(&'a str),
+}
+
+#[derive(Clone, Debug)]
+struct OcMethodGroup<'a> {
+    on_completions: Vec<String>,
+    methods: Vec<&'a AbiMethodSpec>,
+}
+
+fn is_default_noop_oc(ocs: &[String]) -> bool {
+    ocs.len() == 1 && ocs[0] == "NoOp"
+}
+
+fn group_abi_methods_by_oc<'a>(methods: &[&'a AbiMethodSpec]) -> Vec<OcMethodGroup<'a>> {
+    let mut groups: Vec<OcMethodGroup<'a>> = Vec::new();
+    for &m in methods {
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|group| group.on_completions == m.on_completions)
+        {
+            group.methods.push(m);
+        } else {
+            groups.push(OcMethodGroup {
+                on_completions: m.on_completions.clone(),
+                methods: vec![m],
+            });
+        }
+    }
+    groups
+}
+
+fn emit_oc_assert(code: &mut String, on_completions: &[String], indent: &str) {
+    if on_completions.len() <= 1 {
+        let cond = generate_oc_condition_with_expr("avm_sdk::tx::on_completion()", on_completions);
+        code.push_str(&format!("{indent}avm_sdk::assert({cond});\n"));
+    } else {
+        code.push_str(&format!(
+            "{indent}let __avm_oc = avm_sdk::tx::on_completion();\n"
+        ));
+        let cond = generate_oc_condition_with_expr("__avm_oc", on_completions);
+        code.push_str(&format!("{indent}avm_sdk::assert({cond});\n"));
+    }
+}
+
+fn emit_single_create_check_return_false(code: &mut String, mode: CreateMode, indent: &str) {
+    match mode {
+        CreateMode::Require => {
+            code.push_str(&format!(
+                "{indent}if avm_sdk::tx::application_id() != 0 {{ return false; }}\n"
+            ));
+        }
+        CreateMode::Disallow => {
+            code.push_str(&format!(
+                "{indent}if avm_sdk::tx::application_id() == 0 {{ return false; }}\n"
+            ));
+        }
+        CreateMode::Allow => {}
+    }
+}
+
+fn emit_single_create_check_assert(code: &mut String, mode: CreateMode, indent: &str) {
+    match mode {
+        CreateMode::Require => {
+            code.push_str(&format!(
+                "{indent}avm_sdk::assert(avm_sdk::tx::application_id() == 0);\n"
+            ));
+        }
+        CreateMode::Disallow => {
+            code.push_str(&format!(
+                "{indent}avm_sdk::assert(avm_sdk::tx::application_id() != 0);\n"
+            ));
+        }
+        CreateMode::Allow => {}
+    }
+}
+
+fn emit_never_return(
+    code: &mut String,
+    m: &AbiMethodSpec,
+    return_bool: bool,
+    add_never_return: bool,
+    indent: &str,
+) {
+    if add_never_return && m.ret_is_never {
+        let ret_ok = if return_bool { "true" } else { "1" };
+        code.push_str(&format!("{indent}return {ret_ok};\n"));
+    }
+}
+
+fn emit_single_method_route_inner(
+    code: &mut String,
+    contract_name: &str,
+    m: &AbiMethodSpec,
+    use_self_ref: bool,
+    return_bool: bool,
+    add_never_return: bool,
+    indent: &str,
+) {
+    if return_bool {
+        // Create-mode mismatches in bool-returning routers must fall back (`false`), even
+        // when the completion action is also wrong; matched methods with a wrong action
+        // still trap via the OC assertion.
+        emit_single_create_check_return_false(code, m.create_mode, indent);
+        emit_oc_assert(code, &m.on_completions, indent);
+    } else {
+        emit_oc_assert(code, &m.on_completions, indent);
+        emit_single_create_check_assert(code, m.create_mode, indent);
+    }
+    emit_abi_method_body(
+        code,
+        contract_name,
+        m,
+        false,
+        use_self_ref,
+        return_bool,
+        indent,
+    );
+    emit_never_return(code, m, return_bool, add_never_return, indent);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_bucket_dispatch(
     code: &mut String,
     contract_name: &str,
     methods: &[&AbiMethodSpec],
-    check_oc: bool,
     use_self_ref: bool,
     return_bool: bool,
+    add_never_return: bool,
+    emit_fail: bool,
     indent: &str,
+    selector: DispatchSelector<'_>,
 ) {
     let fail_stmt = if return_bool {
         "return false;"
@@ -2152,28 +2280,362 @@ fn emit_abi_dispatch_group(
         "avm_sdk::abort();"
     };
     if methods.is_empty() {
-        code.push_str(&format!("{indent}{fail_stmt}\n"));
+        if emit_fail {
+            code.push_str(&format!("{indent}{fail_stmt}\n"));
+        }
         return;
     }
-    if methods.len() == 1 && !return_bool {
+    let var_name = match selector {
+        DispatchSelector::Var(v) => v.to_string(),
+        DispatchSelector::AppArg => {
+            code.push_str(&format!(
+                "{indent}let __avm_selector = avm_sdk::tx::app_arg(0);\n"
+            ));
+            "__avm_selector".to_string()
+        }
+    };
+    if methods.len() == 1 && !return_bool && emit_fail {
         let m = methods[0];
         let sel_expr = emit_selector_expr(contract_name, m);
         emit_selector_comment(code, indent, m);
         code.push_str(&format!(
-            "{indent}avm_sdk::assert(avm_sdk::tx::app_arg(0) == {sel_expr});\n"
+            "{indent}avm_sdk::assert({var_name} == {sel_expr});\n"
         ));
         emit_abi_method_body(
             code,
             contract_name,
             m,
-            check_oc,
+            false,
             use_self_ref,
             return_bool,
             indent,
         );
+        emit_never_return(code, m, return_bool, add_never_return, indent);
+        return;
+    }
+    let inner_indent = format!("{indent}    ");
+    for m in methods {
+        let sel_expr = emit_selector_expr(contract_name, m);
+        emit_selector_comment(code, indent, m);
+        code.push_str(&format!("{indent}if {var_name} == {sel_expr} {{\n"));
+        emit_abi_method_body(
+            code,
+            contract_name,
+            m,
+            false,
+            use_self_ref,
+            return_bool,
+            &inner_indent,
+        );
+        emit_never_return(code, m, return_bool, add_never_return, &inner_indent);
+        code.push_str(&format!("{indent}}}\n"));
+    }
+    if emit_fail {
+        code.push_str(&format!("{indent}{fail_stmt}\n"));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_oc_group_dispatch(
+    code: &mut String,
+    contract_name: &str,
+    methods: &[&AbiMethodSpec],
+    use_self_ref: bool,
+    return_bool: bool,
+    add_never_return: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    let allow: Vec<&AbiMethodSpec> = methods
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Allow)
+        .collect();
+    let require: Vec<&AbiMethodSpec> = methods
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Require)
+        .collect();
+    let disallow: Vec<&AbiMethodSpec> = methods
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Disallow)
+        .collect();
+
+    let only_allow = require.is_empty() && disallow.is_empty();
+    if !allow.is_empty() {
+        emit_bucket_dispatch(
+            code,
+            contract_name,
+            &allow,
+            use_self_ref,
+            return_bool,
+            add_never_return,
+            only_allow,
+            indent,
+            selector,
+        );
+    }
+
+    match (require.is_empty(), disallow.is_empty()) {
+        (false, false) => {
+            code.push_str(&format!(
+                "{indent}if avm_sdk::tx::application_id() == 0 {{\n"
+            ));
+            let inner_indent = format!("{indent}    ");
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &require,
+                use_self_ref,
+                return_bool,
+                add_never_return,
+                true,
+                &inner_indent,
+                selector,
+            );
+            code.push_str(&format!("{indent}}}\n"));
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &disallow,
+                use_self_ref,
+                return_bool,
+                add_never_return,
+                true,
+                indent,
+                selector,
+            );
+        }
+        (false, true) => {
+            if return_bool {
+                code.push_str(&format!(
+                    "{indent}if avm_sdk::tx::application_id() != 0 {{ return false; }}\n"
+                ));
+            } else {
+                code.push_str(&format!(
+                    "{indent}avm_sdk::assert(avm_sdk::tx::application_id() == 0);\n"
+                ));
+            }
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &require,
+                use_self_ref,
+                return_bool,
+                add_never_return,
+                true,
+                indent,
+                selector,
+            );
+        }
+        (true, false) => {
+            if return_bool {
+                code.push_str(&format!(
+                    "{indent}if avm_sdk::tx::application_id() == 0 {{ return false; }}\n"
+                ));
+            } else {
+                code.push_str(&format!(
+                    "{indent}avm_sdk::assert(avm_sdk::tx::application_id() != 0);\n"
+                ));
+            }
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &disallow,
+                use_self_ref,
+                return_bool,
+                add_never_return,
+                true,
+                indent,
+                selector,
+            );
+        }
+        (true, true) => {
+            if allow.is_empty() {
+                let fail_stmt = if return_bool {
+                    "return false;"
+                } else {
+                    "avm_sdk::abort();"
+                };
+                code.push_str(&format!("{indent}{fail_stmt}\n"));
+            }
+        }
+    }
+}
+
+fn emit_special_oc_group_route(
+    code: &mut String,
+    contract_name: &str,
+    group: &OcMethodGroup<'_>,
+    use_self_ref: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    let lhs = match selector {
+        DispatchSelector::AppArg => "avm_sdk::tx::app_arg(0)".to_string(),
+        DispatchSelector::Var(v) => v.to_string(),
+    };
+    for m in &group.methods {
+        let sel_expr = emit_selector_expr(contract_name, m);
+        emit_selector_comment(code, indent, m);
+        code.push_str(&format!("{indent}if {lhs} == {sel_expr} {{\n"));
+        let inner_indent = format!("{indent}    ");
+        emit_single_method_route_inner(
+            code,
+            contract_name,
+            m,
+            use_self_ref,
+            false,
+            false,
+            &inner_indent,
+        );
+        code.push_str(&format!("{indent}}}\n"));
+    }
+}
+
+/// Emits grouped ARC-4 ABI selector dispatch for non-bool standard contract routers.
+///
+/// Methods are grouped by allowed `OnCompletion` actions. Non-default OC groups are routed
+/// explicitly by selector before the shared default `NoOp` guard; the default group hoists
+/// one `OnCompletion` check and splits create/call dispatch once.
+#[allow(clippy::too_many_arguments)]
+fn emit_grouped_abi_dispatch(
+    code: &mut String,
+    contract_name: &str,
+    methods: &[&AbiMethodSpec],
+    use_self_ref: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    if methods.is_empty() {
+        code.push_str(&format!("{indent}avm_sdk::abort();\n"));
         return;
     }
 
+    let groups = group_abi_methods_by_oc(methods);
+    let default_idx = groups
+        .iter()
+        .position(|group| is_default_noop_oc(&group.on_completions));
+
+    for (idx, group) in groups.iter().enumerate() {
+        if Some(idx) == default_idx {
+            continue;
+        }
+        emit_special_oc_group_route(
+            code,
+            contract_name,
+            group,
+            use_self_ref,
+            indent,
+            selector,
+        );
+    }
+
+    let Some(default_idx) = default_idx else {
+        code.push_str(&format!("{indent}avm_sdk::abort();\n"));
+        return;
+    };
+    let default_group = &groups[default_idx];
+    emit_oc_assert(code, &default_group.on_completions, indent);
+    emit_oc_group_dispatch(
+        code,
+        contract_name,
+        &default_group.methods,
+        use_self_ref,
+        false,
+        false,
+        indent,
+        selector,
+    );
+}
+
+/// Emits grouped dispatch for an `#[avm_sdk::interface]` default dispatcher.
+///
+/// Unlike the safe bool-returning contract router, interface dispatch hoists the shared
+/// default OC check unconditionally and splits create/call selector dispatch once, matching
+/// the reference router shape. Non-default OC groups are routed explicitly by selector
+/// before the default guard.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn emit_interface_abi_dispatch(
+    code: &mut String,
+    contract_name: &str,
+    methods: &[&AbiMethodSpec],
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    if methods.is_empty() {
+        code.push_str(&format!("{indent}return false;\n"));
+        return;
+    }
+    let groups = group_abi_methods_by_oc(methods);
+    let default_idx = groups
+        .iter()
+        .position(|group| is_default_noop_oc(&group.on_completions));
+
+    let lhs = match selector {
+        DispatchSelector::AppArg => "avm_sdk::tx::app_arg(0)".to_string(),
+        DispatchSelector::Var(v) => v.to_string(),
+    };
+
+    for (idx, group) in groups.iter().enumerate() {
+        if Some(idx) == default_idx {
+            continue;
+        }
+        for m in &group.methods {
+            let sel_expr = emit_selector_expr(contract_name, m);
+            emit_selector_comment(code, indent, m);
+            code.push_str(&format!("{indent}if {lhs} == {sel_expr} {{\n"));
+            let inner_indent = format!("{indent}    ");
+            emit_single_method_route_inner(
+                code,
+                contract_name,
+                m,
+                true,
+                true,
+                true,
+                &inner_indent,
+            );
+            code.push_str(&format!("{indent}}}\n"));
+        }
+    }
+
+    let Some(default_idx) = default_idx else {
+        code.push_str(&format!("{indent}return false;\n"));
+        return;
+    };
+    let default_group = &groups[default_idx];
+    let oc_cond = generate_oc_condition_with_expr(
+        "avm_sdk::tx::on_completion()",
+        &default_group.on_completions,
+    );
+    code.push_str(&format!("{indent}if {oc_cond} {{\n"));
+    let inner_indent = format!("{indent}    ");
+    emit_oc_group_dispatch(
+        code,
+        contract_name,
+        &default_group.methods,
+        true,
+        true,
+        true,
+        &inner_indent,
+        selector,
+    );
+    code.push_str(&format!("{indent}}}\n"));
+    code.push_str(&format!("{indent}return false;\n"));
+}
+
+fn emit_bool_dispatch_group(
+    code: &mut String,
+    contract_name: &str,
+    methods: &[&AbiMethodSpec],
+    use_self_ref: bool,
+    indent: &str,
+) {
+    if methods.is_empty() {
+        code.push_str(&format!("{indent}return false;\n"));
+        return;
+    }
     code.push_str(&format!(
         "{indent}let __avm_selector = avm_sdk::tx::app_arg(0);\n"
     ));
@@ -2181,21 +2643,100 @@ fn emit_abi_dispatch_group(
     for m in methods {
         let sel_expr = emit_selector_expr(contract_name, m);
         emit_selector_comment(code, indent, m);
-        code.push_str(&format!(
-            "{indent}if __avm_selector == {sel_expr} {{\n"
-        ));
+        code.push_str(&format!("{indent}if __avm_selector == {sel_expr} {{\n"));
         emit_abi_method_body(
             code,
             contract_name,
             m,
-            check_oc,
+            true,
             use_self_ref,
-            return_bool,
+            true,
             &inner_indent,
         );
         code.push_str(&format!("{indent}}}\n"));
     }
-    code.push_str(&format!("{indent}{fail_stmt}\n"));
+    code.push_str(&format!("{indent}return false;\n"));
+}
+
+/// Safe per-method dispatch for bool-returning custom-approval routers.
+///
+/// Each matched selector checks create mode before the OC assertion so a selector miss or
+/// create-mode mismatch returns `false` (allowing `approval_program()` fallback), while a
+/// matched method with a valid create mode and wrong OC still traps via `assert`.
+fn emit_bool_abi_router_dispatch(
+    code: &mut String,
+    contract_name: &str,
+    abi_methods: &[AbiMethodSpec],
+    use_self_ref: bool,
+) {
+    let abi_refs: Vec<&AbiMethodSpec> = abi_methods.iter().collect();
+    let allow_abis: Vec<&AbiMethodSpec> = abi_refs
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Allow)
+        .collect();
+    let create_abis: Vec<&AbiMethodSpec> = abi_refs
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Require)
+        .collect();
+    let call_abis: Vec<&AbiMethodSpec> = abi_refs
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Disallow)
+        .collect();
+
+    if !allow_abis.is_empty() {
+        let need_more = !create_abis.is_empty() || !call_abis.is_empty();
+        if !need_more {
+            emit_bool_dispatch_group(code, contract_name, &allow_abis, use_self_ref, "    ");
+            return;
+        }
+        code.push_str("    let __avm_allow_sel = avm_sdk::tx::app_arg(0);\n");
+        for m in &allow_abis {
+            let sel_expr = emit_selector_expr(contract_name, m);
+            emit_selector_comment(code, "    ", m);
+            code.push_str(&format!("    if __avm_allow_sel == {sel_expr} {{\n"));
+            emit_abi_method_body(
+                code,
+                contract_name,
+                m,
+                true,
+                use_self_ref,
+                true,
+                "        ",
+            );
+            code.push_str("    }\n");
+        }
+    }
+
+    match (create_abis.is_empty(), call_abis.is_empty()) {
+        (true, false) => {
+            code.push_str("    if avm_sdk::tx::application_id() == 0 { return false; }\n");
+            emit_bool_dispatch_group(code, contract_name, &call_abis, use_self_ref, "    ");
+        }
+        (false, true) => {
+            code.push_str("    if avm_sdk::tx::application_id() != 0 { return false; }\n");
+            emit_bool_dispatch_group(code, contract_name, &create_abis, use_self_ref, "    ");
+        }
+        (false, false) => {
+            code.push_str("    if avm_sdk::tx::application_id() == 0 {\n");
+            emit_bool_dispatch_group(
+                code,
+                contract_name,
+                &create_abis,
+                use_self_ref,
+                "        ",
+            );
+            code.push_str("    }\n");
+            emit_bool_dispatch_group(code, contract_name, &call_abis, use_self_ref, "    ");
+        }
+        (true, true) => {
+            if allow_abis.is_empty() {
+                code.push_str("    return false;\n");
+            }
+        }
+    }
 }
 
 fn emit_router_body(
@@ -2287,141 +2828,20 @@ fn emit_router_body(
         return;
     }
 
-    // Hoist a shared `OnCompletion` check once when all ABI methods agree on allowed actions
-    // (only when not returning `bool` on mismatch, so custom approval fallback runs on miss).
-    let common_oc = if !return_bool
-        && abi_methods
-            .iter()
-            .all(|m| m.on_completions == abi_methods[0].on_completions)
-    {
-        Some(&abi_methods[0].on_completions)
+    if return_bool {
+        emit_bool_abi_router_dispatch(code, contract_name, abi_methods, use_self_ref);
     } else {
-        None
-    };
-
-    if let Some(ocs) = common_oc {
-        if ocs.len() <= 1 {
-            let cond = generate_oc_condition_with_expr("avm_sdk::tx::on_completion()", ocs);
-            code.push_str(&format!("    avm_sdk::assert({cond});\n"));
-        } else {
-            code.push_str("    let __avm_oc = avm_sdk::tx::on_completion();\n");
-            let cond = generate_oc_condition_with_expr("__avm_oc", ocs);
-            code.push_str(&format!("    avm_sdk::assert({cond});\n"));
-        }
-    }
-
-    let check_oc_per_arm = common_oc.is_none();
-    let allow_abis: Vec<&AbiMethodSpec> = abi_methods
-        .iter()
-        .filter(|m| m.create_mode == CreateMode::Allow)
-        .collect();
-    let create_abis: Vec<&AbiMethodSpec> = abi_methods
-        .iter()
-        .filter(|m| m.create_mode == CreateMode::Require)
-        .collect();
-    let call_abis: Vec<&AbiMethodSpec> = abi_methods
-        .iter()
-        .filter(|m| m.create_mode == CreateMode::Disallow)
-        .collect();
-
-    if !allow_abis.is_empty() {
-        let need_more = !create_abis.is_empty() || !call_abis.is_empty();
-        if !need_more {
-            emit_abi_dispatch_group(
-                code,
-                contract_name,
-                &allow_abis,
-                check_oc_per_arm,
-                use_self_ref,
-                return_bool,
-                "    ",
-            );
-            return;
-        } else {
-            code.push_str("    let __avm_allow_sel = avm_sdk::tx::app_arg(0);\n");
-            for m in &allow_abis {
-                let sel_expr = emit_selector_expr(contract_name, m);
-                emit_selector_comment(code, "    ", m);
-                code.push_str(&format!(
-                    "    if __avm_allow_sel == {sel_expr} {{\n"
-                ));
-                emit_abi_method_body(
-                    code,
-                    contract_name,
-                    m,
-                    check_oc_per_arm,
-                    use_self_ref,
-                    return_bool,
-                    "        ",
-                );
-                code.push_str("    }\n");
-            }
-        }
-    }
-
-    match (create_abis.is_empty(), call_abis.is_empty()) {
-        (true, false) => {
-            if return_bool {
-                code.push_str("    if avm_sdk::tx::application_id() == 0 { return false; }\n");
-            } else {
-                code.push_str("    avm_sdk::assert(avm_sdk::tx::application_id() != 0);\n");
-            }
-            emit_abi_dispatch_group(
-                code,
-                contract_name,
-                &call_abis,
-                check_oc_per_arm,
-                use_self_ref,
-                return_bool,
-                "    ",
-            );
-        }
-        (false, true) => {
-            if return_bool {
-                code.push_str("    if avm_sdk::tx::application_id() != 0 { return false; }\n");
-            } else {
-                code.push_str("    avm_sdk::assert(avm_sdk::tx::application_id() == 0);\n");
-            }
-            emit_abi_dispatch_group(
-                code,
-                contract_name,
-                &create_abis,
-                check_oc_per_arm,
-                use_self_ref,
-                return_bool,
-                "    ",
-            );
-        }
-        (false, false) => {
-            code.push_str("    if avm_sdk::tx::application_id() == 0 {\n");
-            emit_abi_dispatch_group(
-                code,
-                contract_name,
-                &create_abis,
-                check_oc_per_arm,
-                use_self_ref,
-                return_bool,
-                "        ",
-            );
-            code.push_str("    }\n");
-            emit_abi_dispatch_group(
-                code,
-                contract_name,
-                &call_abis,
-                check_oc_per_arm,
-                use_self_ref,
-                return_bool,
-                "    ",
-            );
-        }
-        (true, true) => {
-            if allow_abis.is_empty() {
-                code.push_str(&format!("    {fail_stmt}\n"));
-            }
-        }
+        let abi_refs: Vec<&AbiMethodSpec> = abi_methods.iter().collect();
+        emit_grouped_abi_dispatch(
+            code,
+            contract_name,
+            &abi_refs,
+            use_self_ref,
+            "    ",
+            DispatchSelector::AppArg,
+        );
     }
 }
-
 
 /// Emits the approval/clear router for a contract that composes one or more
 /// `#[avm_sdk::interface]` traits. Explicit `#[method]` impl methods are dispatched first via
@@ -2463,26 +2883,18 @@ impl {contract_name} {{
         let sel_expr = emit_selector_expr(contract_name, m);
         emit_selector_comment(&mut code, "        ", m);
         code.push_str(&format!("        if __avm_selector == {sel_expr} {{\n"));
-        match m.create_mode {
-            CreateMode::Require => {
-                code.push_str(
-                    "            if avm_sdk::tx::application_id() != 0 { return false; }\n",
-                );
-            }
-            CreateMode::Disallow => {
-                code.push_str(
-                    "            if avm_sdk::tx::application_id() == 0 { return false; }\n",
-                );
-            }
-            CreateMode::Allow => {}
-        }
-        emit_abi_method_body(&mut code, contract_name, m, true, true, true, "            ");
-        if m.ret_is_never {
-            code.push_str("            return true;\n");
-        }
+        emit_single_method_route_inner(
+            &mut code,
+            contract_name,
+            m,
+            true,
+            true,
+            true,
+            "            ",
+        );
         code.push_str("        }\n");
     }
-    code.push_str("        false\n    }\n");
+    code.push_str("        return false;\n    }\n");
 
     // Full dispatch router shared by standard/custom-approval entry points.
     code.push_str(

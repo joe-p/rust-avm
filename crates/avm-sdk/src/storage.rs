@@ -601,6 +601,20 @@ impl StateValue for Bytes {
     }
 
     #[inline(always)]
+    fn global_get_checked(key: Bytes) -> Self {
+        let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        raw
+    }
+
+    #[inline(always)]
+    fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        let (raw, exists) = account.local_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        raw
+    }
+
+    #[inline(always)]
     fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
         account.local_put_bytes(key, val);
     }
@@ -652,6 +666,20 @@ impl StateValue for Address {
         } else {
             (Address::zero(), false)
         }
+    }
+
+    #[inline(always)]
+    fn global_get_checked(key: Bytes) -> Self {
+        let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_address(raw)
+    }
+
+    #[inline(always)]
+    fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        let (raw, exists) = account.local_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_address(raw)
     }
 
     #[inline(always)]
@@ -709,6 +737,20 @@ impl StateValue for String {
     }
 
     #[inline(always)]
+    fn global_get_checked(key: Bytes) -> Self {
+        let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_string(raw)
+    }
+
+    #[inline(always)]
+    fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        let (raw, exists) = account.local_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_string(raw)
+    }
+
+    #[inline(always)]
     fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
         account.local_put_bytes(key, val.as_bytes());
     }
@@ -763,6 +805,20 @@ impl StateValue for BigUInt {
     }
 
     #[inline(always)]
+    fn global_get_checked(key: Bytes) -> Self {
+        let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_biguint(raw)
+    }
+
+    #[inline(always)]
+    fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        let (raw, exists) = account.local_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_biguint(raw)
+    }
+
+    #[inline(always)]
     fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
         account.local_put_bytes(key, val.as_bytes());
     }
@@ -814,6 +870,20 @@ impl<const N: usize> StateValue for FixedBytes<N> {
         } else {
             (FixedBytes::zero(), false)
         }
+    }
+
+    #[inline(always)]
+    fn global_get_checked(key: Bytes) -> Self {
+        let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_fixed(raw)
+    }
+
+    #[inline(always)]
+    fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        let (raw, exists) = account.local_get_ex_bytes(0, key);
+        intrinsics::assert(exists);
+        intrinsics::bytes_as_fixed(raw)
     }
 
     #[inline(always)]

@@ -9,8 +9,8 @@
 use proc_macro::{Delimiter, Group, TokenStream, TokenTree};
 
 use crate::contract::{
-    AbiMethodSpec, AttrVal, CreateMode, MethodParam, canonical_oc_name, classify_param_kind,
-    classify_resource_kind, compile_err, emit_abi_method_body, emit_selector_expr,
+    AbiMethodSpec, AttrVal, CreateMode, DispatchSelector, MethodParam, canonical_oc_name,
+    classify_param_kind, classify_resource_kind, compile_err, emit_interface_abi_dispatch,
     parse_attr_items, parse_outer_attr, split_top_level_commas, tokens_to_string,
 };
 use crate::sha512_256::arc4_selector;
@@ -361,27 +361,15 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
     dispatch.push_str(
         "#[doc(hidden)]\n#[allow(unused_mut, unused_variables, dead_code)]\nfn __avm_interface_dispatch(&mut self, __avm_selector: avm_sdk::Bytes) -> bool {\n",
     );
-    for spec in &specs {
-        let sel_expr = emit_selector_expr("Self", spec);
-        dispatch.push_str(&format!("    if __avm_selector == {sel_expr} {{\n"));
-        match spec.create_mode {
-            CreateMode::Require => {
-                dispatch
-                    .push_str("        if avm_sdk::tx::application_id() != 0 { return false; }\n");
-            }
-            CreateMode::Disallow => {
-                dispatch
-                    .push_str("        if avm_sdk::tx::application_id() == 0 { return false; }\n");
-            }
-            CreateMode::Allow => {}
-        }
-        emit_abi_method_body(&mut dispatch, "", spec, true, true, true, "        ");
-        if spec.ret_is_never {
-            dispatch.push_str("        return true;\n");
-        }
-        dispatch.push_str("    }\n");
-    }
-    dispatch.push_str("    false\n}\n");
+    let spec_refs: Vec<&AbiMethodSpec> = specs.iter().collect();
+    emit_interface_abi_dispatch(
+        &mut dispatch,
+        "Self",
+        &spec_refs,
+        "        ",
+        DispatchSelector::Var("__avm_selector"),
+    );
+    dispatch.push_str("}\n");
     dispatch.push_str(&format!(
         "#[doc(hidden)]\n#[allow(non_upper_case_globals, dead_code)]\nconst __AVM_INTERFACE_HAS_CREATE: bool = {has_create};\n"
     ));

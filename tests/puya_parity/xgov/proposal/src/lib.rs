@@ -19,13 +19,13 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 #[inline(always)]
-fn to_u8(v: u64) -> u8 {
-    arc4::UInt8::from_u64(v).as_u64() as u8
+fn to_u8(v: u64) -> arc4::UInt8 {
+    arc4::UInt8::from_u64(v)
 }
 
 #[inline(always)]
-fn to_u32(v: u64) -> u32 {
-    arc4::UInt32::from_u64(v).as_u64() as u32
+fn to_u32(v: u64) -> arc4::UInt32 {
+    arc4::UInt32::from_u64(v)
 }
 
 #[avm_sdk::contract(
@@ -127,7 +127,8 @@ impl Proposal {
         self.registry_app_id.set(0);
 
         // From xGov Registry
-        self.committee_id.set(Bytes32::zero());
+        self.committee_id
+            .set(Bytes32::from_bytes_unchecked(Bytes::empty()));
         self.committee_members.set(0);
         self.committee_votes.set(0);
         self.open_proposal_fee.set(0);
@@ -449,16 +450,17 @@ impl Proposal {
     }
 
     fn is_quorum_voters_reached(&self) -> bool {
-        let quorum_defined = self.quorum_threshold.value() > 0;
-        (self.voted_members.value() - self.boycotted_members.value())
-            >= self.quorum_threshold.value()
-            && quorum_defined
+        let threshold = self.quorum_threshold.value();
+        let quorum_defined = threshold > 0;
+        ((self.voted_members.value() - self.boycotted_members.value()) >= threshold)
+            & quorum_defined
     }
 
     fn is_weighted_quorum_votes_reached(&self) -> bool {
-        let weighted_quorum_defined = self.weighted_quorum_threshold.value() > 0;
+        let threshold = self.weighted_quorum_threshold.value();
+        let weighted_quorum_defined = threshold > 0;
         let total_votes = self.approvals.value() + self.rejections.value() + self.nulls.value();
-        total_votes >= self.weighted_quorum_threshold.value() && weighted_quorum_defined
+        (total_votes >= threshold) & weighted_quorum_defined
     }
 
     fn has_majority_approved(&self) -> bool {

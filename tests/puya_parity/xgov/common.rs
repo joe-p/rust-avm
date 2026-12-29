@@ -488,13 +488,13 @@ pub struct XGovBoxValue {
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct VotingState {
-    pub quorum_voters: u32,
-    pub weighted_quorum_votes: u32,
-    pub total_voters: u32,
-    pub total_boycott: u32,
-    pub total_approvals: u32,
-    pub total_rejections: u32,
-    pub total_nulls: u32,
+    pub quorum_voters: arc4::UInt32,
+    pub weighted_quorum_votes: arc4::UInt32,
+    pub total_voters: arc4::UInt32,
+    pub total_boycott: arc4::UInt32,
+    pub total_approvals: arc4::UInt32,
+    pub total_rejections: arc4::UInt32,
+    pub total_nulls: arc4::UInt32,
     pub quorum_reached: bool,
     pub weighted_quorum_reached: bool,
     pub majority_approved: bool,
@@ -734,9 +734,9 @@ pub use avm_sdk::arc4::{arc65_error_tail, is_arc65_error};
 #[avm_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Opened {
-    pub funding_type: u8,
+    pub funding_type: arc4::UInt8,
     pub requested_amount: u64,
-    pub category: u8,
+    pub category: arc4::UInt8,
     pub round: u64,
 }
 
@@ -746,8 +746,8 @@ pub struct Opened {
 pub struct Submitted {
     pub vote_opening: u64,
     pub vote_closing: u64,
-    pub quorum_voters: u32,
-    pub weighted_quorum_votes: u32,
+    pub quorum_voters: arc4::UInt32,
+    pub weighted_quorum_votes: arc4::UInt32,
     pub round: u64,
 }
 
@@ -756,15 +756,15 @@ pub struct Submitted {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Vote {
     pub xgov: Address,
-    pub approvals: u32,
-    pub rejections: u32,
-    pub nulls: u32,
+    pub approvals: arc4::UInt32,
+    pub rejections: arc4::UInt32,
+    pub nulls: arc4::UInt32,
     pub boycotted: bool,
-    pub total_voters: u32,
-    pub total_boycott: u32,
-    pub total_approvals: u32,
-    pub total_rejections: u32,
-    pub total_nulls: u32,
+    pub total_voters: arc4::UInt32,
+    pub total_boycott: arc4::UInt32,
+    pub total_approvals: arc4::UInt32,
+    pub total_rejections: arc4::UInt32,
+    pub total_nulls: arc4::UInt32,
     pub round: u64,
 }
 

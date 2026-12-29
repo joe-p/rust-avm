@@ -13,11 +13,11 @@ The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `
 
 | Contract ID | Category | Puya (legacy AVM v10 artifacts) Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
 |---|---|---:|---:|---:|---|
-| `xgov_registry_mock` | xgov | 7389 B | 8078 B | +689 (+9.3%) | OK |
-| `xgov_proposal` | xgov | 4217 B | 4594 B | +377 (+8.9%) | OK |
-| `xgov_registry` | xgov | 5481 B | 5730 B | +249 (+4.5%) | OK |
-| `xgov_council` | xgov | 620 B | 621 B | +1 (+0.2%) | OK |
 | `xgov_subscriber_app_mock` | xgov | 157 B | 156 B | -1 (-0.6%) | OK |
+| `xgov_council` | xgov | 620 B | 611 B | -9 (-1.5%) | OK |
+| `xgov_proposal` | xgov | 4217 B | 4162 B | -55 (-1.3%) | OK |
+| `xgov_registry` | xgov | 5481 B | 5297 B | -184 (-3.4%) | OK |
+| `xgov_registry_mock` | xgov | 7389 B | 7167 B | -222 (-3.0%) | OK |
 
 ## `reti` vs. TEALScript
 
@@ -40,36 +40,30 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `arrays_immutable` | arrays | 4235 B | 4372 B | +137 (+3.2%) | OK |
 | `mutable_native_contract` | arrays | 1011 B | 1143 B | +132 (+13.1%) | OK |
 | `storage_state_mutations` | storage | 650 B | 781 B | +131 (+20.2%) | OK |
-| `storage_local_map_account_struct` | storage | 364 B | 469 B | +105 (+28.8%) | OK |
 | `examples_struct_in_box` | examples | 152 B | 253 B | +101 (+66.4%) | OK |
 | `reg_leftover_branch` | reg_g | 391 B | 483 B | +92 (+23.5%) | OK |
-| `mutable_call_me` | c2c_f | 414 B | 503 B | +89 (+21.5%) | OK |
 | `mutable_native_case3` | arrays | 657 B | 741 B | +84 (+12.8%) | OK |
+| `storage_local_map_account_struct` | storage | 364 B | 445 B | +81 (+22.3%) | OK |
 | `examples_box_storage` | examples | 3292 B | 3371 B | +79 (+2.4%) | OK |
 | `storage_global_map_account_struct` | storage | 296 B | 371 B | +75 (+25.3%) | OK |
-| `examples_voting` | examples_g | 1397 B | 1471 B | +74 (+5.3%) | OK |
 | `lsig_args_complex_no_val` | logicsig | 645 B | 712 B | +67 (+10.4%) | OK |
 | `arc4_types_mutable_params` | arc4 | 4 B | 67 B | +63 (+1575.0%) | OK |
+| `mutable_call_me` | c2c_f | 414 B | 472 B | +58 (+14.0%) | OK |
 | `cf_loop_else` | control_flow | 148 B | 202 B | +54 (+36.5%) | OK |
 | `typed_itxn_abi_call_txn_caller` | c2c_f | 419 B | 472 B | +53 (+12.6%) | OK |
 | `primitives_stubs_biguint` | primitives | 18 B | 69 B | +51 (+283.3%) | OK |
 | `awst_emit` | awst | 361 B | 407 B | +46 (+12.7%) | OK |
 | `awst_static_bytes` | awst | 210 B | 254 B | +44 (+21.0%) | OK |
-| `storage_local_map_bytes` | storage | 462 B | 506 B | +44 (+9.5%) | OK |
 | `typed_abi_call_txn_caller` | c2c_f | 453 B | 491 B | +38 (+8.4%) | OK |
-| `arc_56` | arc4 | 869 B | 905 B | +36 (+4.1%) | OK |
-| `storage_local_map_uint64` | storage | 356 B | 390 B | +34 (+9.6%) | OK |
-| `examples_auction` | examples_g | 420 B | 454 B | +34 (+8.1%) | OK |
-| `examples_amm` | examples_g | 974 B | 1008 B | +34 (+3.5%) | OK |
-| `compile_hello_other_constants` | compile_f | 212 B | 245 B | +33 (+15.6%) | OK |
+| `examples_voting` | examples_g | 1397 B | 1433 B | +36 (+2.6%) | OK |
 | `arc4_dynamic_arrays` | arc4 | 1064 B | 1093 B | +29 (+2.7%) | OK |
 | `mutable_native_case2` | arrays | 742 B | 765 B | +23 (+3.1%) | OK |
+| `examples_amm` | examples_g | 974 B | 997 B | +23 (+2.4%) | OK |
 | `reg_box_read_forwarding` | regression | 923 B | 941 B | +18 (+2.0%) | OK |
 | `reg_jira_ak_752` | reg_g | 102 B | 120 B | +18 (+17.6%) | OK |
-| `examples_global_state` | examples | 365 B | 382 B | +17 (+4.7%) | OK |
-| `storage_state_proxies` | storage | 240 B | 257 B | +17 (+7.1%) | OK |
 | `arrays_unused_opt_allowed` | arrays | 230 B | 246 B | +16 (+7.0%) | OK |
 | `arc4_types_tuples` | arc4 | 4 B | 20 B | +16 (+400.0%) | OK |
+| `arc_56` | arc4 | 869 B | 885 B | +16 (+1.8%) | OK |
 | `arc4_encode_decode` | arc4 | 4 B | 19 B | +15 (+375.0%) | OK |
 | `large_box_array_uint64` | large_box | 372 B | 387 B | +15 (+4.0%) | OK |
 | `deploy_template_variables` | deploy | 162 B | 177 B | +15 (+9.3%) | OK |
@@ -80,18 +74,20 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `stress_statically_failing_ops` | stress_g | 4828 B | 4841 B | +13 (+0.3%) | OK |
 | `intrinsics_application` | intrinsics | 139 B | 151 B | +12 (+8.6%) | OK |
 | `arc4_types_array` | arc4 | 465 B | 476 B | +11 (+2.4%) | OK |
-| `storage_global_map_bytes` | storage | 393 B | 403 B | +10 (+2.5%) | OK |
+| `storage_local_map_uint64` | storage | 356 B | 366 B | +10 (+2.8%) | OK |
 | `reg_jira_241` | reg_g | 54 B | 64 B | +10 (+18.5%) | OK |
 | `basics_log` | basics | 115 B | 124 B | +9 (+7.8%) | OK |
+| `storage_state_proxies` | storage | 240 B | 249 B | +9 (+3.8%) | OK |
 | `intrinsics_asset` | intrinsics | 220 B | 229 B | +9 (+4.1%) | OK |
-| `examples_local_state` | examples | 240 B | 247 B | +7 (+2.9%) | OK |
-| `compile_hello_tmpl` | compile_f | 146 B | 153 B | +7 (+4.8%) | OK |
-| `compile_hello_prfx` | compile_f | 146 B | 153 B | +7 (+4.8%) | OK |
+| `examples_auction` | examples_g | 420 B | 427 B | +7 (+1.7%) | OK |
 | `examples_merkle` | examples | 159 B | 165 B | +6 (+3.8%) | OK |
 | `reg_biguint_opt` | regression | 101 B | 107 B | +6 (+5.9%) | OK |
 | `arc4_conversions_reference` | arc4 | 294 B | 300 B | +6 (+2.0%) | OK |
+| `storage_local_map_bytes` | storage | 462 B | 468 B | +6 (+1.3%) | OK |
 | `reg_div_identity_fold_uint64` | regression | 30 B | 35 B | +5 (+16.7%) | OK |
 | `arc4_signature_two` | arc4 | 272 B | 277 B | +5 (+1.8%) | OK |
+| `examples_global_state` | examples | 365 B | 369 B | +4 (+1.1%) | OK |
+| `compile_large_program` | compile_f | 70 B | 74 B | +4 (+5.7%) | OK |
 | `cf_with_reentrancy` | control_flow | 205 B | 208 B | +3 (+1.5%) | OK |
 | `reg_bool_only` | regression | 157 B | 160 B | +3 (+1.9%) | OK |
 | `storage_state_totals` | storage | 13 B | 16 B | +3 (+23.1%) | OK |
@@ -99,6 +95,7 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `stress_sched_param_swap` | stress_g | 33 B | 35 B | +2 (+6.1%) | OK |
 | `reg_teal_switch_inlining` | reg_g | 13 B | 15 B | +2 (+15.4%) | OK |
 | `reg_bytes_slice_negative_start` | regression | 36 B | 37 B | +1 (+2.8%) | OK |
+| `examples_local_state_with_offsets` | examples | 250 B | 251 B | +1 (+0.4%) | OK |
 | `intrinsics_scratch_slots` | intrinsics | 77 B | 78 B | +1 (+1.3%) | OK |
 | `intrinsics_scratch_slots_2` | intrinsics | 77 B | 78 B | +1 (+1.3%) | OK |
 | `itxn_field_tuple_assignment` | txns_f | 509 B | 510 B | +1 (+0.2%) | OK |
@@ -150,6 +147,7 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `arc4_types_string` | arc4 | 31 B | 31 B | 0 (0.0%) | OK |
 | `arc4_types_structs2` | arc4 | 8 B | 8 B | 0 (0.0%) | OK |
 | `arc4_numeric_comparisons` | arc4 | 4 B | 4 B | 0 (0.0%) | OK |
+| `examples_local_state` | examples | 240 B | 240 B | 0 (0.0%) | OK |
 | `storage_global_map_uint64` | storage | 287 B | 287 B | 0 (0.0%) | OK |
 | `reg_itxn_box_optimization_barrier` | regression | 33 B | 33 B | 0 (0.0%) | OK |
 | `intrinsics_optimizations` | intrinsics | 358 B | 358 B | 0 (0.0%) | OK |
@@ -183,6 +181,8 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `autosalt_force_salt_sig_v12` | autosalt | 7 B | 7 B | 0 (0.0%) | OK |
 | `itxn_c2c_greeter` | txns_f | 285 B | 285 B | 0 (0.0%) | OK |
 | `compile_always_approve_sig` | compile_f | 4 B | 4 B | 0 (0.0%) | OK |
+| `compile_hello_tmpl` | compile_f | 146 B | 146 B | 0 (0.0%) | OK |
+| `compile_hello_prfx` | compile_f | 146 B | 146 B | 0 (0.0%) | OK |
 | `reg_itxn_aliasing_fields` | regression | 88 B | 88 B | 0 (0.0%) | OK |
 | `comp_inheritance_ggp` | composition | 40 B | 40 B | 0 (0.0%) | OK |
 | `comp_inheritance_gp` | composition | 40 B | 40 B | 0 (0.0%) | OK |
@@ -215,11 +215,9 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `reg_div_identity_fold_biguint` | regression | 33 B | 32 B | -1 (-3.0%) | OK |
 | `large_box_dynamic_offset_last` | large_box | 618 B | 617 B | -1 (-0.2%) | OK |
 | `intrinsics_immediate_variants` | intrinsics | 152 B | 151 B | -1 (-0.7%) | OK |
-| `compile_hello_base` | compile_f | 132 B | 131 B | -1 (-0.8%) | OK |
-| `compile_large_program` | compile_f | 70 B | 69 B | -1 (-1.4%) | OK |
-| `compile_hello` | compile_f | 163 B | 162 B | -1 (-0.6%) | OK |
 | `tuples_named` | tuples | 333 B | 331 B | -2 (-0.6%) | OK |
 | `itxn_loop` | txns_f | 175 B | 173 B | -2 (-1.1%) | OK |
+| `compile_hello_other_constants` | compile_f | 212 B | 210 B | -2 (-0.9%) | OK |
 | `examples_hello_world_arc4` | examples | 82 B | 79 B | -3 (-3.7%) | OK |
 | `primitives_stubs_uint64` | primitives | 15 B | 12 B | -3 (-20.0%) | OK |
 | `cf_match_counter` | control_flow | 39 B | 36 B | -3 (-7.7%) | OK |
@@ -237,10 +235,12 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `autosalt_salted_contract_v12` | autosalt | 38 B | 35 B | -3 (-7.9%) | OK |
 | `group_side_effects_app_call` | txns_f | 55 B | 52 B | -3 (-5.5%) | OK |
 | `typed_abi_call_txn_contract` | c2c_f | 242 B | 239 B | -3 (-1.2%) | OK |
+| `compile_hello_base` | compile_f | 132 B | 129 B | -3 (-2.3%) | OK |
 | `reg_wrong_import_location` | regression | 53 B | 50 B | -3 (-5.7%) | OK |
 | `awst_ops_should_be_mutated` | stress_g | 73 B | 70 B | -3 (-4.1%) | OK |
 | `reg_issue_434` | reg_g | 76 B | 73 B | -3 (-3.9%) | OK |
 | `awst_serialized_references` | awst | 107 B | 103 B | -4 (-3.7%) | OK |
+| `storage_global_map_bytes` | storage | 393 B | 389 B | -4 (-1.0%) | OK |
 | `group_side_effects_expecting` | txns_f | 176 B | 172 B | -4 (-2.3%) | OK |
 | `itxn_asset_transfer` | txns_f | 107 B | 103 B | -4 (-3.7%) | OK |
 | `cf_nested_loops` | control_flow | 184 B | 179 B | -5 (-2.7%) | OK |
@@ -254,16 +254,17 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `comp_diamond_base2` | composition | 107 B | 101 B | -6 (-5.6%) | OK |
 | `comp_diamond_derived` | composition | 175 B | 169 B | -6 (-3.4%) | OK |
 | `basics_literals` | basics | 80 B | 73 B | -7 (-8.8%) | OK |
-| `examples_local_state_with_offsets` | examples | 250 B | 242 B | -8 (-3.2%) | OK |
+| `awst_itxn_compose_hello` | txns_f | 260 B | 253 B | -7 (-2.7%) | OK |
 | `lsig_pre_approved_sale` | logicsig | 113 B | 105 B | -8 (-7.1%) | OK |
+| `compile_hello` | compile_f | 163 B | 155 B | -8 (-4.9%) | OK |
 | `awst_logical_fold_or_identity` | stress_g | 23 B | 15 B | -8 (-34.8%) | OK |
 | `intrinsics_avm_13` | intrinsics | 229 B | 220 B | -9 (-3.9%) | OK |
-| `awst_itxn_compose_hello` | txns_f | 260 B | 251 B | -9 (-3.5%) | OK |
 | `cf_control_op_simplification` | control_flow | 33 B | 23 B | -10 (-30.3%) | OK |
 | `large_box_dynamic_offset_middle` | large_box | 661 B | 651 B | -10 (-1.5%) | OK |
 | `reg_never_returns_fstack` | regression | 112 B | 101 B | -11 (-9.8%) | OK |
 | `reg_uint64_overflow_fold` | regression | 19 B | 7 B | -12 (-63.2%) | OK |
 | `lsig_args_simple` | logicsig | 149 B | 137 B | -12 (-8.1%) | OK |
+| `comp_everything` | composition | 343 B | 331 B | -12 (-3.5%) | OK |
 | `primitives_string_ops` | primitives | 141 B | 128 B | -13 (-9.2%) | OK |
 | `stress_too_many_permutations` | stress_g | 65 B | 51 B | -14 (-21.5%) | OK |
 | `arc4_types_reference_types` | arc4 | 29 B | 14 B | -15 (-51.7%) | OK |
@@ -276,7 +277,6 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `stress_ssa` | stress_g | 142 B | 123 B | -19 (-13.4%) | OK |
 | `reg_issue_118` | reg_g | 99 B | 80 B | -19 (-19.2%) | OK |
 | `itxn_named_tuple` | txns_f | 142 B | 121 B | -21 (-14.8%) | OK |
-| `comp_everything` | composition | 343 B | 321 B | -22 (-6.4%) | OK |
 | `arc4_types_uint_overflow` | arc4 | 174 B | 151 B | -23 (-13.2%) | OK |
 | `examples_tictactoe` | examples | 557 B | 532 B | -25 (-4.5%) | OK |
 | `arc4_types_bool` | arc4 | 130 B | 100 B | -30 (-23.1%) | OK |
@@ -300,7 +300,7 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `cf_iteration_urange` | control_flow | 721 B | 657 B | -64 (-8.9%) | OK |
 | `stress_undefined_phi_args` | stress_g | 88 B | 24 B | -64 (-72.7%) | OK |
 | `avm_types_in_abi` | arc4 | 336 B | 271 B | -65 (-19.3%) | OK |
-| `tuples_storage` | tuples | 420 B | 354 B | -66 (-15.7%) | OK |
+| `tuples_storage` | tuples | 420 B | 351 B | -69 (-16.4%) | OK |
 | `cf_match_contract` | control_flow | 418 B | 333 B | -85 (-20.3%) | OK |
 | `cf_conditional_execution` | control_flow | 224 B | 129 B | -95 (-42.4%) | OK |
 | `typed_abi_call_logger` | c2c_f | 1430 B | 1335 B | -95 (-6.6%) | OK |
@@ -316,10 +316,10 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `arc4_types_numeric` | arc4 | 257 B | 88 B | -169 (-65.8%) | OK |
 | `cf_enumeration` | control_flow | 353 B | 183 B | -170 (-48.2%) | OK |
 | `arrays_immutable_init` | arrays | 244 B | 64 B | -180 (-73.8%) | OK |
-| `arc4_conversions_check` | arc4 | 625 B | 428 B | -197 (-31.5%) | OK |
+| `arc4_conversions_check` | arc4 | 625 B | 421 B | -204 (-32.6%) | OK |
 | `arc4_validation` | arc4 | 1220 B | 1008 B | -212 (-17.4%) | OK |
 | `awst_itxn_compose_algo` | txns_f | 635 B | 327 B | -308 (-48.5%) | OK |
-| `abi_routing_contract` | arc4 | 1838 B | 1487 B | -351 (-19.1%) | OK |
+| `abi_routing_contract` | arc4 | 1838 B | 1461 B | -377 (-20.5%) | OK |
 | `comp_circular_factory` | composition | 510 B | 84 B | -426 (-83.5%) | OK |
 | `reg_op_variant_replace` | regression | 539 B | 4 B | -535 (-99.3%) | OK |
 | `primitives_fixed_bytes_ops` | primitives | 801 B | 197 B | -604 (-75.4%) | OK |
@@ -331,14 +331,14 @@ The baseline of these contracts uses TEALScript, not Puya `O2`, so they are list
 | `devportal_box_storage` | devportal | — | 1544 B | — | OK |
 | `devportal_arc4_types` | devportal | — | 1415 B | — | OK |
 | `abi_call_ergonomics` | c2c_f | — | 940 B | — | OK |
-| `devportal_local_state` | devportal | — | 914 B | — | OK |
+| `devportal_local_state` | devportal | — | 856 B | — | OK |
 | `devportal_inner_transactions` | devportal_f | — | 810 B | — | OK |
 | `intrinsics_txn_schema_getters` | intrinsics | — | 781 B | — | OK |
-| `devportal_global_state` | devportal | — | 767 B | — | OK |
+| `devportal_global_state` | devportal | — | 751 B | — | OK |
 | `storage_box_api` | storage | — | 651 B | — | OK |
 | `devportal_crypto_ops` | devportal | — | 621 B | — | OK |
-| `devportal_local_state_map` | devportal | — | 496 B | — | OK |
-| `devportal_abimethod_options` | devportal | — | 429 B | — | OK |
+| `devportal_local_state_map` | devportal | — | 477 B | — | OK |
+| `devportal_abimethod_options` | devportal | — | 436 B | — | OK |
 | `devportal_group_transactions` | devportal_f | — | 406 B | — | OK |
 | `devportal_op_budget` | devportal | — | 382 B | — | OK |
 | `devportal_global_state_map` | devportal | — | 344 B | — | OK |
