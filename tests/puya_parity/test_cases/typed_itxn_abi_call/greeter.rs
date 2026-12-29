@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, UInt512, arc4,
+    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, UInt512, arc4, assert,
     global, itxn,
 };
 
@@ -45,11 +45,11 @@ impl Greeter {
 
     #[avm_macros::method]
     pub fn test_method_selector_kinds(&self, app: AppId) {
-        avm_sdk::assert(call_echo(app, "test1").native() == String::from_str("echo: test1"));
-        avm_sdk::assert(call_echo(app, "test2").native() == String::from_str("echo: test2"));
-        avm_sdk::assert(call_echo(app, "test3").native() == String::from_str("echo: test3"));
-        avm_sdk::assert(call_echo(app, "test4").native() == String::from_str("echo: test4"));
-        avm_sdk::assert(call_echo(app, "test5").native() == String::from_str("echo: test5"));
+        assert(call_echo(app, "test1").native() == String::from_str("echo: test1"));
+        assert(call_echo(app, "test2").native() == String::from_str("echo: test2"));
+        assert(call_echo(app, "test3").native() == String::from_str("echo: test3"));
+        assert(call_echo(app, "test4").native() == String::from_str("echo: test4"));
+        assert(call_echo(app, "test5").native() == String::from_str("echo: test5"));
     }
 
     #[avm_macros::method]
@@ -60,29 +60,29 @@ impl Greeter {
             avm_macros::selector!("echo(string)string"),
             arc4::String::from_str("typed + ignore"),
         );
-        avm_sdk::assert(
+        assert(
             arc4::from_log::<arc4::String>(itxn::last_log()).native()
                 == String::from_str("echo: typed + ignore"),
         );
 
         let res = call_echo(app, "tuple");
-        avm_sdk::assert(res.native() == String::from_str("echo: tuple"));
+        assert(res.native() == String::from_str("echo: tuple"));
     }
 
     #[avm_macros::method]
     pub fn test_native_uint64(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_uint64(uint64)uint64");
         let r1 = arc4::abi_call_1_ret::<u64, u64>(app, sel, 1);
-        avm_sdk::assert(r1 == 2);
+        assert(r1 == 2);
         let r2 = arc4::abi_call_1_ret::<arc4::UInt64, u64>(app, sel, arc4::UInt64::from_u64(1));
-        avm_sdk::assert(r2 == r1);
+        assert(r2 == r1);
     }
 
     #[avm_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_biguint(uint512)uint512");
         let r1 = arc4::abi_call_1_ret::<UInt512, UInt512>(app, sel, UInt512::from_u64(2));
-        avm_sdk::assert(r1 == UInt512::from_u64(3));
+        assert(r1 == UInt512::from_u64(3));
         // Max-width uint512: (2^512 - 2) + 1 == 2^512 - 1
         let max_minus_1 = UInt512::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
             "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
@@ -91,7 +91,7 @@ impl Greeter {
             "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         )));
         let r_max = arc4::abi_call_1_ret::<UInt512, UInt512>(app, sel, max_minus_1);
-        avm_sdk::assert(r_max == max_u512);
+        assert(r_max == max_u512);
     }
 
     #[avm_macros::method]
@@ -112,7 +112,7 @@ impl Greeter {
         itxn::field_application_args(1u8.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
-        avm_sdk::assert(arc4::abi_return::<(AssetId, AppId, Address)>() == (asset, app, acc));
+        assert(arc4::abi_return::<(AssetId, AppId, Address)>() == (asset, app, acc));
     }
 
     #[avm_macros::method]
@@ -126,7 +126,7 @@ impl Greeter {
             avm_macros::selector!("echo_log_struct((uint64,string))(uint64,string)"),
             log_s,
         );
-        avm_sdk::assert(res == log_s);
+        assert(res == log_s);
         let _ = DynamicBytes::empty();
         let _ = LogMessage {
             level: 1,

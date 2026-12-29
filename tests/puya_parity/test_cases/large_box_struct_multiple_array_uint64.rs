@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox};
+use avm_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type ArrayU64 = Array<u64>;
 pub type Bytes4096 = FixedBytes<4096>;
@@ -66,16 +66,16 @@ impl StructMultipleArrayUInt64 {
     #[avm_sdk::method]
     pub fn pop(&self) -> u64 {
         let result = self.box_.field_arr1().pop();
-        avm_sdk::assert(self.box_.field_arr2().pop() == result + 1);
-        avm_sdk::assert(self.box_.field_arr3().pop() == result + 2);
+        assert(self.box_.field_arr2().pop() == result + 1);
+        assert(self.box_.field_arr3().pop() == result + 2);
         result
     }
 
     #[avm_sdk::method]
     pub fn get(&self, idx: u64) -> u64 {
         let result = self.box_.field_arr1().get_item(idx);
-        avm_sdk::assert(self.box_.field_arr2().get_item(idx) == result + 1);
-        avm_sdk::assert(self.box_.field_arr3().get_item(idx) == result + 2);
+        assert(self.box_.field_arr2().get_item(idx) == result + 1);
+        assert(self.box_.field_arr3().get_item(idx) == result + 2);
         result
     }
 
@@ -89,13 +89,13 @@ impl StructMultipleArrayUInt64 {
     #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
         avm_sdk::ensure_budget(2000);
-        avm_sdk::assert(self.box_.field_arr1().read_all() == expected);
-        avm_sdk::assert(self.box_.field_arr2().read_all() == inc_array(expected, 1));
-        avm_sdk::assert(self.box_.field_arr3().read_all() == inc_array(expected, 2));
-        avm_sdk::assert(self.box_.field_a().get() == 1);
-        avm_sdk::assert(self.box_.field_b().get() == 2);
-        avm_sdk::assert(self.box_.field_padding().len() == 1);
-        avm_sdk::assert(self.box_.length_checked() > 4096);
+        assert(self.box_.field_arr1().read_all() == expected);
+        assert(self.box_.field_arr2().read_all() == inc_array(expected, 1));
+        assert(self.box_.field_arr3().read_all() == inc_array(expected, 2));
+        assert(self.box_.field_a().get() == 1);
+        assert(self.box_.field_b().get() == 2);
+        assert(self.box_.field_padding().len() == 1);
+        assert(self.box_.length_checked() > 4096);
     }
 }
 

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AppId, Arc4Codec, Bytes, TxnType, arc4, itxn};
+use avm_sdk::{AppId, Arc4Codec, Bytes, TxnType, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -44,7 +44,7 @@ impl Caller {
             None,
         );
         let asset_id = arc4::abi_return::<u64>();
-        avm_sdk::assert(asset_id != 0);
+        assert(asset_id != 0);
     }
 
     #[avm_macros::method]
@@ -81,10 +81,10 @@ impl Caller {
             Some(Bytes::from_str("1")),
         );
         let note = itxn::note();
-        avm_sdk::assert(note == Bytes::from_str("1"));
+        assert(note == Bytes::from_str("1"));
         let note_copy = note;
-        avm_sdk::assert(note_copy == note);
+        assert(note_copy == note);
         let asset_id = itxn::group_created_asset_id(0).0;
-        avm_sdk::assert(asset_id != 0);
+        assert(asset_id != 0);
     }
 }

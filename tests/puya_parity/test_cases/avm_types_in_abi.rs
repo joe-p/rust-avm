@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{Address, UInt8};
-use avm_sdk::{Bytes, String, UInt512 as BigUInt, contract, method};
+use avm_sdk::{Bytes, String, UInt512 as BigUInt, assert, contract, method};
 
 #[contract]
 pub struct TestContract;
@@ -19,7 +19,7 @@ impl TestContract {
         string_param: String,
         tuple_param: (bool, u64, Bytes, BigUInt, String),
     ) -> (bool, u64, Bytes, BigUInt, String) {
-        avm_sdk::assert(
+        assert(
             (
                 bool_param,
                 uint64_param,
@@ -33,8 +33,8 @@ impl TestContract {
 
     #[method]
     pub fn tuple_of_arc4(&self, args: (UInt8, Address)) -> (UInt8, Address) {
-        avm_sdk::assert(args.0.len() == 1);
-        avm_sdk::assert(args.1.len() == 32);
+        assert(args.0.len() == 1);
+        assert(args.1.len() == 32);
         args
     }
 }

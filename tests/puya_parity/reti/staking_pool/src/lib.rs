@@ -8,8 +8,8 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4UInt128, AssetId, Bytes, FixedArray, GlobalState, StateBox, String,
-    TxnType, UInt512, block, global, itxn, log, selector, template_var, tx,
+    Address, AppId, Arc4UInt128, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType,
+    UInt512, assert, block, global, itxn, log, selector, template_var, tx,
 };
 
 #[path = "../../common.rs"]
@@ -93,14 +93,14 @@ impl StakingPool {
     ) {
         if creating_contract_id == 0 {
             // likely initial template setup - everything should basically be zero
-            avm_sdk::assert(validator_id == 0);
-            avm_sdk::assert(pool_id == 0);
+            assert(validator_id == 0);
+            assert(pool_id == 0);
         } else {
-            avm_sdk::assert(validator_id != 0);
-            avm_sdk::assert(pool_id != 0);
+            assert(validator_id != 0);
+            assert(pool_id != 0);
         }
         // staking pool must have minimum entry of 1 algo
-        avm_sdk::assert(min_entry_stake >= MIN_ALGO_STAKE_PER_POOL);
+        assert(min_entry_stake >= MIN_ALGO_STAKE_PER_POOL);
         self.creating_validator_contract_app_id
             .set(AppId(creating_contract_id));
         self.validator_id.set(validator_id);
@@ -128,7 +128,7 @@ impl StakingPool {
     #[avm_sdk::method(name = "initStorage")]
     pub fn init_storage(&self, mbr_payment: PaymentTransaction) {
         // staking pool already initialized
-        avm_sdk::assert(!self.stakers.exists());
+        assert(!self.stakers.exists());
 
         let reward_token_id = self.validator_config().reward_token_id;
         let holds_reward_token = reward_token_id != 0 && self.pool_id.get() == 1;
@@ -139,8 +139,8 @@ impl StakingPool {
         };
 
         // the pay transaction must exactly match our MBR requirement
-        avm_sdk::assert(mbr_payment.receiver() == global::current_application_address());
-        avm_sdk::assert(mbr_payment.amount() == POOL_INIT_MBR + extra_mbr);
+        assert(mbr_payment.receiver() == global::current_application_address());
+        assert(mbr_payment.amount() == POOL_INIT_MBR + extra_mbr);
         let _ = self.stakers.create();
 
         if holds_reward_token {
@@ -158,17 +158,17 @@ impl StakingPool {
     #[avm_sdk::method(name = "addStake")]
     pub fn add_stake(&self, staked_amount_payment: PaymentTransaction, staker: Address) -> u64 {
         // staking pool must be initialized first
-        avm_sdk::assert(self.stakers.exists());
+        assert(self.stakers.exists());
 
         // stake can only be added via the validator contract
         let validator_address = self.creating_validator_contract_app_id.get().address();
-        avm_sdk::assert(tx::sender() == validator_address);
-        avm_sdk::assert(staker != Address::zero());
+        assert(tx::sender() == validator_address);
+        assert(staker != Address::zero());
 
         self.check_if_bin_closed();
 
-        avm_sdk::assert(staked_amount_payment.sender() == validator_address);
-        avm_sdk::assert(staked_amount_payment.receiver() == global::current_application_address());
+        assert(staked_amount_payment.sender() == validator_address);
+        assert(staked_amount_payment.receiver() == global::current_application_address());
         let amount = staked_amount_payment.amount();
 
         let entry_round = global::round() + ALGORAND_STAKING_BLOCK_DELAY;
@@ -199,9 +199,9 @@ impl StakingPool {
         }
 
         // Staking pool full
-        avm_sdk::assert(first_empty != 0);
+        assert(first_empty != 0);
         // must stake at least the minimum for this pool
-        avm_sdk::assert(amount >= self.min_entry_stake.get());
+        assert(amount >= self.min_entry_stake.get());
         stakers.set_item(
             first_empty - 1,
             StakedInfo {
@@ -222,7 +222,7 @@ impl StakingPool {
     pub fn remove_stake(&self, staker: Address, mut amount_to_unstake: u64) {
         if staker != tx::sender() {
             // If staker is not sender in removeStake call, then sender MUST be owner or manager
-            avm_sdk::assert(self.is_owner_or_manager_caller());
+            assert(self.is_owner_or_manager_caller());
         }
         self.check_if_bin_closed();
 
@@ -237,7 +237,7 @@ impl StakingPool {
                     amount_to_unstake = cmp_staker.balance;
                 }
                 // Insufficient balance
-                avm_sdk::assert(cmp_staker.balance >= amount_to_unstake);
+                assert(cmp_staker.balance >= amount_to_unstake);
                 cmp_staker.balance -= amount_to_unstake;
                 self.total_algo_staked
                     .set(self.total_algo_staked.get() - amount_to_unstake);
@@ -249,7 +249,7 @@ impl StakingPool {
                 }
 
                 // cannot reduce balance below minimum allowed stake unless all is removed
-                avm_sdk::assert(
+                assert(
                     cmp_staker.balance == 0 || cmp_staker.balance >= self.min_entry_stake.get(),
                 );
 
@@ -332,11 +332,11 @@ impl StakingPool {
     #[avm_sdk::method(name = "payTokenReward")]
     pub fn pay_token_reward(&self, staker: Address, reward_token: u64, amount_to_send: u64) {
         // this can only be called via the validator contract
-        avm_sdk::assert(tx::sender() == self.creating_validator_contract_app_id.get().address());
+        assert(tx::sender() == self.creating_validator_contract_app_id.get().address());
         // must be pool 1 in order to be called to pay out token rewards
-        avm_sdk::assert(self.pool_id.get() == 1);
+        assert(self.pool_id.get() == 1);
         // can only claim token rewards from validator that has them
-        avm_sdk::assert(reward_token != 0);
+        assert(reward_token != 0);
 
         itxn::asset_transfer(AssetId(reward_token), staker, amount_to_send);
     }
@@ -345,7 +345,7 @@ impl StakingPool {
     /// [ ONLY OWNER OR MANAGER CAN CALL ]
     #[avm_sdk::method(name = "updateAlgodVer")]
     pub fn update_algod_ver(&self, algod_ver: String) {
-        avm_sdk::assert(self.is_owner_or_manager_caller());
+        assert(self.is_owner_or_manager_caller());
         self.algod_ver.set(algod_ver.as_bytes());
     }
 
@@ -362,7 +362,7 @@ impl StakingPool {
         let this_epoch_begin = cur_round - (cur_round % epoch_round_length);
         let last_payout = self.last_payout.get();
         // can't call epochBalanceUpdate in same epoch as prior call
-        avm_sdk::assert(last_payout - (last_payout % epoch_round_length) != this_epoch_begin);
+        assert(last_payout - (last_payout % epoch_round_length) != this_epoch_begin);
 
         self.check_if_bin_closed();
 
@@ -627,10 +627,10 @@ impl StakingPool {
         vote_last: u64,
         vote_key_dilution: u64,
     ) {
-        avm_sdk::assert(self.is_owner_or_manager_caller());
+        assert(self.is_owner_or_manager_caller());
         let extra_fee = go_online_fee();
-        avm_sdk::assert(fee_payment.receiver() == global::current_application_address());
-        avm_sdk::assert(fee_payment.amount() == extra_fee);
+        assert(fee_payment.receiver() == global::current_application_address());
+        assert(fee_payment.amount() == extra_fee);
         itxn::begin();
         itxn::field_type_enum(TxnType::KeyRegistration);
         itxn::field_vote_pk(vote_pk);
@@ -648,7 +648,7 @@ impl StakingPool {
     #[avm_sdk::method(name = "goOffline")]
     pub fn go_offline(&self) {
         if tx::sender() != self.creating_validator_contract_app_id.get().address() {
-            avm_sdk::assert(self.is_owner_or_manager_caller());
+            assert(self.is_owner_or_manager_caller());
         }
         itxn::begin();
         itxn::field_type_enum(TxnType::KeyRegistration);
@@ -660,7 +660,7 @@ impl StakingPool {
     /// [ ONLY OWNER OR MANAGER CAN CALL ]
     #[avm_sdk::method(name = "linkToNFD")]
     pub fn link_to_nfd(&self, nfd_app_id: u64, nfd_name: String) {
-        avm_sdk::assert(self.is_owner_or_manager_caller());
+        assert(self.is_owner_or_manager_caller());
 
         begin_app_call(template_var::<u64>("nfdRegistryAppId"), b"verify_nfd_addr");
         itxn::field_application_args(nfd_name.as_bytes());
@@ -678,11 +678,11 @@ impl StakingPool {
         pool_key: ValidatorPoolKey,
     ) -> PoolTokenPayoutRatio {
         // caller must be part of same validator set!
-        avm_sdk::assert(self.validator_id.get() == pool_key.id);
+        assert(self.validator_id.get() == pool_key.id);
         // callee must be pool 1
-        avm_sdk::assert(self.pool_id.get() == 1);
+        assert(self.pool_id.get() == 1);
         // caller must NOT be pool 1
-        avm_sdk::assert(pool_key.pool_id != 1);
+        assert(pool_key.pool_id != 1);
 
         let validator_app = self.creating_validator_contract_app_id.get();
         let caller_pool_app_id: u64 = arc4::abi_call_2_ret(
@@ -691,8 +691,8 @@ impl StakingPool {
             pool_key.id,
             pool_key.pool_id,
         );
-        avm_sdk::assert(caller_pool_app_id == pool_key.pool_app_id);
-        avm_sdk::assert(tx::sender() == AppId(pool_key.pool_app_id).address());
+        assert(caller_pool_app_id == pool_key.pool_app_id);
+        assert(tx::sender() == AppId(pool_key.pool_app_id).address());
 
         arc4::abi_call_1_ret(
             validator_app,

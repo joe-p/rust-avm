@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{ReferenceArray, approval, clear, ensure_budget, tx};
+use avm_sdk::{ReferenceArray, approval, assert, clear, ensure_budget, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -22,7 +22,7 @@ pub fn clear() -> u64 {
 fn do_something_with_array() {
     let mut arr = ReferenceArray::<u64>::new();
     append_to_array(&mut arr);
-    avm_sdk::assert(arr.len() == 32);
+    assert(arr.len() == 32);
 }
 
 #[inline(never)]

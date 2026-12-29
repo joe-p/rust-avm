@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox};
+use avm_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type ArrayBool = Array<bool>;
 pub type Bytes4096 = FixedBytes<4096>;
@@ -66,14 +66,14 @@ impl StructArrayBoolContract {
 
     #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayBool) {
-        avm_sdk::assert(self.box_.field_arr().read_all() == expected);
-        avm_sdk::assert(!self.box_.field_a().get());
-        avm_sdk::assert(self.box_.field_b().get());
-        avm_sdk::assert(self.box_.field_padding().len() == 1);
+        assert(self.box_.field_arr().read_all() == expected);
+        assert(!self.box_.field_a().get());
+        assert(self.box_.field_b().get());
+        assert(self.box_.field_padding().len() == 1);
         let mut expected_trailing = Array::new();
         expected_trailing.push(42u64);
-        avm_sdk::assert(self.box_.field_trailing().read_all() == expected_trailing);
-        avm_sdk::assert(self.box_.length_checked() == 4118 + (expected.len() + 7) / 8);
+        assert(self.box_.field_trailing().read_all() == expected_trailing);
+        assert(self.box_.length_checked() == 4118 + (expected.len() + 7) / 8);
     }
 }
 

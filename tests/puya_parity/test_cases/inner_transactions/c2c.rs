@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AppId, Arc4Codec, Bytes, GlobalState, TxnType, arc4, itxn};
+use avm_sdk::{AppId, Arc4Codec, Bytes, GlobalState, TxnType, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -26,7 +26,7 @@ impl Greeter {
 
     #[avm_macros::method]
     pub fn bootstrap(&self) -> u64 {
-        avm_sdk::assert(self.hello_app.value().0 == 0);
+        assert(self.hello_app.value().0 == 0);
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_approval_program_pages(Bytes::from_slice(HELLO_WORLD_APPROVAL));

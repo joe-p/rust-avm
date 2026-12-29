@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::GlobalState;
+use avm_sdk::{GlobalState, assert};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -24,7 +24,7 @@ impl UnobservedWriteStaleRead {
         self.stored.set(33);
         self.stored.set(22);
         self.stored.set(11);
-        avm_sdk::assert(self.stored.value() == 11);
+        assert(self.stored.value() == 11);
         true
     }
 

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, TxnType, itxn, tx};
+use avm_sdk::{Bytes, TxnType, assert, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -59,8 +59,8 @@ impl Contract {
             Bytes::from_str("pay2"),
             Bytes::from_str("pay3"),
         );
-        avm_sdk::assert(sliced.0 == Bytes::from_str("acfg"));
-        avm_sdk::assert(sliced.1 == Bytes::from_str("pay2"));
+        assert(sliced.0 == Bytes::from_str("acfg"));
+        assert(sliced.1 == Bytes::from_str("pay2"));
     }
 
     #[avm_macros::method]
@@ -74,10 +74,10 @@ impl Contract {
             ),
             echo(Bytes::from_str("there")),
         );
-        avm_sdk::assert(nested_tuple.0 == Bytes::from_str("hi"));
-        avm_sdk::assert(nested_tuple.1.0 == Bytes::from_str("acfg"));
-        avm_sdk::assert(nested_tuple.1.1 == Bytes::from_str("pay2"));
-        avm_sdk::assert(nested_tuple.2 == Bytes::from_str("there"));
+        assert(nested_tuple.0 == Bytes::from_str("hi"));
+        assert(nested_tuple.1.0 == Bytes::from_str("acfg"));
+        assert(nested_tuple.1.1 == Bytes::from_str("pay2"));
+        assert(nested_tuple.2 == Bytes::from_str("there"));
         let nested_tuple_copy = nested_tuple;
 
         if echo(Bytes::from_str("maybe")) == Bytes::from_str("maybe") {
@@ -112,15 +112,15 @@ impl Contract {
             );
         }
 
-        avm_sdk::assert(nested_tuple.0 == Bytes::from_str("hi2"));
-        avm_sdk::assert(nested_tuple.1.0 == Bytes::from_str("acfg2"));
-        avm_sdk::assert(nested_tuple.1.1 == Bytes::from_str("pay5"));
-        avm_sdk::assert(nested_tuple.2 == Bytes::from_str("there2"));
+        assert(nested_tuple.0 == Bytes::from_str("hi2"));
+        assert(nested_tuple.1.0 == Bytes::from_str("acfg2"));
+        assert(nested_tuple.1.1 == Bytes::from_str("pay5"));
+        assert(nested_tuple.2 == Bytes::from_str("there2"));
 
         let mish_mash = (nested_tuple_copy.1.0, nested_tuple_copy.1.1, nested_tuple.1);
-        avm_sdk::assert(mish_mash.0 == Bytes::from_str("acfg"));
-        avm_sdk::assert(mish_mash.1 == Bytes::from_str("pay2"));
-        avm_sdk::assert(mish_mash.2.0 == Bytes::from_str("acfg2"));
-        avm_sdk::assert(mish_mash.2.1 == Bytes::from_str("pay5"));
+        assert(mish_mash.0 == Bytes::from_str("acfg"));
+        assert(mish_mash.1 == Bytes::from_str("pay2"));
+        assert(mish_mash.2.0 == Bytes::from_str("acfg2"));
+        assert(mish_mash.2.1 == Bytes::from_str("pay5"));
     }
 }

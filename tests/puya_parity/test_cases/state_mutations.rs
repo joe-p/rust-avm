@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, Array, BoxMap, GlobalState, LocalState, StateBox, arc4, tx};
+use avm_sdk::{Address, Array, BoxMap, GlobalState, LocalState, StateBox, arc4, assert, tx};
 
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -98,9 +98,9 @@ impl Contract {
         let a3 = self.box_.get();
         let a4 = self.map.get(sender);
 
-        avm_sdk::assert(a1 == a2);
-        avm_sdk::assert(a1 == a3);
-        avm_sdk::assert(a1 == a4);
+        assert(a1 == a2);
+        assert(a1 == a3);
+        assert(a1 == a4);
         a1
     }
 }

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox};
+use avm_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type Bytes4096 = FixedBytes<4096>;
 pub type LargeBytes = Array<Bytes4096>;
@@ -71,7 +71,7 @@ impl NestedItemArrayUInt64 {
             items: init_items,
         });
         self.box_.field_padding().append(Bytes4096::zero());
-        avm_sdk::assert(self.box_.length_checked() > 4096);
+        assert(self.box_.length_checked() > 4096);
     }
 
     #[avm_sdk::method]

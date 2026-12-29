@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, Bytes, GlobalState, String};
+use avm_sdk::{Address, AppId, AssetId, Bytes, GlobalState, String, assert};
 
 #[avm_sdk::contract]
 pub struct AppStateContract {
@@ -45,53 +45,53 @@ impl AppStateContract {
 
     #[avm_sdk::approval]
     pub fn approval_program(&mut self) -> bool {
-        avm_sdk::assert(self.global_int_simplified.value() == 33);
-        avm_sdk::assert(self.global_int_full.exists());
-        avm_sdk::assert(self.global_int_full.value() == 55);
-        avm_sdk::assert(!self.global_int_no_default.exists());
+        assert(self.global_int_simplified.value() == 33);
+        assert(self.global_int_full.exists());
+        assert(self.global_int_full.value() == 55);
+        assert(!self.global_int_no_default.exists());
         self.global_int_no_default.set(44);
         let (i_value, i_exists) = self.global_int_no_default.maybe();
-        avm_sdk::assert(i_exists);
-        avm_sdk::assert(i_value == 44);
-        avm_sdk::assert(read_global_uint64(Bytes::from_slice(b"global_int_no_default")) == 44);
+        assert(i_exists);
+        assert(i_value == 44);
+        assert(read_global_uint64(Bytes::from_slice(b"global_int_no_default")) == 44);
 
-        avm_sdk::assert(self.global_bytes_simplified.value() == Bytes::from_slice(b"Hello"));
-        avm_sdk::assert(self.global_bytes_full.exists());
-        avm_sdk::assert(self.global_bytes_full.value() == Bytes::from_slice(b"Hello"));
-        avm_sdk::assert(
+        assert(self.global_bytes_simplified.value() == Bytes::from_slice(b"Hello"));
+        assert(self.global_bytes_full.exists());
+        assert(self.global_bytes_full.value() == Bytes::from_slice(b"Hello"));
+        assert(
             self.global_bytes_full
                 .get_or(Bytes::from_slice(b"default"))
                 == Bytes::from_slice(b"Hello"),
         );
-        avm_sdk::assert(!self.global_bytes_no_default.exists());
+        assert(!self.global_bytes_no_default.exists());
         self.global_bytes_no_default
             .set(Bytes::from_slice(b"World"));
         let (b_value, b_exists) = self.global_bytes_no_default.maybe();
-        avm_sdk::assert(b_exists);
-        avm_sdk::assert(b_value == Bytes::from_slice(b"World"));
-        avm_sdk::assert(
+        assert(b_exists);
+        assert(b_value == Bytes::from_slice(b"World"));
+        assert(
             read_global_bytes(String::from_str("global_bytes_no_default"))
                 == Bytes::from_slice(b"World"),
         );
         self.global_bytes_no_default.delete();
         let (_b_value, b_exists) = self.global_bytes_no_default.maybe();
-        avm_sdk::assert(!b_exists);
+        assert(!b_exists);
 
-        avm_sdk::assert(
+        assert(
             self.global_bytes_no_default
                 .get_or(Bytes::from_slice(b"default"))
                 == Bytes::from_slice(b"default"),
         );
 
-        avm_sdk::assert(self.global_bool_full.exists());
-        avm_sdk::assert(!self.global_bool_no_default.exists());
+        assert(self.global_bool_full.exists());
+        assert(!self.global_bool_no_default.exists());
         self.global_bool_no_default.set(true);
 
-        avm_sdk::assert(!self.global_bool_full.value());
-        avm_sdk::assert(self.global_bool_simplified.value());
-        avm_sdk::assert(self.global_bool_no_default.value());
+        assert(!self.global_bool_full.value());
+        assert(self.global_bool_simplified.value());
+        assert(self.global_bool_no_default.value());
 
-        avm_sdk::assert(get_global_state_plus_1(self.global_int_no_default.as_proxy()) == 45);
+        assert(get_global_state_plus_1(self.global_int_no_default.as_proxy()) == 45);
         true
     }
 }

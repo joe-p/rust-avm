@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, GlobalState, OnCompletion, TxnType, global, itxn, tx};
+use avm_sdk::{Bytes, GlobalState, OnCompletion, TxnType, assert, global, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -47,10 +47,10 @@ fn test1() {
     let asset2_name = itxn::config_asset_name();
     let asset2_id = itxn::created_asset_id();
 
-    avm_sdk::assert(asset1_name == Bytes::from_str("AST1"));
-    avm_sdk::assert(asset2_name == Bytes::from_str("AST2"));
-    avm_sdk::assert(asset1_id.name() == Bytes::from_str("AST1"));
-    avm_sdk::assert(asset2_id.name() == Bytes::from_str("AST2"));
+    assert(asset1_name == Bytes::from_str("AST1"));
+    assert(asset2_name == Bytes::from_str("AST2"));
+    assert(asset1_id.name() == Bytes::from_str("AST1"));
+    assert(asset2_id.name() == Bytes::from_str("AST2"));
 
     let prog = Bytes::from_slice(ALWAYS_APPROVE);
     itxn::begin();
@@ -69,8 +69,8 @@ fn test1() {
     itxn::field_fee(0);
     itxn::submit();
 
-    avm_sdk::assert(itxn::group_created_application_id(0).0 != 0);
-    avm_sdk::assert(itxn::config_asset_name() == Bytes::from_str("AST3"));
+    assert(itxn::group_created_application_id(0).0 != 0);
+    assert(itxn::config_asset_name() == Bytes::from_str("AST3"));
 
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
@@ -116,8 +116,8 @@ fn test2() {
         itxn::field_fee(0);
         itxn::submit();
     }
-    avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("1"));
-    avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("2"));
+    assert(itxn::app_arg(0) == Bytes::from_str("1"));
+    assert(itxn::app_arg(1) == Bytes::from_str("2"));
     let first_note = itxn::note();
 
     if tx::num_app_args() > 1 {
@@ -129,8 +129,8 @@ fn test2() {
         itxn::field_application_args(Bytes::from_str("42"));
         itxn::field_fee(0);
         itxn::submit();
-        avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("42"));
-        avm_sdk::assert(first_note == Bytes::from_str("with args param set"));
+        assert(itxn::app_arg(0) == Bytes::from_str("42"));
+        assert(first_note == Bytes::from_str("with args param set"));
     }
 }
 
@@ -164,26 +164,26 @@ fn test3() {
     stage_log_app(false, "16");
     itxn::submit();
 
-    avm_sdk::assert(itxn::group_log(0, 0) == Bytes::from_str("1"));
-    avm_sdk::assert(itxn::group_log(1, 0) == Bytes::from_str("2"));
-    avm_sdk::assert(itxn::group_log(2, 0) == Bytes::from_str("3"));
-    avm_sdk::assert(itxn::group_log(3, 0) == Bytes::from_str("4"));
-    avm_sdk::assert(itxn::group_log(4, 0) == Bytes::from_str("5"));
-    avm_sdk::assert(itxn::group_log(5, 0) == Bytes::from_str("6"));
-    avm_sdk::assert(itxn::group_log(6, 0) == Bytes::from_str("7"));
-    avm_sdk::assert(itxn::group_log(7, 0) == Bytes::from_str("8"));
-    avm_sdk::assert(itxn::group_log(8, 0) == Bytes::from_str("9"));
-    avm_sdk::assert(itxn::group_log(9, 0) == Bytes::from_str("10"));
-    avm_sdk::assert(itxn::group_log(10, 0) == Bytes::from_str("11"));
-    avm_sdk::assert(itxn::group_log(11, 0) == Bytes::from_str("12"));
-    avm_sdk::assert(itxn::group_log(12, 0) == Bytes::from_str("13"));
-    avm_sdk::assert(itxn::group_log(13, 0) == Bytes::from_str("14"));
-    avm_sdk::assert(itxn::group_log(14, 0) == Bytes::from_str("15"));
-    avm_sdk::assert(itxn::log(0) == Bytes::from_str("16"));
+    assert(itxn::group_log(0, 0) == Bytes::from_str("1"));
+    assert(itxn::group_log(1, 0) == Bytes::from_str("2"));
+    assert(itxn::group_log(2, 0) == Bytes::from_str("3"));
+    assert(itxn::group_log(3, 0) == Bytes::from_str("4"));
+    assert(itxn::group_log(4, 0) == Bytes::from_str("5"));
+    assert(itxn::group_log(5, 0) == Bytes::from_str("6"));
+    assert(itxn::group_log(6, 0) == Bytes::from_str("7"));
+    assert(itxn::group_log(7, 0) == Bytes::from_str("8"));
+    assert(itxn::group_log(8, 0) == Bytes::from_str("9"));
+    assert(itxn::group_log(9, 0) == Bytes::from_str("10"));
+    assert(itxn::group_log(10, 0) == Bytes::from_str("11"));
+    assert(itxn::group_log(11, 0) == Bytes::from_str("12"));
+    assert(itxn::group_log(12, 0) == Bytes::from_str("13"));
+    assert(itxn::group_log(13, 0) == Bytes::from_str("14"));
+    assert(itxn::group_log(14, 0) == Bytes::from_str("15"));
+    assert(itxn::log(0) == Bytes::from_str("16"));
 
-    avm_sdk::assert(itxn::group_tx_id(0) != itxn::group_tx_id(1));
-    avm_sdk::assert(itxn::group_tx_id(2).len() == 32);
-    avm_sdk::assert(itxn::group_tx_id(3) != Bytes::empty());
+    assert(itxn::group_tx_id(0) != itxn::group_tx_id(1));
+    assert(itxn::group_tx_id(2).len() == 32);
+    assert(itxn::group_tx_id(3) != Bytes::empty());
 }
 
 fn test4() {
@@ -206,18 +206,18 @@ fn test4() {
     itxn::field_fee(0);
     itxn::submit();
 
-    avm_sdk::assert(itxn::extra_program_pages() == 3);
-    avm_sdk::assert(itxn::num_approval_program_pages() == 2);
+    assert(itxn::extra_program_pages() == 3);
+    assert(itxn::num_approval_program_pages() == 2);
     let len2 = approval_2.len();
-    avm_sdk::assert(
+    assert(
         itxn::approval_program_page(0)
             == approval_1.concat(approval_2).concat(approval_2.extract(0, len2 - 3)),
     );
-    avm_sdk::assert(
+    assert(
         itxn::approval_program_page(1) == approval_2.extract_from(len2 - 3).concat(approval_2),
     );
-    avm_sdk::assert(itxn::num_clear_state_program_pages() == 1);
-    avm_sdk::assert(itxn::clear_state_program_page(0) == approval_1);
+    assert(itxn::num_clear_state_program_pages() == 1);
+    assert(itxn::clear_state_program_page(0) == approval_1);
 }
 
 #[avm_macros::approval]

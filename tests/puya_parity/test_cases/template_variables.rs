@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, UInt512, arc4, template_var, template_var_arc4};
+use avm_sdk::{Bytes, UInt512, arc4, assert, template_var, template_var_arc4};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -39,12 +39,12 @@ impl TemplateVariablesContract {
 
     #[avm_macros::bare(allow_actions = ["UpdateApplication"])]
     pub fn on_update(&self) {
-        avm_sdk::assert(template_var::<bool>("UPDATABLE"));
+        assert(template_var::<bool>("UPDATABLE"));
     }
 
     #[avm_macros::bare(allow_actions = ["DeleteApplication"])]
     pub fn on_delete(&self) {
-        avm_sdk::assert(template_var::<u64>("DELETABLE") != 0);
+        assert(template_var::<u64>("DELETABLE") != 0);
     }
 
     fn receive_value(&self, value: Bytes) -> Bytes {

@@ -3,7 +3,7 @@
 use avm_sdk::arc4::{self, Address, DynamicBytes, UInt8, UInt64};
 use avm_sdk::{
     BoxMap, Bytes, DynamicArray, GlobalState, LocalState, StateBox, StaticArray, String,
-    arc4_struct, bare, contract, event, method,
+    arc4_struct, assert, bare, contract, event, method,
 };
 
 #[event]
@@ -79,7 +79,7 @@ impl Contract {
 
     #[method]
     pub fn struct_arg(&self, arg: TopLevelStruct, shared: SharedStruct) -> u64 {
-        avm_sdk::assert(arg.shared == shared);
+        assert(arg.shared == shared);
         42
     }
 
@@ -88,7 +88,7 @@ impl Contract {
     )]
     pub fn struct_return(&self, arg: TopLevelStruct) -> SharedStruct {
         let e = echo(arg.shared);
-        avm_sdk::assert(arg.shared == e);
+        assert(arg.shared == e);
         e
     }
 
@@ -97,7 +97,7 @@ impl Contract {
         readonly = true
     )]
     pub fn errors(&self, arg: TopLevelStruct) {
-        avm_sdk::assert(arg.a.as_bytes() == UInt8::from_u64(0).as_bytes());
+        assert(arg.a.as_bytes() == UInt8::from_u64(0).as_bytes());
     }
 
     #[method(events = ["SharedStruct"])]
@@ -159,15 +159,15 @@ impl Contract {
         h: u64,
         i: u64,
     ) {
-        avm_sdk::assert(a.to_bool());
-        avm_sdk::assert(b > 0);
-        avm_sdk::assert(!c.is_empty());
-        avm_sdk::assert(d.x.to_bool() || d.y.to_bool());
-        avm_sdk::assert(e.0 > 0 || !e.1.is_empty());
-        avm_sdk::assert(f.get(0) == arc4::String::from_str("hi"));
-        avm_sdk::assert(g.len() == 2);
-        avm_sdk::assert(h == 42);
-        avm_sdk::assert(i == 1234);
+        assert(a.to_bool());
+        assert(b > 0);
+        assert(!c.is_empty());
+        assert(d.x.to_bool() || d.y.to_bool());
+        assert(e.0 > 0 || !e.1.is_empty());
+        assert(f.get(0) == arc4::String::from_str("hi"));
+        assert(g.len() == 2);
+        assert(h == 42);
+        assert(i == 1234);
     }
 }
 

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox};
+use avm_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type ArrayU64 = Array<u64>;
 pub type Bytes4096 = FixedBytes<4096>;
@@ -76,14 +76,14 @@ impl DynamicOffsetLast {
     pub fn verify(&self, expected: ArrayU64) {
         let p = self.box_.field_nested();
         let c = p.field_nested();
-        avm_sdk::assert(p.field_baz().get() == 1);
-        avm_sdk::assert(c.field_foo().get() == 2);
-        avm_sdk::assert(c.field_bar().get() == 3);
-        avm_sdk::assert(p.field_buz().get() == 4);
-        avm_sdk::assert(c.field_arr().read_all() == expected);
-        avm_sdk::assert(self.box_.field_pad1().len() == 1);
-        avm_sdk::assert(self.box_.field_pad2().len() == 0);
-        avm_sdk::assert(self.box_.length_checked() > 4096);
+        assert(p.field_baz().get() == 1);
+        assert(c.field_foo().get() == 2);
+        assert(c.field_bar().get() == 3);
+        assert(p.field_buz().get() == 4);
+        assert(c.field_arr().read_all() == expected);
+        assert(self.box_.field_pad1().len() == 1);
+        assert(self.box_.field_pad2().len() == 0);
+        assert(self.box_.length_checked() > 4096);
     }
 
     #[avm_sdk::method]

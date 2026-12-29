@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, UInt512, arc4, tx,
+    Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, UInt512, arc4, assert, tx,
 };
 
 #[panic_handler]
@@ -30,8 +30,8 @@ pub struct Logger;
 impl Logger {
     #[avm_macros::method]
     pub fn is_a_b(&self, a: Bytes, b: Bytes) {
-        avm_sdk::assert(a == Bytes::from_str("a"));
-        avm_sdk::assert(b == Bytes::from_str("b"));
+        assert(a == Bytes::from_str("a"));
+        assert(b == Bytes::from_str("b"));
     }
 
     #[avm_macros::method]
@@ -111,11 +111,11 @@ impl Logger {
         acc: Address,
     ) -> (AssetId, AppId, Address) {
         let asset_idx = tx::app_arg(1).as_u64();
-        avm_sdk::assert(asset == tx::assets(asset_idx));
+        assert(asset == tx::assets(asset_idx));
         let app_idx = tx::app_arg(2).as_u64();
-        avm_sdk::assert(app == tx::applications(app_idx));
+        assert(app == tx::applications(app_idx));
         let acc_idx = tx::app_arg(3).as_u64();
-        avm_sdk::assert(acc == tx::accounts(acc_idx));
+        assert(acc == tx::accounts(acc_idx));
         (asset, app, acc)
     }
 
@@ -127,11 +127,11 @@ impl Logger {
         acc: Address,
     ) -> (AssetId, AppId, Address) {
         let asset_id = tx::app_arg(1).as_u64();
-        avm_sdk::assert(asset.0 == asset_id);
+        assert(asset.0 == asset_id);
         let app_id = tx::app_arg(2).as_u64();
-        avm_sdk::assert(app.0 == app_id);
+        assert(app.0 == app_id);
         let address = tx::app_arg(3);
-        avm_sdk::assert(acc.as_bytes() == address);
+        assert(acc.as_bytes() == address);
         (asset, app, acc)
     }
 
@@ -196,7 +196,7 @@ impl Logger {
         a20: arc4::UInt8,
     ) -> DynamicBytes {
         let last_arg = (a15, a16, a17, a18, a19, a20).arc4_encode();
-        avm_sdk::assert(tx::app_arg(15) == last_arg);
+        assert(tx::app_arg(15) == last_arg);
         DynamicBytes::new(last_arg)
     }
 

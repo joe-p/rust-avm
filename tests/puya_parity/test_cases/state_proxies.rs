@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, BoxMap, Bytes, GlobalState, LocalState, tx};
+use avm_sdk::{Address, BoxMap, Bytes, GlobalState, LocalState, assert, tx};
 
 #[inline(never)]
 fn get_key() -> Bytes {
@@ -66,19 +66,19 @@ impl StateProxyContract {
     #[avm_sdk::method]
     pub fn order_of_eval_global(&self) {
         let val = self.global1.get_or(default_value());
-        avm_sdk::assert(val == 42);
+        assert(val == 42);
     }
 
     #[avm_sdk::method]
     pub fn order_of_eval_local(&self) {
         let val = self.local1.get_or(get_account(), default_value());
-        avm_sdk::assert(val == 42);
+        assert(val == 42);
     }
 
     #[avm_sdk::method]
     pub fn order_of_eval_box(&self) {
         let val = self.box_map.get_or(get_key(), default_value());
-        avm_sdk::assert(val == 42);
+        assert(val == 42);
     }
 }
 

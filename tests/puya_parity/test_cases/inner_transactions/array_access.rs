@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, TxnType, arc4, itxn};
+use avm_sdk::{Bytes, TxnType, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -39,12 +39,12 @@ impl ArrayAccessContract {
             itxn::submit();
         }
         if maybe.native() {
-            avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("1"));
-            avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("2"));
+            assert(itxn::app_arg(0) == Bytes::from_str("1"));
+            assert(itxn::app_arg(1) == Bytes::from_str("2"));
         } else {
-            avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("3"));
-            avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("4"));
-            avm_sdk::assert(itxn::app_arg(2) == Bytes::from_str("5"));
+            assert(itxn::app_arg(0) == Bytes::from_str("3"));
+            assert(itxn::app_arg(1) == Bytes::from_str("4"));
+            assert(itxn::app_arg(2) == Bytes::from_str("5"));
         }
     }
 }

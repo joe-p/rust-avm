@@ -2,8 +2,8 @@
 
 use avm_sdk::{
     Address, Array, AssetId, BoxMap, Bytes, FixedArray, GlobalState, ImmutableArray,
-    ImmutableFixedArray, LocalState, ReferenceArray, StateBox, String, arc4_struct, bare, contract,
-    method, tx,
+    ImmutableFixedArray, LocalState, ReferenceArray, StateBox, String, arc4_struct, assert, bare,
+    contract, method, tx,
 };
 
 #[panic_handler]
@@ -102,7 +102,7 @@ impl Contract {
     pub fn test_imm_fixed_array(&self) {
         let ok = FixedArray::<u64, 2>::full(0);
         let ok2 = ImmutableFixedArray::from_fixed(ok);
-        avm_sdk::assert(ok.freeze() == ok2);
+        assert(ok.freeze() == ok2);
     }
 
     #[method]
@@ -113,28 +113,28 @@ impl Contract {
         arr_3.set(2, 2);
 
         let arr_3_from_tuple = FixedUInt64Of3::from((0u64, 1u64, 2u64));
-        avm_sdk::assert(arr_3 == arr_3_from_tuple);
+        assert(arr_3 == arr_3_from_tuple);
 
         let arr_3_from_full = FixedUInt64Of3::full(1);
-        avm_sdk::assert(arr_3_from_full.get(0) == 1);
-        avm_sdk::assert(arr_3_from_full.get(1) == 1);
-        avm_sdk::assert(arr_3_from_full.get(2) == 1);
+        assert(arr_3_from_full.get(0) == 1);
+        assert(arr_3_from_full.get(1) == 1);
+        assert(arr_3_from_full.get(2) == 1);
 
         let arr_3_from_fixed = arr_3.copy();
-        avm_sdk::assert(arr_3 == arr_3_from_fixed);
+        assert(arr_3 == arr_3_from_fixed);
 
         let dynamic_arr = Array::from((0u64, 1u64, 2u64));
-        avm_sdk::assert(arr_3 == FixedUInt64Of3::from_array(dynamic_arr));
+        assert(arr_3 == FixedUInt64Of3::from_array(dynamic_arr));
 
         let from_arc4 = FixedUInt64Of3::from((0u64, 1u64, 2u64));
-        avm_sdk::assert(arr_3 == from_arc4);
+        assert(arr_3 == from_arc4);
     }
 
     #[method]
     pub fn add_payment(&mut self, pay: Payment) {
         let num = self.num_payments.get();
         let mut pays = self.payments.get();
-        avm_sdk::assert(num < pays.len());
+        assert(num < pays.len());
         pays.set(num, pay);
         self.payments.set(pays);
         self.num_payments.set(num + 1);
@@ -142,7 +142,7 @@ impl Contract {
 
     #[method]
     pub fn increment_payment(&mut self, index: u64, amt: u64) {
-        avm_sdk::assert(index < self.num_payments.get());
+        assert(index < self.num_payments.get());
         let mut pays = self.payments.get();
         let mut p = pays.get(index);
         p.amt += amt;
@@ -155,7 +155,7 @@ impl Contract {
         let nested = self.nested.get();
         self.nested_proxy.set(nested);
         self.nested_local.set(tx::sender(), nested);
-        avm_sdk::assert(self.box_val.create());
+        assert(self.box_val.create());
         self.box_map
             .write_at(box_key, LargeFixedStruct::offset_fixed_a, nested.fixed_a);
     }
@@ -168,9 +168,9 @@ impl Contract {
             amt: 567,
         };
         let (foo, bar, baz) = (a.receiver, a.asset, a.amt);
-        avm_sdk::assert(!foo.as_bytes().is_empty());
-        avm_sdk::assert(bar.0 != 0);
-        avm_sdk::assert(baz != 0);
+        assert(!foo.as_bytes().is_empty());
+        assert(bar.0 != 0);
+        assert(baz != 0);
         do_something(&mut a);
         a
     }
@@ -226,44 +226,44 @@ impl Contract {
 
     #[method]
     pub fn test_arr(&mut self, arr: Array<FixedStruct>) -> Array<FixedStruct> {
-        avm_sdk::assert(arr.is_empty());
+        assert(arr.is_empty());
 
         let mut arr2 = arr.copy();
-        avm_sdk::assert(arr == arr2);
+        assert(arr == arr2);
 
         let arr3 = arr2.copy();
-        avm_sdk::assert(arr == arr3);
+        assert(arr == arr3);
 
         let mut arr4 = ReferenceArray::<FixedStruct>::new();
         arr4.extend_from_array(arr);
-        avm_sdk::assert(arr.len() == arr4.len());
+        assert(arr.len() == arr4.len());
 
         let arr5 = Array::from_ref(arr4);
-        avm_sdk::assert(arr == arr5);
+        assert(arr == arr5);
 
         let imm_arr = arr.freeze();
         let arr6 = Array::from_immutable(imm_arr);
-        avm_sdk::assert(arr == arr6);
+        assert(arr == arr6);
 
         let fixed_struct = FixedStruct {
             a: tx::num_app_args() + 1,
             b: tx::num_app_args() + 2,
         };
         arr2.push(fixed_struct);
-        avm_sdk::assert(arr2.len() == 1);
-        avm_sdk::assert(sum_frozen_arr(arr2.freeze()) == 7);
-        avm_sdk::assert(arr != arr2);
+        assert(arr2.len() == 1);
+        assert(sum_frozen_arr(arr2.freeze()) == 7);
+        assert(arr != arr2);
 
         let arr7 = Array::from((arr2.get(0),));
-        avm_sdk::assert(arr2 == arr7);
+        assert(arr2 == arr7);
 
         let mut arr8 = Array::<FixedStruct>::new();
         arr8.extend(arr2);
-        avm_sdk::assert(arr2 == arr8);
+        assert(arr2 == arr8);
 
         arr2 = Array::<FixedStruct>::new();
         if !arr2.is_empty() {
-            avm_sdk::assert(arr2.len() == arr8.len());
+            assert(arr2.len() == arr8.len());
         }
 
         let mut i = 0u64;
@@ -271,25 +271,25 @@ impl Contract {
             arr2.push(fixed_struct);
             i += 1;
         }
-        avm_sdk::assert(arr2.len() == 3);
+        assert(arr2.len() == 3);
 
         let frozen1 = arr2.freeze();
-        avm_sdk::assert(sum_frozen_arr(frozen1) == 21);
+        assert(sum_frozen_arr(frozen1) == 21);
 
         let _ = arr2.pop();
         let mut frozen2 = arr2.freeze();
-        avm_sdk::assert(sum_frozen_arr(frozen1) == 21);
-        avm_sdk::assert(sum_frozen_arr(frozen2) == 14);
+        assert(sum_frozen_arr(frozen1) == 21);
+        assert(sum_frozen_arr(frozen2) == 14);
         frozen2 = frozen2 + frozen2;
-        avm_sdk::assert(sum_frozen_arr(frozen2) == 28);
+        assert(sum_frozen_arr(frozen2) == 28);
 
         self.arr.set(arr2.copy());
-        avm_sdk::assert(self.arr.get() == arr2);
+        assert(self.arr.get() == arr2);
 
         let mut arr11 = ReferenceArray::<FixedStruct>::new();
-        avm_sdk::assert(arr11.is_empty());
+        assert(arr11.is_empty());
         arr11.push(fixed_struct);
-        avm_sdk::assert(!arr11.is_empty());
+        assert(!arr11.is_empty());
 
         self.arr.get()
     }

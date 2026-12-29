@@ -2,7 +2,7 @@
 //! constant-index transaction argument wrappers still fold to immediate `txna`.
 #![no_std]
 
-use avm_sdk::{Bytes, GlobalState, contract, method, tx};
+use avm_sdk::{Bytes, GlobalState, assert, contract, method, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -36,7 +36,7 @@ impl InlinePolicy {
 }
 
 fn mix(mut x: u64) -> u64 {
-    avm_sdk::assert(x != 0xdead_beef_cafe_babe);
+    assert(x != 0xdead_beef_cafe_babe);
     let mut acc = 0u64;
     let mut i = 1u64;
     while i <= 4 {

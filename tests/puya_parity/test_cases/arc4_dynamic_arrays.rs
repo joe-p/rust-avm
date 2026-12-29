@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{self, Byte, UInt16, UInt64};
-use avm_sdk::{Bytes, DynamicArray, StaticArray, arc4_struct, contract, method};
+use avm_sdk::{Bytes, DynamicArray, StaticArray, arc4_struct, assert, contract, method};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -74,9 +74,9 @@ impl DynamicArrayContract {
         avm_sdk::log(arr.get(1).to_bytes());
         let p1 = arr.pop();
         let p2 = arr.pop();
-        avm_sdk::assert(p1.a == UInt64::from_u64(7));
-        avm_sdk::assert(p2.a == UInt64::from_u64(1));
-        avm_sdk::assert(arr.is_empty());
+        assert(p1.a == UInt64::from_u64(7));
+        assert(p2.a == UInt64::from_u64(1));
+        assert(arr.is_empty());
     }
 
     #[method]
@@ -108,7 +108,7 @@ impl DynamicArrayContract {
         let _ = arr.pop();
         avm_sdk::log(arr.as_bytes());
         let _ = arr.pop();
-        avm_sdk::assert(arr.as_bytes() == Bytes::from_slice(&[0, 0]));
+        assert(arr.as_bytes() == Bytes::from_slice(&[0, 0]));
     }
 
     #[method]
@@ -134,12 +134,12 @@ impl DynamicArrayContract {
         );
         let copy = arr.copy();
         arr.extend(copy);
-        avm_sdk::assert(arr.len() == 4);
-        avm_sdk::assert(arr.get_neg(1).a == UInt64::from_u64(3));
-        avm_sdk::assert(arr.get_neg(2).a == UInt64::from_u64(10));
+        assert(arr.len() == 4);
+        assert(arr.get_neg(1).a == UInt64::from_u64(3));
+        assert(arr.get_neg(2).a == UInt64::from_u64(10));
         let _ = arr.pop();
         let _ = arr.pop();
-        avm_sdk::assert(arr.len() == 2);
+        assert(arr.len() == 2);
     }
 
     #[method]
@@ -177,8 +177,8 @@ impl DynamicArrayContract {
         avm_sdk::log(arr.as_bytes());
         let p1 = arr.pop();
         let p2 = arr.pop();
-        avm_sdk::assert(p1.e == UInt64::from_u64(9));
-        avm_sdk::assert(p2.e == UInt64::from_u64(3));
+        assert(p1.e == UInt64::from_u64(9));
+        assert(p2.e == UInt64::from_u64(3));
     }
 
     #[method]
@@ -216,7 +216,7 @@ impl DynamicArrayContract {
             four,
             five: two,
         };
-        avm_sdk::assert(s2.to_bytes() == expected.to_bytes());
+        assert(s2.to_bytes() == expected.to_bytes());
     }
 
     #[method]
@@ -238,7 +238,7 @@ impl DynamicArrayContract {
         };
         let mut tup2 = (one, two, one, four, two);
         let popped = tup2.3.d.pop();
-        avm_sdk::assert(popped == UInt16::from_u64(2));
+        assert(popped == UInt16::from_u64(2));
         let expected = (
             one,
             two,
@@ -249,7 +249,7 @@ impl DynamicArrayContract {
             },
             two,
         );
-        avm_sdk::assert(arc4::encode(tup2) == arc4::encode(expected));
+        assert(arc4::encode(tup2) == arc4::encode(expected));
     }
 }
 

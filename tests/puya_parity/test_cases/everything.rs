@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, GlobalState, LocalState, OnCompletion, String, arc4, tx};
+use avm_sdk::{Address, GlobalState, LocalState, OnCompletion, String, arc4, assert, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -115,7 +115,7 @@ impl Everything {
     }
 
     fn check_ban_list(&self) {
-        avm_sdk::assert(tx::sender() != constants::banned());
+        assert(tx::sender() != constants::banned());
     }
 
     fn remove_sender(&self) {

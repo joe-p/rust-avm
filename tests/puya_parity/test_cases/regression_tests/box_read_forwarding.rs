@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, BoxRef, Bytes, StateBox, arc4, tx};
+use avm_sdk::{Array, BoxRef, Bytes, StateBox, arc4, assert, tx};
 
 pub type UInt64Array = Array<arc4::UInt64>;
 
@@ -92,7 +92,7 @@ impl BoxReadForwarding {
     fn bytes_len_after_put(&self) {
         let m = self.b.get();
         self.b.put(Bytes::from_slice(&[5u8]));
-        avm_sdk::assert(m.len() == 4);
+        assert(m.len() == 4);
         self.b.put(Bytes::from_slice(b"abcd"));
     }
 
@@ -100,7 +100,7 @@ impl BoxReadForwarding {
     fn bytes_extract_after_splice(&self) {
         let m = self.b.get();
         self.b.splice(0, 1, Bytes::from_slice(b"qqq"));
-        avm_sdk::assert(m.extract(0, 2) == Bytes::from_slice(b"ab"));
+        assert(m.extract(0, 2) == Bytes::from_slice(b"ab"));
         self.b.put(Bytes::from_slice(b"abcd"));
     }
 
@@ -108,7 +108,7 @@ impl BoxReadForwarding {
     fn bytes_len_after_subroutine_write(&self) {
         let m = self.b.get();
         self.write_b();
-        avm_sdk::assert(m.len() == 4);
+        assert(m.len() == 4);
         self.b.put(Bytes::from_slice(b"abcd"));
     }
 
@@ -123,7 +123,7 @@ impl BoxReadForwarding {
         if tx::num_app_args() != 0 {
             self.b.put(Bytes::from_slice(b"x"));
         }
-        avm_sdk::assert(m.len() == 4);
+        assert(m.len() == 4);
         self.b.put(Bytes::from_slice(b"abcd"));
     }
 
@@ -137,14 +137,14 @@ impl BoxReadForwarding {
             self.b.put(Bytes::from_slice(b"x"));
             i += 1;
         }
-        avm_sdk::assert(total == 8);
+        assert(total == 8);
     }
 
     #[inline(never)]
     fn array_len_after_append(&self) {
         let m = self.a.get();
         self.a.as_view().append(arc4::UInt64::from_u64(9));
-        avm_sdk::assert(m.len() == 2);
+        assert(m.len() == 2);
         self.a.set(UInt64Array::from((
             arc4::UInt64::from_u64(1),
             arc4::UInt64::from_u64(2),
@@ -155,7 +155,7 @@ impl BoxReadForwarding {
     fn array_element_after_set(&self) {
         let m = self.a.get();
         self.a.as_view().set_item(0, arc4::UInt64::from_u64(7));
-        avm_sdk::assert(m.get(0).as_u64() == 1);
+        assert(m.get(0).as_u64() == 1);
         self.a.set(UInt64Array::from((
             arc4::UInt64::from_u64(1),
             arc4::UInt64::from_u64(2),
@@ -168,7 +168,7 @@ impl BoxReadForwarding {
         self.a.set(UInt64Array::from((arc4::UInt64::from_u64(7),)));
         m.push(arc4::UInt64::from_u64(9));
         self.a.set(m);
-        avm_sdk::assert(
+        assert(
             self.a.get()
                 == UInt64Array::from((
                     arc4::UInt64::from_u64(1),
@@ -185,7 +185,7 @@ impl BoxReadForwarding {
         other.push(arc4::UInt64::from_u64(9));
         m.arr = other;
         self.d.set(m);
-        avm_sdk::assert(
+        assert(
             self.d.field_arr().read_all()
                 == UInt64Array::from((
                     arc4::UInt64::from_u64(5),
@@ -202,15 +202,15 @@ impl BoxReadForwarding {
         m1.set(1, 321);
         self.t.set(m0);
         self.t.set(m1);
-        avm_sdk::assert(self.t.get() == Array::from((1u64, 321u64)));
+        assert(self.t.get() == Array::from((1u64, 321u64)));
     }
 
     #[inline(never)]
     fn nested_struct_copy_before_set(&self) {
         let m = self.o.get().inner;
         self.o.field_inner().field_arr().set_item(0, 7);
-        avm_sdk::assert(m.arr.get(0) == 1);
-        avm_sdk::assert(self.o.field_inner().field_arr().get_item(0) == 7);
+        assert(m.arr.get(0) == 1);
+        assert(self.o.field_inner().field_arr().get_item(0) == 7);
         self.o.field_inner().field_arr().set_item(0, 1);
     }
 
@@ -218,9 +218,9 @@ impl BoxReadForwarding {
     fn nested_struct_copy_before_append(&self) {
         let m = self.o.get().inner;
         self.o.field_inner().field_arr().append(9);
-        avm_sdk::assert(m.arr.len() == 2);
-        avm_sdk::assert(self.o.field_inner().field_arr().len() == 3);
-        avm_sdk::assert(self.o.field_inner().field_arr().pop() == 9);
+        assert(m.arr.len() == 2);
+        assert(self.o.field_inner().field_arr().len() == 3);
+        assert(self.o.field_inner().field_arr().pop() == 9);
     }
 
     #[inline(never)]
@@ -234,7 +234,7 @@ impl BoxReadForwarding {
             total += copy.get(i);
             i += 1;
         }
-        avm_sdk::assert(total == 3);
+        assert(total == 3);
         self.n.field_arr().set_item(1, 2);
     }
 }

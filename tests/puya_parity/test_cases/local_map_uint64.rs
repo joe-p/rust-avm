@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, Bytes, LocalMap};
+use avm_sdk::{Address, Bytes, LocalMap, assert};
 
 #[avm_sdk::contract(state_totals(local_uints = 10))]
 pub struct LocalMapUInt64 {
@@ -16,7 +16,7 @@ impl LocalMapUInt64 {
     pub fn get(&self, account: Address, key: u64) -> u64 {
         let result = self.map.get(account, key);
         let map_ = LocalMap::<u64, u64>::from_bytes_prefix(self.map.key_prefix());
-        avm_sdk::assert(map_.get(account, key) == result);
+        assert(map_.get(account, key) == result);
         result
     }
 

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, approval, clear};
+use avm_sdk::{Array, approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -10,8 +10,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[approval]
 pub fn approval() -> u64 {
     let arr = Array::from((1u64,));
-    avm_sdk::assert(copy_then_append(arr) == 2);
-    avm_sdk::assert(arr.len() == 1);
+    assert(copy_then_append(arr) == 2);
+    assert(arr.len() == 1);
     1
 }
 

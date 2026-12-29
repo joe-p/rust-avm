@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    AppId, Arc4Codec, Array, Bytes, FixedArray, OnCompletion, String, TxnType, arc4, itxn,
+    AppId, Arc4Codec, Array, Bytes, FixedArray, OnCompletion, String, TxnType, arc4, assert, itxn,
     size_of, tx,
 };
 
@@ -82,7 +82,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
         );
-        avm_sdk::assert(r1 == s1);
+        assert(r1 == s1);
 
         let s2 = FixedStruct { a: n + 2, b: n + 3 };
         arc4::abi_call_1(
@@ -94,7 +94,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
         );
-        avm_sdk::assert(r2 == s2);
+        assert(r2 == s2);
 
         delete_call_me(app);
     }
@@ -117,7 +117,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
         );
-        avm_sdk::assert(r1 == s1);
+        assert(r1 == s1);
 
         let s2 = NestedStruct {
             fixed: FixedStruct { a: n + 2, b: n + 3 },
@@ -132,7 +132,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
         );
-        avm_sdk::assert(r2 == s2);
+        assert(r2 == s2);
 
         delete_call_me(app);
     }
@@ -165,7 +165,7 @@ impl TestAbiCall {
                 "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
             ),
         );
-        avm_sdk::assert(r1 == s1);
+        assert(r1 == s1);
 
         let mut e2 = Array::<FixedStruct>::new();
         e2.push(fs);
@@ -189,7 +189,7 @@ impl TestAbiCall {
                 "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
             ),
         );
-        avm_sdk::assert(r2 == s2);
+        assert(r2 == s2);
 
         delete_call_me(app);
     }
@@ -210,7 +210,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
         );
-        avm_sdk::assert(r1 == arr1);
+        assert(r1 == arr1);
 
         let fs2 = FixedStruct { a: n + 2, b: n + 3 };
         let arr2 = FixedStruct3::full(fs2);
@@ -223,7 +223,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
         );
-        avm_sdk::assert(r2 == arr2);
+        assert(r2 == arr2);
 
         delete_call_me(app);
     }
@@ -247,7 +247,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
         );
-        avm_sdk::assert(r1 == arr1);
+        assert(r1 == arr1);
 
         let fs2 = FixedStruct { a: n + 2, b: n + 3 };
         let mut arr2 = Array::<FixedStruct>::new();
@@ -263,7 +263,7 @@ impl TestAbiCall {
             app,
             avm_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
         );
-        avm_sdk::assert(r2 == arr2);
+        assert(r2 == arr2);
 
         delete_call_me(app);
     }
@@ -312,13 +312,13 @@ impl TestAbiCall {
         );
 
         arc4::abi_call_0(app, avm_macros::selector!("log_it()void"));
-        avm_sdk::assert(itxn::num_logs() == 5);
-        avm_sdk::assert(itxn::log(0) == Bytes::bzero(size_of::<FixedStruct>()));
-        avm_sdk::assert(itxn::log(1) == Bytes::bzero(size_of::<NestedStruct>()));
+        assert(itxn::num_logs() == 5);
+        assert(itxn::log(0) == Bytes::bzero(size_of::<FixedStruct>()));
+        assert(itxn::log(1) == Bytes::bzero(size_of::<NestedStruct>()));
         let dyn_len = size_of::<u64>() * 2 + 2 * 3 + 2 * 3;
-        avm_sdk::assert(itxn::log(2).len() == dyn_len);
-        avm_sdk::assert(itxn::log(3) == Bytes::bzero(size_of::<FixedStruct3>()));
-        avm_sdk::assert(itxn::log(4) == Bytes::bzero(2));
+        assert(itxn::log(2).len() == dyn_len);
+        assert(itxn::log(3) == Bytes::bzero(size_of::<FixedStruct3>()));
+        assert(itxn::log(4) == Bytes::bzero(2));
 
         delete_call_me(app);
     }

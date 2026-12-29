@@ -2,7 +2,7 @@
 
 use avm_sdk::{
     Address, Array, BoxMap, Bytes, GlobalState, ImmutableArray, LocalState, String, arc4_struct,
-    contract, log_val, method, ops, tx,
+    assert, contract, log_val, method, ops, tx,
 };
 
 #[panic_handler]
@@ -121,7 +121,7 @@ impl NestedTuples {
         twm.arr.push(2);
         let mut i = 0u64;
         while i < 3 {
-            avm_sdk::assert(twm.arr.get(i) == i);
+            assert(twm.arr.get(i) == i);
             i += 1;
         }
         twm
@@ -139,25 +139,25 @@ impl NestedTuples {
     #[method]
     pub fn run_tests(&mut self) -> bool {
         let x = (String::from_str("Hi"), String::from_str("There"));
-        avm_sdk::assert(test_swap(x) == (String::from_str("There"), String::from_str("Hi")));
+        assert(test_swap(x) == (String::from_str("There"), String::from_str("Hi")));
         let y = (1u64, x);
         let z = (0u64, 2u64, y);
         let z2 = z.2;
         let z2_1 = z2.1;
         let (_x, z2_1_1) = z2_1;
-        avm_sdk::assert(z2_1_1 == String::from_str("There"));
+        assert(z2_1_1 == String::from_str("There"));
 
         let (a, b, (c, d, (e,))) = test_rearrange(x.0, z, x.1);
-        avm_sdk::assert((a, b) == (String::from_str("Hi"), 0u64));
-        avm_sdk::assert((c, d) == (2u64, 1u64));
-        avm_sdk::assert(e == String::from_str("There"));
+        assert((a, b) == (String::from_str("Hi"), 0u64));
+        assert((c, d) == (2u64, 1u64));
+        assert(e == String::from_str("There"));
 
         test_intrinsics(1, 2);
         test_nested_slicing();
         test_nested_singles(1, true);
         test_nested_singles(1, false);
         test_nested_mutation();
-        avm_sdk::assert(z.2 == y);
+        assert(z.2 == y);
         test_nested_iteration();
         self.test_single_evaluation_nested();
         true
@@ -203,8 +203,8 @@ impl NestedTuples {
     fn test_single_evaluation_nested(&mut self) {
         self.build_nested_call_count.set(0);
         let result = self.build_nested();
-        avm_sdk::assert((result.0).0 == String::from_str("hi"));
-        avm_sdk::assert(self.build_nested_call_count.get() == 1);
+        assert((result.0).0 == String::from_str("hi"));
+        assert(self.build_nested_call_count.get() == 1);
     }
 }
 
@@ -241,14 +241,14 @@ fn test_swap(args: (String, String)) -> (String, String) {
 
 fn test_intrinsics(num1: u64, num2: u64) {
     let nt = (1u64, ops::addw(num1, num2), 42u64);
-    avm_sdk::assert(nt.0 == 1);
-    avm_sdk::assert(nt.2 == 42);
-    avm_sdk::assert(nt.1 == (0, num1 + num2));
-    avm_sdk::assert(((nt.1).0,) == (0,));
-    avm_sdk::assert(((nt.1).1,) == (num1 + num2,));
+    assert(nt.0 == 1);
+    assert(nt.2 == 42);
+    assert(nt.1 == (0, num1 + num2));
+    assert(((nt.1).0,) == (0,));
+    assert(((nt.1).1,) == (num1 + num2,));
     let ((x, y),) = (nt.1,);
-    avm_sdk::assert(x == 0);
-    avm_sdk::assert(y == num1 + num2);
+    assert(x == 0);
+    assert(y == num1 + num2);
 }
 
 fn test_nested_slicing() {
@@ -260,38 +260,38 @@ fn test_nested_slicing() {
         6u64,
     );
     let (a, b, c) = (nt.1, nt.2, nt.3);
-    avm_sdk::assert(b.2 == 4);
-    avm_sdk::assert(((a, c),) == ((2, 5),));
-    avm_sdk::assert(b.1 == (String::from_str("a"), String::from_str("b")));
+    assert(b.2 == 4);
+    assert(((a, c),) == ((2, 5),));
+    assert(b.1 == (String::from_str("a"), String::from_str("b")));
 }
 
 fn test_nested_singles(one: u64, reassign: bool) {
     let mut s = ((0u64,), (one,), (2u64,));
-    avm_sdk::assert((s.0).0 == 0);
-    avm_sdk::assert(s.0 == (0,));
-    avm_sdk::assert((s.1).0 == 1);
-    avm_sdk::assert(s.1 == (one,));
-    avm_sdk::assert((s.2).0 == 2);
-    avm_sdk::assert(s.2 == (2,));
+    assert((s.0).0 == 0);
+    assert(s.0 == (0,));
+    assert((s.1).0 == 1);
+    assert(s.1 == (one,));
+    assert((s.2).0 == 2);
+    assert(s.2 == (2,));
     let t = s.1;
     if reassign {
         s = ((3u64,), (4u64,), (5u64,));
     }
-    avm_sdk::assert((s.0).0 == if reassign { 3 } else { 0 });
+    assert((s.0).0 == if reassign { 3 } else { 0 });
     let (tmp,) = s.2;
-    avm_sdk::assert(tmp == if reassign { 5 } else { 2 });
-    avm_sdk::assert(t == (one,));
+    assert(tmp == if reassign { 5 } else { 2 });
+    assert(t == (one,));
 
     let (_s0, (mut s1,), _s2) = s;
     s1 += one;
-    avm_sdk::assert(s1 == if reassign { 5 } else { 2 });
-    avm_sdk::assert((s.1).0 == if reassign { 4 } else { 1 });
+    assert(s1 == if reassign { 5 } else { 2 });
+    assert((s.1).0 == if reassign { 4 } else { 1 });
 }
 
 fn test_nested_mutation() {
     let mut x = ((Array::from((0u64,)),),);
     (x.0).0.push(1);
-    avm_sdk::assert((x.0).0.len() == 2);
+    assert((x.0).0.len() == 2);
 }
 
 fn test_nested_iteration() {
@@ -310,5 +310,5 @@ fn test_nested_iteration() {
     total += (items.2).0 + (items.2).1;
     total += (items.3).0 + (items.3).1;
 
-    avm_sdk::assert(total / 8 == 3);
+    assert(total / 8 == 3);
 }

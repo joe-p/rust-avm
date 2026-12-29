@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AssetId, arc4, intrinsics};
+use avm_sdk::{AssetId, arc4, assert, intrinsics};
 
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub struct ExampleContract;
 impl ExampleContract {
     fn read_from_box(&self, user_id: arc4::UInt64) -> UserStruct {
         let (box_data, exists) = intrinsics::box_get(user_id.as_bytes());
-        avm_sdk::assert(exists);
+        assert(exists);
         UserStruct::from_bytes(box_data)
     }
 
@@ -34,7 +34,7 @@ impl ExampleContract {
 
     #[avm_sdk::method]
     pub fn add_user(&self, user: UserStruct) {
-        avm_sdk::assert(!self.box_exists(user.id));
+        assert(!self.box_exists(user.id));
         self.write_to_box(user);
     }
 

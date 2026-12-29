@@ -1,8 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
-    Address, AssetId, GlobalState, LocalState, TxnType, global, gtxn, itxn, tx,
-};
+use avm_sdk::{Address, AssetId, GlobalState, LocalState, TxnType, assert, global, gtxn, itxn, tx};
 use avm_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
@@ -34,8 +32,8 @@ impl Auction {
 
     #[avm_sdk::method]
     pub fn opt_into_asset(&mut self, asset: AssetId) {
-        avm_sdk::assert(tx::sender() == global::creator_address());
-        avm_sdk::assert(self.asa.value().0 == 0);
+        assert(tx::sender() == global::creator_address());
+        assert(self.asa.value().0 == 0);
         self.asa.set(asset);
 
         itxn::begin();
@@ -53,9 +51,9 @@ impl Auction {
         length: u64,
         axfer: gtxn::AssetTransferTransaction,
     ) {
-        avm_sdk::assert(tx::sender() == global::creator_address());
-        avm_sdk::assert(self.auction_end.value() == 0);
-        avm_sdk::assert(axfer.asset_receiver() == global::current_application_address());
+        assert(tx::sender() == global::creator_address());
+        assert(self.auction_end.value() == 0);
+        assert(axfer.asset_receiver() == global::current_application_address());
 
         self.asa_amount.set(axfer.asset_amount());
         self.auction_end.set(global::latest_timestamp() + length);
@@ -67,9 +65,9 @@ impl Auction {
 
     #[avm_sdk::method]
     pub fn bid(&mut self, pay: gtxn::PaymentTransaction) {
-        avm_sdk::assert(global::latest_timestamp() < self.auction_end.value());
-        avm_sdk::assert(pay.sender() == tx::sender());
-        avm_sdk::assert(pay.amount() > self.previous_bid.value());
+        assert(global::latest_timestamp() < self.auction_end.value());
+        assert(pay.sender() == tx::sender());
+        assert(pay.amount() > self.previous_bid.value());
 
         self.previous_bid.set(pay.amount());
         self.previous_bidder.set(pay.sender());
@@ -97,7 +95,7 @@ impl Auction {
 
     #[avm_sdk::method]
     pub fn claim_asset(&self, asset: AssetId) {
-        avm_sdk::assert(global::latest_timestamp() > self.auction_end.value());
+        assert(global::latest_timestamp() > self.auction_end.value());
 
         let winner = self.previous_bidder.value();
         itxn::begin();

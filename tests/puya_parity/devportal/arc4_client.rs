@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AppId, String, arc4, itxn};
+use avm_sdk::{AppId, String, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -35,7 +35,7 @@ impl ClientConsumer {
     #[avm_macros::method]
     pub fn call_add(&self, app: AppId, a: u64, b: u64) -> u64 {
         let result = HelloWorldClient::add(app, a, b);
-        avm_sdk::assert(itxn::num_logs() == 1);
+        assert(itxn::num_logs() == 1);
         result
     }
 }

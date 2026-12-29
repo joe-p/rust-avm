@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{self, Bool, UInt8};
-use avm_sdk::{StaticArray, approval, arc4_struct, clear};
+use avm_sdk::{StaticArray, approval, arc4_struct, assert, clear};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -64,33 +64,33 @@ pub fn approval() -> u64 {
     let mut arr_copy = my_array.copy();
     let mut struct_copy = my_struct;
     let (ok1, ok2) = other_routine(&mut arr_copy, &mut struct_copy);
-    avm_sdk::assert(ok1 && ok2);
-    avm_sdk::assert(my_array.get(0).as_u64() == 1);
-    avm_sdk::assert(my_struct.u_val.as_u64() == 10);
+    assert(ok1 && ok2);
+    assert(my_array.get(0).as_u64() == 1);
+    assert(my_struct.u_val.as_u64() == 10);
 
     // Pass by mutable reference: originals are mutated.
     let (ok3, ok4) = other_routine(&mut my_array, &mut my_struct);
-    avm_sdk::assert(ok3 && ok4);
-    avm_sdk::assert(my_array.get(0).as_u64() == 99);
-    avm_sdk::assert(my_struct.u_val.as_u64() == 77);
+    assert(ok3 && ok4);
+    assert(my_array.get(0).as_u64() == 99);
+    assert(my_struct.u_val.as_u64() == 77);
 
     // Reassign return value vs discard return value.
     my_array = other_routine_2(&mut my_array);
-    avm_sdk::assert(my_array.get(1).as_u64() == 2);
+    assert(my_array.get(1).as_u64() == 2);
     let _ = other_routine_2(&mut my_array);
-    avm_sdk::assert(my_array.get(1).as_u64() == 55);
+    assert(my_array.get(1).as_u64() == 55);
 
     let mut tup = (my_array.copy(), my_array.copy(), my_array.copy());
     mutate_tuple_items_and_reassign(&mut tup, true);
-    avm_sdk::assert(tup.0.get(0).as_u64() == 10);
-    avm_sdk::assert(tup.1.get(0).as_u64() == 99);
+    assert(tup.0.get(0).as_u64() == 10);
+    assert(tup.1.get(0).as_u64() == 99);
     mutate_tuple_items_and_reassign(&mut tup, false);
-    avm_sdk::assert(tup.1.get(0).as_u64() == 20);
+    assert(tup.1.get(0).as_u64() == 20);
 
     let nested = StructWithArray {
         test_array: my_array.copy(),
     };
-    avm_sdk::assert(nested.test_array == my_array);
+    assert(nested.test_array == my_array);
     1
 }
 

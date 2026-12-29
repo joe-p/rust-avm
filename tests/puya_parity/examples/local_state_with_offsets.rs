@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, LocalState, OnCompletion, tx};
+use avm_sdk::{Bytes, LocalState, OnCompletion, assert, tx};
 
 #[avm_sdk::contract(name = "LocalStateWithOffsets")]
 pub struct LocalStateContract {
@@ -19,7 +19,7 @@ impl LocalStateContract {
 
     fn get_data_or_assert(&self, for_account: u64) -> Bytes {
         let (result, exists) = self.local.maybe(for_account);
-        avm_sdk::assert(exists);
+        assert(exists);
         result
     }
 

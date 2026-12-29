@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, Array, Bytes, TxnType, global, gtxn, itxn};
+use avm_sdk::{Address, AppId, Array, Bytes, TxnType, assert, global, gtxn, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -34,9 +34,9 @@ impl DynamicITxnGroup {
         funds: gtxn::PaymentTransaction,
         verifier: AppId,
     ) {
-        avm_sdk::assert(funds.receiver() == global::current_application_address());
+        assert(funds.receiver() == global::current_application_address());
         let len = addresses.len();
-        avm_sdk::assert(len != 0);
+        assert(len != 0);
         let share = funds.amount() / len;
 
         itxn::begin();
@@ -65,9 +65,9 @@ impl DynamicITxnGroup {
         funds: gtxn::PaymentTransaction,
         verifier: AppId,
     ) {
-        avm_sdk::assert(funds.receiver() == global::current_application_address());
+        assert(funds.receiver() == global::current_application_address());
         let len = addresses.len();
-        avm_sdk::assert(len != 0);
+        assert(len != 0);
         let share = funds.amount() / len;
 
         let mut is_first = true;
@@ -90,9 +90,9 @@ impl DynamicITxnGroup {
         funds: gtxn::PaymentTransaction,
         verifier: AppId,
     ) {
-        avm_sdk::assert(funds.receiver() == global::current_application_address());
+        assert(funds.receiver() == global::current_application_address());
         let len = addresses.len();
-        avm_sdk::assert(len != 0);
+        assert(len != 0);
         let share = funds.amount() / len;
 
         itxn::begin();
@@ -121,9 +121,9 @@ impl DynamicITxnGroup {
         funds: gtxn::PaymentTransaction,
         verifier: AppId,
     ) {
-        avm_sdk::assert(funds.receiver() == global::current_application_address());
+        assert(funds.receiver() == global::current_application_address());
         let len = addresses.len();
-        avm_sdk::assert(len != 0);
+        assert(len != 0);
         let share = funds.amount() / len;
 
         let mut is_first = true;

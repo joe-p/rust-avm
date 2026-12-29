@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, Bytes, LocalState, OnCompletion, String, tx};
+use avm_sdk::{Address, Bytes, LocalState, OnCompletion, String, assert, tx};
 
 #[avm_sdk::contract]
 pub struct LocalStateContract {
@@ -24,9 +24,9 @@ fn read_local_bytes(account: Address, key: String) -> Bytes {
 impl LocalStateContract {
     fn get_guaranteed_data(&self, for_account: Address) -> Bytes {
         let result = self.local.value(for_account);
-        avm_sdk::assert(result.len() == get_local_state_length(self.local.as_proxy(), for_account));
-        avm_sdk::assert(local_bytes_exists(for_account, Bytes::from_slice(b"local")));
-        avm_sdk::assert(read_local_bytes(for_account, String::from_str("local")) == result);
+        assert(result.len() == get_local_state_length(self.local.as_proxy(), for_account));
+        assert(local_bytes_exists(for_account, Bytes::from_slice(b"local")));
+        assert(read_local_bytes(for_account, String::from_str("local")) == result);
         result
     }
 
@@ -36,7 +36,7 @@ impl LocalStateContract {
 
     fn get_data_or_assert(&self, for_account: Address) -> Bytes {
         let (result, exists) = self.local.maybe(for_account);
-        avm_sdk::assert(exists);
+        assert(exists);
         result
     }
 

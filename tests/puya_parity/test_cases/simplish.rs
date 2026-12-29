@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AssetId, Bytes, GlobalState, LocalState, OnCompletion, global, tx};
+use avm_sdk::{AssetId, Bytes, GlobalState, LocalState, OnCompletion, assert, global, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -39,7 +39,7 @@ impl Simplish {
     }
 
     fn call(&self, method_name: Bytes, num_app_args: u64) -> (Bytes, bool) {
-        avm_sdk::assert(num_app_args == 2);
+        assert(num_app_args == 2);
         let radius = tx::app_arg(1).as_u64();
 
         let mut status = true;

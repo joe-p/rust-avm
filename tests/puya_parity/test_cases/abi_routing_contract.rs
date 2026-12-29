@@ -3,8 +3,8 @@
 use avm_sdk::arc4::{Address, Byte, UInt8, UInt64};
 use avm_sdk::gtxn::PaymentTxn;
 use avm_sdk::{
-    AppId, AssetId, Bytes, GlobalState, LocalState, StaticArray, String, bare, contract, global,
-    init, itxn, method, tx,
+    AppId, AssetId, Bytes, GlobalState, LocalState, StaticArray, String, assert, bare, contract,
+    global, init, itxn, method, tx,
 };
 
 #[contract]
@@ -32,8 +32,8 @@ impl Reference {
         self.creator.set(tx::sender());
         self.app.set(AppId(123));
         let sig1 = Bytes::from_slice(avm_sdk::selector!("get(uint64,byte[])byte[]"));
-        avm_sdk::assert(!sig1.is_empty());
-        avm_sdk::assert(
+        assert(!sig1.is_empty());
+        assert(
             Bytes::from_slice(avm_sdk::selector!("opt_in(uint64,byte[])void"))
                 == Bytes::from_slice(avm_sdk::selector!("opt_in(uint64,byte[])void")),
         );
@@ -79,8 +79,8 @@ impl Reference {
 
     #[method]
     pub fn opt_into_asset(&self, asset: AssetId) {
-        avm_sdk::assert(tx::sender() == self.creator.get());
-        avm_sdk::assert(self.asa.get().0 == 0);
+        assert(tx::sender() == self.creator.get());
+        assert(self.asa.get().0 == 0);
         self.asa.set(asset);
         itxn::asset_transfer(asset, global::current_application_address(), 0);
     }
@@ -93,15 +93,15 @@ impl Reference {
         pay: PaymentTxn,
         another_int: UInt64,
     ) {
-        avm_sdk::assert(self.asa.get() == asset);
-        avm_sdk::assert(an_int.as_u64() == 1);
-        avm_sdk::assert(pay.receiver() == global::current_application_address());
-        avm_sdk::assert(another_int.as_u64() == 2);
+        assert(self.asa.get() == asset);
+        assert(an_int.as_u64() == 1);
+        assert(pay.receiver() == global::current_application_address());
+        assert(another_int.as_u64() == 2);
     }
 
     #[method]
     pub fn compare_assets(&self, asset_a: AssetId, asset_b: AssetId) {
-        avm_sdk::assert(asset_a == asset_b);
+        assert(asset_a == asset_b);
     }
 
     #[method(readonly = true)]
@@ -150,16 +150,16 @@ impl Reference {
         i: u32,
         j: String,
     ) {
-        avm_sdk::assert(a == self.an_int.get());
-        avm_sdk::assert(b == self.some_bytes.get());
-        avm_sdk::assert(c == self.local_uint.get(tx::sender()));
-        avm_sdk::assert(d == self.local_bytes.get(tx::sender()));
-        avm_sdk::assert(e == self.creator.get());
-        avm_sdk::assert(f.as_u64() == self.asa.get().0);
-        avm_sdk::assert(g == self.app.get());
-        avm_sdk::assert(h == self.an_int.get());
-        avm_sdk::assert(i == 123);
-        avm_sdk::assert(j == String::from_str("abc"));
+        assert(a == self.an_int.get());
+        assert(b == self.some_bytes.get());
+        assert(c == self.local_uint.get(tx::sender()));
+        assert(d == self.local_bytes.get(tx::sender()));
+        assert(e == self.creator.get());
+        assert(f.as_u64() == self.asa.get().0);
+        assert(g == self.app.get());
+        assert(h == self.an_int.get());
+        assert(i == 123);
+        assert(j == String::from_str("abc"));
     }
 
     #[method]
@@ -182,7 +182,7 @@ impl Reference {
         a14: u64,
         fifteen: Bytes,
     ) -> Bytes {
-        avm_sdk::assert(
+        assert(
             a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14 > 0,
         );
         fifteen
@@ -219,9 +219,9 @@ impl Reference {
         a23: u64,
         a24: Bytes,
     ) -> Bytes {
-        avm_sdk::assert(pay1.amount() > 0 && pay2.amount() > 0);
-        avm_sdk::assert(a21 == self.asa.get());
-        avm_sdk::assert(
+        assert(pay1.amount() > 0 && pay2.amount() > 0);
+        assert(a21 == self.asa.get());
+        assert(
             a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14
                 + a16 + a17 + a18 + a19 + a20 + a22 + a23
                 > 0,

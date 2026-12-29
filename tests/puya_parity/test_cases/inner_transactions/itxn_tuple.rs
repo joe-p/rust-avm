@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{itxn, tx};
+use avm_sdk::{assert, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -32,7 +32,7 @@ impl ItxnNamedTuple {
                 amount: itxn::amount(),
             },
         };
-        avm_sdk::assert(hmm.bar.amount == 0);
+        assert(hmm.bar.amount == 0);
     }
 
     #[avm_macros::method]
@@ -45,7 +45,7 @@ impl ItxnNamedTuple {
             },
         }
         .bar;
-        avm_sdk::assert(txn.amount == 0);
+        assert(txn.amount == 0);
     }
 
     #[avm_macros::method]
@@ -58,6 +58,6 @@ impl ItxnNamedTuple {
             },
         };
         let txn = hmmm.bar;
-        avm_sdk::assert(txn.amount == 0);
+        assert(txn.amount == 0);
     }
 }

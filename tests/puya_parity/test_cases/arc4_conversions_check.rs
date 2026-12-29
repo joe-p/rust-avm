@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt64, UInt512};
-use avm_sdk::{Address, DynamicArray, StaticArray, arc4_struct, contract, method};
+use avm_sdk::{Address, DynamicArray, StaticArray, arc4_struct, assert, contract, method};
 
 type Bytes32 = StaticArray<Byte, 32>;
 
@@ -37,11 +37,11 @@ impl CheckApp {
         d: UInt512,
         e: Bool,
     ) {
-        avm_sdk::assert(a == UInt64::from_u64(0));
-        avm_sdk::assert(b == DynamicBytes::from_slice(b"Hello World"));
-        avm_sdk::assert(c == arc4::String::from_str("Hello World"));
-        avm_sdk::assert(d == UInt512::zero());
-        avm_sdk::assert(e == true);
+        assert(a == UInt64::from_u64(0));
+        assert(b == DynamicBytes::from_slice(b"Hello World"));
+        assert(c == arc4::String::from_str("Hello World"));
+        assert(d == UInt512::zero());
+        assert(e == true);
     }
 
     #[method]
@@ -50,8 +50,8 @@ impl CheckApp {
         dyn_arr: DynamicArray<UInt64>,
         static_arr: StaticArray<UInt64, 3>,
     ) {
-        avm_sdk::assert(dyn_arr.len() == 3);
-        avm_sdk::assert(static_arr.len() == 3);
+        assert(dyn_arr.len() == 3);
+        assert(static_arr.len() == 3);
     }
 
     #[method]
@@ -60,8 +60,8 @@ impl CheckApp {
         dyn_arr: DynamicArray<MyStructARC4>,
         static_arr: StaticArray<MyStructARC4, 3>,
     ) {
-        avm_sdk::assert(dyn_arr.len() == 3);
-        avm_sdk::assert(static_arr.len() == 3);
+        assert(dyn_arr.len() == 3);
+        assert(static_arr.len() == 3);
     }
 
     #[method]
@@ -70,13 +70,13 @@ impl CheckApp {
         dyn_arr: DynamicArray<MyDynStructARC4>,
         static_arr: StaticArray<MyDynStructARC4, 3>,
     ) {
-        avm_sdk::assert(dyn_arr.len() == 3);
-        avm_sdk::assert(static_arr.len() == 3);
+        assert(dyn_arr.len() == 3);
+        assert(static_arr.len() == 3);
     }
 
     #[method]
     pub fn check_bytes32(&self, b: Bytes32) {
-        avm_sdk::assert(b.len() == 32);
+        assert(b.len() == 32);
     }
 }
 

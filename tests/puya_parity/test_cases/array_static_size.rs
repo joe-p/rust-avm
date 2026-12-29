@@ -2,7 +2,7 @@
 
 use avm_sdk::{
     Address, Array, GlobalState, ImmutableArray, ReferenceArray, StateBox, UInt512, arc4_struct,
-    contract, method, ops, tx,
+    assert, contract, method, ops, tx,
 };
 
 #[panic_handler]
@@ -64,9 +64,9 @@ impl StaticSizeContract {
         let mut i = 0u64;
         while i < 3 {
             let pt = path.get(i);
-            avm_sdk::assert(pt.other.b == i + 1);
-            avm_sdk::assert(pt.other.d.foo == i + 2);
-            avm_sdk::assert(pt.other.d.bar == (i + 1) * (i + 1));
+            assert(pt.other.b == i + 1);
+            assert(pt.other.d.foo == i + 2);
+            assert(pt.other.d.bar == (i + 1) * (i + 1));
             i += 1;
         }
         StateBox::<ImmutableArray<Point>>::new(b"a").set(path.freeze());
@@ -79,9 +79,9 @@ impl StaticSizeContract {
         arr.push(some_more.0);
         arr.push(some_more.1);
         let last = arr.get_last();
-        avm_sdk::assert(last == some_more.1);
+        assert(last == some_more.1);
         let result = arr.freeze();
-        avm_sdk::assert(result.get_last() == last);
+        assert(result.get_last() == last);
         result
     }
 
@@ -96,18 +96,18 @@ impl StaticSizeContract {
     #[method]
     pub fn test_bool_array(&self, length: u64) -> u64 {
         let mut arr = ReferenceArray::<bool>::new();
-        avm_sdk::assert(arr.is_empty());
+        assert(arr.is_empty());
 
         let mut i = 1u64;
         while i < length + 1 {
             arr.push(i % 2 == 0);
             i += 1;
         }
-        avm_sdk::assert(arr.len() == length);
+        assert(arr.len() == length);
 
         let mut arr2 = arr.copy();
         arr2.extend(arr);
-        avm_sdk::assert(arr2.len() == length * 2);
+        assert(arr2.len() == length * 2);
 
         let mut count = 0u64;
         for val in arr {
@@ -121,14 +121,14 @@ impl StaticSizeContract {
     #[method]
     pub fn test_arc4_conversion(&self, length: u64) -> Array<u64> {
         let mut arr = ReferenceArray::<u64>::new();
-        avm_sdk::assert(arr.is_empty());
+        assert(arr.is_empty());
 
         let mut i = 1u64;
         while i < length + 1 {
             arr.push(i);
             i += 1;
         }
-        avm_sdk::assert(arr.len() == length);
+        assert(arr.len() == length);
 
         let mut count = 0u64;
         for val in arr {
@@ -164,20 +164,20 @@ impl StaticSizeContract {
 
         let mut dyn_arr = Array::<bool>::new();
         dyn_arr.extend_from_ref(arr);
-        avm_sdk::assert(dyn_arr.len() == 2);
-        avm_sdk::assert(dyn_arr.as_bytes().len() == 3);
-        avm_sdk::assert(dyn_arr.get(0) == eq);
-        avm_sdk::assert(dyn_arr.get(1) == ne);
+        assert(dyn_arr.len() == 2);
+        assert(dyn_arr.as_bytes().len() == 3);
+        assert(dyn_arr.get(0) == eq);
+        assert(dyn_arr.get(1) == ne);
 
         let mut arr2 = arr.copy();
         for b in dyn_arr {
             arr2.push(b);
         }
-        avm_sdk::assert(arr2.len() == 4);
-        avm_sdk::assert(arr2.get(0) == eq);
-        avm_sdk::assert(arr2.get(1) == ne);
-        avm_sdk::assert(arr2.get(2) == eq);
-        avm_sdk::assert(arr2.get(3) == ne);
+        assert(arr2.len() == 4);
+        assert(arr2.get(0) == eq);
+        assert(arr2.get(1) == ne);
+        assert(arr2.get(2) == eq);
+        assert(arr2.get(3) == ne);
 
         arr.freeze()
     }

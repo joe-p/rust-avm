@@ -4,8 +4,8 @@
 #![allow(dead_code)]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, AssetId, Bytes, FixedArray, OnCompletion, TxnType, intrinsics, itxn,
-    ops,
+    Address, AppId, Arc4Codec, AssetId, Bytes, FixedArray, OnCompletion, TxnType, assert,
+    intrinsics, itxn, ops,
 };
 
 pub const MAX_STAKERS_PER_POOL: u64 = 200; // *64 (size of StakedInfo) = 12,800 bytes
@@ -195,7 +195,7 @@ pub fn ensure_opcode_budget(minimum: u64) {
 pub fn wide_ratio(a: u64, b: u64, c: u64) -> u64 {
     let (hi, lo) = ops::mulw(a, b);
     let (q_hi, q_lo, _, _) = ops::divmodw(hi, lo, 0, c);
-    avm_sdk::assert(q_hi == 0);
+    assert(q_hi == 0);
     q_lo
 }
 
@@ -205,7 +205,7 @@ pub fn wide_ratio_3_2(a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 {
     let (carry, lo) = ops::mulw(ab_lo, c);
     let (d_hi, d_lo) = ops::mulw(d, e);
     let (q_hi, q_lo, _, _) = ops::divmodw(ab_hi * c + carry, lo, d_hi, d_lo);
-    avm_sdk::assert(q_hi == 0);
+    assert(q_hi == 0);
     q_lo
 }
 
@@ -227,14 +227,14 @@ pub fn asset_balance_or_zero(account: Address, asset: u64) -> u64 {
 #[inline(always)]
 pub fn app_global_u64(app_id: u64, key: &[u8]) -> u64 {
     let (value, exists) = intrinsics::app_global_get_ex_u64(app_id, Bytes::from_slice(key));
-    avm_sdk::assert(exists);
+    assert(exists);
     value
 }
 
 #[inline(always)]
 pub fn app_global_bytes(app_id: u64, key: &[u8]) -> Bytes {
     let (value, exists) = intrinsics::app_global_get_ex_bytes(app_id, Bytes::from_slice(key));
-    avm_sdk::assert(exists);
+    assert(exists);
     value
 }
 

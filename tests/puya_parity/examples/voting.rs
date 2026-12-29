@@ -1,8 +1,8 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, BoxMap, BoxRef, Bytes, DynamicArray, GlobalState, OpUpFeeSource, String, TxnType,
-    arc4, crypto, ensure_budget, ensure_budget_with_fee_source, global, gtxn, itxn, log, tx,
+    Address, BoxMap, BoxRef, Bytes, DynamicArray, GlobalState, OpUpFeeSource, String, TxnType, arc4,
+    assert, crypto, ensure_budget, ensure_budget_with_fee_source, global, gtxn, itxn, log, tx,
 };
 
 #[panic_handler]
@@ -77,8 +77,8 @@ impl VotingRoundApp {
         quorum: u64,
         nft_image_url: String,
     ) {
-        avm_sdk::assert(start_time < end_time);
-        avm_sdk::assert(end_time >= global::latest_timestamp());
+        assert(start_time < end_time);
+        assert(end_time >= global::latest_timestamp());
 
         self.vote_id.set(vote_id);
         self.snapshot_public_key.set(snapshot_public_key);
@@ -92,10 +92,10 @@ impl VotingRoundApp {
 
     #[avm_sdk::method]
     pub fn bootstrap(&mut self, fund_min_bal_req: gtxn::PaymentTransaction) {
-        avm_sdk::assert(!self.is_bootstrapped.value());
+        assert(!self.is_bootstrapped.value());
         self.is_bootstrapped.set(true);
 
-        avm_sdk::assert(fund_min_bal_req.receiver() == global::current_application_address());
+        assert(fund_min_bal_req.receiver() == global::current_application_address());
 
         let tally_box_size = self.total_options.value() * VOTE_COUNT_BYTES;
         let min_balance_req = ASSET_MIN_BALANCE * 2
@@ -104,14 +104,14 @@ impl VotingRoundApp {
             + BOX_BYTE_MIN_BALANCE
             + tally_box_size * BOX_BYTE_MIN_BALANCE;
         log(Bytes::from_u64(min_balance_req));
-        avm_sdk::assert(fund_min_bal_req.amount() == min_balance_req);
-        avm_sdk::assert(self.tally_box.create(tally_box_size));
+        assert(fund_min_bal_req.amount() == min_balance_req);
+        assert(self.tally_box.create(tally_box_size));
     }
 
     #[avm_sdk::method]
     pub fn close(&mut self) {
         ensure_budget_with_fee_source(20_000, OpUpFeeSource::GroupCredit);
-        avm_sdk::assert(!self.close_time.exists());
+        assert(!self.close_time.exists());
         self.close_time.set(global::latest_timestamp());
 
         let vote_id = self.vote_id.value();
@@ -196,25 +196,25 @@ impl VotingRoundApp {
         answer_ids: VoteIndexArray,
     ) {
         ensure_budget_with_fee_source(7700, OpUpFeeSource::GroupCredit);
-        avm_sdk::assert(self.allowed_to_vote(signature));
-        avm_sdk::assert(self.voting_open());
-        avm_sdk::assert(!self.already_voted());
+        assert(self.allowed_to_vote(signature));
+        assert(self.voting_open());
+        assert(!self.already_voted());
         let option_counts = self.option_counts.value();
         let questions_count = option_counts.len();
-        avm_sdk::assert(answer_ids.len() == questions_count);
+        assert(answer_ids.len() == questions_count);
 
         let min_bal_req =
             BOX_FLAT_MIN_BALANCE + (32 + 2 + VOTE_INDEX_BYTES * answer_ids.len()) * BOX_BYTE_MIN_BALANCE;
-        avm_sdk::assert(fund_min_bal_req.receiver() == global::current_application_address());
+        assert(fund_min_bal_req.receiver() == global::current_application_address());
         log(Bytes::from_u64(min_bal_req));
-        avm_sdk::assert(fund_min_bal_req.amount() == min_bal_req);
+        assert(fund_min_bal_req.amount() == min_bal_req);
 
         let mut cumulative_offset = 0u64;
         let mut question_index = 0u64;
         while question_index < questions_count {
             let answer_option_index = answer_ids.get(question_index).as_u64();
             let options_count = option_counts.get(question_index).as_u64();
-            avm_sdk::assert(answer_option_index < options_count);
+            assert(answer_option_index < options_count);
             self.increment_vote_in_box(cumulative_offset + answer_option_index);
             cumulative_offset += options_count;
             self.votes_by_account.set(tx::sender(), answer_ids);
@@ -237,8 +237,8 @@ impl VotingRoundApp {
 
     fn store_option_counts(&mut self, option_counts: VoteIndexArray) {
         let count = option_counts.len();
-        avm_sdk::assert(count != 0);
-        avm_sdk::assert(count <= 112);
+        assert(count != 0);
+        assert(count <= 112);
 
         let mut total_options = 0u64;
         let mut i = 0u64;
@@ -246,7 +246,7 @@ impl VotingRoundApp {
             total_options += option_counts.get(i).as_u64();
             i += 1;
         }
-        avm_sdk::assert(total_options <= 128);
+        assert(total_options <= 128);
 
         self.option_counts.set(option_counts);
         self.total_options.set(total_options);

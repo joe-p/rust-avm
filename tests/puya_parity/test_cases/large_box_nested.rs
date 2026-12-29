@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox};
+use avm_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type Bytes4096 = FixedBytes<4096>;
 pub type LargeBytes = Array<Bytes4096>;
@@ -85,11 +85,11 @@ impl NestedArrayUInt64 {
     #[avm_sdk::method]
     pub fn verify(&self, expected: Array<Parent>) {
         let gp = self.box_.field_nested();
-        avm_sdk::assert(gp.field_arr().read_all() == expected);
-        avm_sdk::assert(gp.field_a().get() == 1);
-        avm_sdk::assert(gp.field_b().get() == 2);
-        avm_sdk::assert(self.box_.field_padding().len() == 1);
-        avm_sdk::assert(self.box_.length_checked() > 4096);
+        assert(gp.field_arr().read_all() == expected);
+        assert(gp.field_a().get() == 1);
+        assert(gp.field_b().get() == 2);
+        assert(self.box_.field_padding().len() == 1);
+        assert(self.box_.length_checked() > 4096);
     }
 }
 

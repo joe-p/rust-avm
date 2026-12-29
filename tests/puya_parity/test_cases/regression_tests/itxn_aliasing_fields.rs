@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, OnCompletion, TxnType, itxn, tx};
+use avm_sdk::{Bytes, OnCompletion, TxnType, assert, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -30,9 +30,9 @@ pub extern "C" fn approval() -> u64 {
     itxn::field_fee(0);
     itxn::submit();
 
-    avm_sdk::assert(itxn::type_enum() == TxnType::ApplicationCall as u64);
-    avm_sdk::assert(itxn::approval_program() == Bytes::from_slice(avm_macros::hex!("0a810143")));
-    avm_sdk::assert(itxn::clear_state_program() == Bytes::from_slice(avm_macros::hex!("0a8101")));
+    assert(itxn::type_enum() == TxnType::ApplicationCall as u64);
+    assert(itxn::approval_program() == Bytes::from_slice(avm_macros::hex!("0a810143")));
+    assert(itxn::clear_state_program() == Bytes::from_slice(avm_macros::hex!("0a8101")));
     1
 }
 

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, ReferenceArray, contract, method, tx};
+use avm_sdk::{Array, ReferenceArray, assert, contract, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -15,40 +15,40 @@ impl Contract {
     #[method]
     pub fn test_array(&self) {
         let mut arr = ReferenceArray::<u64>::new();
-        avm_sdk::assert(arr.is_empty());
+        assert(arr.is_empty());
 
         arr.push(42);
-        avm_sdk::assert(arr.len() == 1);
-        avm_sdk::assert(arr.get_last() == 42);
+        assert(arr.len() == 1);
+        assert(arr.get_last() == 42);
 
         add_x(&mut arr, 5);
-        avm_sdk::assert(arr.len() == 6);
-        avm_sdk::assert(arr.get_last() == 4);
+        assert(arr.len() == 6);
+        assert(arr.get_last() == 4);
 
         pop_x(&mut arr, 3, 4);
-        avm_sdk::assert(arr.len() == 3);
-        avm_sdk::assert(arr.get_last() == 1);
+        assert(arr.len() == 3);
+        assert(arr.get_last() == 1);
 
         arr.push(43);
-        avm_sdk::assert(arr.len() == 4);
-        avm_sdk::assert(arr.get_last() == 43);
-        avm_sdk::assert(arr.get(0) == 42);
+        assert(arr.len() == 4);
+        assert(arr.get_last() == 43);
+        assert(arr.get(0) == 42);
 
         add_x(&mut arr, 10);
-        avm_sdk::assert(arr.len() == 14);
-        avm_sdk::assert(arr.get_last() == 9);
+        assert(arr.len() == 14);
+        assert(arr.get_last() == 9);
 
         arr.push(44);
-        avm_sdk::assert(arr.len() == 15);
-        avm_sdk::assert(arr.get_last() == 44);
+        assert(arr.len() == 15);
+        assert(arr.get_last() == 44);
 
         return_ref_self(&mut arr);
         let first = arr.get(0);
         arr.set(0, first + 2);
-        avm_sdk::assert(arr.len() == 17);
-        avm_sdk::assert(arr.get(0) == 44);
-        avm_sdk::assert(arr.get(15) == 99);
-        avm_sdk::assert(arr.get(16) == 100);
+        assert(arr.len() == 17);
+        assert(arr.get(0) == 44);
+        assert(arr.get(15) == 99);
+        assert(arr.get(16) == 100);
     }
 
     #[method]
@@ -60,7 +60,7 @@ impl Contract {
         arr2.push(2);
         arr2.push(3);
         arr.extend(arr2);
-        avm_sdk::assert(arr.len() == 4);
+        assert(arr.len() == 4);
     }
 
     #[method]
@@ -70,7 +70,7 @@ impl Contract {
         arr.push(1);
         arr.push(2);
         arr.push(3);
-        avm_sdk::assert(arr.len() == 4);
+        assert(arr.len() == 4);
     }
 
     #[method]
@@ -84,7 +84,7 @@ impl Contract {
             array.push(i);
             i += 1;
         }
-        avm_sdk::assert(array.len() == 512);
+        assert(array.len() == 512);
         array.push(512); // exceeds 4096 B AVM stack bytes limit
     }
 
@@ -99,19 +99,19 @@ impl Contract {
         let array2 = array.copy();
 
         array.push(5);
-        avm_sdk::assert(array.len() == 6);
-        avm_sdk::assert(array.get_last() == 5);
+        assert(array.len() == 6);
+        assert(array.get_last() == 5);
 
-        avm_sdk::assert(array2.len() == 5);
-        avm_sdk::assert(array2.get_last() == 4);
+        assert(array2.len() == 5);
+        assert(array2.get_last() == 4);
 
         array.extend(array2);
-        avm_sdk::assert(array.len() == 11);
-        avm_sdk::assert(array2.len() == 5);
-        avm_sdk::assert(array.get_last() == 4);
-        avm_sdk::assert(array.get(4) == 4);
-        avm_sdk::assert(array.get(5) == 5);
-        avm_sdk::assert(array.get(6) == 0);
+        assert(array.len() == 11);
+        assert(array2.len() == 5);
+        assert(array.get_last() == 4);
+        assert(array.get(4) == 4);
+        assert(array.get(5) == 5);
+        assert(array.get(6) == 0);
     }
 
     #[method]
@@ -122,23 +122,23 @@ impl Contract {
         append_length(&mut arr);
         let snap = arr.copy();
         arr.extend(snap);
-        avm_sdk::assert(arr.len() == 6);
-        avm_sdk::assert(arr.get(0) == 3);
-        avm_sdk::assert(arr.get(1) == 1);
-        avm_sdk::assert(arr.get(2) == 2);
-        avm_sdk::assert(arr.get(3) == 3);
-        avm_sdk::assert(arr.get(4) == 1);
-        avm_sdk::assert(arr.get(5) == 2);
+        assert(arr.len() == 6);
+        assert(arr.get(0) == 3);
+        assert(arr.get(1) == 1);
+        assert(arr.get(2) == 2);
+        assert(arr.get(3) == 3);
+        assert(arr.get(4) == 1);
+        assert(arr.get(5) == 2);
 
         append_length(&mut arr);
         let rhs_val = arr.get_last();
         append_length(&mut arr);
         let idx = arr.get(0);
         arr.set(idx, rhs_val);
-        avm_sdk::assert(arr.len() == 8);
-        avm_sdk::assert(arr.get(6) == 6);
-        avm_sdk::assert(arr.get(7) == 7);
-        avm_sdk::assert(arr.get(3) == 6);
+        assert(arr.len() == 8);
+        assert(arr.get(6) == 6);
+        assert(arr.get(7) == 7);
+        assert(arr.get(3) == 6);
     }
 
     #[method]
@@ -147,9 +147,9 @@ impl Contract {
         arr.push(3);
         append_length(&mut arr);
         arr.set(0, 42);
-        avm_sdk::assert(arr.len() == 2);
-        avm_sdk::assert(arr.get(0) == 42);
-        avm_sdk::assert(arr.get(1) == 1);
+        assert(arr.len() == 2);
+        assert(arr.get(0) == 42);
+        assert(arr.get(1) == 1);
     }
 
     #[method]
@@ -170,22 +170,22 @@ impl Contract {
             arr.push(val);
             val += 1;
         }
-        avm_sdk::assert(arr.len() == 5);
+        assert(arr.len() == 5);
 
         let mut last = 0u64;
         for value in arr {
-            avm_sdk::assert(value >= last);
+            assert(value >= last);
             last = value;
         }
 
         let mut idx = 0u64;
         for value in arr {
-            avm_sdk::assert(value == idx);
+            assert(value == idx);
             idx += 1;
         }
 
         for value in arr.rev() {
-            avm_sdk::assert(value <= last);
+            assert(value <= last);
             last = value;
         }
 
@@ -199,11 +199,11 @@ impl Contract {
         }
         let mut combined_arr = arc4_arr;
         combined_arr.extend_from_ref(native_arr);
-        avm_sdk::assert(combined_arr.len() == 10);
-        avm_sdk::assert(combined_arr.get(0) == 0);
-        avm_sdk::assert(combined_arr.get(4) == 4);
-        avm_sdk::assert(combined_arr.get(5) == 0);
-        avm_sdk::assert(combined_arr.get(9) == 4);
+        assert(combined_arr.len() == 10);
+        assert(combined_arr.get(0) == 0);
+        assert(combined_arr.get(4) == 4);
+        assert(combined_arr.get(5) == 0);
+        assert(combined_arr.get(9) == 4);
     }
 
     #[method]
@@ -215,14 +215,14 @@ impl Contract {
             rnd.push(sender.get_byte(i) as u64);
             i += 1;
         }
-        avm_sdk::assert(rnd.len() == 32);
+        assert(rnd.len() == 32);
 
         let last_idx = rnd.len() - 1;
         quicksort_window(&mut rnd, 0, last_idx);
 
         let mut last = 0u64;
         for value in rnd {
-            avm_sdk::assert(value >= last);
+            assert(value >= last);
             last = value;
         }
     }
@@ -234,7 +234,7 @@ impl Contract {
         arr.set(last, 0);
         assert_last_is_zero(arr);
         arr.set(last, 1);
-        avm_sdk::assert(arr.get(last) == 1);
+        assert(arr.get(last) == 1);
     }
 }
 
@@ -303,7 +303,7 @@ fn create_array() -> ReferenceArray<u64> {
 
 #[inline(never)]
 fn assert_last_is_zero(arr: ReferenceArray<u64>) {
-    avm_sdk::assert(arr.get(arr.len() - 1) == 0);
+    assert(arr.get(arr.len() - 1) == 0);
 }
 
 fn return_ref_self(arr: &mut ReferenceArray<u64>) {
@@ -323,7 +323,7 @@ fn pop_x(arr: &mut ReferenceArray<u64>, x: u64, mut expected: u64) {
     let mut i = 0u64;
     while i < x {
         let popped = arr.pop();
-        avm_sdk::assert(popped == expected);
+        assert(popped == expected);
         expected -= 1;
         i += 1;
     }

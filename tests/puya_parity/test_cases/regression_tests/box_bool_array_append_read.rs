@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, ReferenceArray, StateBox, arc4};
+use avm_sdk::{Array, ReferenceArray, StateBox, arc4, assert};
 
 pub type BoolArray = Array<arc4::Bool>;
 
@@ -23,11 +23,11 @@ impl BoxBoolArrayAppendRead {
             view.append(arc4::Bool::new(i % 3 != 2));
             i += 1;
         }
-        avm_sdk::assert(view.len() == n);
-        avm_sdk::assert(self.boxed.length_checked() == 2 + (n + 7) / 8);
+        assert(view.len() == n);
+        assert(self.boxed.length_checked() == 2 + (n + 7) / 8);
         let mut i = 0u64;
         while i < n {
-            avm_sdk::assert(view.get_item(i).native() == (i % 3 != 2));
+            assert(view.get_item(i).native() == (i % 3 != 2));
             i += 1;
         }
 
@@ -38,7 +38,7 @@ impl BoxBoolArrayAppendRead {
         }
         let mut i = 0u64;
         while i < n {
-            avm_sdk::assert(view.get_item(i).native() == (i % 2 == 0));
+            assert(view.get_item(i).native() == (i % 2 == 0));
             i += 1;
         }
 
@@ -48,8 +48,8 @@ impl BoxBoolArrayAppendRead {
             arc4::Bool::new(true),
         ));
         view.extend(ext);
-        avm_sdk::assert(view.len() == n + 3);
-        avm_sdk::assert(
+        assert(view.len() == n + 3);
+        assert(
             view.get_item(n).native()
                 && !view.get_item(n + 1).native()
                 && view.get_item(n + 2).native(),
@@ -60,8 +60,8 @@ impl BoxBoolArrayAppendRead {
             arc4::Bool::new(true),
         ));
         view.extend_ref_bools(ref_ext);
-        avm_sdk::assert(view.len() == n + 5);
-        avm_sdk::assert(!view.get_item(n + 3).native() && view.get_item(n + 4).native());
+        assert(view.len() == n + 5);
+        assert(!view.get_item(n + 3).native() && view.get_item(n + 4).native());
     }
 
     #[avm_sdk::method]

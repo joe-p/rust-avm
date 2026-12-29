@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::arc4::{Bool, Byte, DynamicBytes, UFixed, UInt64};
-use avm_sdk::{Bytes, approval, arc4_struct, clear};
+use avm_sdk::{Bytes, approval, arc4_struct, assert, clear};
 
 type Decimal9 = UFixed<64, 9>;
 
@@ -60,7 +60,7 @@ pub fn approval() -> u64 {
         y: v1.y,
     };
     let v2_roundtrip = Vector::from_bytes(v2.to_bytes());
-    avm_sdk::assert(v2 == v2_roundtrip);
+    assert(v2 == v2_roundtrip);
     avm_sdk::log(v2.to_bytes());
 
     let flags = Flags {
@@ -69,19 +69,19 @@ pub fn approval() -> u64 {
         c: Bool::new(true),
         d: Bool::new(false),
     };
-    avm_sdk::assert(flags.to_bytes() == Bytes::from_slice(&[0xa0]));
+    assert(flags.to_bytes() == Bytes::from_slice(&[0xa0]));
     avm_sdk::log(flags.to_bytes());
 
     let vf = VectorFlags { vector: v1, flags };
-    avm_sdk::assert(vf.vector.x == avm_sdk::ufixed!("1.5", 64, 9));
-    avm_sdk::assert(vf.flags.c == true);
+    assert(vf.vector.x == avm_sdk::ufixed!("1.5", 64, 9));
+    assert(vf.flags.c == true);
 
     let fbm = FrozenButMutable {
         mutable: DynamicBytes::empty(),
     };
     let mut fbm_copy = fbm;
     fbm_copy.mutable.append(Byte::from_u64(42));
-    avm_sdk::assert(fbm != fbm_copy);
+    assert(fbm != fbm_copy);
 
     let fai = FrozenAndImmutable {
         one: UInt64::from_u64(1),
@@ -91,10 +91,10 @@ pub fn approval() -> u64 {
         two: UInt64::from_u64(123),
         ..fai
     };
-    avm_sdk::assert(fai2.one == UInt64::from_u64(1));
-    avm_sdk::assert(fai2.two == UInt64::from_u64(123));
+    assert(fai2.one == UInt64::from_u64(1));
+    assert(fai2.two == UInt64::from_u64(123));
 
-    avm_sdk::assert(EmptyStruct {} == EmptyStruct {});
+    assert(EmptyStruct {} == EmptyStruct {});
     1
 }
 

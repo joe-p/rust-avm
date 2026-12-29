@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, DynamicBytes, approval, clear};
+use avm_sdk::{Bytes, DynamicBytes, approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -10,9 +10,9 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[approval]
 pub fn approval() -> u64 {
     let mut t = (1u64, DynamicBytes::from_slice(b"abc"));
-    avm_sdk::assert(t.1.payload() == Bytes::from_slice(b"abc"));
+    assert(t.1.payload() == Bytes::from_slice(b"abc"));
     t.1.extend(DynamicBytes::from_slice(b"def"));
-    avm_sdk::assert(t.1.payload() == Bytes::from_slice(b"abcdef"));
+    assert(t.1.payload() == Bytes::from_slice(b"abcdef"));
     1
 }
 

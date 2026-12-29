@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, BoxMap, BoxRef, Bytes, FixedArray, StateBox, String, arc4, global, tx};
+use avm_sdk::{Array, BoxMap, BoxRef, Bytes, FixedArray, StateBox, String, arc4, assert, global, tx};
 
 pub type StaticInts = FixedArray<arc4::UInt8, 4>;
 
@@ -112,7 +112,7 @@ impl BoxStorage {
     #[avm_sdk::method]
     pub fn set_box_map_struct(&self, key: arc4::UInt64, value: UserStruct) -> bool {
         self.box_map_struct.set(key, value);
-        avm_sdk::assert(self.box_map_struct.get(key) == value);
+        assert(self.box_map_struct.get(key) == value);
         true
     }
 
@@ -135,14 +135,14 @@ impl BoxStorage {
         let _ = self.box_int.delete();
         let _ = self.box_dynamic_bytes.delete();
         let _ = self.box_string.delete();
-        avm_sdk::assert(self.box_int.get_or(42) == 42);
-        avm_sdk::assert(
+        assert(self.box_int.get_or(42) == 42);
+        assert(
             self.box_dynamic_bytes
                 .get_or(arc4::DynamicBytes::from_slice(b"42"))
                 .native()
                 == Bytes::from_slice(b"42"),
         );
-        avm_sdk::assert(
+        assert(
             self.box_string.get_or(arc4::String::from_str("42")) == arc4::String::from_str("42"),
         );
     }
@@ -174,15 +174,15 @@ impl BoxStorage {
             asset: arc4::UInt64::from_u64(2),
         };
         self.box_map_struct.set(key, value);
-        avm_sdk::assert(self.box_map_struct.get(key).to_bytes().len() == value.to_bytes().len());
-        avm_sdk::assert(self.box_map_struct.length(key) == value.to_bytes().len());
+        assert(self.box_map_struct.get(key).to_bytes().len() == value.to_bytes().len());
+        assert(self.box_map_struct.length(key) == value.to_bytes().len());
         true
     }
 
     #[avm_sdk::method]
     pub fn extract_box(&self) {
         let b = BoxRef::from_bytes_key(String::from_str("blob").as_bytes());
-        avm_sdk::assert(b.create(32));
+        assert(b.create(32));
         let sender_bytes = tx::sender().as_bytes();
         let app_address = global::current_application_address().as_bytes();
         let value_3 = Bytes::from_slice(b"hello");
@@ -191,7 +191,7 @@ impl BoxStorage {
         b.splice(0, 0, app_address);
         b.replace(64, value_3);
         let prefix = b.extract(0, 32 * 2 + value_3.len());
-        avm_sdk::assert(prefix == app_address.concat(sender_bytes).concat(value_3));
+        assert(prefix == app_address.concat(sender_bytes).concat(value_3));
         let _ = b.delete();
     }
 
@@ -209,9 +209,9 @@ impl BoxStorage {
     pub fn slice_box(&self) {
         let b0 = BoxRef::from_bytes_key(String::from_str("scratch").as_bytes());
         b0.put(Bytes::from_slice(b"Testing testing 123"));
-        avm_sdk::assert(b0.slice(0, 7) == Bytes::from_slice(b"Testing"));
+        assert(b0.slice(0, 7) == Bytes::from_slice(b"Testing"));
         self.box_string.set(arc4::String::from_str("Hello"));
-        avm_sdk::assert(
+        assert(
             avm_sdk::storage::box_extract_clamped(self.box_string.key(), 2, 10)
                 == Bytes::from_slice(b"Hello"),
         );
@@ -228,8 +228,8 @@ impl BoxStorage {
             arc4::UInt8::from_u64(3),
         )));
         let v = bd.get();
-        avm_sdk::assert(v.get(0).as_u64() == 0);
-        avm_sdk::assert(v.get(3).as_u64() == 3);
+        assert(v.get(0).as_u64() == 0);
+        assert(v.get(3).as_u64() == 3);
         let _ = bd.delete();
     }
 
@@ -240,9 +240,9 @@ impl BoxStorage {
 
     #[avm_sdk::method]
     pub fn key_box_example(&self) {
-        avm_sdk::assert(self.box_dynamic_bytes.key() == Bytes::from_slice(b"b"));
-        avm_sdk::assert(self.box_string.key() == Bytes::from_slice(b"BOX_STRING"));
-        avm_sdk::assert(self.box_bytes.key() == Bytes::from_slice(b"BOX_BYTES"));
+        assert(self.box_dynamic_bytes.key() == Bytes::from_slice(b"b"));
+        assert(self.box_string.key() == Bytes::from_slice(b"BOX_STRING"));
+        assert(self.box_bytes.key() == Bytes::from_slice(b"BOX_BYTES"));
     }
 
     #[avm_sdk::method]

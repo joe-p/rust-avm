@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Bytes, OnCompletion, String, TxnType, arc4, global, itxn,
+    Address, AppId, Arc4Codec, Bytes, OnCompletion, String, TxnType, arc4, assert, global, itxn,
 };
 
 #[panic_handler]
@@ -90,7 +90,7 @@ impl HelloFactory {
             String::from_str("world"),
         );
         delete_child(app);
-        avm_sdk::assert(res == String::from_str("hello world"));
+        assert(res == String::from_str("hello world"));
     }
 
     #[avm_macros::method]
@@ -110,7 +110,7 @@ impl HelloFactory {
             String::from_str("world"),
         );
         delete_child(app);
-        avm_sdk::assert(res == String::from_str("hey world"));
+        assert(res == String::from_str("hey world"));
     }
 
     #[avm_macros::method]
@@ -130,7 +130,7 @@ impl HelloFactory {
             String::from_str("world"),
         );
         delete_child(app);
-        avm_sdk::assert(res == String::from_str("hi world"));
+        assert(res == String::from_str("hi world"));
     }
 
     #[avm_macros::method]
@@ -141,7 +141,7 @@ impl HelloFactory {
             avm_macros::selector!("get_big_bytes_length()uint64"),
         );
         delete_child(app);
-        avm_sdk::assert(res == 4096);
+        assert(res == 4096);
     }
 
     #[avm_macros::method]
@@ -161,7 +161,7 @@ impl HelloFactory {
             String::from_str("world"),
         );
         delete_child(app);
-        avm_sdk::assert(res == String::from_str("hello world"));
+        assert(res == String::from_str("hello world"));
     }
 
     #[avm_macros::method]
@@ -181,7 +181,7 @@ impl HelloFactory {
             String::from_str("world"),
         );
         delete_child(app);
-        avm_sdk::assert(res == String::from_str("tmpl2 world"));
+        assert(res == String::from_str("tmpl2 world"));
     }
 
     #[avm_macros::method]
@@ -201,7 +201,7 @@ impl HelloFactory {
             String::from_str("world"),
         );
         delete_child(app);
-        avm_sdk::assert(res == String::from_str("prfx2 world"));
+        assert(res == String::from_str("prfx2 world"));
     }
 
     #[avm_macros::method]
@@ -211,7 +211,7 @@ impl HelloFactory {
             app,
             avm_macros::selector!("get_big_bytes_length()uint64"),
         );
-        avm_sdk::assert(res == 4096);
+        assert(res == 4096);
         delete_child(app);
     }
 
@@ -226,16 +226,16 @@ impl HelloFactory {
             5,
             0,
         );
-        avm_sdk::assert(app.local_num_uint() == 3);
-        avm_sdk::assert(app.global_num_uint() == 4);
-        avm_sdk::assert(app.local_num_byte_slice() == 5);
-        avm_sdk::assert(app.global_num_byte_slice() == 6);
+        assert(app.local_num_uint() == 3);
+        assert(app.global_num_uint() == 4);
+        assert(app.local_num_byte_slice() == 5);
+        assert(app.global_num_byte_slice() == 6);
         let res = arc4::abi_call_1_ret::<String, String>(
             app,
             avm_macros::selector!("greet(string)string"),
             String::from_str("there"),
         );
-        avm_sdk::assert(res == String::from_str("hey there"));
+        assert(res == String::from_str("hey there"));
         delete_child(app);
     }
 
@@ -247,7 +247,7 @@ impl HelloFactory {
             avm_macros::selector!("greet(string)string"),
             String::from_str("there"),
         );
-        avm_sdk::assert(r1 == String::from_str("hi there"));
+        assert(r1 == String::from_str("hi there"));
 
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -263,7 +263,7 @@ impl HelloFactory {
             avm_macros::selector!("greet(string)string"),
             String::from_str("there"),
         );
-        avm_sdk::assert(r2 == String::from_str("hi there"));
+        assert(r2 == String::from_str("hi there"));
         delete_child(app);
     }
 
@@ -284,7 +284,7 @@ impl HelloFactory {
             avm_macros::selector!("greet(string)byte[]"),
             String::from_str("Johnny"),
         );
-        avm_sdk::assert(
+        assert(
             res == Bytes::from_str("hello Johnny5")
                 .concat(global::zero_address().as_bytes())
                 .concat(Bytes::from_slice(avm_macros::selector!("something()void"))),
@@ -308,7 +308,7 @@ impl HelloFactory {
             avm_macros::selector!("greet(string)string"),
             String::from_str("there"),
         );
-        avm_sdk::assert(res == String::from_str("hey there"));
+        assert(res == String::from_str("hey there"));
         delete_child(app);
     }
 }

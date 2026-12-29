@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, StateBox};
+use avm_sdk::{Array, StateBox, assert};
 
 pub type ArrayU64 = Array<u64>;
 
@@ -46,10 +46,10 @@ impl ArrayUInt64 {
     pub fn verify(&self, expected: ArrayU64) {
         let view = self.box_.as_view();
         let n = expected.len();
-        avm_sdk::assert(view.len() == n);
+        assert(view.len() == n);
         let mut i = 0u64;
         while i < n {
-            avm_sdk::assert(view.get_item(i) == expected.get(i));
+            assert(view.get_item(i) == expected.get(i));
             i += 1;
         }
     }

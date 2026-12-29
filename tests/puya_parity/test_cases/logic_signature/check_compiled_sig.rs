@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::tx;
+use avm_sdk::{assert, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -16,6 +16,6 @@ impl CheckCompiledSig {
     pub fn check_sig_with_logic_sig_only_op_compiles(&self) {
         // Compile-time folded LogicSig address (`SHA-512/256("Program" || bytecode)`).
         let sig_addr = avm_macros::logicsig_address!("0b810143");
-        avm_sdk::assert(tx::sender() == sig_addr);
+        assert(tx::sender() == sig_addr);
     }
 }

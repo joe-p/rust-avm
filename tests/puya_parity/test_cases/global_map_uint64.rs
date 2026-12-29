@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, GlobalMap};
+use avm_sdk::{Bytes, GlobalMap, assert};
 
 #[avm_sdk::contract(state_totals(global_uints = 10))]
 pub struct GlobalMapUInt64 {
@@ -13,7 +13,7 @@ impl GlobalMapUInt64 {
     pub fn get(&self, key: u64) -> u64 {
         let result = self.map.get(key);
         let map_ = GlobalMap::<u64, u64>::from_bytes_prefix(self.map.key_prefix());
-        avm_sdk::assert(map_.get(key) == result);
+        assert(map_.get(key) == result);
         result
     }
 

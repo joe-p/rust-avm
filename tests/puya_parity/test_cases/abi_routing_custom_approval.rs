@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, contract, init, method, tx};
+use avm_sdk::{Bytes, assert, contract, init, method, tx};
 
 #[contract]
 pub struct CustomApproval;
@@ -9,7 +9,7 @@ pub struct CustomApproval;
 impl CustomApproval {
     #[init]
     pub fn init(&mut self) {
-        avm_sdk::assert(tx::application_id() == 0);
+        assert(tx::application_id() == 0);
     }
 
     pub fn approval_program(&mut self) -> bool {

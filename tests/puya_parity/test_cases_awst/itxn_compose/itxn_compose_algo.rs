@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, Arc4Codec, Array, Bytes, String, TxnType, global, gtxn, itxn};
+use avm_sdk::{Address, AppId, Arc4Codec, Array, Bytes, String, TxnType, assert, global, gtxn, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -22,9 +22,9 @@ impl ItxnComposeAlgo {
         funds: gtxn::PaymentTransaction,
         verifier: AppId,
     ) {
-        avm_sdk::assert(funds.receiver() == global::current_application_address());
+        assert(funds.receiver() == global::current_application_address());
         let len = addresses.len();
-        avm_sdk::assert(len != 0);
+        assert(len != 0);
         let share = funds.amount() / len;
 
         itxn::begin();

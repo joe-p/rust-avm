@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, FixedArray, GlobalState, contract, global, method, tx};
+use avm_sdk::{Address, FixedArray, GlobalState, assert, contract, global, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -31,7 +31,7 @@ impl TicTacToeContract {
     pub fn new_game(&mut self, mv: Move) {
         if tx::application_id() != 0 {
             if self.challenger.exists() {
-                avm_sdk::assert(self.winner.exists());
+                assert(self.winner.exists());
             }
             self.challenger.delete();
             self.winner.delete();
@@ -39,7 +39,7 @@ impl TicTacToeContract {
         self.host.set(tx::sender());
         let mut board = Game::zeroed();
         let (column, row) = mv;
-        avm_sdk::assert(column < 3 && row < 3);
+        assert(column < 3 && row < 3);
         let mut r = board.get(row);
         r.set(column, HOST);
         board.set(row, r);
@@ -49,7 +49,7 @@ impl TicTacToeContract {
 
     #[method]
     pub fn join_game(&mut self, mv: Move) {
-        avm_sdk::assert(!self.challenger.exists());
+        assert(!self.challenger.exists());
         self.challenger.set(tx::sender());
         self.make_move(CHALLENGER, mv);
     }
@@ -65,13 +65,13 @@ impl TicTacToeContract {
 
     #[method]
     pub fn play(&mut self, mv: Move) {
-        avm_sdk::assert(!self.winner.exists());
+        assert(!self.winner.exists());
         let player = if self.turns.get() % 2 != 0 {
-            avm_sdk::assert(tx::sender() == self.host.get());
+            assert(tx::sender() == self.host.get());
             HOST
         } else {
             let expected = self.challenger.get_or(global::zero_address());
-            avm_sdk::assert(tx::sender() == expected);
+            assert(tx::sender() == expected);
             CHALLENGER
         };
         self.make_move(player, mv);
@@ -79,10 +79,10 @@ impl TicTacToeContract {
 
     fn make_move(&self, player: u8, mv: Move) {
         let (column, row) = mv;
-        avm_sdk::assert(column < 3 && row < 3);
+        assert(column < 3 && row < 3);
         let mut board = self.game.get();
         let mut r = board.get(row);
-        avm_sdk::assert(r.get(column) == EMPTY);
+        assert(r.get(column) == EMPTY);
         r.set(column, player);
         board.set(row, r);
         self.game.set(board);

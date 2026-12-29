@@ -2,8 +2,8 @@
 
 use avm_sdk::arc4;
 use avm_sdk::{
-    Address, AppId, AssetId, GlobalState, LocalState, OnCompletion, contract, global, init, method,
-    tx,
+    Address, AppId, AssetId, GlobalState, LocalState, OnCompletion, assert, contract, global, init,
+    method, tx,
 };
 
 #[contract]
@@ -49,23 +49,23 @@ impl AbiMethodOptions {
         expected_join_event_count = "method:get_join_event_count"
     ))]
     pub fn admin_action(&self, fee_asset: AssetId, expected_join_event_count: u64) {
-        avm_sdk::assert(tx::sender() == self.governor.get());
+        assert(tx::sender() == self.governor.get());
         if fee_asset != self.fee_asset.get() {
             return;
         }
-        avm_sdk::assert(expected_join_event_count == self.join_event_count.get());
+        assert(expected_join_event_count == self.join_event_count.get());
     }
 
     #[method(resource_encoding = "index")]
     pub fn eligible_balance(&self, asset: AssetId, app: AppId, account: Address) -> u64 {
-        avm_sdk::assert(account.is_opted_in_app(app));
-        avm_sdk::assert(account.is_opted_in_asset(asset));
+        assert(account.is_opted_in_app(app));
+        assert(account.is_opted_in_asset(asset));
         asset.balance(account)
     }
 
     #[method(allow_actions = ["NoOp", "OptIn"])]
     pub fn join(&self) {
-        avm_sdk::assert(tx::sender().is_opted_in_asset(self.fee_asset.get()));
+        assert(tx::sender().is_opted_in_asset(self.fee_asset.get()));
         if tx::on_completion() == OnCompletion::OptIn as u64 {
             self.join_event_count.set(self.join_event_count.get() + 1);
             self.joined_round.set(tx::sender(), global::round());
@@ -79,7 +79,7 @@ impl AbiMethodOptions {
 
     #[method(allow_actions = ["DeleteApplication"])]
     pub fn shut_down(&self) {
-        avm_sdk::assert(tx::sender() == self.governor.get());
+        assert(tx::sender() == self.governor.get());
     }
 }
 

@@ -5,7 +5,7 @@ use avm_sdk::arc4::{
     UInt512,
 };
 use avm_sdk::{
-    Bytes, DynamicArray, GlobalState, StaticArray, String, arc4_struct, contract, method,
+    Bytes, DynamicArray, GlobalState, StaticArray, String, arc4_struct, assert, contract, method,
 };
 
 #[arc4_struct]
@@ -32,13 +32,13 @@ impl DevPortalArc4Types {
 
     #[method]
     pub fn add_arc4_uint_n(&self, a: UInt8, b: UInt16, c: UInt32, d: UInt64) -> UInt64 {
-        avm_sdk::assert(a.len() == 1 && b.len() == 2 && c.len() == 4 && d.len() == 8);
+        assert(a.len() == 1 && b.len() == 2 && c.len() == 4 && d.len() == 8);
         UInt64::from_u64(a.as_u64() + b.as_u64() + c.as_u64() + d.as_u64())
     }
 
     #[method]
     pub fn add_arc4_biguint_n(&self, a: UInt128, b: UInt256, c: UInt512) -> UInt512 {
-        avm_sdk::assert(a.len() == 16 && b.len() == 32 && c.len() == 64);
+        assert(a.len() == 16 && b.len() == 32 && c.len() == 64);
         UInt512::from_biguint(a.as_biguint() + b.as_biguint() + c.as_biguint())
     }
 
@@ -49,14 +49,14 @@ impl DevPortalArc4Types {
 
     #[method]
     pub fn arc4_address_balance(&self, address: Address) -> u64 {
-        avm_sdk::assert(address.as_bytes().len() == 32);
+        assert(address.as_bytes().len() == 32);
         address.balance()
     }
 
     #[method]
     pub fn arc4_address_roundtrip(&self, address: Address) -> Address {
         let rt = Address::from_bytes(address.as_bytes());
-        avm_sdk::assert(rt == address);
+        assert(rt == address);
         rt
     }
 
@@ -72,11 +72,11 @@ impl DevPortalArc4Types {
         for item in arr {
             total += item.as_u64();
         }
-        avm_sdk::assert(total == 2187);
+        assert(total == 2187);
 
         let mut single = StaticArray::<UInt8, 1>::from((UInt8::from_u64(101),));
         single.set(0, UInt8::from_u64(202));
-        avm_sdk::assert(single.get(0).as_u64() == 202);
+        assert(single.get(0).as_u64() == 202);
     }
 
     #[method]
@@ -85,9 +85,9 @@ impl DevPortalArc4Types {
         arr.extend(DynamicArray::from((arc4::String::from_str("!"),)));
         let _copy = arr.copy();
         let last = arr.pop();
-        avm_sdk::assert(last == arc4::String::from_str("!"));
+        assert(last == arc4::String::from_str("!"));
         arr.append(arc4::String::from_str("!"));
-        avm_sdk::assert(arr.len() == 3);
+        assert(arr.len() == 3);
         let mut greeting = String::empty();
         for x in arr {
             greeting = greeting + x.native();
@@ -98,7 +98,7 @@ impl DevPortalArc4Types {
     #[method]
     pub fn arc4_dynamic_bytes(&self) -> DynamicBytes {
         let mut db = DynamicBytes::from_slice(&[0xff, 0xff, 0xff]);
-        avm_sdk::assert(db.native().len() == 3);
+        assert(db.native().len() == 3);
         db.set(0, UInt8::from_u64(0));
         db.extend(DynamicBytes::from_slice(&[1, 2]));
         let _ = db.pop();
@@ -137,9 +137,9 @@ impl DevPortalArc4Types {
 
     #[method]
     pub fn add_contact_info(&self, contact: ContactInfo) -> u64 {
-        avm_sdk::assert(contact.0 == arc4::String::from_str("Alice"));
-        avm_sdk::assert(contact.1 == arc4::String::from_str("alice@something.com"));
-        avm_sdk::assert(contact.2.as_u64() == 555_555_555);
+        assert(contact.0 == arc4::String::from_str("Alice"));
+        assert(contact.1 == arc4::String::from_str("alice@something.com"));
+        assert(contact.2.as_u64() == 555_555_555);
         self.contact.set(contact);
         contact.2.as_u64()
     }
@@ -152,9 +152,9 @@ impl DevPortalArc4Types {
     #[method]
     pub fn encode_decode(&self, value: u64) -> u64 {
         let enc = arc4::encode(value);
-        avm_sdk::assert(enc.len() == 8);
+        assert(enc.len() == 8);
         let dec = arc4::decode::<u64>(enc);
-        avm_sdk::assert(dec == value);
+        assert(dec == value);
         dec
     }
 

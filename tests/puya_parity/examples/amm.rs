@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AssetId, Bytes, GlobalState, TxnType, global, gtxn, itxn, ops, tx};
+use avm_sdk::{Address, AssetId, Bytes, GlobalState, TxnType, assert, global, gtxn, itxn, ops, tx};
 use avm_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
@@ -46,12 +46,12 @@ impl ConstantProductAMM {
         a_asset: AssetId,
         b_asset: AssetId,
     ) -> u64 {
-        avm_sdk::assert(self.pool_token.value().0 == 0);
+        assert(self.pool_token.value().0 == 0);
         self.check_is_governor();
-        avm_sdk::assert(global::group_size() == 2);
-        avm_sdk::assert(seed.receiver() == global::current_application_address());
-        avm_sdk::assert(seed.amount() >= 300_000);
-        avm_sdk::assert(a_asset.0 < b_asset.0);
+        assert(global::group_size() == 2);
+        assert(seed.receiver() == global::current_application_address());
+        assert(seed.amount() >= 300_000);
+        assert(a_asset.0 < b_asset.0);
 
         self.asset_a.set(a_asset);
         self.asset_b.set(b_asset);
@@ -77,19 +77,19 @@ impl ConstantProductAMM {
     ) {
         self.check_bootstrapped();
 
-        avm_sdk::assert(pool_asset == self.pool_token.value());
-        avm_sdk::assert(a_asset == self.asset_a.value());
-        avm_sdk::assert(b_asset == self.asset_b.value());
-        avm_sdk::assert(a_xfer.sender() == tx::sender());
-        avm_sdk::assert(b_xfer.sender() == tx::sender());
+        assert(pool_asset == self.pool_token.value());
+        assert(a_asset == self.asset_a.value());
+        assert(b_asset == self.asset_b.value());
+        assert(a_xfer.sender() == tx::sender());
+        assert(b_xfer.sender() == tx::sender());
 
-        avm_sdk::assert(a_xfer.asset_receiver() == global::current_application_address());
-        avm_sdk::assert(a_xfer.xfer_asset() == self.asset_a.value());
-        avm_sdk::assert(a_xfer.asset_amount() > 0);
+        assert(a_xfer.asset_receiver() == global::current_application_address());
+        assert(a_xfer.xfer_asset() == self.asset_a.value());
+        assert(a_xfer.asset_amount() > 0);
 
-        avm_sdk::assert(b_xfer.asset_receiver() == global::current_application_address());
-        avm_sdk::assert(b_xfer.xfer_asset() == self.asset_b.value());
-        avm_sdk::assert(b_xfer.asset_amount() > 0);
+        assert(b_xfer.asset_receiver() == global::current_application_address());
+        assert(b_xfer.xfer_asset() == self.asset_b.value());
+        assert(b_xfer.asset_amount() > 0);
 
         let to_mint = tokens_to_mint(
             self.current_pool_balance(),
@@ -98,7 +98,7 @@ impl ConstantProductAMM {
             a_xfer.asset_amount(),
             b_xfer.asset_amount(),
         );
-        avm_sdk::assert(to_mint > 0);
+        assert(to_mint > 0);
 
         do_asset_transfer(tx::sender(), self.pool_token.value(), to_mint);
         self.update_ratio();
@@ -117,14 +117,14 @@ impl ConstantProductAMM {
     ) {
         self.check_bootstrapped();
 
-        avm_sdk::assert(pool_asset == self.pool_token.value());
-        avm_sdk::assert(a_asset == self.asset_a.value());
-        avm_sdk::assert(b_asset == self.asset_b.value());
+        assert(pool_asset == self.pool_token.value());
+        assert(a_asset == self.asset_a.value());
+        assert(b_asset == self.asset_b.value());
 
-        avm_sdk::assert(pool_xfer.asset_receiver() == global::current_application_address());
-        avm_sdk::assert(pool_xfer.asset_amount() > 0);
-        avm_sdk::assert(pool_xfer.xfer_asset() == self.pool_token.value());
-        avm_sdk::assert(pool_xfer.sender() == tx::sender());
+        assert(pool_xfer.asset_receiver() == global::current_application_address());
+        assert(pool_xfer.asset_amount() > 0);
+        assert(pool_xfer.xfer_asset() == self.pool_token.value());
+        assert(pool_xfer.sender() == tx::sender());
 
         let pool_balance = self.current_pool_balance();
         let a_amt = tokens_to_burn(pool_balance, self.current_a_balance(), pool_xfer.asset_amount());
@@ -147,10 +147,10 @@ impl ConstantProductAMM {
     ) {
         self.check_bootstrapped();
 
-        avm_sdk::assert(a_asset == self.asset_a.value());
-        avm_sdk::assert(b_asset == self.asset_b.value());
-        avm_sdk::assert(swap_xfer.asset_amount() > 0);
-        avm_sdk::assert(swap_xfer.sender() == tx::sender());
+        assert(a_asset == self.asset_a.value());
+        assert(b_asset == self.asset_b.value());
+        assert(swap_xfer.asset_amount() > 0);
+        assert(swap_xfer.sender() == tx::sender());
 
         let xfer_asset = swap_xfer.xfer_asset();
         let (in_supply, out_supply, out_asset) = if xfer_asset == self.asset_a.value() {
@@ -170,14 +170,14 @@ impl ConstantProductAMM {
         };
 
         let to_swap = tokens_to_swap(swap_xfer.asset_amount(), in_supply, out_supply);
-        avm_sdk::assert(to_swap > 0);
+        assert(to_swap > 0);
 
         do_asset_transfer(tx::sender(), out_asset, to_swap);
         self.update_ratio();
     }
 
     fn check_bootstrapped(&self) {
-        avm_sdk::assert(self.pool_token.value().0 != 0);
+        assert(self.pool_token.value().0 != 0);
     }
 
     fn update_ratio(&mut self) {
@@ -187,7 +187,7 @@ impl ConstantProductAMM {
     }
 
     fn check_is_governor(&self) {
-        avm_sdk::assert(tx::sender() == self.governor.value());
+        assert(tx::sender() == self.governor.value());
     }
 
     fn create_pool_token(&self) -> AssetId {

@@ -2,7 +2,7 @@
 
 use avm_sdk::{
     Array, BoxMap, BoxRef, Bytes, FixedArray, FixedBytes, ImmutableFixedArray, StateBox, String,
-    arc4, global, size_of, tx,
+    arc4, assert, global, size_of, tx,
 };
 
 pub type StaticInts = FixedArray<arc4::UInt8, 4>;
@@ -91,7 +91,7 @@ fn get_box_map_value_from_key_plus_1(bm: BoxMap<u64, String>, key: u64) -> Strin
 impl BoxContract {
     #[avm_sdk::method]
     pub fn set_boxes(&self, a: u64, b: arc4::DynamicBytes, c: arc4::String) {
-        avm_sdk::assert(size_of::<ManyInts>() > 4096);
+        assert(size_of::<ManyInts>() > 4096);
         self.box_a.set(a);
         self.box_b.set(b);
         self.box_c.set(c);
@@ -102,51 +102,51 @@ impl BoxContract {
             .replace(size_of::<Bytes1024>() * 4, arc4::UInt64::from_u64(42).as_bytes());
 
         let b_value = self.box_b.get();
-        avm_sdk::assert(self.box_b.get().len() == b_value.len());
+        assert(self.box_b.get().len() == b_value.len());
 
         self.box_a.set(self.box_a.get() + 3);
 
-        avm_sdk::assert(self.box_a.length_checked() == 8);
-        avm_sdk::assert(self.box_b.length_checked() == b.as_bytes().len());
-        avm_sdk::assert(self.box_c.length_checked() == c.as_bytes().len());
-        avm_sdk::assert(self.box_d.length_checked() == b.native().len());
+        assert(self.box_a.length_checked() == 8);
+        assert(self.box_b.length_checked() == b.as_bytes().len());
+        assert(self.box_c.length_checked() == c.as_bytes().len());
+        assert(self.box_d.length_checked() == b.native().len());
 
         let box_c_bytes = self.box_c.get().as_bytes();
         let c_bytes = c.as_bytes();
-        avm_sdk::assert(box_c_bytes.get_byte(0) == c_bytes.get_byte(0));
-        avm_sdk::assert(
+        assert(box_c_bytes.get_byte(0) == c_bytes.get_byte(0));
+        assert(
             box_c_bytes.get_byte(box_c_bytes.len() - 1) == c_bytes.get_byte(c_bytes.len() - 1),
         );
-        avm_sdk::assert(
+        assert(
             box_c_bytes.extract(0, box_c_bytes.len() - 1)
                 == c_bytes.extract(0, c_bytes.len() - 1),
         );
-        avm_sdk::assert(box_c_bytes.extract(0, 2) == c_bytes.extract(0, 2));
+        assert(box_c_bytes.extract(0, 2) == c_bytes.extract(0, 2));
 
         let box_d_val = self.box_d.get_raw();
         let b_nat = b.native();
-        avm_sdk::assert(box_d_val.get_byte(0) == b_nat.get_byte(0));
-        avm_sdk::assert(
+        assert(box_d_val.get_byte(0) == b_nat.get_byte(0));
+        assert(
             box_d_val.get_byte(box_d_val.len() - 1) == b_nat.get_byte(b_nat.len() - 1),
         );
-        avm_sdk::assert(
+        assert(
             box_d_val.extract(0, box_d_val.len() - 1) == b_nat.extract(0, b_nat.len() - 1),
         );
-        avm_sdk::assert(
+        assert(
             self.box_d.slice(0, 5)
                 == avm_sdk::storage::box_extract_clamped(self.box_d.key(), 0, 5),
         );
-        avm_sdk::assert(box_d_val.extract(0, 2) == b_nat.extract(0, 2));
+        assert(box_d_val.extract(0, 2) == b_nat.extract(0, 2));
 
-        avm_sdk::assert(self.box_large.length_checked() == size_of::<LargeStruct>());
+        assert(self.box_large.length_checked() == size_of::<LargeStruct>());
     }
 
     #[avm_sdk::method]
     pub fn check_keys(&self) {
-        avm_sdk::assert(self.box_a.key() == Bytes::from_slice(b"box_a"));
-        avm_sdk::assert(self.box_b.key() == Bytes::from_slice(b"b"));
-        avm_sdk::assert(self.box_c.key() == Bytes::from_slice(b"BOX_C"));
-        avm_sdk::assert(self.box_large.key() == Bytes::from_slice(b"box_large"));
+        assert(self.box_a.key() == Bytes::from_slice(b"box_a"));
+        assert(self.box_b.key() == Bytes::from_slice(b"b"));
+        assert(self.box_c.key() == Bytes::from_slice(b"BOX_C"));
+        assert(self.box_large.key() == Bytes::from_slice(b"box_large"));
     }
 
     #[avm_sdk::method]
@@ -171,7 +171,7 @@ impl BoxContract {
 
     #[avm_sdk::method]
     pub fn assert_big_fixed_bytes(&self, index: u64, value: Bytes) {
-        avm_sdk::assert(self.big_fixed_bytes.extract(index, 1) == value);
+        assert(self.big_fixed_bytes.extract(index, 1) == value);
     }
 
     #[avm_sdk::method]
@@ -191,7 +191,7 @@ impl BoxContract {
 
     #[avm_sdk::method]
     pub fn assert_big_bytes(&self, index: u64, value: Bytes) {
-        avm_sdk::assert(self.big_bytes.extract(index, 1) == value);
+        assert(self.big_bytes.extract(index, 1) == value);
     }
 
     #[avm_sdk::method]
@@ -217,19 +217,19 @@ impl BoxContract {
         let _ = self.box_a.delete();
         let _ = self.box_b.delete();
         let _ = self.box_c.delete();
-        avm_sdk::assert(self.box_a.get_or(42) == 42);
-        avm_sdk::assert(
+        assert(self.box_a.get_or(42) == 42);
+        assert(
             self.box_b
                 .get_or(arc4::DynamicBytes::from_slice(b"42"))
                 .native()
                 == Bytes::from_slice(b"42"),
         );
-        avm_sdk::assert(
+        assert(
             self.box_c.get_or(arc4::String::from_str("42")) == arc4::String::from_str("42"),
         );
         let (a, a_exists) = self.box_a.maybe();
-        avm_sdk::assert(!a_exists);
-        avm_sdk::assert(a == 0);
+        assert(!a_exists);
+        assert(a == 0);
         let _ = self.box_large.delete();
     }
 
@@ -299,7 +299,7 @@ impl BoxContract {
     #[avm_sdk::method]
     pub fn set_nested_struct(&self, s: NestedStruct) {
         let b = StateBox::<LargeNestedStruct>::new(b"box");
-        avm_sdk::assert(s.a != 0);
+        assert(s.a != 0);
         let struct_bytes = tx::app_arg(1);
         let struct_size = struct_bytes.len();
         let tail_offset = 4096u64 + 2;
@@ -352,8 +352,8 @@ impl BoxContract {
     pub fn sum_dynamic_arr_struct(&self) -> u64 {
         let a = self.dynamic_arr_struct.field_a().get();
         let b = self.dynamic_arr_struct.field_b().get();
-        avm_sdk::assert(a == 1);
-        avm_sdk::assert(b == 2);
+        assert(a == 1);
+        assert(b == 2);
         let mut total = a + b;
         let arr = self.dynamic_arr_struct.field_arr();
         let mut i = 0u64;
@@ -458,10 +458,10 @@ impl BoxContract {
     pub fn slice_box(&self) {
         let box_0 = BoxRef::from_bytes_key(String::from_str("0").as_bytes());
         box_0.put(Bytes::from_slice(b"Testing testing 123"));
-        avm_sdk::assert(box_0.slice(0, 7) == Bytes::from_slice(b"Testing"));
+        assert(box_0.slice(0, 7) == Bytes::from_slice(b"Testing"));
 
         self.box_c.set(arc4::String::from_str("Hello"));
-        avm_sdk::assert(
+        assert(
             avm_sdk::storage::box_extract_clamped(self.box_c.key(), 2, 10)
                 == Bytes::from_slice(b"Hello"),
         );
@@ -477,23 +477,23 @@ impl BoxContract {
             arc4::UInt8::from_u64(3),
         )));
         let v = box_d.get();
-        avm_sdk::assert(v.get(0).as_u64() == 0);
-        avm_sdk::assert(v.get(1).as_u64() == 1);
-        avm_sdk::assert(v.get(2).as_u64() == 2);
-        avm_sdk::assert(v.get(3).as_u64() == 3);
+        assert(v.get(0).as_u64() == 0);
+        assert(v.get(1).as_u64() == 1);
+        assert(v.get(2).as_u64() == 2);
+        assert(v.get(3).as_u64() == 3);
     }
 
     #[avm_sdk::method]
     pub fn test_box_ref(&self) {
         let box_ref = BoxRef::new(b"blob");
-        avm_sdk::assert(!box_ref.exists());
+        assert(!box_ref.exists());
         let box_ref = BoxRef::from_bytes_key(Bytes::from_slice(b"blob"));
-        avm_sdk::assert(!box_ref.exists());
+        assert(!box_ref.exists());
         let box_ref = BoxRef::from_bytes_key(String::from_str("blob").as_bytes());
-        avm_sdk::assert(!box_ref.exists());
+        assert(!box_ref.exists());
 
-        avm_sdk::assert(box_ref.create(32));
-        avm_sdk::assert(box_ref.exists());
+        assert(box_ref.create(32));
+        assert(box_ref.exists());
 
         let sender_bytes = tx::sender().as_bytes();
         let app_address = global::current_application_address().as_bytes();
@@ -503,23 +503,23 @@ impl BoxContract {
         box_ref.splice(0, 0, app_address);
         box_ref.replace(64, value_3);
         let prefix = box_ref.extract(0, 32 * 2 + value_3.len());
-        avm_sdk::assert(prefix == app_address.concat(sender_bytes).concat(value_3));
+        assert(prefix == app_address.concat(sender_bytes).concat(value_3));
 
         let _ = box_ref.delete();
-        avm_sdk::assert(box_ref.key() == Bytes::from_slice(b"blob"));
+        assert(box_ref.key() == Bytes::from_slice(b"blob"));
 
         let (val, exists) = box_ref.maybe();
-        avm_sdk::assert(!exists);
-        avm_sdk::assert(val == Bytes::empty());
-        avm_sdk::assert(box_ref.get_or(sender_bytes) == sender_bytes);
+        assert(!exists);
+        assert(val == Bytes::empty());
+        assert(box_ref.get_or(sender_bytes) == sender_bytes);
 
         box_ref.put(sender_bytes.concat(app_address));
-        avm_sdk::assert(box_ref.exists());
-        avm_sdk::assert(box_ref.length() == 64);
-        avm_sdk::assert(get_box_ref_length(box_ref) == 64);
+        assert(box_ref.exists());
+        assert(box_ref.length() == 64);
+        assert(get_box_ref_length(box_ref) == 64);
 
         let _ = self.box_ref.create(32);
-        avm_sdk::assert(self.box_ref.exists());
+        assert(self.box_ref.exists());
         let _ = self.box_ref.delete();
     }
 
@@ -531,21 +531,21 @@ impl BoxContract {
         self.box_map.set(key_0, value);
         let box_0 = self.box_map.box_at(key_0);
 
-        avm_sdk::assert(self.box_map.get(key_0).as_bytes().len() == value.as_bytes().len());
-        avm_sdk::assert(self.box_map.get(key_0).as_bytes().len() == box_0.length_checked());
-        avm_sdk::assert(self.box_map.length(key_0) == value.as_bytes().len());
+        assert(self.box_map.get(key_0).as_bytes().len() == value.as_bytes().len());
+        assert(self.box_map.get(key_0).as_bytes().len() == box_0.length_checked());
+        assert(self.box_map.length(key_0) == value.as_bytes().len());
 
-        avm_sdk::assert(
+        assert(
             self.box_map.get_or(key_1, String::from_str("default")) == String::from_str("default"),
         );
         let (_v, exists) = self.box_map.maybe(key_1);
-        avm_sdk::assert(!exists);
-        avm_sdk::assert(self.box_map.contains(key_0));
-        avm_sdk::assert(self.box_map.key_prefix() == Bytes::empty());
+        assert(!exists);
+        assert(self.box_map.contains(key_0));
+        assert(self.box_map.key_prefix() == Bytes::empty());
 
         let tmp_box_map = BoxMap::<u64, String>::from_bytes_prefix(Bytes::empty());
         tmp_box_map.set(key_1, String::from_str("hello"));
-        avm_sdk::assert(
+        assert(
             get_box_map_value_from_key_plus_1(tmp_box_map, 0) == String::from_str("hello"),
         );
         let _ = tmp_box_map.delete(key_1);

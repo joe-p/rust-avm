@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, Bytes, GlobalState, String};
+use avm_sdk::{Address, AppId, AssetId, Bytes, GlobalState, String, assert};
 
 #[avm_sdk::contract]
 pub struct GlobalStorage {
@@ -57,10 +57,10 @@ impl GlobalStorage {
 
     #[avm_sdk::method]
     pub fn get_global_state_example(&self) -> bool {
-        avm_sdk::assert(self.global_int_full.get_or(0) == 50);
-        avm_sdk::assert(self.global_int_simplified.value() == 10);
-        avm_sdk::assert(self.global_int_no_default.get_or(0) == 0);
-        avm_sdk::assert(
+        assert(self.global_int_full.get_or(0) == 50);
+        assert(self.global_int_simplified.value() == 10);
+        assert(self.global_int_no_default.get_or(0) == 0);
+        assert(
             self.global_bytes_full.get_or(Bytes::from_slice(b"default"))
                 == Bytes::from_slice(b"Hello"),
         );
@@ -70,28 +70,28 @@ impl GlobalStorage {
     #[avm_sdk::method]
     pub fn maybe_global_state_example(&self) -> bool {
         let (int_value, int_exists) = self.global_int_full.maybe();
-        avm_sdk::assert(int_exists);
-        avm_sdk::assert(int_value == 50);
+        assert(int_exists);
+        assert(int_value == 50);
 
         let (bytes_value, bytes_exists) = self.global_bytes_full.maybe();
-        avm_sdk::assert(bytes_exists);
-        avm_sdk::assert(bytes_value == Bytes::from_slice(b"Hello"));
+        assert(bytes_exists);
+        assert(bytes_value == Bytes::from_slice(b"Hello"));
 
         let (_asset, asset_exists) = self.global_asset.maybe();
-        avm_sdk::assert(!asset_exists);
+        assert(!asset_exists);
         true
     }
 
     #[avm_sdk::method]
     pub fn check_global_state_example(&self) -> bool {
-        avm_sdk::assert(self.global_int_full.value() == 50);
-        avm_sdk::assert(self.global_bytes_full.value() == Bytes::from_slice(b"Hello"));
-        avm_sdk::assert(self.global_int_simplified.value() == 10);
-        avm_sdk::assert(self.global_bytes_simplified.value() == Bytes::from_slice(b"Hello"));
-        avm_sdk::assert(self.global_bool_simplified.value());
-        avm_sdk::assert(!self.global_int_no_default.exists());
-        avm_sdk::assert(!self.global_bytes_no_default.exists());
-        avm_sdk::assert(!self.global_bool_no_default.exists());
+        assert(self.global_int_full.value() == 50);
+        assert(self.global_bytes_full.value() == Bytes::from_slice(b"Hello"));
+        assert(self.global_int_simplified.value() == 10);
+        assert(self.global_bytes_simplified.value() == Bytes::from_slice(b"Hello"));
+        assert(self.global_bool_simplified.value());
+        assert(!self.global_int_no_default.exists());
+        assert(!self.global_bytes_no_default.exists());
+        assert(!self.global_bool_no_default.exists());
         true
     }
 
@@ -112,24 +112,24 @@ impl GlobalStorage {
         value_bool: bool,
     ) {
         self.global_bytes_no_default.set(value_bytes);
-        avm_sdk::assert(self.global_bytes_no_default.value() == value_bytes);
+        assert(self.global_bytes_no_default.value() == value_bytes);
 
         self.global_bool_no_default.set(value_bool);
-        avm_sdk::assert(self.global_bool_no_default.value() == value_bool);
+        assert(self.global_bool_no_default.value() == value_bool);
 
         self.global_asset.set(value_asset);
         self.global_application.set(value_app);
         self.global_account.set(value_account);
 
         self.global_int_simplified.set(99);
-        avm_sdk::assert(self.global_int_simplified.value() == 99);
+        assert(self.global_int_simplified.value() == 99);
     }
 
     #[avm_sdk::method]
     pub fn del_global_state(&self) -> bool {
         self.global_int_full.delete();
         let (_v, exists) = self.global_int_full.maybe();
-        avm_sdk::assert(!exists);
+        assert(!exists);
         true
     }
 

@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::gtxn::TransactionBase;
-use avm_sdk::{TxnType, gtxn, tx};
+use avm_sdk::{TxnType, assert, gtxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -19,7 +19,7 @@ impl VerifierContract {
         let cur = tx::group_index();
         while i < cur {
             let t = gtxn::Transaction::from_group_index(i);
-            avm_sdk::assert(t.type_enum() == TxnType::Payment as u64);
+            assert(t.type_enum() == TxnType::Payment as u64);
             i += 1;
         }
     }

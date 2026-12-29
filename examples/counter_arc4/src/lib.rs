@@ -1,7 +1,7 @@
 //! Phase 3 ARC-4 / ARC-56 contract example: Counter + BoxMap user ledger.
 #![no_std]
 
-use avm_sdk::{Address, BoxMap, GlobalState, contract, global, packed, tx};
+use avm_sdk::{Address, BoxMap, GlobalState, assert, contract, global, packed, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -45,7 +45,7 @@ impl Counter {
 
     #[method]
     pub fn set_user(&self, user: Address, balance: u64) -> UserInfo {
-        avm_sdk::assert(tx::sender() == self.owner.get());
+        assert(tx::sender() == self.owner.get());
         let info = UserInfo {
             balance,
             last_round: global::round(),

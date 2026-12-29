@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, String, UInt512, arc4_struct, contract, log_val, method, tx};
+use avm_sdk::{Bytes, String, UInt512, arc4_struct, assert, contract, log_val, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -33,7 +33,7 @@ impl NamedTuplesContract {
     pub fn build_tuple(&self, a: u64, b: UInt512, c: String, d: Bytes) -> TestTuple {
         let t1 = self.build_tuple_by_name(a, b, c, d);
         let t2 = self.build_tuple_by_position(a, b, c, d);
-        avm_sdk::assert(t1 == t2);
+        assert(t1 == t2);
         t1
     }
 
@@ -55,13 +55,13 @@ impl NamedTuplesContract {
 
     #[method]
     pub fn test_tuple(&self, value: TestTuple) {
-        avm_sdk::assert(value.a < 1000);
+        assert(value.a < 1000);
         let two_pow_65 = UInt512::from_bytes_unchecked(Bytes::from_slice(&[
             0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         ]));
-        avm_sdk::assert(value.b < two_pow_65);
-        avm_sdk::assert(value.c.as_bytes().len() > 1);
-        avm_sdk::assert(value.d == tx::sender().as_bytes());
+        assert(value.b < two_pow_65);
+        assert(value.c.as_bytes().len() > 1);
+        assert(value.d == tx::sender().as_bytes());
     }
 }
 

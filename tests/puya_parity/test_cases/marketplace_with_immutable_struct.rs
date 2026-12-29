@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AssetId, BoxMap, Bytes, TxnType, global, gtxn, itxn, log, ops, tx};
+use avm_sdk::{Address, AssetId, BoxMap, Bytes, TxnType, assert, global, gtxn, itxn, log, ops, tx};
 use avm_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
@@ -48,7 +48,7 @@ impl DigitalMarketplaceWithImmStruct {
         let (scale_hi, scale_lo) = ops::expw(10, asset_decimals);
         let (q_hi, amount_to_be_paid, _r_hi, _r_lo) =
             ops::divmodw(amount_hi, amount_lo, scale_hi, scale_lo);
-        avm_sdk::assert(q_hi == 0);
+        assert(q_hi == 0);
         amount_to_be_paid
     }
 
@@ -59,9 +59,9 @@ impl DigitalMarketplaceWithImmStruct {
 
     #[avm_sdk::method(name = "allowAsset")]
     pub fn allow_asset(&self, mbr_pay: gtxn::PaymentTransaction, asset: AssetId) {
-        avm_sdk::assert(!global::current_application_address().is_opted_in_asset(asset));
-        avm_sdk::assert(mbr_pay.receiver() == global::current_application_address());
-        avm_sdk::assert(mbr_pay.amount() == global::asset_opt_in_min_balance());
+        assert(!global::current_application_address().is_opted_in_asset(asset));
+        assert(mbr_pay.receiver() == global::current_application_address());
+        assert(mbr_pay.amount() == global::asset_opt_in_min_balance());
 
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetTransfer);
@@ -80,20 +80,20 @@ impl DigitalMarketplaceWithImmStruct {
         unitary_price: u64,
         nonce: u64,
     ) {
-        avm_sdk::assert(mbr_pay.sender() == tx::sender());
-        avm_sdk::assert(mbr_pay.receiver() == global::current_application_address());
-        avm_sdk::assert(mbr_pay.amount() == self.listings_box_mbr());
+        assert(mbr_pay.sender() == tx::sender());
+        assert(mbr_pay.receiver() == global::current_application_address());
+        assert(mbr_pay.amount() == self.listings_box_mbr());
 
         let key = ListingKey {
             owner: tx::sender(),
             asset: xfer.xfer_asset().0,
             nonce,
         };
-        avm_sdk::assert(!self.listings.contains(key));
+        assert(!self.listings.contains(key));
 
-        avm_sdk::assert(xfer.sender() == tx::sender());
-        avm_sdk::assert(xfer.asset_receiver() == global::current_application_address());
-        avm_sdk::assert(xfer.asset_amount() > 0);
+        assert(xfer.sender() == tx::sender());
+        assert(xfer.asset_receiver() == global::current_application_address());
+        assert(xfer.asset_amount() > 0);
 
         self.listings.set(
             key,
@@ -114,9 +114,9 @@ impl DigitalMarketplaceWithImmStruct {
             asset: xfer.xfer_asset().0,
             nonce,
         };
-        avm_sdk::assert(xfer.sender() == tx::sender());
-        avm_sdk::assert(xfer.asset_receiver() == global::current_application_address());
-        avm_sdk::assert(xfer.asset_amount() > 0);
+        assert(xfer.sender() == tx::sender());
+        assert(xfer.asset_receiver() == global::current_application_address());
+        assert(xfer.asset_amount() > 0);
 
         let existing = self.listings.get(key);
         self.listings.set(
@@ -169,9 +169,9 @@ impl DigitalMarketplaceWithImmStruct {
         let amount_to_be_paid =
             self.quantity_price(quantity, listing.unitary_price, asset.decimals());
 
-        avm_sdk::assert(buy_pay.sender() == tx::sender());
-        avm_sdk::assert(buy_pay.receiver() == owner);
-        avm_sdk::assert(buy_pay.amount() == amount_to_be_paid);
+        assert(buy_pay.sender() == tx::sender());
+        assert(buy_pay.receiver() == owner);
+        assert(buy_pay.amount() == amount_to_be_paid);
 
         self.listings.set(
             key,
@@ -247,7 +247,7 @@ impl DigitalMarketplaceWithImmStruct {
         };
         let listing = self.listings.get(key);
         if listing.bidder != Address::zero() {
-            avm_sdk::assert(unitary_price > listing.bid_unitary_price);
+            assert(unitary_price > listing.bid_unitary_price);
             let current_bid_amount =
                 self.quantity_price(listing.bid, listing.bid_unitary_price, asset.decimals());
             itxn::begin();
@@ -259,9 +259,9 @@ impl DigitalMarketplaceWithImmStruct {
         }
 
         let amount_to_be_bid = self.quantity_price(quantity, unitary_price, asset.decimals());
-        avm_sdk::assert(bid_pay.sender() == tx::sender());
-        avm_sdk::assert(bid_pay.receiver() == global::current_application_address());
-        avm_sdk::assert(bid_pay.amount() == amount_to_be_bid);
+        assert(bid_pay.sender() == tx::sender());
+        assert(bid_pay.receiver() == global::current_application_address());
+        assert(bid_pay.amount() == amount_to_be_bid);
 
         self.listings.set(
             key,
@@ -283,7 +283,7 @@ impl DigitalMarketplaceWithImmStruct {
             nonce,
         };
         let listing = self.listings.get(key);
-        avm_sdk::assert(listing.bidder != Address::zero());
+        assert(listing.bidder != Address::zero());
 
         let min_quantity = if listing.deposited < listing.bid {
             listing.deposited

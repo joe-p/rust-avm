@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox};
+use avm_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type ArrayU64 = Array<u64>;
 pub type Bytes4096 = FixedBytes<4096>;
@@ -62,11 +62,11 @@ impl StructArrayUInt64 {
 
     #[avm_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
-        avm_sdk::assert(self.box_.field_arr().read_all() == expected);
-        avm_sdk::assert(self.box_.field_a().get() == 1);
-        avm_sdk::assert(self.box_.field_b().get() == 2);
-        avm_sdk::assert(self.box_.field_padding().len() == 1);
-        avm_sdk::assert(self.box_.length_checked() > 4096);
+        assert(self.box_.field_arr().read_all() == expected);
+        assert(self.box_.field_a().get() == 1);
+        assert(self.box_.field_b().get() == 2);
+        assert(self.box_.field_padding().len() == 1);
+        assert(self.box_.length_checked() > 4096);
     }
 }
 

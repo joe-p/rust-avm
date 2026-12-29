@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, OnCompletion, String, TxnType, itxn};
+use avm_sdk::{Bytes, OnCompletion, String, TxnType, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -45,16 +45,16 @@ impl FieldTupleContract {
         itxn::field_fee(0);
         itxn::submit();
 
-        avm_sdk::assert(itxn::group_app_arg(0, 0) == Bytes::from_str("1a"));
-        avm_sdk::assert(itxn::group_app_arg(0, 1) == Bytes::from_str("2a"));
-        avm_sdk::assert(itxn::group_app_arg(0, 2) == Bytes::from_str("hello"));
-        avm_sdk::assert(itxn::group_app_arg(0, 3) == Bytes::from_str("world"));
-        avm_sdk::assert(itxn::group_app_arg(0, 4) == Bytes::from_str("!"));
-        avm_sdk::assert(itxn::group_app_arg(0, 5) == Bytes::from_u64(42));
-        avm_sdk::assert(itxn::group_app_arg(0, 6) == Bytes::from_u64(1));
-        avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("3a"));
-        avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("4a"));
-        avm_sdk::assert(itxn::app_arg(2) == Bytes::from_str("5a"));
+        assert(itxn::group_app_arg(0, 0) == Bytes::from_str("1a"));
+        assert(itxn::group_app_arg(0, 1) == Bytes::from_str("2a"));
+        assert(itxn::group_app_arg(0, 2) == Bytes::from_str("hello"));
+        assert(itxn::group_app_arg(0, 3) == Bytes::from_str("world"));
+        assert(itxn::group_app_arg(0, 4) == Bytes::from_str("!"));
+        assert(itxn::group_app_arg(0, 5) == Bytes::from_u64(42));
+        assert(itxn::group_app_arg(0, 6) == Bytes::from_u64(1));
+        assert(itxn::app_arg(0) == Bytes::from_str("3a"));
+        assert(itxn::app_arg(1) == Bytes::from_str("4a"));
+        assert(itxn::app_arg(2) == Bytes::from_str("5a"));
 
         // Second 2-txn inner group (swapped order)
         itxn::begin();
@@ -78,11 +78,11 @@ impl FieldTupleContract {
         itxn::field_fee(0);
         itxn::submit();
 
-        avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("1b"));
-        avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("2b"));
-        avm_sdk::assert(itxn::group_app_arg(0, 0) == Bytes::from_str("3b"));
-        avm_sdk::assert(itxn::group_app_arg(0, 1) == Bytes::from_str("4b"));
-        avm_sdk::assert(itxn::group_app_arg(0, 2) == Bytes::from_str("5b"));
+        assert(itxn::app_arg(0) == Bytes::from_str("1b"));
+        assert(itxn::app_arg(1) == Bytes::from_str("2b"));
+        assert(itxn::group_app_arg(0, 0) == Bytes::from_str("3b"));
+        assert(itxn::group_app_arg(0, 1) == Bytes::from_str("4b"));
+        assert(itxn::group_app_arg(0, 2) == Bytes::from_str("5b"));
 
         // Third 2-txn inner group
         itxn::begin();
@@ -106,11 +106,11 @@ impl FieldTupleContract {
         itxn::field_fee(0);
         itxn::submit();
 
-        avm_sdk::assert(itxn::group_app_arg(0, 0) == Bytes::from_str("1c"));
-        avm_sdk::assert(itxn::group_app_arg(0, 1) == Bytes::from_str("2c"));
-        avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("3c"));
-        avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("4c"));
-        avm_sdk::assert(itxn::app_arg(2) == Bytes::from_str("5c"));
+        assert(itxn::group_app_arg(0, 0) == Bytes::from_str("1c"));
+        assert(itxn::group_app_arg(0, 1) == Bytes::from_str("2c"));
+        assert(itxn::app_arg(0) == Bytes::from_str("3c"));
+        assert(itxn::app_arg(1) == Bytes::from_str("4c"));
+        assert(itxn::app_arg(2) == Bytes::from_str("5c"));
     }
 
     #[avm_macros::method]
@@ -127,8 +127,8 @@ impl FieldTupleContract {
         itxn::field_fee(0);
         itxn::submit();
 
-        avm_sdk::assert(itxn::app_arg(0) == Bytes::from_str("1a"));
-        avm_sdk::assert(itxn::app_arg(1) == Bytes::from_str("2a"));
-        avm_sdk::assert(extra == Bytes::from_str("some other value"));
+        assert(itxn::app_arg(0) == Bytes::from_str("1a"));
+        assert(itxn::app_arg(1) == Bytes::from_str("2a"));
+        assert(extra == Bytes::from_str("some other value"));
     }
 }

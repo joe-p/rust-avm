@@ -9,7 +9,7 @@ use avm_sdk::arc4;
 use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, BoxRef, Bytes, FixedArray, GlobalState, OnCompletion,
-    RuntimeKey, StateBox, String, TxnType, global, itxn, selector, template_var, tx,
+    RuntimeKey, StateBox, String, TxnType, assert, global, itxn, selector, template_var, tx,
 };
 
 #[path = "../../common.rs"]
@@ -142,7 +142,7 @@ impl ValidatorRegistry {
 
     #[avm_sdk::method(name = "loadStakingContractData")]
     pub fn load_staking_contract_data(&self, offset: u64, data: Bytes) {
-        avm_sdk::assert(!self.staking_pool_initialized.get().to_bool());
+        assert(!self.staking_pool_initialized.get().to_bool());
         self.staking_pool_approval_program.replace(offset, data);
     }
 
@@ -222,7 +222,7 @@ impl ValidatorRegistry {
     #[avm_sdk::method(name = "getPoolAppId", readonly)]
     pub fn get_pool_app_id(&self, validator_id: u64, pool_id: u64) -> u64 {
         // pool id must be between 1 and number of pools for this validator
-        avm_sdk::assert(pool_id != 0 && pool_id <= MAX_POOLS);
+        assert(pool_id != 0 && pool_id <= MAX_POOLS);
         self.pool_app_id(validator_id, pool_id - 1)
     }
 
@@ -285,7 +285,7 @@ impl ValidatorRegistry {
     #[avm_sdk::method(name = "getNodePoolAssignments", readonly)]
     pub fn get_node_pool_assignments(&self, validator_id: u64) -> NodePoolAssignmentConfig {
         // the specified validator id doesn't exist
-        avm_sdk::assert(self.validator(validator_id).exists());
+        assert(self.validator(validator_id).exists());
         self.validator(validator_id)
             .field_node_pool_assignments()
             .get()
@@ -307,10 +307,10 @@ impl ValidatorRegistry {
     ) -> u64 {
         validate_config(&config);
 
-        avm_sdk::assert(mbr_payment.receiver() == global::current_application_address());
-        avm_sdk::assert(mbr_payment.amount() == MBR_AMOUNTS.add_validator_mbr);
+        assert(mbr_payment.receiver() == global::current_application_address());
+        assert(mbr_payment.amount() == MBR_AMOUNTS.add_validator_mbr);
         // fee must be 10 ALGO or more to prevent spamming of validators
-        avm_sdk::assert(mbr_payment.fee() > 10 * 1_000_000);
+        assert(mbr_payment.fee() > 10 * 1_000_000);
 
         let validator_id = self.num_validators.get() + 1;
         self.num_validators.set(validator_id);
@@ -323,15 +323,15 @@ impl ValidatorRegistry {
 
         if config.nfd_for_info != 0 {
             // provided NFD must be valid
-            avm_sdk::assert(is_nfd_app_id_valid(config.nfd_for_info));
+            assert(is_nfd_app_id_valid(config.nfd_for_info));
             // If specifying NFD, account adding validator must be owner
-            avm_sdk::assert(tx::sender().as_bytes() == nfd_owner(config.nfd_for_info));
+            assert(tx::sender().as_bytes() == nfd_owner(config.nfd_for_info));
         }
         if config.entry_gating_type == GATING_TYPE_CREATED_BY_NFD_ADDRESSES
             || config.entry_gating_type == GATING_TYPE_SEGMENT_OF_NFD
         {
             // provided NFD App id for gating must be valid NFD
-            avm_sdk::assert(is_nfd_app_id_valid(config.entry_gating_assets.get(0)));
+            assert(is_nfd_app_id_valid(config.entry_gating_assets.get(0)));
         }
         arc4::emit(AddedValidator {
             id: validator_id,
@@ -346,7 +346,7 @@ impl ValidatorRegistry {
     pub fn change_validator_manager(&self, validator_id: u64, manager: Address) {
         self.caller_must_be_owner(validator_id);
         // needs to at least be valid address
-        avm_sdk::assert(manager != Address::zero());
+        assert(manager != Address::zero());
         self.validator(validator_id)
             .field_config()
             .field_manager()
@@ -372,9 +372,9 @@ impl ValidatorRegistry {
     pub fn change_validator_nfd(&self, validator_id: u64, nfd_app_id: u64, _nfd_name: String) {
         self.caller_must_be_owner(validator_id);
         // provided NFD must be valid
-        avm_sdk::assert(is_nfd_app_id_valid(nfd_app_id));
+        assert(is_nfd_app_id_valid(nfd_app_id));
         // If specifying NFD, account adding validator must be owner
-        avm_sdk::assert(tx::sender().as_bytes() == nfd_owner(nfd_app_id));
+        assert(tx::sender().as_bytes() == nfd_owner(nfd_app_id));
         self.validator(validator_id)
             .field_config()
             .field_nfd_for_info()
@@ -389,7 +389,7 @@ impl ValidatorRegistry {
         commission_address: Address,
     ) {
         self.caller_must_be_owner(validator_id);
-        avm_sdk::assert(commission_address != Address::zero());
+        assert(commission_address != Address::zero());
         self.validator(validator_id)
             .field_config()
             .field_validator_commission_address()
@@ -412,15 +412,15 @@ impl ValidatorRegistry {
 
         // invalid Entry gating type. NOTE: the original also uses `<` here, not `<=`, so
         // GATING_TYPE_SEGMENT_OF_NFD can only be set through addValidator.
-        avm_sdk::assert(entry_gating_type < GATING_TYPE_CONST_MAX);
+        assert(entry_gating_type < GATING_TYPE_CONST_MAX);
         if entry_gating_type == GATING_TYPE_ASSETS_CREATED_BY {
-            avm_sdk::assert(entry_gating_address != Address::zero());
+            assert(entry_gating_address != Address::zero());
         }
         if entry_gating_type == GATING_TYPE_CREATED_BY_NFD_ADDRESSES
             || entry_gating_type == GATING_TYPE_SEGMENT_OF_NFD
         {
             // provided NFD App id for gating must be valid NFD
-            avm_sdk::assert(is_nfd_app_id_valid(entry_gating_assets.get(0)));
+            assert(is_nfd_app_id_valid(entry_gating_assets.get(0)));
         }
         let config = self.validator(validator_id).field_config();
         config.field_entry_gating_type().set(entry_gating_type);
@@ -447,16 +447,16 @@ impl ValidatorRegistry {
         self.caller_must_be_owner_or_manager(validator_id);
 
         // must match MBR exactly
-        avm_sdk::assert(mbr_payment.receiver() == global::current_application_address());
-        avm_sdk::assert(mbr_payment.amount() == MBR_AMOUNTS.add_pool_mbr);
+        assert(mbr_payment.receiver() == global::current_application_address());
+        assert(mbr_payment.amount() == MBR_AMOUNTS.add_pool_mbr);
 
         let validator = self.validator(validator_id);
         // specified validator id isn't valid
-        avm_sdk::assert(validator.exists());
+        assert(validator.exists());
 
         let num_pools = validator.field_state().field_num_pools().get() as u64;
         // already at max pool size
-        avm_sdk::assert(num_pools < MAX_POOLS);
+        assert(num_pools < MAX_POOLS);
         let num_pools = num_pools + 1;
 
         // Create the actual staker pool contract instance
@@ -523,17 +523,17 @@ impl ValidatorRegistry {
     ) -> ValidatorPoolKey {
         let validator = self.validator(validator_id);
         // specified validator id isn't valid
-        avm_sdk::assert(validator.exists());
+        assert(validator.exists());
 
         let sunsetting_on = validator.field_config().field_sunsetting_on().get();
         if sunsetting_on > 0 {
             // can't stake with a validator that is past its sunsetting time
-            avm_sdk::assert(sunsetting_on > global::latest_timestamp());
+            assert(sunsetting_on > global::latest_timestamp());
         }
 
         let staker = tx::sender();
-        avm_sdk::assert(staked_amount_payment.sender() == staker);
-        avm_sdk::assert(staked_amount_payment.receiver() == global::current_application_address());
+        assert(staked_amount_payment.sender() == staker);
+        assert(staked_amount_payment.receiver() == global::current_application_address());
 
         self.does_staker_meet_gating(validator_id, value_to_verify);
 
@@ -545,7 +545,7 @@ impl ValidatorRegistry {
             let _ = self.staker_pool_set.box_at(staker).create();
         }
         // total staked for all of a validators pools may not exceed hard cap
-        avm_sdk::assert(
+        assert(
             validator.field_state().field_total_algo_staked().get() + real_amount
                 < max_allowed_stake(),
         );
@@ -553,7 +553,7 @@ impl ValidatorRegistry {
         let (pool_key, is_new_staker_to_validator, is_new_staker_to_protocol) =
             self.find_pool_for_staker(validator_id, staker, real_amount);
         // No pool available with free stake.  Validator needs to add another pool
-        avm_sdk::assert(pool_key.pool_id != 0);
+        assert(pool_key.pool_id != 0);
 
         self.update_staker_pool_set(staker, pool_key);
         self.call_pool_add_stake(
@@ -657,7 +657,7 @@ impl ValidatorRegistry {
         self.verify_pool_key_caller(pool_key);
 
         // should only be called if algo or reward was removed
-        avm_sdk::assert(amount_removed > 0 || reward_removed > 0);
+        assert(amount_removed > 0 || reward_removed > 0);
 
         let validator = self.validator(pool_key.id);
         let state = validator.field_state();
@@ -674,10 +674,10 @@ impl ValidatorRegistry {
         if reward_removed > 0 {
             reward_token_id = validator.field_config().field_reward_token_id().get();
             // rewardRemoved can't be set if validator doesn't have reward token!
-            avm_sdk::assert(reward_token_id != 0);
+            assert(reward_token_id != 0);
             // reward being removed must be covered by hold back amount
             let held_back = state.field_reward_token_held_back();
-            avm_sdk::assert(held_back.get() >= reward_removed);
+            assert(held_back.get() >= reward_removed);
             held_back.set(held_back.get() - reward_removed);
 
             // Pools other than pool 1 CAN'T send the token, so have pool 1 do the token payout
@@ -733,7 +733,7 @@ impl ValidatorRegistry {
 
         if self.staker_pool_set.exists(staker) {
             let pool_set = self.staker_pool_set.get(staker);
-            avm_sdk::assert(validator_id != 0);
+            assert(validator_id != 0);
             let mut i = 0;
             while i < MAX_POOLS_PER_STAKER {
                 ensure_opcode_budget(300);
@@ -762,7 +762,7 @@ impl ValidatorRegistry {
 
         // No existing stake found that we fit in to
         // must stake at least the minimum for this pool
-        avm_sdk::assert(amount_to_stake >= validator.field_config().field_min_entry_stake().get());
+        assert(amount_to_stake >= validator.field_config().field_min_entry_stake().get());
 
         let pools = validator.field_pools().get();
         let num_pools = validator.field_state().field_num_pools().get() as u64;
@@ -793,7 +793,7 @@ impl ValidatorRegistry {
         let assignments = self.validator(validator_id).field_node_pool_assignments();
         let nodes = assignments.get().nodes;
         // node number out of allowable range
-        avm_sdk::assert(node_num >= 1 && node_num <= MAX_NODES);
+        assert(node_num >= 1 && node_num <= MAX_NODES);
         let mut src_node_idx = 0;
         while src_node_idx < MAX_NODES {
             let node_pools = nodes.get(src_node_idx).pool_app_ids;
@@ -801,7 +801,7 @@ impl ValidatorRegistry {
             while i < MAX_POOLS_PER_NODE {
                 if node_pools.get(i) == pool_app_id {
                     // can't move to same node
-                    avm_sdk::assert(node_num - 1 != src_node_idx);
+                    assert(node_num - 1 != src_node_idx);
                     assignments
                         .field_nodes()
                         .at(src_node_idx)
@@ -832,14 +832,14 @@ impl ValidatorRegistry {
         let reward_token_id = validator.field_config().field_reward_token_id().get();
         let held_back = validator.field_state().field_reward_token_held_back().get();
         // this validator doesn't have a reward token defined
-        avm_sdk::assert(reward_token_id != 0);
+        assert(reward_token_id != 0);
 
         let pool_one_address = AppId(self.pool_app_id(validator_id, 0)).address();
         let token_reward_bal = asset_balance_or_zero(pool_one_address, reward_token_id) - held_back;
 
         self.pool_one_pay_token_reward(validator_id, receiver, reward_token_id, token_reward_bal);
         // balance of remaining reward tokens should match the held back amount
-        avm_sdk::assert(asset_balance_or_zero(pool_one_address, reward_token_id) == held_back);
+        assert(asset_balance_or_zero(pool_one_address, reward_token_id) == held_back);
         token_reward_bal
     }
 
@@ -863,13 +863,13 @@ impl ValidatorRegistry {
     fn caller_must_be_owner(&self, validator_id: u64) {
         // can only be called by validator owner
         let config = self.validator(validator_id).field_config();
-        avm_sdk::assert(tx::sender() == config.field_owner().get());
+        assert(tx::sender() == config.field_owner().get());
     }
 
     fn caller_must_be_owner_or_manager(&self, validator_id: u64) {
         // can only be called by owner or manager of validator
         let config = self.validator(validator_id).field_config();
-        avm_sdk::assert(
+        assert(
             tx::sender() == config.field_owner().get()
                 || tx::sender() == config.field_manager().get(),
         );
@@ -880,22 +880,22 @@ impl ValidatorRegistry {
     fn verify_pool_key_caller(&self, pool_key: ValidatorPoolKey) {
         let validator = self.validator(pool_key.id);
         // the specified validator id isn't valid
-        avm_sdk::assert(validator.exists());
+        assert(validator.exists());
         // pool id not in valid range
-        avm_sdk::assert(pool_key.pool_id <= MAX_POOLS);
+        assert(pool_key.pool_id <= MAX_POOLS);
         // pool id outside of range of pools created for this validator
-        avm_sdk::assert(
+        assert(
             pool_key.pool_id > 0
                 && pool_key.pool_id <= validator.field_state().field_num_pools().get() as u64,
         );
         // The passed in app id doesn't match the passed in ids
-        avm_sdk::assert(
+        assert(
             pool_key.pool_app_id == self.pool_app_id(pool_key.id, pool_key.pool_id - 1),
         );
-        avm_sdk::assert(tx::sender() == AppId(pool_key.pool_app_id).address());
+        assert(tx::sender() == AppId(pool_key.pool_app_id).address());
         // the state of the staking pool itself must match as well
-        avm_sdk::assert(pool_key.id == app_global_u64(pool_key.pool_app_id, b"validatorId"));
-        avm_sdk::assert(pool_key.pool_id == app_global_u64(pool_key.pool_app_id, b"poolId"));
+        assert(pool_key.id == app_global_u64(pool_key.pool_app_id, b"validatorId"));
+        assert(pool_key.pool_id == app_global_u64(pool_key.pool_app_id, b"poolId"));
     }
 
     /// Removes the NFD from the validator's config if no longer owned by its owner or manager.
@@ -916,7 +916,7 @@ impl ValidatorRegistry {
     /// for the current epoch yet.
     fn is_token_payout_ratio_outdated(&self, validator_id: u64) -> bool {
         let pool_one_app_id = self.pool_app_id(validator_id, 0);
-        avm_sdk::assert(pool_one_app_id != 0);
+        assert(pool_one_app_id != 0);
         if tx::sender() != AppId(pool_one_app_id).address() {
             return false;
         }
@@ -1015,7 +1015,7 @@ impl ValidatorRegistry {
             i += 1;
         }
         // No empty slot available in the staker pool set
-        avm_sdk::assert(first_empty != 0);
+        assert(first_empty != 0);
         self.staker_pool_set
             .box_at(staker)
             .as_view()
@@ -1056,7 +1056,7 @@ impl ValidatorRegistry {
             i += 1;
         }
         // No matching slot found when told to remove a pool from the stakers set
-        avm_sdk::assert(found);
+        assert(found);
         (in_same_validator_pool_count == 0, in_any_pool_count == 0)
     }
 
@@ -1064,7 +1064,7 @@ impl ValidatorRegistry {
         let validator = self.validator(validator_id);
         let max_pools_per_node = validator.field_config().field_pools_per_node().get() as u64;
         // node number not in valid range
-        avm_sdk::assert(node_num >= 1 && node_num <= MAX_NODES);
+        assert(node_num >= 1 && node_num <= MAX_NODES);
         let node_pools = validator
             .field_node_pool_assignments()
             .field_nodes()
@@ -1096,17 +1096,17 @@ impl ValidatorRegistry {
             || gating_type == GATING_TYPE_ASSET_ID
             || gating_type == GATING_TYPE_CREATED_BY_NFD_ADDRESSES
         {
-            avm_sdk::assert(value_to_verify != 0);
+            assert(value_to_verify != 0);
             let mut bal_required = config.field_gating_asset_min_balance().get();
             if bal_required == 0 {
                 bal_required = 1;
             }
             // must have required minimum balance of validator defined token to add stake
-            avm_sdk::assert(asset_balance_or_zero(staker, value_to_verify) >= bal_required);
+            assert(asset_balance_or_zero(staker, value_to_verify) >= bal_required);
         }
         if gating_type == GATING_TYPE_ASSETS_CREATED_BY {
             // specified asset must be created by creator that the validator defined
-            avm_sdk::assert(
+            assert(
                 AssetId(value_to_verify).creator() == config.field_entry_gating_address().get(),
             );
         }
@@ -1119,11 +1119,11 @@ impl ValidatorRegistry {
                     break;
                 }
             }
-            avm_sdk::assert(found);
+            assert(found);
         }
         if gating_type == GATING_TYPE_CREATED_BY_NFD_ADDRESSES {
             // specified asset must be created by one of the linked addresses in the gating nfd
-            avm_sdk::assert(is_address_in_nfd_ca_algo_list(
+            assert(is_address_in_nfd_ca_algo_list(
                 gating_assets.get(0),
                 AssetId(value_to_verify).creator(),
             ));
@@ -1131,14 +1131,14 @@ impl ValidatorRegistry {
         if gating_type == GATING_TYPE_SEGMENT_OF_NFD {
             let user_offered_nfd_app_id = value_to_verify;
             // provided NFD must be valid
-            avm_sdk::assert(is_nfd_app_id_valid(user_offered_nfd_app_id));
+            assert(is_nfd_app_id_valid(user_offered_nfd_app_id));
             // provided nfd for entry isn't owned or linked to the staker
-            avm_sdk::assert(
+            assert(
                 nfd_owner(user_offered_nfd_app_id) == staker.as_bytes()
                     || is_address_in_nfd_ca_algo_list(user_offered_nfd_app_id, staker),
             );
             // specified nfd must be a segment of the nfd the validator specified as a requirement
-            avm_sdk::assert(
+            assert(
                 app_global_bytes(user_offered_nfd_app_id, b"i.parentAppID").as_u64()
                     == gating_assets.get(0),
             );
@@ -1147,32 +1147,32 @@ impl ValidatorRegistry {
 }
 
 fn validate_config(config: &ValidatorConfig) {
-    avm_sdk::assert(config.owner != Address::zero());
-    avm_sdk::assert(config.manager != Address::zero());
+    assert(config.owner != Address::zero());
+    assert(config.manager != Address::zero());
     // sender must be owner to add new validator
-    avm_sdk::assert(tx::sender() == config.owner);
+    assert(tx::sender() == config.owner);
     // gating type not valid
-    avm_sdk::assert(config.entry_gating_type <= GATING_TYPE_CONST_MAX);
+    assert(config.entry_gating_type <= GATING_TYPE_CONST_MAX);
     // epoch length not in allowable range
-    avm_sdk::assert(
+    assert(
         config.epoch_round_length as u64 >= MIN_EPOCH_LENGTH
             && config.epoch_round_length as u64 <= MAX_EPOCH_LENGTH,
     );
     // commission percentage not valid
-    avm_sdk::assert(config.percent_to_validator as u64 <= MAX_PCT_TO_VALIDATOR);
+    assert(config.percent_to_validator as u64 <= MAX_PCT_TO_VALIDATOR);
     if config.percent_to_validator != 0 {
         // validatorCommissionAddress must be set if percent to validator is not 0
-        avm_sdk::assert(config.validator_commission_address != Address::zero());
+        assert(config.validator_commission_address != Address::zero());
     }
     // staking pool must have minimum entry of 1 algo
-    avm_sdk::assert(config.min_entry_stake >= MIN_ALGO_STAKE_PER_POOL);
+    assert(config.min_entry_stake >= MIN_ALGO_STAKE_PER_POOL);
     // number of pools per node must be be between 1 and the maximum allowed number
-    avm_sdk::assert(
+    assert(
         config.pools_per_node > 0 && config.pools_per_node as u64 <= MAX_POOLS_PER_NODE,
     );
     if config.sunsetting_on != 0 {
         // sunsettingOn must be later than now if set
-        avm_sdk::assert(config.sunsetting_on > global::latest_timestamp());
+        assert(config.sunsetting_on > global::latest_timestamp());
     }
 }
 

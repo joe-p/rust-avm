@@ -1,7 +1,7 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, AppId, Array, FixedArray, StateBox, arc4_struct, contract, global, method, tx,
+    Address, AppId, Array, FixedArray, StateBox, arc4_struct, assert, contract, global, method, tx,
 };
 
 #[panic_handler]
@@ -36,7 +36,7 @@ pub struct Case2WithImmStruct {
 impl Case2WithImmStruct {
     #[method]
     pub fn create_box(&mut self) {
-        avm_sdk::assert(self.tup_bag.create());
+        assert(self.tup_bag.create());
         self.tup_bag.write_at(TupBag::offset_owner, tx::sender());
         self.tup_bag
             .write_at(TupBag::offset_app, global::current_application_id());
@@ -53,7 +53,7 @@ impl Case2WithImmStruct {
     pub fn add_tup(&mut self, tup: NamedTup) {
         self.check_owner();
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);
-        avm_sdk::assert(count < 8);
+        assert(count < 8);
         self.tup_bag
             .write_at(TupBag::offset_items + count * NamedTup::ENCODED_SIZE, tup);
         self.tup_bag.write_at(TupBag::offset_count, count + 1);
@@ -62,7 +62,7 @@ impl Case2WithImmStruct {
     #[method]
     pub fn get_tup(&self, index: u64) -> NamedTup {
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);
-        avm_sdk::assert(index < count);
+        assert(index < count);
         self.tup_bag
             .read_at::<NamedTup>(TupBag::offset_items + index * NamedTup::ENCODED_SIZE)
     }
@@ -126,7 +126,7 @@ impl Case2WithImmStruct {
     #[method]
     pub fn get_3_tups(&self, start: u64) -> FixedArray<NamedTup, 3> {
         let count = self.tup_bag.read_at::<u64>(TupBag::offset_count);
-        avm_sdk::assert(count >= start + 3);
+        assert(count >= start + 3);
         let items = self
             .tup_bag
             .read_at::<FixedArray<NamedTup, 8>>(TupBag::offset_items);
@@ -149,9 +149,9 @@ impl Case2WithImmStruct {
     }
 
     fn check_owner(&self) {
-        avm_sdk::assert(self.tup_bag.read_bool_at(TupBag::offset_bootstrapped, 0));
-        avm_sdk::assert(self.tup_bag.read_at::<Address>(TupBag::offset_owner) == tx::sender());
-        avm_sdk::assert(
+        assert(self.tup_bag.read_bool_at(TupBag::offset_bootstrapped, 0));
+        assert(self.tup_bag.read_at::<Address>(TupBag::offset_owner) == tx::sender());
+        assert(
             self.tup_bag.read_at::<AppId>(TupBag::offset_app) == global::current_application_id(),
         );
     }

@@ -2,7 +2,7 @@
 //! `extract_uint32`/`getbyte`/`replace3`/`setbyte`) and zero-overhead `BoxMap` storage.
 #![no_std]
 
-use avm_sdk::{Address, BoxMap, approval, packed, tx};
+use avm_sdk::{Address, BoxMap, approval, assert, packed, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -43,6 +43,6 @@ pub fn approval() -> u64 {
     let updated = update_record(rec, 250);
     table.set(sender, updated);
     let loaded = table.get(sender);
-    avm_sdk::assert(loaded.owner == sender);
+    assert(loaded.owner == sender);
     loaded.balance + (loaded.nonce as u64)
 }

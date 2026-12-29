@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, Bytes, LocalState, global, tx};
+use avm_sdk::{Address, AppId, AssetId, Bytes, LocalState, assert, global, tx};
 
 #[avm_sdk::contract]
 pub struct LocalStorage {
@@ -38,12 +38,12 @@ impl LocalStorage {
         resource_encoding = "index"
     )]
     pub fn contains_local_data_example(&self, for_account: Address) -> bool {
-        avm_sdk::assert(self.local_int.exists(for_account));
-        avm_sdk::assert(self.local_bytes.exists(for_account));
-        avm_sdk::assert(self.local_bool.exists(for_account));
-        avm_sdk::assert(self.local_asset.exists(for_account));
-        avm_sdk::assert(self.local_application.exists(for_account));
-        avm_sdk::assert(self.local_account.exists(for_account));
+        assert(self.local_int.exists(for_account));
+        assert(self.local_bytes.exists(for_account));
+        assert(self.local_bool.exists(for_account));
+        assert(self.local_asset.exists(for_account));
+        assert(self.local_application.exists(for_account));
+        assert(self.local_account.exists(for_account));
         true
     }
 
@@ -76,12 +76,12 @@ impl LocalStorage {
         resource_encoding = "index"
     )]
     pub fn get_item_local_data_example(&self, for_account: Address) -> bool {
-        avm_sdk::assert(self.local_int.value(for_account) == 10);
-        avm_sdk::assert(self.local_bytes.value(for_account) == Bytes::from_slice(b"Hello"));
-        avm_sdk::assert(self.local_bool.value(for_account));
-        avm_sdk::assert(self.local_asset.value(for_account) == AssetId(10));
-        avm_sdk::assert(self.local_application.value(for_account) == AppId(10));
-        avm_sdk::assert(self.local_account.value(for_account) == global::zero_address());
+        assert(self.local_int.value(for_account) == 10);
+        assert(self.local_bytes.value(for_account) == Bytes::from_slice(b"Hello"));
+        assert(self.local_bool.value(for_account));
+        assert(self.local_asset.value(for_account) == AssetId(10));
+        assert(self.local_application.value(for_account) == AppId(10));
+        assert(self.local_account.value(for_account) == global::zero_address());
         true
     }
 
@@ -89,16 +89,16 @@ impl LocalStorage {
         resource_encoding = "index"
     )]
     pub fn get_local_data_with_default(&self, for_account: Address) -> bool {
-        avm_sdk::assert(self.local_int.get_or(for_account, 0) == 10);
-        avm_sdk::assert(
+        assert(self.local_int.get_or(for_account, 0) == 10);
+        assert(
             self.local_bytes
                 .get_or(for_account, Bytes::from_slice(b"Default Value"))
                 == Bytes::from_slice(b"Hello"),
         );
-        avm_sdk::assert(self.local_bool.get_or(for_account, false));
-        avm_sdk::assert(self.local_asset.get_or(for_account, AssetId(0)) == AssetId(10));
-        avm_sdk::assert(self.local_application.get_or(for_account, AppId(0)) == AppId(10));
-        avm_sdk::assert(
+        assert(self.local_bool.get_or(for_account, false));
+        assert(self.local_asset.get_or(for_account, AssetId(0)) == AssetId(10));
+        assert(self.local_application.get_or(for_account, AppId(0)) == AppId(10));
+        assert(
             self.local_account
                 .get_or(for_account, global::zero_address())
                 == global::zero_address(),
@@ -111,8 +111,8 @@ impl LocalStorage {
     )]
     pub fn maybe_local_data_example(&self, for_account: Address) -> bool {
         let (result, exists) = self.local_int.maybe(for_account);
-        avm_sdk::assert(exists);
-        avm_sdk::assert(result == 10);
+        assert(exists);
+        assert(result == 10);
         true
     }
 
@@ -134,15 +134,15 @@ impl LocalStorage {
         value_bool: bool,
     ) -> bool {
         self.local_bytes.set(for_account, value_bytes);
-        avm_sdk::assert(self.local_bytes.value(for_account) == value_bytes);
+        assert(self.local_bytes.value(for_account) == value_bytes);
         self.local_bool.set(for_account, value_bool);
-        avm_sdk::assert(self.local_bool.value(for_account) == value_bool);
+        assert(self.local_bool.value(for_account) == value_bool);
         self.local_asset.set(for_account, value_asset);
-        avm_sdk::assert(self.local_asset.value(for_account) == value_asset);
+        assert(self.local_asset.value(for_account) == value_asset);
         self.local_application.set(for_account, value_app);
-        avm_sdk::assert(self.local_application.value(for_account) == value_app);
+        assert(self.local_application.value(for_account) == value_app);
         self.local_account.set(for_account, value_account);
-        avm_sdk::assert(self.local_account.value(for_account) == value_account);
+        assert(self.local_account.value(for_account) == value_account);
         true
     }
 
