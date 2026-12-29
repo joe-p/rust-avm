@@ -352,3 +352,6 @@ reg_issue_491_orphan	reg_g	test_cases/regression_tests/issue_491_orphan.rs	test_
 reg_issue_491_child	reg_g	test_cases/regression_tests/issue_491_child.rs	test_cases/regression_tests/out_O2/Child.approval.teal	test_cases/regression_tests/out_O2/Child.clear.teal	app_global_put,return
 reg_jira_241	reg_g	test_cases/regression_tests/jira_241.rs	test_cases/regression_tests/out_O2/Jira241.approval.teal	test_cases/regression_tests/out_O2/Jira241.clear.teal	match,return
 reg_jira_ak_752	reg_g	test_cases/regression_tests/jira_ak_752.rs	test_cases/regression_tests/out_O2/Verifier.approval.teal	test_cases/regression_tests/out_O2/Verifier.clear.teal	extract3,concat,log
+# reti (tests/reti submodule): the baseline is compiled by TEALScript, not Puya
+reti_staking_pool	reti	reti/staking_pool/Cargo.toml	../reti/contracts/contracts/artifacts/StakingPool.approval.teal	../reti/contracts/contracts/artifacts/StakingPool.clear.teal	box_create,box_extract,box_replace,itxn_submit,online_stake,divmodw,return
+reti_validator_registry	reti	reti/validator_registry/Cargo.toml	../reti/contracts/contracts/artifacts/ValidatorRegistry.approval.teal	../reti/contracts/contracts/artifacts/ValidatorRegistry.clear.teal	box_create,box_extract,box_replace,itxn_next,itxn_submit,online_stake,divmodw,log,return

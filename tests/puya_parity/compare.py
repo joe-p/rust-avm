@@ -14,6 +14,9 @@ counterpart across:
   3. Optional algod compilation verification and LocalNet dryrun/execution opcode budget
      checks when ALGOD_URL (default http://localhost:4001) is reachable.
 
+Cases in NON_PUYA_BASELINES are compared against another compiler's output: they get a
+separate table per category, and are kept out of the Puya O2 table and aggregate.
+
 Generates/updates BENCHMARKS.md at the repository root.
 """
 
@@ -35,6 +38,9 @@ MANIFEST = ROOT / "tests/puya_parity/manifest.tsv"
 OUT_DIR = ROOT / "target/test-out/puya_parity"
 PUYA_DIR = ROOT / "tests/puya"
 REPORT_PATH = ROOT / "BENCHMARKS.md"
+
+# Manifest categories whose baseline wasn't compiled by Puya -> compiler that produced it.
+NON_PUYA_BASELINES = {"reti": "TEALScript"}
 
 ALGOD_URL = os.environ.get("ALGOD_URL", "http://localhost:4001").rstrip("/")
 ALGOD_TOKEN = os.environ.get(
@@ -176,6 +182,7 @@ def main() -> int:
     tot_rust_ops = 0
     tot_puya_ops = 0
     paired_count = 0
+    other_count = 0
     algod_ok_count = 0
 
     for c in cases:
@@ -228,11 +235,14 @@ def main() -> int:
                     puya_bytes = puya_stats_bytes(puya_path)
 
         if rust_bytes is not None and puya_bytes is not None and puya_ops is not None:
-            tot_rust_bytes += rust_bytes
-            tot_puya_bytes += puya_bytes
-            tot_rust_ops += rust_ops
-            tot_puya_ops += puya_ops
-            paired_count += 1
+            if c.category in NON_PUYA_BASELINES:
+                other_count += 1
+            else:
+                tot_rust_bytes += rust_bytes
+                tot_puya_bytes += puya_bytes
+                tot_rust_ops += rust_ops
+                tot_puya_ops += puya_ops
+                paired_count += 1
 
         rows.append((c, rust_bytes, puya_bytes, rust_ops, puya_ops, algod_status))
 
@@ -242,6 +252,11 @@ def main() -> int:
         "- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)",
         f"- **Contracts tracked:** {len(cases)}",
         f"- **Contracts with Puya `out_O2` baseline:** {paired_count}",
+        *(
+            [f"- **Contracts with another baseline (listed separately):** {other_count}"]
+            if other_count
+            else []
+        ),
         f"- **Size source:** `algod /v2/teal/compile` ({ALGOD_URL})" if has_algod else "- **Size source:** Exact AVM v11 assembled size (`*.teal.map` vs Puya `*.stats.txt`, offline)",
         f"- **Algod verification:** {algod_ok_count}/{len(cases)} compiled cleanly" if has_algod else "- **Algod verification:** skipped (algod unreachable)",
         "",
@@ -258,20 +273,34 @@ def main() -> int:
             "",
         ])
 
-    lines.extend([
-        "## Per-Contract Comparison",
-        "",
-        "| Contract ID | Category | `rust-avm` Bytes | Puya `O2` Bytes | Byte Delta | `rust-avm` Ops | Puya `O2` Ops | Op Delta | `algod` |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---|",
-    ])
+    def add_table(baseline: str, table_rows: list) -> None:
+        lines.extend([
+            f"| Contract ID | Category | `rust-avm` Bytes | {baseline} Bytes | Byte Delta | `rust-avm` Ops | {baseline} Ops | Op Delta | `algod` |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---|",
+        ])
+        for c, rb, pb, ro, po, status in table_rows:
+            rb_s = f"{rb} B" if rb is not None else "—"
+            pb_s = f"{pb} B" if pb is not None else "—"
+            po_s = str(po) if po is not None else "—"
+            lines.append(
+                f"| `{c.id}` | {c.category} | {rb_s} | {pb_s} | {fmt_delta(rb, pb)} | {ro} | {po_s} | {fmt_delta(ro, po)} | {status} |"
+            )
 
-    for c, rb, pb, ro, po, status in rows:
-        rb_s = f"{rb} B" if rb is not None else "—"
-        pb_s = f"{pb} B" if pb is not None else "—"
-        po_s = str(po) if po is not None else "—"
-        lines.append(
-            f"| `{c.id}` | {c.category} | {rb_s} | {pb_s} | {fmt_delta(rb, pb)} | {ro} | {po_s} | {fmt_delta(ro, po)} | {status} |"
-        )
+    lines.extend(["## Per-Contract Comparison", ""])
+    add_table("Puya `O2`", [r for r in rows if r[0].category not in NON_PUYA_BASELINES])
+
+    for category, compiler in NON_PUYA_BASELINES.items():
+        category_rows = [r for r in rows if r[0].category == category]
+        if category_rows:
+            lines.extend([
+                "",
+                f"## `{category}` vs. {compiler}",
+                "",
+                f"The baseline of these contracts was compiled by {compiler}, not Puya `O2`, "
+                "so they aren't part of the tables above.",
+                "",
+            ])
+            add_table(compiler, category_rows)
 
     REPORT_PATH.write_text("\n".join(lines) + "\n")
     print(f"Wrote benchmark report to {REPORT_PATH.relative_to(ROOT)}")

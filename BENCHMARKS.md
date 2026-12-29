@@ -1,10 +1,11 @@
 # Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)
 
 - **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)
-- **Contracts tracked:** 340
+- **Contracts tracked:** 342
 - **Contracts with Puya `out_O2` baseline:** 296
+- **Contracts with another baseline (listed separately):** 2
 - **Size source:** `algod /v2/teal/compile` (http://localhost:4001)
-- **Algod verification:** 340/340 compiled cleanly
+- **Algod verification:** 342/342 compiled cleanly
 
 ## Aggregate Summary (Paired Contracts)
 
@@ -357,3 +358,12 @@
 | `reg_issue_491_child` | reg_g | 37 B | 37 B | 0 (0.0%) | 14 | 14 | 0 (0.0%) | OK |
 | `reg_jira_241` | reg_g | 64 B | 54 B | +10 (+18.5%) | 32 | 24 | +8 (+33.3%) | OK |
 | `reg_jira_ak_752` | reg_g | 120 B | 102 B | +18 (+17.6%) | 70 | 57 | +13 (+22.8%) | OK |
+
+## `reti` vs. TEALScript
+
+The baseline of these contracts was compiled by TEALScript, not Puya `O2`, so they aren't part of the tables above.
+
+| Contract ID | Category | `rust-avm` Bytes | TEALScript Bytes | Byte Delta | `rust-avm` Ops | TEALScript Ops | Op Delta | `algod` |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `reti_staking_pool` | reti | 3862 B | 4573 B | -711 (-15.5%) | 2125 | 2417 | -292 (-12.1%) | OK |
+| `reti_validator_registry` | reti | 5015 B | 6327 B | -1312 (-20.7%) | 2987 | 3625 | -638 (-17.6%) | OK |

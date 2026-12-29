@@ -5,3 +5,6 @@
 	path = puya
 	url = https://github.com/joe-p/puya
 	branch = rust
+[submodule "tests/reti"]
+	path = tests/reti
+	url = https://github.com/algorandfoundation/reti
