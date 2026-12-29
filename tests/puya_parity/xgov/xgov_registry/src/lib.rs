@@ -6,7 +6,7 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, BoxMap, Bytes, FixedArray, GlobalState, StateBox, String,
+    Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, FixedArray, GlobalState, String,
     TxnType, assert, global, intrinsics, itxn, size_of, template_var, tx,
 };
 
@@ -126,7 +126,7 @@ pub struct XGovRegistry {
 
     // Boxes
     #[state(key = "pa")]
-    proposal_approval_program: StateBox<Bytes>,
+    proposal_approval_program: Box<Bytes>,
     #[state(key_prefix = "x")]
     xgov_box: BoxMap<Address, XGovBoxValue>,
     #[state(key_prefix = "r")]
@@ -339,18 +339,20 @@ impl XGovRegistry {
     fn increment_pending_proposals(&self, proposer: Address) {
         self.pending_proposals
             .set(self.pending_proposals.value() + 1);
-        let mut p = self.proposer_box.get(proposer);
-        p.active_proposal = true;
-        self.proposer_box.set(proposer, p);
+        self.proposer_box
+            .box_at(proposer)
+            .field_active_proposal()
+            .set(true);
     }
 
     fn decrement_pending_proposals(&self, proposal: AppId) {
         self.pending_proposals
             .set(self.pending_proposals.value() - 1);
         let proposer = self.get_proposal_proposer(proposal);
-        let mut p = self.proposer_box.get(proposer);
-        p.active_proposal = false;
-        self.proposer_box.set(proposer, p);
+        self.proposer_box
+            .box_at(proposer)
+            .field_active_proposal()
+            .set(false);
     }
 
     fn make_xgov_box(&self, voting_address: Address) -> XGovBoxValue {
@@ -413,7 +415,7 @@ impl XGovRegistry {
         if self.proposal_approval_program.exists() {
             self.proposal_approval_program.resize(size);
         } else {
-            let _created = self.proposal_approval_program.create_with_size(size);
+            let _created = self.proposal_approval_program.create(size);
         }
     }
 
@@ -737,9 +739,10 @@ impl XGovRegistry {
         assert(self.has_xgov_status(xgov_address));
         assert(self.caller_is_xgov_or_voting_address(xgov_address));
 
-        let mut xgov = self.xgov_box.get(xgov_address);
-        xgov.voting_address = voting_address;
-        self.xgov_box.set(xgov_address, xgov);
+        self.xgov_box
+            .box_at(xgov_address)
+            .field_voting_address()
+            .set(voting_address);
     }
 
     #[avm_sdk::method]
@@ -764,12 +767,11 @@ impl XGovRegistry {
         assert(tx::sender() == self.kyc_provider.value());
         assert(self.proposer_box.exists(proposer));
 
-        let active_proposal = self.proposer_box.get(proposer).active_proposal;
-
-        self.proposer_box.set(
-            proposer,
-            self.make_proposer_box(active_proposal, kyc_status, kyc_expiring),
-        );
+        self.proposer_box.modify(proposer, move |mut p| {
+            p.kyc_status = kyc_status;
+            p.kyc_expiring = kyc_expiring;
+            p
+        });
 
         arc4::emit(ProposerKYC {
             proposer,
@@ -827,7 +829,7 @@ impl XGovRegistry {
         let compiled_clear_state = Bytes::from_slice(&PROPOSAL_CLEAR_STATE_PROGRAM);
 
         let bytes_per_page = BYTES_PER_APP_PAGE;
-        let proposal_approval_len = self.proposal_approval_program.length_checked();
+        let proposal_approval_len = self.proposal_approval_program.length();
         let total_size = proposal_approval_len + compiled_clear_state.len();
         let total_pages = total_size / bytes_per_page;
 
@@ -886,10 +888,11 @@ impl XGovRegistry {
         assert(self.has_xgov_status(xgov_address));
         assert(self.caller_is_xgov_or_voting_address(xgov_address));
 
-        let mut xgov = self.xgov_box.get(xgov_address);
-        xgov.tolerated_absences = self.absence_tolerance.value();
-        xgov.last_vote_timestamp = global::latest_timestamp();
-        self.xgov_box.set(xgov_address, xgov);
+        let xgov = self.xgov_box.box_at(xgov_address);
+        xgov.field_tolerated_absences()
+            .set(self.absence_tolerance.value());
+        xgov.field_last_vote_timestamp()
+            .set(global::latest_timestamp());
 
         let error = arc4::abi_call_3_ret::<Address, u64, u64, String>(
             AppId(proposal_id),
@@ -949,11 +952,15 @@ impl XGovRegistry {
         while i < len {
             let absentee = absentees.get(i);
             if self.has_xgov_status(absentee) {
-                let mut xgov = self.xgov_box.get(absentee);
-                if xgov.tolerated_absences > 0 {
-                    xgov.tolerated_absences -= 1;
-                    self.xgov_box.set(absentee, xgov);
-                    if xgov.tolerated_absences == 0 {
+                let tolerated_absences = self
+                    .xgov_box
+                    .box_at(absentee)
+                    .field_tolerated_absences();
+                let tolerated = tolerated_absences.get();
+                if tolerated > 0 {
+                    let remaining = tolerated - 1;
+                    tolerated_absences.set(remaining);
+                    if remaining == 0 {
                         self.unsubscribe_xgov_and_emit(absentee);
                     }
                 }

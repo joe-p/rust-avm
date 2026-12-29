@@ -4,6 +4,7 @@
 //! - Opaque AVM bytes (`Bytes`, `Address`, `String`, `BigUInt`, `&[u8]`, `&str`, `[u8; N]`) -> 1 `bytes` slot.
 //! - Packed structs (`#[avm_macros::packed]`) -> 1 `bytes` slot with fixed field byte offsets.
 //! - Local structs & tuples (SROA) -> flattened leaf slots (`N` slots).
+//! - Closures -> SROA layout of their captured upvars tuple.
 //! - Simple & tagged enums -> discriminant slot 0 + max variant payload slots.
 //! - `&T` (non-byte) -> passed by value as `T`'s layout; `&mut T` -> copy-in/copy-out.
 
@@ -394,6 +395,11 @@ pub fn compute_layout<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Result<AvmLayout
             } else {
                 Err(())
             }
+        }
+
+        ty::Closure(_, args) => {
+            let upvars_ty = args.as_closure().tupled_upvars_ty();
+            compute_layout(tcx, upvars_ty)
         }
 
         ty::Never => Ok(AvmLayout::Zst),

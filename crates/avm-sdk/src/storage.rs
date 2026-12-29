@@ -1,6 +1,32 @@
 //! AVM storage primitives (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`,
-//! `StateBox`, `BoxRef`, `BoxMap`, `BoxVec`, `BoxView`, `AvmVec`) and serialization
+//! `Box`/`StateBox`, `BoxRef`, `BoxMap`, `BoxVec`, `BoxView`, `AvmVec`) and serialization
 //! traits (`Packable`, `StateValue`, `LocalAccount`).
+//!
+//! # Single-box API and field-level mutation
+//!
+//! [`Box<T>`] provides the puyapy-style single-box surface (`value`, `get`, `exists`,
+//! `length`, `create(size)`, `resize`, `replace`, `splice`, `delete`, plus raw bytes
+//! helpers) while [`StateBox<T>`] remains as the compatibility handle used by existing
+//! fixtures. Both are zero-cost handles over the same box opcodes. Whole-value reads and
+//! writes (`value`/`get`/`set`) encode/decode the entire value and are limited by AVM's
+//! 4 KB stack; for large boxes or partial struct updates use the in-place [`BoxView`]
+//! accessors (`as_view()` and the `#[arc4_struct]` generated `field_*` helpers), which
+//! emit `box_extract`/`box_replace`/`box_resize`/`box_splice` directly.
+//!
+//! [`BoxMap::modify`] / [`BoxMap::update`] avoid rebuilding the map prefix and key twice
+//! for read-modify-write updates while preserving dynamic-overwrite semantics
+//! (`box_del` before `box_put` when the value is dynamic-sized). For struct values where
+//! only one field changes, `box_at(key).field_*()` avoids loading the whole value; the
+//! closure helpers are preferable when several fields change together or when the value
+//! is authored as a whole.
+//!
+//! # Const evaluation of layout builders
+//!
+//! `const fn` helpers in [`crate::arc4`] (such as `compute_arc4_head_layout`) perform
+//! compile-time array indexing and must be evaluated in a const context. `#[arc4_struct]`
+//! already stores the layout in associated `const` items; hand-written `Arc4Codec`
+//! implementations should wrap such calls in `const { ... }` blocks so `rustc` does not
+//! lower them to runtime AVM byte indexing.
 
 use core::marker::PhantomData;
 
@@ -1588,6 +1614,255 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
     }
 }
 
+/// Backwards-compatible alias for [`StateBox`] (accepted by `#[avm_sdk::contract]`).
+pub type AvmBox<T, K = RuntimeKey> = StateBox<T, K>;
+
+/// Puyapy-style single-box handle over [`StateBox<T>`] with [`Packable`] value encoding.
+///
+/// `Box<Bytes>`/`Box<String>` store raw bytes (no ARC-4 length prefix), matching puyapy's
+/// `bytes_only` box storage codec; ARC-4 structs/arrays use their ARC-4 encoding. Use
+/// [`Box::create`] with an explicit byte size (for example `size_of::<T>()` or
+/// `T::ENCODED_LEN`) and [`Box::value`]/[`Box::get`] to read the whole value.
+///
+/// For boxes larger than 4 KB or partial struct updates, prefer [`Box::as_view`] /
+/// `#[arc4_struct]` `field_*` accessors, which operate in place without loading the full box.
+pub struct Box<T, K = RuntimeKey> {
+    inner: StateBox<T, K>,
+}
+
+impl<T, K: Copy> Copy for Box<T, K> {}
+impl<T, K: Copy> Clone for Box<T, K> {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Box<T, RuntimeKey> {
+    #[inline(always)]
+    pub fn new(key: &[u8]) -> Self {
+        Self {
+            inner: StateBox::new(key),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_key(key: Bytes) -> Self {
+        Self {
+            inner: StateBox::from_bytes_key(key),
+        }
+    }
+}
+
+impl<T, K: StorageKey> Box<T, K> {
+    #[inline(always)]
+    pub const fn from_key(key: K) -> Self {
+        Self {
+            inner: StateBox::from_key(key),
+        }
+    }
+
+    /// Wraps an existing [`StateBox`] handle (migration bridge between the two APIs).
+    #[inline(always)]
+    pub fn from_state_box(inner: StateBox<T, K>) -> Self {
+        Self { inner }
+    }
+
+    /// Returns the underlying [`StateBox`] handle.
+    #[inline(always)]
+    pub fn as_state_box(&self) -> StateBox<T, K> {
+        self.inner
+    }
+
+    #[inline(always)]
+    pub fn key(&self) -> Bytes {
+        self.inner.key()
+    }
+
+    /// Converts a ZST-keyed handle into a runtime-keyed handle passable to helpers.
+    #[inline(always)]
+    pub fn as_proxy(&self) -> Box<T, RuntimeKey> {
+        Box::from_bytes_key(self.inner.key())
+    }
+
+    #[inline(always)]
+    pub fn as_ref_box(&self) -> BoxRef<K> {
+        self.inner.as_ref_box()
+    }
+
+    /// Creates the box with an explicit byte size (`box_create`), returning whether it was created.
+    #[inline(always)]
+    pub fn create(&self, size: u64) -> bool {
+        self.inner.create_with_size(size)
+    }
+
+    /// Compatibility alias for [`Box::create`] matching [`StateBox::create_with_size`].
+    #[inline(always)]
+    pub fn create_with_size(&self, size: u64) -> bool {
+        self.inner.create_with_size(size)
+    }
+
+    #[inline(always)]
+    pub fn resize(&self, new_size: u64) {
+        self.inner.resize(new_size);
+    }
+
+    #[inline(always)]
+    pub fn splice(&self, start: u64, del_len: u64, val: Bytes) {
+        self.inner.splice(start, del_len, val);
+    }
+
+    #[inline(always)]
+    pub fn extract(&self, start: u64, len: u64) -> Bytes {
+        self.inner.extract(start, len)
+    }
+
+    #[inline(always)]
+    pub fn replace(&self, start: u64, val: Bytes) {
+        self.inner.replace(start, val);
+    }
+
+    #[inline(always)]
+    pub fn delete(&self) -> bool {
+        self.inner.delete()
+    }
+
+    #[inline(always)]
+    pub fn exists(&self) -> bool {
+        self.inner.exists()
+    }
+
+    /// Returns the byte length of the box, trapping (`assert`) if it does not exist.
+    #[inline(always)]
+    pub fn length(&self) -> u64 {
+        self.inner.length_checked()
+    }
+
+    #[inline(always)]
+    pub fn length_checked(&self) -> u64 {
+        self.inner.length_checked()
+    }
+
+    #[inline(always)]
+    pub fn length_maybe(&self) -> (u64, bool) {
+        self.inner.length()
+    }
+}
+
+impl<T: Arc4Codec, K: StorageKey> Box<T, K> {
+    /// Returns a composable zero-overhead [`BoxView`] at offset 0 for in-place >4 KB
+    /// struct field and array mutations.
+    #[inline(always)]
+    pub fn as_view(&self) -> BoxView<T, K, RootHook> {
+        self.inner.as_view()
+    }
+
+    #[inline(always)]
+    pub fn read_at<F: Arc4Codec>(&self, byte_offset: u64) -> F {
+        self.inner.read_at(byte_offset)
+    }
+
+    #[inline(always)]
+    pub fn write_at<F: Arc4Codec>(&self, byte_offset: u64, val: F) {
+        self.inner.write_at(byte_offset, val);
+    }
+
+    #[inline(always)]
+    pub fn read_bool_at(&self, byte_offset: u64, bit_offset: u64) -> bool {
+        self.inner.read_bool_at(byte_offset, bit_offset)
+    }
+
+    #[inline(always)]
+    pub fn write_bool_at(&self, byte_offset: u64, bit_offset: u64, val: bool) {
+        self.inner.write_bool_at(byte_offset, bit_offset, val);
+    }
+}
+
+impl<T: Packable, K: StorageKey> Box<T, K> {
+    /// Reads the whole box value and decodes it with [`Packable`], trapping if missing.
+    #[inline(always)]
+    pub fn value(&self) -> T {
+        let raw = intrinsics::box_read_bridge::<T>(self.inner.key());
+        T::from_bytes_unchecked(raw)
+    }
+
+    /// Alias for [`Box::value`] (puyapy-style `.get()` without a default traps if missing).
+    #[inline(always)]
+    pub fn get(&self) -> T {
+        self.value()
+    }
+
+    /// Reads the box value or returns `default` if the box does not exist.
+    #[inline(always)]
+    pub fn get_or(&self, default: T) -> T {
+        let (raw, exists) = intrinsics::box_get(self.inner.key());
+        if exists {
+            T::from_bytes_unchecked(raw)
+        } else {
+            default
+        }
+    }
+
+    /// Writes the whole box value. Dynamic-sized values (`ENCODED_LEN == 0`) delete any
+    /// existing box first so `box_put` never traps on a length change.
+    #[inline(always)]
+    pub fn set(&self, val: T) {
+        let encoded = val.to_bytes();
+        if T::ENCODED_LEN == 0 {
+            intrinsics::box_write_dynamic_bridge(self.inner.key(), encoded);
+        } else {
+            intrinsics::box_write_bridge(self.inner.key(), encoded);
+        }
+    }
+}
+
+impl<T: Packable + Arc4Codec, K: StorageKey> Box<T, K> {
+    /// Reads `(value, exists)` without trapping, returning `T::arc4_default()` on a miss.
+    #[inline(always)]
+    pub fn maybe(&self) -> (T, bool) {
+        let (raw, exists) = intrinsics::box_get(self.inner.key());
+        if exists {
+            (T::from_bytes_unchecked(raw), true)
+        } else {
+            (T::arc4_default(), false)
+        }
+    }
+
+    #[inline(always)]
+    pub fn try_get(&self) -> (T, bool) {
+        self.maybe()
+    }
+}
+
+impl<K: StorageKey> Box<Bytes, K> {
+    /// Reads raw bytes from a `Box<Bytes>` (without ARC-4 framing).
+    #[inline(always)]
+    pub fn get_raw(&self) -> Bytes {
+        self.inner.get_raw()
+    }
+
+    /// Writes raw bytes into a `Box<Bytes>` (`box_del` + `box_put`).
+    #[inline(always)]
+    pub fn set_raw(&self, val: Bytes) {
+        self.inner.set_raw(val);
+    }
+
+    #[inline(always)]
+    pub fn maybe_raw(&self) -> (Bytes, bool) {
+        self.inner.maybe_raw()
+    }
+
+    #[inline(always)]
+    pub fn get_raw_or(&self, default: Bytes) -> Bytes {
+        self.inner.get_raw_or(default)
+    }
+
+    /// Extracts a clamped `[start..end]` slice directly from the box without loading >4 KB.
+    pub fn slice(&self, start: u64, end: u64) -> Bytes {
+        self.inner.slice(start, end)
+    }
+}
+
 /// Typed prefix-keyed AVM Box map (`box_get` / `box_put` / `box_del` / `box_len`).
 pub struct BoxMap<K, V, P = RuntimeKey> {
     prefix: P,
@@ -1709,14 +1984,46 @@ impl<K: Packable, V: Packable, P: StorageKey> BoxMap<K, V, P> {
     }
 
     #[inline(always)]
-    pub fn set(&self, key: K, val: V) {
-        let k = self.box_key(key);
+    fn write_key(&self, key: Bytes, val: V) {
         let encoded = val.to_bytes();
         if V::ENCODED_LEN == 0 {
-            intrinsics::box_write_dynamic_bridge(k, encoded);
+            intrinsics::box_write_dynamic_bridge(key, encoded);
         } else {
-            intrinsics::box_write_bridge(k, encoded);
+            intrinsics::box_write_bridge(key, encoded);
         }
+    }
+
+    #[inline(always)]
+    pub fn set(&self, key: K, val: V) {
+        self.write_key(self.box_key(key), val);
+    }
+
+    /// Reads the entry at `key`, applies `f`, and writes the updated value back.
+    ///
+    /// The prefixed key is constructed once. The write uses the same dynamic-overwrite
+    /// rule as [`BoxMap::set`]: values with `V::ENCODED_LEN == 0` emit `box_del` before
+    /// `box_put`, so resizing dynamic entries never traps. Reads use the whole-value box
+    /// read path; for large boxes or single-field updates, prefer
+    /// `box_at(key).field_*()` generated by `#[arc4_struct]` to avoid loading the entire
+    /// value.
+    ///
+    /// AVM stores closure captures inline in the closure value and rejects references
+    /// inside aggregate types, so use a `move` closure whenever `f` captures outer values
+    /// (for example `map.modify(key, move |v| ...)`).
+    #[inline(always)]
+    pub fn modify(&self, key: K, f: impl FnOnce(V) -> V) {
+        let k = self.box_key(key);
+        let raw = intrinsics::box_read_bridge::<V>(k);
+        let updated = f(V::from_bytes_unchecked(raw));
+        self.write_key(k, updated);
+    }
+
+    /// Alias for [`BoxMap::modify`] for callers that prefer update terminology.
+    ///
+    /// Like [`BoxMap::modify`], use a `move` closure when capturing outer values.
+    #[inline(always)]
+    pub fn update(&self, key: K, f: impl FnOnce(V) -> V) {
+        self.modify(key, f);
     }
 
     #[inline(always)]
