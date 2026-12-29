@@ -95,8 +95,30 @@ impl CodegenBackend for AvmCodegenBackend {
             .downcast::<OngoingAvmCodegen>()
             .expect("expected OngoingAvmCodegen");
 
+        // Remove any previous artifact files for this crate in the same Cargo output
+        // directory so removed clear/logicsig entry points don't leave stale artifacts.
+        for suffix in [
+            "approval.teal",
+            "approval.teal.map",
+            "approval.bin",
+            "clear.teal",
+            "clear.teal.map",
+            "clear.bin",
+            "lsig.teal",
+            "lsig.teal.map",
+            "lsig.bin",
+            "arc56.json",
+        ] {
+            let _ = fs::remove_file(
+                ongoing
+                    .out_dir
+                    .join(format!("{}.{suffix}", ongoing.crate_name)),
+            );
+        }
+
         // Emit `<crate>.approval.teal`, `<crate>.clear.teal`, VLQ `.teal.map` source maps,
-        // and optional `<crate>.arc56.json` into the output directory.
+        // assembled `.bin` bytecode, and optional `<crate>.arc56.json` into the output
+        // directory.
         if let Some(approval) = &ongoing.compiled.approval_teal {
             let path = ongoing
                 .out_dir
@@ -112,6 +134,16 @@ impl CodegenBackend for AvmCodegenBackend {
                 .out_dir
                 .join(format!("{}.approval.teal.map", ongoing.crate_name));
             if let Err(err) = fs::write(&path, approval_map) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
+        if let Some(approval_bin) = &ongoing.compiled.approval_bytecode {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.approval.bin", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, approval_bin) {
                 sess.dcx()
                     .fatal(format!("failed to write {}: {err}", path.display()));
             }
@@ -137,6 +169,16 @@ impl CodegenBackend for AvmCodegenBackend {
             }
         }
 
+        if let Some(clear_bin) = &ongoing.compiled.clear_bytecode {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.clear.bin", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, clear_bin) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
         if let Some(lsig) = &ongoing.compiled.logicsig_teal {
             let path = ongoing
                 .out_dir
@@ -152,6 +194,16 @@ impl CodegenBackend for AvmCodegenBackend {
                 .out_dir
                 .join(format!("{}.lsig.teal.map", ongoing.crate_name));
             if let Err(err) = fs::write(&path, lsig_map) {
+                sess.dcx()
+                    .fatal(format!("failed to write {}: {err}", path.display()));
+            }
+        }
+
+        if let Some(lsig_bin) = &ongoing.compiled.logicsig_bytecode {
+            let path = ongoing
+                .out_dir
+                .join(format!("{}.lsig.bin", ongoing.crate_name));
+            if let Err(err) = fs::write(&path, lsig_bin) {
                 sess.dcx()
                     .fatal(format!("failed to write {}: {err}", path.display()));
             }
