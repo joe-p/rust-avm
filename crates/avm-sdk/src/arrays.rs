@@ -248,6 +248,7 @@ fn bool_array_concat(a: Bytes, b: Bytes) -> Bytes {
     out.replace(0, u16_be(count))
 }
 
+#[inline(never)]
 fn dyn_array_get(data: Bytes, idx: u64) -> Bytes {
     let count = data.extract_u16(0) as u64;
     dyn_body_get(data.extract_from(2), count, idx)
@@ -324,7 +325,6 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     };
 
     /// Creates a zero-initialized `FixedArray<T, N>` (1-op `bzero` for static types).
-    #[inline(always)]
     pub fn zeroed() -> Self {
         if N > 0 && T::IS_DYNAMIC {
             Self::full(T::arc4_default())
@@ -339,7 +339,6 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
     /// Creates a `FixedArray<T, N>` filled with `N` copies of `val`.
     /// Unrolled for small `N <= 4` (and single-byte `N <= 8` bool arrays) to avoid runtime
     /// loop overhead and frame spills.
-    #[inline(always)]
     pub fn full(val: T) -> Self {
         if N == 0 {
             return Self {
@@ -460,7 +459,6 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
         }
     }
 
-    #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
         if N > 0 && T::IS_DYNAMIC {
             dyn_body_validate_elem::<T>(bytes, N as u64);
@@ -473,7 +471,6 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
         }
     }
 
-    #[inline(always)]
     pub fn validate(&self) {
         if N > 0 && T::IS_DYNAMIC {
             dyn_body_validate_elem::<T>(self.data, N as u64);
@@ -569,7 +566,6 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
         }
     }
 
-    #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
         if T::IS_BOOL {
             intrinsics::assert(idx < N as u64);
@@ -719,7 +715,6 @@ impl<T: Arc4Codec, const N: usize> ImmutableFixedArray<T, N> {
         arr.freeze()
     }
 
-    #[inline(always)]
     pub fn from_bytes(bytes: Bytes) -> Self {
         FixedArray::<T, N>::from_bytes(bytes).freeze()
     }
@@ -760,12 +755,10 @@ impl<T: Arc4Codec, const N: usize> ImmutableFixedArray<T, N> {
         N == 0
     }
 
-    #[inline(always)]
     pub fn get(&self, idx: u64) -> T {
         self.to_mutable().get(idx)
     }
 
-    #[inline(always)]
     pub fn replace(self, idx: u64, val: T) -> Self {
         let mut m = self.to_mutable();
         m.set(idx, val);
@@ -1148,14 +1141,12 @@ impl<T: Arc4Codec> Array<T> {
         }
     }
 
-    #[inline(always)]
     pub fn get_last(&self) -> T {
         let count = self.len();
         intrinsics::assert(count > 0);
         self.get(count - 1)
     }
 
-    #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
         if T::IS_BOOL {
             intrinsics::assert(idx < self.len());
@@ -1169,7 +1160,6 @@ impl<T: Arc4Codec> Array<T> {
         }
     }
 
-    #[inline(always)]
     pub fn push(&mut self, val: T) {
         if T::IS_BOOL {
             self.data = bool_array_push(self.data, val.arc4_to_bool());
@@ -1185,7 +1175,6 @@ impl<T: Arc4Codec> Array<T> {
         self.push(val);
     }
 
-    #[inline(always)]
     pub fn pop(&mut self) -> T {
         if T::IS_BOOL {
             let (new_data, popped) = bool_array_pop(self.data);
@@ -1202,7 +1191,6 @@ impl<T: Arc4Codec> Array<T> {
         }
     }
 
-    #[inline(always)]
     pub fn extend(&mut self, other: Array<T>) {
         if T::IS_BOOL {
             self.data = bool_array_concat(self.data, other.data);
@@ -1736,7 +1724,6 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         }
     }
 
-    #[inline(always)]
     pub fn from_fixed<const N: usize>(f: FixedArray<T, N>) -> Self {
         if T::IS_BOOL {
             let mut out = Self::new();
@@ -1754,14 +1741,12 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         }
     }
 
-    #[inline(always)]
     pub fn from_immutable(imm: ImmutableArray<T>) -> Self {
         let mut out = Self::new();
         out.extend_from_immutable(imm);
         out
     }
 
-    #[inline(always)]
     pub fn from_array(arr: Array<T>) -> Self {
         Self::from_immutable(arr.freeze())
     }
@@ -1786,7 +1771,6 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         *self
     }
 
-    #[inline(always)]
     pub fn get(&self, idx: u64) -> T {
         let count = self.len();
         intrinsics::assert(idx < count);
@@ -1794,14 +1778,12 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         T::arc4_decode_at_unchecked(self.data, off)
     }
 
-    #[inline(always)]
     pub fn get_last(&self) -> T {
         let count = self.len();
         intrinsics::assert(count > 0);
         self.get(count - 1)
     }
 
-    #[inline(always)]
     pub fn set(&mut self, idx: u64, val: T) {
         let count = self.len();
         intrinsics::assert(idx < count);
@@ -1809,7 +1791,6 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         self.data = T::arc4_replace_at(self.data, off, val);
     }
 
-    #[inline(always)]
     pub fn push(&mut self, val: T) {
         self.data = self.data.concat(val.arc4_encode());
     }
@@ -1819,7 +1800,6 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         self.push(val);
     }
 
-    #[inline(always)]
     pub fn pop(&mut self) -> T {
         let count = self.len();
         intrinsics::assert(count > 0);
@@ -1834,7 +1814,6 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         self.data = self.data.concat(other.data);
     }
 
-    #[inline(always)]
     pub fn extend_from_immutable(&mut self, other: ImmutableArray<T>) {
         if T::IS_BOOL {
             let mut i = 0u64;
@@ -1848,12 +1827,10 @@ impl<T: Arc4Codec> ReferenceArray<T> {
         }
     }
 
-    #[inline(always)]
     pub fn extend_from_array(&mut self, other: Array<T>) {
         self.extend_from_immutable(other.freeze());
     }
 
-    #[inline(always)]
     pub fn extend_from_fixed<const N: usize>(&mut self, other: FixedArray<T, N>) {
         if T::IS_BOOL {
             let mut i = 0u64;
@@ -1867,7 +1844,6 @@ impl<T: Arc4Codec> ReferenceArray<T> {
     }
 
     /// Freezes into an ARC-4 `ImmutableArray<T>` (bit-packing `bool`s when `T::IS_BOOL`).
-    #[inline(always)]
     pub fn freeze(&self) -> ImmutableArray<T> {
         let count = self.len();
         if T::IS_BOOL {

@@ -112,7 +112,6 @@ pub fn ensure_budget(required_budget: u64) {
 }
 
 /// Ensures at least `required_budget` opcode budget remains using the given [`OpUpFeeSource`].
-#[inline(always)]
 pub fn ensure_budget_with_fee_source(required_budget: u64, fee_source: OpUpFeeSource) {
     let target = required_budget + 10;
     let noop_prog = Bytes::from_slice(&[0x06, 0x81, 0x01]);

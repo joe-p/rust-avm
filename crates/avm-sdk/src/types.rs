@@ -1184,7 +1184,6 @@ impl UInt512 {
         intrinsics::uint512_as_bytes(self)
     }
 
-    #[inline(always)]
     pub fn to_u64(self) -> u64 {
         let b = self.as_bytes();
         let blen = intrinsics::bitlen_bytes(b);
@@ -1266,7 +1265,6 @@ impl PartialOrd for UInt512 {
 }
 
 impl Ord for UInt512 {
-    #[inline(always)]
     fn cmp(&self, other: &Self) -> Ordering {
         if intrinsics::b_lt(self.as_bytes(), other.as_bytes()) {
             Ordering::Less
@@ -1454,7 +1452,6 @@ impl Arc4UInt128 {
         raw.extract_u64(8)
     }
 
-    #[inline(always)]
     pub fn from_uint512(v: UInt512) -> Self {
         let raw = v.as_bytes();
         intrinsics::assert(intrinsics::bitlen_bytes(raw) <= 128);

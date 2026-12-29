@@ -570,13 +570,11 @@ impl<P: avm_sdk::BoxResizeHook> avm_sdk::BoxResizeHook for {hook_name}<P> {{
             if {name_str}::__AVM_IS_FIRST_DYN[{idx}] {{
                 self.offset + {name_str}::HEAD_LEN
             }} else {{
-                self.offset
-                    + avm_sdk::intrinsics::box_extract(
-                        self.key.key_bytes(),
-                        self.offset + {name_str}::__AVM_LAYOUT.0[{idx}].0,
-                        2,
-                    )
-                    .as_u64()
+                avm_sdk::storage::box_dynamic_field_offset(
+                    self.key.key_bytes(),
+                    self.offset,
+                    {name_str}::__AVM_LAYOUT.0[{idx}].0,
+                )
             }}
         }} else {{
             self.offset + {name_str}::__AVM_LAYOUT.0[{idx}].0
@@ -650,14 +648,12 @@ impl avm_sdk::Arc4Codec for {name_str} {{
         avm_sdk::intrinsics::arc4_encode_bridge(self)
     }}
 
-    #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode(bytes: avm_sdk::Bytes) -> Self {{
         <Self as avm_sdk::Arc4Codec>::arc4_validate(bytes);
         <Self as avm_sdk::Arc4Codec>::arc4_decode_unchecked(bytes)
     }}
 
-    #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode_unchecked(bytes: avm_sdk::Bytes) -> Self {{
         avm_sdk::intrinsics::arc4_decode_bridge::<Self>(bytes)
@@ -669,7 +665,6 @@ impl avm_sdk::Arc4Codec for {name_str} {{
 {default_struct_fields}        }}
     }}
 
-    #[inline(always)]
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_validate(bytes: avm_sdk::Bytes) {{
         let __total_len = bytes.len();

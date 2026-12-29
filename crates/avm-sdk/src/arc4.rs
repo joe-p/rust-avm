@@ -2160,13 +2160,13 @@ macro_rules! impl_arc4_tuple {
                 intrinsics::arc4_encode_bridge(self)
             }
 
-            #[inline(always)]
+            #[allow(unused_assignments)]
             fn arc4_decode(bytes: Bytes) -> Self {
                 <Self as Arc4Codec>::arc4_validate(bytes);
                 <Self as Arc4Codec>::arc4_decode_unchecked(bytes)
             }
 
-            #[inline(always)]
+            #[allow(unused_assignments)]
             fn arc4_decode_unchecked(bytes: Bytes) -> Self {
                 intrinsics::arc4_decode_bridge::<Self>(bytes)
             }
@@ -2176,7 +2176,6 @@ macro_rules! impl_arc4_tuple {
                 ($($T::arc4_default(),)+)
             }
 
-            #[inline(always)]
             #[allow(unused_assignments)]
             fn arc4_validate(bytes: Bytes) {
                 let layout = const {

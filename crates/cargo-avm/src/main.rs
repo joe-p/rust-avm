@@ -272,8 +272,15 @@ fn run_build(args: BuildArgs) -> ExitCode {
     if !args.debug {
         // `opt-level="z"` sets `OptLevel::SizeMin`, which disables rustc's MIR inliner
         // by default (assuming LLVM will inline later). Since `rustc_codegen_avm` lowers
-        // directly from MIR, explicitly enable MIR inlining in release builds.
-        rustflags.push_str(" -Z inline-mir=yes");
+        // directly from MIR, explicitly enable MIR inlining in release builds, but keep
+        // `#[inline(always)]`/`#[inline]` wrappers (e.g. constant-index `txna` accessors)
+        // inlineable while leaving unannotated ordinary helpers as calls for Puya's
+        // size-based inliner.
+        rustflags.push_str(
+            " -Z inline-mir=yes -Z inline-mir-threshold=5 \
+             -Z inline-mir-forwarder-threshold=15 -Z inline-mir-hint-threshold=100 \
+             -Z cross-crate-inline-threshold=20",
+        );
     }
     if let Ok(existing) = env::var("RUSTFLAGS")
         && !existing.trim().is_empty()

@@ -1388,24 +1388,20 @@ impl<K: StorageKey> BoxRef<K> {
         intrinsics::box_replace(self.key.key_bytes(), start, val);
     }
 
-    #[inline(always)]
     pub fn slice(&self, start: u64, end: u64) -> Bytes {
         box_extract_clamped(self.key.key_bytes(), start, end)
     }
 
-    #[inline(always)]
     pub fn get(&self) -> Bytes {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         intrinsics::assert(exists);
         raw
     }
 
-    #[inline(always)]
     pub fn maybe(&self) -> (Bytes, bool) {
         intrinsics::box_get(self.key.key_bytes())
     }
 
-    #[inline(always)]
     pub fn get_or(&self, default: Bytes) -> Bytes {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         intrinsics::select_bytes(default, raw, exists)
@@ -1435,7 +1431,6 @@ impl<K: StorageKey> BoxRef<K> {
     }
 
     /// Returns the byte length of the box, trapping (`assert`) if it does not exist.
-    #[inline(always)]
     pub fn length(&self) -> u64 {
         let (len, ok) = intrinsics::box_len(self.key.key_bytes());
         intrinsics::assert(ok);
@@ -1596,7 +1591,6 @@ impl<T, K: StorageKey> StateBox<T, K> {
 
 impl<K: StorageKey> StateBox<Bytes, K> {
     /// Reads raw bytes from a `StateBox<Bytes>` (without ARC-4 2-byte length prefix).
-    #[inline(always)]
     pub fn get_raw(&self) -> Bytes {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         intrinsics::assert(exists);
@@ -1604,20 +1598,17 @@ impl<K: StorageKey> StateBox<Bytes, K> {
     }
 
     /// Reads `(raw_bytes, exists)` from a `StateBox<Bytes>` without ARC-4 framing.
-    #[inline(always)]
     pub fn maybe_raw(&self) -> (Bytes, bool) {
         intrinsics::box_get(self.key.key_bytes())
     }
 
     /// Reads raw bytes or returns `default` if the box does not exist.
-    #[inline(always)]
     pub fn get_raw_or(&self, default: Bytes) -> Bytes {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         intrinsics::select_bytes(default, raw, exists)
     }
 
     /// Writes raw bytes into a `StateBox<Bytes>` (`box_del` + `box_put`).
-    #[inline(always)]
     pub fn set_raw(&self, val: Bytes) {
         let k = self.key.key_bytes();
         let _ = intrinsics::box_del(k);
@@ -1625,7 +1616,6 @@ impl<K: StorageKey> StateBox<Bytes, K> {
     }
 
     /// Extracts a clamped `[start..end]` slice directly from the box without loading >4 KB.
-    #[inline(always)]
     pub fn slice(&self, start: u64, end: u64) -> Bytes {
         box_extract_clamped(self.key.key_bytes(), start, end)
     }
@@ -1637,14 +1627,12 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
         intrinsics::box_create(self.key.key_bytes(), T::FIXED_LEN)
     }
 
-    #[inline(always)]
     pub fn get(&self) -> T {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         intrinsics::assert(exists);
         T::arc4_decode_unchecked(raw)
     }
 
-    #[inline(always)]
     pub fn try_get(&self) -> (T, bool) {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         if exists {
@@ -1654,12 +1642,10 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
         }
     }
 
-    #[inline(always)]
     pub fn maybe(&self) -> (T, bool) {
         self.try_get()
     }
 
-    #[inline(always)]
     pub fn get_or(&self, default: T) -> T {
         let (raw, exists) = intrinsics::box_get(self.key.key_bytes());
         if exists {
@@ -1669,7 +1655,6 @@ impl<T: Arc4Codec, K: StorageKey> StateBox<T, K> {
         }
     }
 
-    #[inline(always)]
     pub fn set(&self, val: T) {
         let encoded = val.arc4_encode();
         if T::IS_DYNAMIC {
@@ -1876,7 +1861,6 @@ impl<T, K: StorageKey> BoxVec<T, K> {
         self.name.key_bytes()
     }
 
-    #[inline(always)]
     pub fn delete(&self) -> bool {
         intrinsics::box_del(self.name.key_bytes())
     }
@@ -1898,20 +1882,17 @@ impl<T: Packable, K: StorageKey> BoxVec<T, K> {
         self.len() == 0
     }
 
-    #[inline(always)]
     pub fn get(&self, index: u64) -> T {
         let offset = index * T::ENCODED_LEN;
         let raw = intrinsics::box_extract(self.name.key_bytes(), offset, T::ENCODED_LEN);
         T::from_bytes_unchecked(raw)
     }
 
-    #[inline(always)]
     pub fn set(&self, index: u64, val: T) {
         let offset = index * T::ENCODED_LEN;
         intrinsics::box_replace(self.name.key_bytes(), offset, val.to_bytes());
     }
 
-    #[inline(always)]
     pub fn push(&self, val: T) {
         let (cur_len, exists) = intrinsics::box_len(self.name.key_bytes());
         if exists {
@@ -1985,6 +1966,13 @@ impl<T, K: StorageKey, H: BoxResizeHook> BoxView<T, K, H> {
     }
 }
 
+/// Non-generic shared helper: resolves the byte offset of a non-first dynamic ARC-4
+/// struct field stored in a box from its struct base and layout head-pointer offset.
+pub fn box_dynamic_field_offset(key: Bytes, struct_base: u64, head_offset: u64) -> u64 {
+    let ptr = struct_base + head_offset;
+    struct_base + intrinsics::box_extract(key, ptr, 2).as_u64()
+}
+
 /// Non-generic shared helper: increments a 2-byte big-endian ARC-4 head offset pointer in a box.
 pub fn box_update_offset_inc(key: Bytes, head_ptr_offset: u64, delta: u64) {
     let cur = intrinsics::box_extract(key, head_ptr_offset, 2).as_u64();
@@ -2040,6 +2028,7 @@ pub fn box_dynamic_array_pop_fixed(key: Bytes, arr_off: u64, elem_size: u64) -> 
 /// at `arr_off` inside a box. `read_step = 1` for bit-packed `Array<bool>`, `8` for
 /// byte-per-bool `ReferenceArray<arc4::Bool>`. Returns the number of newly added bytes.
 #[allow(clippy::manual_div_ceil)]
+#[inline(never)]
 pub fn box_dynamic_array_concat_bits(
     key: Bytes,
     arr_off: u64,
@@ -2100,6 +2089,7 @@ pub fn box_dynamic_array_pop_bit(key: Bytes, arr_off: u64) -> (bool, u64) {
 }
 
 /// Non-generic shared helper: clamped `[start..end]` slice extraction directly from a box.
+#[inline(never)]
 pub fn box_extract_clamped(key: Bytes, start: u64, end: u64) -> Bytes {
     let (box_len, exists) = intrinsics::box_len(key);
     intrinsics::assert(exists);
@@ -2111,7 +2101,6 @@ pub fn box_extract_clamped(key: Bytes, start: u64, end: u64) -> Bytes {
 
 impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<T, K, H> {
     /// Reads a fixed-size scalar or struct field directly via `box_extract` (supports bit-packed bools).
-    #[inline(always)]
     pub fn get(&self) -> T {
         if T::IS_BOOL {
             let bit = intrinsics::box_extract(self.key.key_bytes(), self.offset, 1)
@@ -2127,7 +2116,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<T, K, H> {
     }
 
     /// Overwrites a fixed-size scalar or struct field directly via `box_replace` (supports bit-packed bools).
-    #[inline(always)]
     pub fn set(&self, val: T) {
         if T::IS_BOOL {
             let cur = intrinsics::box_extract(self.key.key_bytes(), self.offset, 1);
@@ -2199,7 +2187,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
 
     /// Returns a [`BoxView`] to static-size element `idx` for chained sub-field reads/writes
     /// (e.g. `grand.arr[idx].child.uint`).
-    #[inline(always)]
     pub fn at(&self, idx: u64) -> BoxView<T, K, RootHook> {
         if !H::IS_ROOT {
             intrinsics::assert(idx < self.len());
@@ -2222,7 +2209,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
     }
 
     /// Appends one element in-place inside a box (>4 KB safe) and updates enclosing struct head offsets.
-    #[inline(always)]
     pub fn append(&self, val: T) {
         if T::IS_BOOL {
             let single = Bytes::from_slice(&[0u8]).set_bit(0, T::arc4_to_bool(val));
@@ -2243,7 +2229,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
     }
 
     /// Extends the box-resident array in-place with all elements of `items` (>4 KB safe).
-    #[inline(always)]
     pub fn extend(&self, items: Array<T>) {
         let count = items.len();
         let body = items.as_bytes().extract_from(2);
@@ -2266,7 +2251,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
     }
 
     /// Extends a box-resident bit-packed bool array from a byte-per-bool [`ReferenceArray`].
-    #[inline(always)]
     pub fn extend_ref_bools(&self, items: ReferenceArray<T>) {
         let count = items.len();
         let delta = box_dynamic_array_concat_bits(
@@ -2282,7 +2266,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
     }
 
     /// Pops the last element in-place from a box-resident array (>4 KB safe) and updates enclosing offsets.
-    #[inline(always)]
     pub fn pop(&self) -> T {
         if T::IS_BOOL {
             let (bit, delta) = box_dynamic_array_pop_bit(self.key.key_bytes(), self.offset);
@@ -2299,7 +2282,6 @@ impl<T: Arc4Codec, K: StorageKey, H: BoxResizeHook> BoxView<Array<T>, K, H> {
 
     /// Reads the entire sub-array from the box via `box_extract` (when this sub-array fits in ≤4 KB,
     /// even if the enclosing box exceeds 4 KB).
-    #[inline(always)]
     #[allow(clippy::manual_div_ceil)]
     pub fn read_all(&self) -> Array<T> {
         let count = self.len();
@@ -2359,7 +2341,6 @@ impl<T: Arc4Codec, const N: usize, K: StorageKey, H: BoxResizeHook> BoxView<Fixe
         }
     }
 
-    #[inline(always)]
     pub fn at(&self, idx: u64) -> BoxView<T, K, RootHook> {
         intrinsics::assert(idx < N as u64);
         BoxView::new_with_bit(self.key, self.offset + idx * T::FIXED_LEN, 0, RootHook)
@@ -2372,13 +2353,11 @@ impl<const N: usize, K: StorageKey, H: BoxResizeHook> BoxView<FixedBytes<N>, K, 
         N as u64
     }
 
-    #[inline(always)]
     pub fn extract(&self, start: u64, len: u64) -> Bytes {
         intrinsics::assert(start + len <= N as u64);
         intrinsics::box_extract(self.key.key_bytes(), self.offset + start, len)
     }
 
-    #[inline(always)]
     pub fn replace(&self, start: u64, val: Bytes) {
         intrinsics::assert(start + val.len() <= N as u64);
         intrinsics::box_replace(self.key.key_bytes(), self.offset + start, val);
@@ -2427,19 +2406,16 @@ impl<T: Packable> AvmVec<T> {
         self.data.len() == 0
     }
 
-    #[inline(always)]
     pub fn get(&self, index: u64) -> T {
         let offset = index * T::ENCODED_LEN;
         T::from_bytes(self.data.extract(offset, T::ENCODED_LEN))
     }
 
-    #[inline(always)]
     pub fn set(&mut self, index: u64, val: T) {
         let offset = index * T::ENCODED_LEN;
         self.data = self.data.replace(offset, val.to_bytes());
     }
 
-    #[inline(always)]
     pub fn push(&mut self, val: T) {
         self.data = self.data.concat(val.to_bytes());
     }
