@@ -307,26 +307,17 @@ impl XgovRegistryMock {
             rejection_votes,
         );
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error).as_bytes();
-            if tail == Bytes::from_slice(ERR_UNAUTHORIZED.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_VOTER_NOT_FOUND.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_VOTER_ALREADY_VOTED.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_VOTES_INVALID.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_MISSING_CONFIG.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_VOTING_PERIOD_EXPIRED.as_bytes()) {
-                avm_sdk::abort();
-            } else {
-                avm_sdk::abort();
-            }
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_UNAUTHORIZED => avm_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
+            ERR_VOTER_ALREADY_VOTED => avm_sdk::abort(),
+            ERR_VOTES_INVALID => avm_sdk::abort(),
+            ERR_MISSING_CONFIG => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            ERR_VOTING_PERIOD_EXPIRED => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+        );
     }
 
     #[avm_sdk::method]
@@ -337,66 +328,49 @@ impl XgovRegistryMock {
             absentees,
         );
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error).as_bytes();
-            if tail == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_VOTER_NOT_FOUND.as_bytes()) {
-                avm_sdk::abort();
-            } else {
-                avm_sdk::abort();
-            }
-        } else {
-            assert(error.as_bytes() == Bytes::from_slice(b""));
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+            ok => assert(error.as_bytes() == Bytes::from_slice(b"")),
+        );
     }
 
     #[avm_sdk::method]
     pub fn pay_grant_proposal(&self, proposal_id: u64) {
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FUND_SELECTOR);
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error).as_bytes();
-            if tail == Bytes::from_slice(ERR_UNAUTHORIZED.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort();
-            } else {
-                avm_sdk::abort();
-            }
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_UNAUTHORIZED => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+        );
     }
 
     #[avm_sdk::method]
     pub fn finalize_proposal(&self, proposal_id: u64) {
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FINALIZE_SELECTOR);
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error).as_bytes();
-            if tail == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_MISSING_CONFIG.as_bytes()) {
-                avm_sdk::abort();
-            } else if tail == Bytes::from_slice(ERR_VOTERS_ASSIGNED.as_bytes()) {
-                avm_sdk::abort();
-            } else {
-                avm_sdk::abort();
-            }
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            ERR_MISSING_CONFIG => avm_sdk::abort(),
+            ERR_VOTERS_ASSIGNED => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+        );
     }
 
     #[avm_sdk::method]
     pub fn drop_proposal(&self, proposal_id: u64) {
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), DROP_SELECTOR);
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error).as_bytes();
-            if tail == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort();
-            } else {
-                avm_sdk::abort();
-            }
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+        );
     }
 
     #[avm_sdk::method]

@@ -547,20 +547,10 @@ pub fn registry_bytes(registry_app_id: u64, key: &[u8]) -> Bytes {
 /// Builds an ARC-65 error string (`"ERR:" + msg`) for a `type.Error` return value.
 #[inline(always)]
 pub fn error_string(msg: &str) -> String {
-    String::from_str("ERR:").concat(String::from_str(msg))
+    arc4::arc65_error(msg)
 }
 
-/// Returns `true` if `error` starts with the ARC-65 `"ERR:"` prefix.
-#[inline(always)]
-pub fn is_arc65_error(error: String) -> bool {
-    error.as_bytes().starts_with(Bytes::from_slice(b"ERR:"))
-}
-
-/// Strips the leading ARC-65 `"ERR:"` prefix from an error string.
-#[inline(always)]
-pub fn arc65_error_tail(error: String) -> String {
-    String::from_bytes_unchecked(error.as_bytes().extract_from(4))
-}
+pub use avm_sdk::arc4::{arc65_error_tail, is_arc65_error};
 
 // ============================================================================
 // ARC-28 events (`common/abi_types.py`)

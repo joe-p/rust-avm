@@ -311,6 +311,9 @@ pub fn intrinsic_skips_arg<'tcx>(
     {
         return true;
     }
+    if name == "assert_msg" && arg_idx == 1 {
+        return true;
+    }
     if name == "bytes_extract_from" && arg_idx == 1 {
         return is_const_u8(tcx, instance, args, 1, span).is_some();
     }
@@ -563,6 +566,24 @@ pub fn lower_intrinsic<'tcx>(
                 IrNodeKind::Assert {
                     condition: Box::new(condition),
                     message: None,
+                    explicit: true,
+                },
+            ))
+        }
+        "assert_msg" => {
+            let condition = resolved_args.first().cloned().ok_or_else(|| {
+                "assert_msg intrinsic requires a condition argument".to_string()
+            })?;
+            let msg_arg = raw_args.get(1).ok_or_else(|| {
+                "assert_msg intrinsic requires a message argument".to_string()
+            })?;
+            let message = try_const_str(tcx, instance, &msg_arg.node, span)
+                .ok_or_else(|| "assert_msg message must be a compile-time string literal".to_string())?;
+            Ok(IrNode::new(
+                loc,
+                IrNodeKind::Assert {
+                    condition: Box::new(condition),
+                    message: Some(message),
                     explicit: true,
                 },
             ))

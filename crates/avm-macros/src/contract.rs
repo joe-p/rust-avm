@@ -2713,6 +2713,65 @@ pub fn expand_logged_assert(input: TokenStream) -> TokenStream {
     .expect("valid logged_assert expansion")
 }
 
+pub fn expand_match_arc65_error(input: TokenStream) -> TokenStream {
+    let tokens: Vec<TokenTree> = input.into_iter().collect();
+    let chunks = split_expr_commas(&tokens);
+    if chunks.len() < 2 {
+        return compile_err(
+            "match_arc65_error! requires `(error, PATTERN => ACTION, ..., _ => DEFAULT [, ok => ACTION])`",
+        );
+    }
+    let error_src = tokens_to_string(&chunks[0]);
+    let mut cases: Vec<(String, String)> = Vec::new();
+    let mut default: Option<String> = None;
+    let mut ok: Option<String> = None;
+    for chunk in &chunks[1..] {
+        let arrow_pos = chunk.windows(2).position(|w| {
+            matches!(&w[0], TokenTree::Punct(p) if p.as_char() == '=')
+                && matches!(&w[1], TokenTree::Punct(p) if p.as_char() == '>')
+        });
+        let Some(arrow_pos) = arrow_pos else {
+            return compile_err("match_arc65_error! arm must use `PATTERN => ACTION`");
+        };
+        let lhs_src = tokens_to_string(&chunk[..arrow_pos]);
+        let lhs = lhs_src.trim();
+        let rhs = tokens_to_string(&chunk[arrow_pos + 2..]);
+        if lhs == "_" || lhs == "default" {
+            if default.is_some() {
+                return compile_err("match_arc65_error! has more than one `_`/default arm");
+            }
+            default = Some(rhs);
+        } else if lhs == "ok" {
+            if ok.is_some() {
+                return compile_err("match_arc65_error! has more than one `ok` arm");
+            }
+            ok = Some(rhs);
+        } else {
+            cases.push((lhs_src, rhs));
+        }
+    }
+    let Some(default) = default else {
+        return compile_err("match_arc65_error! requires an explicit `_ => ...` default arm");
+    };
+    let ok_src = ok.unwrap_or_else(|| "()".to_string());
+    let mut out = String::new();
+    out.push_str("{\n");
+    out.push_str(&format!("    let __arc65_error = {error_src};\n"));
+    out.push_str("    if avm_sdk::arc4::is_arc65_error(__arc65_error) {\n");
+    out.push_str("        let __arc65_tail = avm_sdk::arc4::arc65_error_tail(__arc65_error).as_bytes();\n");
+    for (pattern, action) in &cases {
+        out.push_str(&format!(
+            "        if __arc65_tail == avm_sdk::Bytes::from_slice(({pattern}).as_bytes()) {{ {action} }} else "
+        ));
+    }
+    out.push_str(&format!("        {{ {default} }}\n"));
+    out.push_str("    } else {\n");
+    out.push_str(&format!("        {ok_src}\n"));
+    out.push_str("    }\n");
+    out.push('}');
+    out.parse().expect("valid match_arc65_error expansion")
+}
+
 pub fn expand_logged_err(input: TokenStream) -> TokenStream {
     let tokens: Vec<TokenTree> = input.into_iter().collect();
     let chunks = split_expr_commas(&tokens);

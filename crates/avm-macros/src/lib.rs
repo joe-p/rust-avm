@@ -165,3 +165,12 @@ pub fn logged_assert(input: TokenStream) -> TokenStream {
 pub fn logged_err(input: TokenStream) -> TokenStream {
     contract::expand_logged_err(input)
 }
+
+/// Matches an ARC-65 error string (`"ERR:"` prefix) against expected message constants with an
+/// explicit default branch and optional `ok => ...` branch for non-ARC-65 results.
+///
+/// Syntax: `match_arc65_error!(error, PATTERN => ACTION, ..., _ => DEFAULT [, ok => ACTION])`.
+#[proc_macro]
+pub fn match_arc65_error(input: TokenStream) -> TokenStream {
+    contract::expand_match_arc65_error(input)
+}
