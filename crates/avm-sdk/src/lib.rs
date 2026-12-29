@@ -15,8 +15,8 @@ pub use arrays::{
 };
 pub use avm_macros::{
     address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, contract, event,
-    hex, init, intrinsic, logged_assert, logged_err, logicsig, logicsig_address, method, packed,
-    selector, ufixed, ufixed_bytes,
+    hex, init, intrinsic, logged_assert, logged_err, logicsig, logicsig_address,
+    match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
 };
 pub use storage::{
     Arc4Vec, AvmVec, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap, GlobalState,
@@ -91,6 +91,14 @@ pub fn assert(cond: bool) {
     intrinsics::assert(cond)
 }
 
+/// Asserts `cond` is true, attaching a compile-time message as a TEAL comment on the
+/// `assert` line (equivalent to puyapy `assert cond, "message"`). Runtime semantics are
+/// identical to [`assert`]; use [`logged_assert!`] for ARC-65 runtime logging.
+#[inline(always)]
+pub fn assert_msg(cond: bool, msg: &'static str) {
+    intrinsics::assert_msg(cond, msg)
+}
+
 /// Emits an AVM `log` opcode with `msg`.
 #[inline(always)]
 pub fn log(msg: Bytes) {
@@ -155,6 +163,17 @@ macro_rules! log_many {
         )+
         $crate::log(__avm_buf);
     }};
+}
+
+/// Asserts `cond` with a compile-time TEAL comment message (puyapy `assert cond, "msg"`).
+///
+/// Runtime semantics are identical to [`assert`]; the message is emitted as a comment on the
+/// TEAL `assert` opcode rather than logged. Use [`logged_assert!`] for ARC-65 runtime logging.
+#[macro_export]
+macro_rules! assert_msg {
+    ($cond:expr, $msg:expr $(,)?) => {
+        $crate::assert_msg($cond, $msg)
+    };
 }
 
 /// Low-level AVM math, bitwise, and encoding op wrappers (`exp`, `sqrt`, `bsqrt`, `addw`, `getbit`, `setbit`, `bitlen`, `shl`, `shr`).

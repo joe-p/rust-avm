@@ -897,23 +897,15 @@ impl XGovRegistry {
             rejection_votes,
         );
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error);
-            let tail_bytes = tail.as_bytes();
-            if tail_bytes == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort()
-            } else if tail_bytes == Bytes::from_slice(ERR_VOTER_NOT_FOUND.as_bytes()) {
-                avm_sdk::abort()
-            } else if tail_bytes == Bytes::from_slice(ERR_VOTES_INVALID.as_bytes()) {
-                avm_sdk::abort()
-            } else if tail_bytes == Bytes::from_slice(ERR_VOTING_PERIOD_EXPIRED.as_bytes()) {
-                avm_sdk::abort()
-            } else {
-                avm_sdk::abort()
-            }
-        } else {
-            assert(error == String::empty());
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
+            ERR_VOTES_INVALID => avm_sdk::abort(),
+            ERR_VOTING_PERIOD_EXPIRED => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+            ok => assert(error == String::empty()),
+        );
     }
 
     #[avm_sdk::method]
@@ -928,19 +920,13 @@ impl XGovRegistry {
             absentees,
         );
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error);
-            let tail_bytes = tail.as_bytes();
-            if tail_bytes == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort()
-            } else if tail_bytes == Bytes::from_slice(ERR_VOTER_NOT_FOUND.as_bytes()) {
-                avm_sdk::abort()
-            } else {
-                avm_sdk::abort()
-            }
-        } else {
-            assert(error == String::empty());
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+            ok => assert(error == String::empty()),
+        );
 
         let len = absentees.len();
         let mut i = 0u64;
@@ -979,17 +965,12 @@ impl XGovRegistry {
 
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FUND_SELECTOR);
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error);
-            let tail_bytes = tail.as_bytes();
-            if tail_bytes == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort()
-            } else {
-                avm_sdk::abort()
-            }
-        } else {
-            assert(error == String::empty());
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+            ok => assert(error == String::empty()),
+        );
     }
 
     #[avm_sdk::method]
@@ -1003,19 +984,13 @@ impl XGovRegistry {
 
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FINALIZE_SELECTOR);
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error);
-            let tail_bytes = tail.as_bytes();
-            if tail_bytes == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort()
-            } else if tail_bytes == Bytes::from_slice(ERR_VOTERS_ASSIGNED.as_bytes()) {
-                avm_sdk::abort()
-            } else {
-                avm_sdk::abort()
-            }
-        } else {
-            assert(error == String::empty());
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            ERR_VOTERS_ASSIGNED => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+            ok => assert(error == String::empty()),
+        );
 
         self.decrement_pending_proposals(AppId(proposal_id));
     }
@@ -1031,17 +1006,12 @@ impl XGovRegistry {
 
         let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), DROP_SELECTOR);
 
-        if is_arc65_error(error) {
-            let tail = arc65_error_tail(error);
-            let tail_bytes = tail.as_bytes();
-            if tail_bytes == Bytes::from_slice(ERR_WRONG_PROPOSAL_STATUS.as_bytes()) {
-                avm_sdk::abort()
-            } else {
-                avm_sdk::abort()
-            }
-        } else {
-            assert(error == String::empty());
-        }
+        arc4::match_arc65_error!(
+            error,
+            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
+            _ => avm_sdk::abort(),
+            ok => assert(error == String::empty()),
+        );
 
         self.decrement_pending_proposals(AppId(proposal_id));
     }

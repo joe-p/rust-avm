@@ -18,6 +18,13 @@ pub fn assert(_cond: bool) {
     unreachable!()
 }
 
+/// Assertion with a compile-time message emitted as a TEAL comment (matches puyapy
+/// `assert cond, "message"`); does not log or change runtime failure semantics.
+#[avm_macros::intrinsic("assert_msg")]
+pub fn assert_msg(_cond: bool, _msg: &'static str) {
+    unreachable!()
+}
+
 #[avm_macros::intrinsic("log")]
 pub fn log(_msg: Bytes) {
     unreachable!()
