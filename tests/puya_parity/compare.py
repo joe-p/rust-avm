@@ -170,8 +170,6 @@ def main() -> int:
     rows = []
     compile_failures = []
 
-    tot_rust_bytes = 0
-    tot_puya_bytes = 0
     paired_count = 0
     other_count = 0
     algod_ok_count = 0
@@ -226,8 +224,6 @@ def main() -> int:
             if c.category in NON_PUYA_BASELINES:
                 other_count += 1
             else:
-                tot_rust_bytes += rust_bytes
-                tot_puya_bytes += puya_bytes
                 paired_count += 1
 
         rows.append((c, rust_bytes, puya_bytes, algod_status))
@@ -247,16 +243,6 @@ def main() -> int:
         f"- **Algod verification:** {algod_ok_count}/{len(cases)} compiled cleanly" if has_algod else "- **Algod verification:** skipped (algod unreachable)",
         "",
     ]
-
-    if paired_count > 0:
-        lines.extend([
-            "## Aggregate Summary (Paired Contracts)",
-            "",
-            "| Metric | Puya `O2` | `rust-avm` | Delta |",
-            "|---|---:|---:|---:|",
-            f"| Total Approval Bytecode | {tot_puya_bytes} B | {tot_rust_bytes} B | {fmt_delta(tot_rust_bytes, tot_puya_bytes)} |",
-            "",
-        ])
 
     def add_table(baseline: str, table_rows: list) -> None:
         lines.extend([

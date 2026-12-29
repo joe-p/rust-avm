@@ -7,12 +7,6 @@
 - **Size source:** `algod /v2/teal/compile` (http://localhost:4001)
 - **Algod verification:** 350/350 compiled cleanly
 
-## Aggregate Summary (Paired Contracts)
-
-| Metric | Puya `O2` | `rust-avm` | Delta |
-|---|---:|---:|---:|
-| Total Approval Bytecode | 101655 B | 85491 B | -16164 (-15.9%) |
-
 ## Per-Contract Comparison
 
 | Contract ID | Category | Puya `O2` Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
