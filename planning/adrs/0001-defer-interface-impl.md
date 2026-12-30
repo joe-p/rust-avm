@@ -4,7 +4,8 @@
 - **Date:** 2026-12-29
 - **Related:**
   - [`../todo/inheritance_ergonomics/PLAN.md`](../todo/inheritance_ergonomics/PLAN.md)
-  - [`../todo/abi_ergonomics_arc56/PLAN.md`](../todo/abi_ergonomics_arc56/PLAN.md)
+  - [`../todo/abi_ergonomics/PLAN.md`](../todo/abi_ergonomics/PLAN.md)
+  - [`../todo/arc56_compliance/PLAN.md`](../todo/arc56_compliance/PLAN.md)
 
 ## Context
 

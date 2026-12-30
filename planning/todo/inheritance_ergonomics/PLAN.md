@@ -36,8 +36,10 @@ This plan adds:
    for stateful base methods.
 
 **Related plans:**
-- [`../abi_ergonomics_arc56/PLAN.md`](../abi_ergonomics_arc56/PLAN.md) — typed C2C ergonomics and
-  ARC-56 compliance (independent, but coordinate storage metadata helpers with Workstream B2)
+- [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
+  ergonomics (independent)
+- [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
+  Akita/xGov spec parity (independent, but coordinate storage metadata helpers with Phase 2)
 - [`../completed/puyapy_frontend_parity/PLAN.md`](../completed/puyapy_frontend_parity/PLAN.md) — frontend parity history
 - `tests/puya_parity/akita_PORTING.md` — Akita port conventions from the 95-contract port
 
@@ -447,7 +449,7 @@ storage/key handling changes.
   supertraits need a small macro adjustment, keep it minimal and covered by an interface fixture.
 - **ARC-56 metadata interaction with the ARC-56 compliance plan:** this plan should collect
   recursive storage metadata; if
-  [`abi_ergonomics_arc56`](../abi_ergonomics_arc56/PLAN.md) B2 lands first, reuse its
+  [`arc56_compliance`](../arc56_compliance/PLAN.md) Phase 2 lands first, reuse its
   storage-type rendering helpers instead of duplicating `ty_to_arc56` logic.
 - **Backward compatibility:** existing `#[contract]` structs without `#[flatten]` must expand and
   emit identical TEAL/ARC-56 metadata; no changes to existing generated key marker names or init
