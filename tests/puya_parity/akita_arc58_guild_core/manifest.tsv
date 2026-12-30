@@ -1,0 +1,2 @@
+akita_arc58_guild	akita	akita_arc58_guild_core/akita_arc58_guild/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/arc58/guilds/core/Guild.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/arc58/guilds/core/Guild.clear.teal	-
+akita_arc58_guild_factory	akita	akita_arc58_guild_core/akita_arc58_guild_factory/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/arc58/guilds/factory/GuildFactory.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/arc58/guilds/factory/GuildFactory.clear.teal	-

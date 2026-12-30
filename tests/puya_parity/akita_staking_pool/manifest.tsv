@@ -1,0 +1,2 @@
+akita_staking_pool	akita	akita_staking_pool/akita_staking_pool/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/staking-pool/StakingPool.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/staking-pool/StakingPool.clear.teal	-
+akita_staking_pool_factory	akita	akita_staking_pool/akita_staking_pool_factory/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/staking-pool/StakingPoolFactory.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/staking-pool/StakingPoolFactory.clear.teal	-

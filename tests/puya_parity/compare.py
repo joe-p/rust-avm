@@ -39,8 +39,9 @@ OUT_DIR = ROOT / "target/test-out/puya_parity"
 PUYA_DIR = ROOT / "tests/references/puya"
 REPORT_PATH = ROOT / "BENCHMARKS.md"
 
-# Manifest categories with a non-Puya-O2 (or legacy/incomparable) baseline -> baseline label.
+# Manifest categories with a non-Python-Puya-O2 (or legacy/incomparable) baseline -> baseline label.
 NON_PUYA_BASELINES = {
+    "akita": "Puya-TS (@algorandfoundation/puya-ts 1.3.1)",
     "xgov": "Puya (legacy AVM v10 artifacts)",
     "reti": "TEALScript",
 }

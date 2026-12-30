@@ -1,0 +1,1397 @@
+//! Shared constants, ARC-4 types and helpers for the Akita marketplace/meta/sunset port group.
+#![allow(dead_code)]
+
+use avm_sdk::arc4;
+use avm_sdk::gtxn::{AssetTransferTransaction, PaymentTransaction, TransactionBase};
+use avm_sdk::{
+    Address, AppId, Arc4Codec, Array, AssetId, BigUInt, Bytes, FixedBytes, OnCompletion, String,
+    TxnType, assert, crypto, global, intrinsics, itxn, ops, tx,
+};
+
+// ---------------------------------------------------------------------------
+// Shared error codes
+// ---------------------------------------------------------------------------
+pub const ERR_NOT_AKITA_DAO: &str = "errNdao";
+pub const ERR_MUST_BE_CALLED_FROM_FACTORY: &str = "errMbff";
+pub const ERR_INVALID_PAYMENT: &str = "errIpay";
+pub const ERR_INVALID_TRANSFER: &str = "errIxfr";
+pub const ERR_FAILED_GATE: &str = "errFgte";
+pub const ERR_INVALID_PAYMENT_AMOUNT: &str = "errIpma";
+pub const ERR_INVALID_PAYMENT_RECEIVER: &str = "errIpmr";
+pub const ERR_INVALID_PAYMENT_SENDER: &str = "errIpms";
+pub const ERR_CLOSEBACK_FORBIDDEN: &str = "errNclw";
+pub const ERR_CLOSE_FORBIDDEN: &str = "errNcls";
+pub const ERR_REKEY_FORBIDDEN: &str = "errNrky";
+pub const ERR_INVALID_PERCENTAGE: &str = "errIpct";
+pub const ERR_CONTRACT_NOT_SET: &str = "errCnst";
+pub const ERR_INVALID_CALL_ORDER: &str = "errIcor";
+pub const ERR_PROGRAM_TOO_LARGE: &str = "errPtlg";
+pub const ERR_INVALID_UPGRADE: &str = "errIupg";
+pub const ERR_FORBIDDEN: &str = "errForb";
+pub const ERR_INVALID_WALLET: &str = "errIwlt";
+pub const ERR_PLUGIN_NOT_AUTH: &str = "errNath";
+pub const ERR_HINT_NOT_WALLET: &str = "errHnwl";
+pub const ERR_HINT_TOP_LEVEL: &str = "errHtop";
+pub const ERR_HINT_NOT_BOUND: &str = "errHnbd";
+pub const ERR_ESCROW_DOES_NOT_EXIST: &str = "errNesc";
+pub const ERR_WRONG_ESCROW: &str = "errWesc";
+
+// Marketplace / Listing
+pub const ERR_PRICE_TOO_LOW: &str = "errPrlo";
+pub const ERR_NOT_A_LISTING: &str = "errNals";
+pub const ERR_INVALID_EXPIRATION: &str = "errIexp";
+pub const ERR_LISTING_EXPIRED: &str = "errLexp";
+pub const ERR_PAYMENT_ASSET_MUST_BE_ALGO: &str = "errPama";
+pub const ERR_PAYMENT_ASSET_MUST_NOT_BE_ALGO: &str = "errPana";
+pub const ERR_ONLY_SELLER_CAN_DELIST: &str = "errOscd";
+pub const ERR_RESERVED_FOR_DIFFERENT_ADDRESS: &str = "errRfda";
+pub const ERR_MUST_BE_SELLER: &str = "errMbsl";
+pub const ERR_LEGACY_LISTING: &str = "errLgcy";
+pub const ERR_PRIZE_CHANGED: &str = "errPchg";
+pub const ERR_PRICE_RECENTLY_CHANGED: &str = "errPrcd";
+pub const ERR_PRIZE_IS_PAYMENT_ASSET: &str = "errPbdl";
+pub const ERR_LEGACY_FLOAT_RESERVE: &str = "errLflt";
+pub const ERR_ROYALTY_ABOVE_MAX: &str = "errRamx";
+pub const ERR_HAS_GATE: &str = "errHgte";
+pub const ERR_BAD_METHOD_PRIZE_BOX_TRANSFER_NEEDED: &str = "errBmpt";
+pub const ERR_NOT_A_PRIZE_BOX: &str = "errNapb";
+pub const ERR_NOT_PRIZE_BOX_OWNER: &str = "errNpbo";
+
+// Meta
+pub const ERR_KEY_TOO_LONG: &str = "errKtl";
+pub const ERR_DATA_TOO_LONG: &str = "errDtl";
+pub const ERR_RESERVED_KEY_PREFIX: &str = "errRkp";
+pub const ERR_NAME_TOO_LONG: &str = "errNtl";
+pub const ERR_NAME_TAKEN: &str = "errNtkn";
+pub const ERR_NO_NAME: &str = "errNnam";
+pub const ERR_NO_ROOT_FOR_DATA: &str = "errNrfd";
+pub const ERR_FAILED_TO_VERIFY_INCLUSION: &str = "errFvri";
+pub const ERR_NO_DATA: &str = "errNdta";
+pub const ERR_NO_TREE_TYPE: &str = "errNtrt";
+pub const ERR_INVALID_SCHEMA_PART: &str = "errMsch";
+pub const ERR_INVALID_NAME: &str = "errMnam";
+pub const ERR_INVALID_KEY: &str = "errMkey";
+pub const ERR_INVALID_RECORD_PAYMENT: &str = "errMpmt";
+pub const ERR_RECORD_NOT_FOUND: &str = "errMrnf";
+pub const ERR_RECORD_REVISION_MISMATCH: &str = "errMrev";
+pub const ERR_RECORD_RANGE: &str = "errMrng";
+pub const ERR_RECORD_VALUE_TOO_LARGE: &str = "errMvsz";
+pub const ERR_RECORD_PART_TOO_LARGE: &str = "errMprt";
+pub const ERR_RECORD_REQUIRES_SLICE: &str = "errMrsl";
+pub const ERR_PAYER_ONLY: &str = "errIpyr";
+pub const ERR_POLICY_KEY: &str = "errMpky";
+pub const ERR_NOT_POLICY_KEY: &str = "errMnpk";
+pub const ERR_POLICY_WRITER: &str = "errMpwr";
+pub const ERR_POLICY_WINDOW: &str = "errMpwn";
+
+// ---------------------------------------------------------------------------
+// Shared constants
+// ---------------------------------------------------------------------------
+pub const DIVISOR: u64 = 100_000;
+pub const IMPACT_DIVISOR: u64 = 1_000;
+pub const MAX_UINT64: u64 = u64::MAX;
+pub const CREATOR_ROYALTY_DEFAULT: u64 = 5_000;
+pub const CREATOR_ROYALTY_MAX_SINGLE: u64 = 50_000;
+pub const THIRTY_DAYS: u64 = 2_592_000;
+pub const MIN_DISBURSEMENTS_MBR: u64 = 54_500;
+pub const USER_ALLOCATION_MBR: u64 = 25_300;
+pub const PAYER_RECORD_MBR: u64 = 28_500;
+pub const GLOBAL_STATE_KEY_UINT_COST: u64 = 28_500;
+pub const GLOBAL_STATE_KEY_BYTES_COST: u64 = 50_000;
+pub const MIN_PROGRAM_PAGES_MBR: u64 = 100_000;
+pub const MAX_PROGRAM_TOTAL_PAGES: u64 = 8;
+pub const PROGRAM_PAGE_SIZE: u64 = 2_048;
+pub const MAX_AVM_BYTE_ARRAY_LENGTH: u64 = 4_096;
+pub const LEGACY_CHILD_EXTRA_PROGRAM_PAGES: u64 = 3;
+pub const LISTING_REVISION: u64 = 3;
+pub const LISTING_PRICE_CHANGE_COOLDOWN_ROUNDS: u64 = 4;
+pub const LISTING_MINIMUM_PRICE: u64 = 4;
+pub const LEGACY_LISTING_CREATE_MBR: u64 = 756_500;
+pub const LEGACY_MIN_DISBURSEMENTS_MBR: u64 = 41_700;
+pub const LEGACY_FLOAT_RESERVE: u64 = 500_000;
+
+pub const META_TYPE_FEE: u64 = 100_000_000;
+pub const META_MAX_DATA_KEY_LENGTH: u64 = 15;
+pub const META_MAX_DATA_LENGTH: u64 = 1_024;
+pub const META_MAX_RECORD_KEY_BYTES: u64 = 31;
+pub const META_RECORD_HEADER_BYTES: u64 = 12;
+pub const META_MAX_APP_CALL_ARGUMENT_BYTES: u64 = 16_384;
+pub const META_RECORD_ARGUMENT_BYTES: u64 = 22;
+pub const META_MAX_RECORD_PART_BYTES: u64 = 4_094;
+pub const META_MAX_FINAL_RECORD_PART_BYTES: u64 = 4_084;
+pub const META_MAX_INLINE_RECORD_BYTES: u64 = 1_024;
+pub const META_MAX_RECORD_CHUNK_BYTES: u64 = 1_024;
+
+pub const GLOBAL_KEY_AKITA_DAO: &[u8] = b"akita_dao";
+pub const GLOBAL_KEY_VERSION: &[u8] = b"version";
+pub const GLOBAL_KEY_AKITA_ESCROW: &[u8] = b"akita_escrow";
+pub const GLOBAL_KEY_FUNDER: &[u8] = b"funder";
+pub const GLOBAL_KEY_CHILD_CONTRACT_VERSION: &[u8] = b"child_contract_version";
+pub const GLOBAL_KEY_BOXED_CONTRACT: &[u8] = b"bc";
+pub const DAO_KEY_WALLET: &[u8] = b"wallet";
+pub const DAO_KEY_AKITA_APP_LIST: &[u8] = b"aal";
+pub const DAO_KEY_SOCIAL_APP_LIST: &[u8] = b"sal";
+pub const DAO_KEY_PLUGIN_APP_LIST: &[u8] = b"pal";
+pub const DAO_KEY_OTHER_APP_LIST: &[u8] = b"oal";
+pub const DAO_KEY_WALLET_FEES: &[u8] = b"wallet_fees";
+pub const DAO_KEY_NFT_FEES: &[u8] = b"nft_fees";
+pub const LISTING_KEY_GATE_ID: &[u8] = b"gate_id";
+pub const LISTING_KEY_PAYMENT_ASSET: &[u8] = b"payment_asset";
+pub const LISTING_KEY_REV: &[u8] = b"rev";
+pub const LISTING_KEY_FACTORY_FLOAT: &[u8] = b"factory_float";
+pub const PRIZE_BOX_KEY_OWNER: &[u8] = b"owner";
+
+pub const ACCOUNT_KEY_CONTROLLED_ADDRESS: &[u8] = b"controlled_address";
+pub const ACCOUNT_KEY_SPENDING_ADDRESS: &[u8] = b"spending_address";
+pub const ACCOUNT_KEY_CURRENT_PLUGIN: &[u8] = b"current_plugin";
+pub const ACCOUNT_KEY_REFERRER: &[u8] = b"referrer";
+
+pub const SUNSET_CLEAR_PROGRAM: &[u8] = &[0x0d, 0x81, 0x01, 0x43];
+pub const LISTING_CLEAR_PROGRAM: &[u8] = &[0x0b, 0x81, 0x01, 0x43];
+
+// ARC-4 / ABI selectors used by cross-contract calls.
+pub const SEL_ESCROW_FACTORY_GET: &[u8; 4] = avm_sdk::selector!("get(address)byte[]");
+pub const SEL_ESCROW_FACTORY_DELETE: &[u8; 4] = avm_sdk::selector!("delete(uint64)void");
+pub const SEL_ARC58_RECLAIM: &[u8; 4] =
+    avm_sdk::selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
+pub const SEL_ABSTRACTED_ACCOUNT_UPDATE: &[u8; 4] = avm_sdk::selector!("update(string)void");
+pub const SEL_SUNSET_DELETE: &[u8; 4] = avm_sdk::selector!("delete(address)void");
+pub const SEL_SUNSET_DELETE_BOXES: &[u8; 4] = avm_sdk::selector!("deleteBoxes(byte[][])void");
+pub const SEL_SUNSET_CLOSE_OUT: &[u8; 4] = avm_sdk::selector!("closeOut((address,uint64)[])void");
+pub const SEL_SUNSET_DELETE_ASSETS: &[u8; 4] = avm_sdk::selector!("deleteAssets(uint64[])void");
+pub const SEL_SUNSET_DELETE_ESCROWS: &[u8; 4] =
+    avm_sdk::selector!("deleteEscrows(uint64,uint64[])void");
+pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = avm_sdk::selector!("transfer(address)void");
+pub const SEL_REWARDS_CREATE_INSTANT: &[u8; 4] =
+    avm_sdk::selector!("createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64");
+pub const SEL_REWARDS_CREATE_INSTANT_ASA: &[u8; 4] = avm_sdk::selector!(
+    "createInstantAsaDisbursement(pay,axfer,uint64,uint64,(address,uint64)[],address)uint64"
+);
+pub const SEL_REWARDS_OPT_IN: &[u8; 4] = avm_sdk::selector!("optIn(pay,uint64)void");
+pub const SEL_META_VERIFIED_MUST_READ: &[u8; 4] = avm_sdk::selector!(
+    "verifiedMustRead(address,string,byte[32],byte[32][],uint64,string)string"
+);
+pub const SEL_SOCIAL_GET_USER_IMPACT: &[u8; 4] =
+    avm_sdk::selector!("getUserImpact(address)uint64");
+pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = avm_sdk::selector!(
+    "arc58_getPlugins((uint64,address,string)[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
+);
+pub const SEL_ARC58_GET_ESCROWS: &[u8; 4] =
+    avm_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
+pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] = avm_sdk::selector!(
+    "arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void"
+);
+pub const SEL_REVENUE_MANAGER_OPT_IN: &[u8; 4] =
+    avm_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
+pub const SEL_ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] =
+    avm_sdk::selector!("arc58_verifyAuthAddress()void");
+pub const SEL_GATE_MUST_CHECK: &[u8; 4] =
+    avm_sdk::selector!("mustCheck(address,uint64,byte[][])void");
+pub const SEL_GATE_MUST_CHECK_FOR: &[u8; 4] =
+    avm_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
+pub const SEL_LISTING_PURCHASE: &[u8; 4] = avm_sdk::selector!("purchase(pay,address,address)void");
+pub const SEL_LISTING_PURCHASE_ASA: &[u8; 4] =
+    avm_sdk::selector!("purchaseAsa(axfer,address,address)void");
+pub const SEL_LISTING_DELIST: &[u8; 4] = avm_sdk::selector!("delist(address)void");
+pub const SEL_LISTING_OPTIN: &[u8; 4] = avm_sdk::selector!("optin(pay,uint64)void");
+pub const SEL_LISTING_CREATE: &[u8; 4] = avm_sdk::selector!(
+    "create(uint64,bool,uint64,uint64,uint64,address,(address,uint64),address,uint64,uint64,address,string,uint64,(string,uint64),uint64,address,uint64)void"
+);
+pub const SEL_FACTORY_INIT_BOXED: &[u8; 4] =
+    avm_sdk::selector!("initBoxedContract(string,uint64)void");
+
+pub const SELECTOR_DELETE_STRING: &[u8; 4] = SEL_SUNSET_DELETE;
+
+// ---------------------------------------------------------------------------
+// ARC-4 structs
+// ---------------------------------------------------------------------------
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct EscrowConfig {
+    pub name: String,
+    pub app: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct FunderInfo {
+    pub account: Address,
+    pub amount: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct TypesValue {
+    pub schema: String,
+    pub description: String,
+}
+
+#[avm_sdk::packed]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct RootValue {
+    pub root: FixedBytes<32>,
+    pub r#type: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct MetaRecordValue {
+    pub revision: u64,
+    pub data: Bytes,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct MetaRecordInfo {
+    pub exists: bool,
+    pub revision: u64,
+    pub size: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct MetaRecordRead {
+    pub exists: bool,
+    pub revision: u64,
+    pub data: Bytes,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct NFTFees {
+    pub marketplace_sale_percentage_min: u64,
+    pub marketplace_sale_percentage_max: u64,
+    pub marketplace_composable_percentage: u64,
+    pub marketplace_royalty_default_percentage: u64,
+    pub shuffle_sale_percentage: u64,
+    pub omnigem_sale_fee: u64,
+    pub auction_creation_fee: u64,
+    pub auction_sale_impact_tax_min: u64,
+    pub auction_sale_impact_tax_max: u64,
+    pub auction_composable_percentage: u64,
+    pub auction_raffle_percentage: u64,
+    pub raffle_creation_fee: u64,
+    pub raffle_sale_impact_tax_min: u64,
+    pub raffle_sale_impact_tax_max: u64,
+    pub raffle_composable_percentage: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct WalletFees {
+    pub create_fee: u64,
+    pub referrer_percentage: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct AkitaAppList {
+    pub staking: u64,
+    pub rewards: u64,
+    pub pool: u64,
+    pub prize_box: u64,
+    pub subscriptions: u64,
+    pub gate: u64,
+    pub auction: u64,
+    pub hyper_swap: u64,
+    pub raffle: u64,
+    pub meta_merkles: u64,
+    pub marketplace: u64,
+    pub wallet: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct AkitaSocialAppList {
+    pub social: u64,
+    pub graph: u64,
+    pub impact: u64,
+    pub moderation: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct PluginAppList {
+    pub optin: u64,
+    pub revenue_manager: u64,
+    pub update: u64,
+    pub reserved_0: u64,
+    pub reserved_1: u64,
+    pub reserved_2: u64,
+    pub reserved_3: u64,
+    pub reserved_4: u64,
+    pub reserved_5: u64,
+    pub reserved_6: u64,
+    pub reserved_7: u64,
+    pub reserved_8: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct PluginKey {
+    pub plugin: u64,
+    pub caller: Address,
+    pub escrow: String,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct MethodInfo {
+    pub selector: FixedBytes<4>,
+    pub cooldown: u64,
+    pub last_called: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct PluginInfo {
+    pub escrow: u64,
+    pub delegation_type: u8,
+    pub last_valid: u64,
+    pub cooldown: u64,
+    pub methods: Array<MethodInfo>,
+    pub admin: bool,
+    pub use_rounds: bool,
+    pub use_execution_key: bool,
+    pub cover_fees: bool,
+    pub can_reclaim: bool,
+    pub last_called: u64,
+    pub start: u64,
+}
+
+#[derive(Copy, Clone)]
+pub struct Principal {
+    pub wallet: u64,
+    pub principal: Address,
+    pub origin: Address,
+    pub spender: Address,
+    pub referrer: Address,
+    pub via_plugin: bool,
+}
+
+#[derive(Copy, Clone)]
+pub struct ListingCostInfo {
+    pub total: u64,
+    pub escrow_opt_in: u64,
+    pub disbursement: u64,
+    pub optin: u64,
+    pub create_mbr: u64,
+}
+
+#[derive(Copy, Clone)]
+pub struct RoyaltyAmounts {
+    pub creator: u64,
+    pub akita: u64,
+    pub marketplace: u64,
+    pub seller: u64,
+}
+
+#[derive(Copy, Clone)]
+pub struct ReferralPaymentInfo {
+    pub leftover: u64,
+    pub referral_mbr: u64,
+}
+
+// ---------------------------------------------------------------------------
+// Basic helpers
+// ---------------------------------------------------------------------------
+#[inline(always)]
+pub fn key(s: &[u8]) -> Bytes {
+    Bytes::from_slice(s)
+}
+
+pub fn calc_percent_checked(a: u64, p: u64) -> u64 {
+    if p > DIVISOR {
+        avm_sdk::logged_err!("errIpct");
+    }
+    let (hi, lo) = ops::mulw(a, p);
+    let (q_hi, q_lo, _, _) = ops::divmodw(hi, lo, 0, DIVISOR);
+    assert(q_hi == 0);
+    q_lo
+}
+
+#[inline(always)]
+pub fn calc_percent(a: u64, p: u64) -> u64 {
+    calc_percent_checked(a, p)
+}
+
+#[inline(always)]
+pub fn app_address(app_id: u64) -> Address {
+    Address::from_bytes_unchecked(
+        crypto::sha512_256(key(b"appID").concat(Bytes::from_u64(app_id))),
+    )
+}
+
+#[inline(always)]
+pub fn app_funder(app_id: u64) -> FunderInfo {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(app_id, key(GLOBAL_KEY_FUNDER));
+    FunderInfo::arc4_decode_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_akita_app_list(akita_dao: u64) -> AkitaAppList {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(akita_dao, key(DAO_KEY_AKITA_APP_LIST));
+    AkitaAppList::arc4_decode_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_social_app_list(akita_dao: u64) -> AkitaSocialAppList {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(akita_dao, key(DAO_KEY_SOCIAL_APP_LIST));
+    AkitaSocialAppList::arc4_decode_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_plugin_app_list(akita_dao: u64) -> PluginAppList {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(akita_dao, key(DAO_KEY_PLUGIN_APP_LIST));
+    PluginAppList::arc4_decode_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_other_app_escrow(akita_dao: u64) -> u64 {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(akita_dao, key(DAO_KEY_OTHER_APP_LIST));
+    // OtherAppList field 3 (escrow): offset 24.
+    raw.extract_u64(24)
+}
+
+#[inline(always)]
+pub fn get_nft_fees(akita_dao: u64) -> NFTFees {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(akita_dao, key(DAO_KEY_NFT_FEES));
+    NFTFees::arc4_decode_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_wallet_fees(akita_dao: u64) -> WalletFees {
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(akita_dao, key(DAO_KEY_WALLET_FEES));
+    WalletFees::arc4_decode_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_dao_wallet_id(akita_dao: u64) -> u64 {
+    intrinsics::app_global_get_ex_u64(akita_dao, key(DAO_KEY_WALLET)).0
+}
+
+#[inline(always)]
+pub fn dao_wallet_address(akita_dao: u64) -> Address {
+    AppId(get_dao_wallet_id(akita_dao)).address()
+}
+
+#[inline(always)]
+pub fn is_opted_in(account: Address, asset: u64) -> bool {
+    intrinsics::asset_holding_balance(account, AssetId(asset)).1
+}
+
+#[inline(always)]
+pub fn split_opt_in_count(_akita_dao: u64, escrow: Address, asset: u64) -> u64 {
+    if is_opted_in(escrow, asset) { 0 } else { 1 }
+}
+
+#[inline(always)]
+pub fn can_receive_algo(receiver: Address, amount: u64) -> bool {
+    let (_, funded) = intrinsics::acct_params_balance(receiver);
+    funded || amount >= global::min_balance()
+}
+
+#[inline(always)]
+pub fn auth_addr_of(account: Address) -> Address {
+    intrinsics::acct_params_auth_addr(account).0
+}
+
+#[inline(always)]
+pub fn sponsor_cost(payer: Address, owner: Address) -> u64 {
+    if payer == owner { 0 } else { PAYER_RECORD_MBR }
+}
+
+#[inline(always)]
+pub fn payer_record_key(record: Bytes) -> Bytes {
+    key(b"$").concat(crypto::sha256(record))
+}
+
+#[inline(always)]
+pub fn record_payer(record: Bytes, payer: Address, owner: Address) {
+    if payer != owner {
+        intrinsics::box_put(payer_record_key(record), payer.as_bytes());
+    }
+}
+
+#[inline(always)]
+pub fn payer_of(record: Bytes, owner: Address) -> Address {
+    let (payer, sponsored) = intrinsics::box_get(payer_record_key(record));
+    if sponsored {
+        Address::from_bytes_unchecked(payer)
+    } else {
+        owner
+    }
+}
+
+#[inline(always)]
+pub fn release_payer(record: Bytes, owner: Address) -> Address {
+    let k = payer_record_key(record);
+    let (payer, sponsored) = intrinsics::box_get(k);
+    if !sponsored {
+        return owner;
+    }
+    intrinsics::box_del(k);
+    Address::from_bytes_unchecked(payer)
+}
+
+#[inline(always)]
+pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, u64) {
+    let k = payer_record_key(record);
+    let (payer_raw, sponsored) = intrinsics::box_get(k);
+    if !sponsored {
+        return (owner, amount);
+    }
+    intrinsics::box_del(k);
+    let total = amount + PAYER_RECORD_MBR;
+    let payer = Address::from_bytes_unchecked(payer_raw);
+    let receiver = if can_receive_algo(payer, total) { payer } else { owner };
+    (receiver, total)
+}
+
+pub fn plain_principal(sender: Address) -> Principal {
+    Principal {
+        wallet: 0,
+        principal: sender,
+        origin: global::zero_address(),
+        spender: sender,
+        referrer: global::zero_address(),
+        via_plugin: false,
+    }
+}
+
+#[inline(always)]
+pub fn is_genuine_wallet(wallet: u64, wallet_factory: u64) -> bool {
+    if wallet == 0 || wallet_factory == 0 {
+        return false;
+    }
+    let (creator, exists) = intrinsics::app_params_creator(AppId(wallet));
+    exists && creator == app_address(wallet_factory)
+}
+
+pub fn wallet_controls_live(wallet: u64, controlled: Address, spender: Address) -> bool {
+    if controlled == spender {
+        return true;
+    }
+    let (wallet_address, exists) = intrinsics::app_params_address(AppId(wallet));
+    if !exists {
+        return false;
+    }
+    if controlled == wallet_address {
+        return auth_addr_of(wallet_address) == global::zero_address();
+    }
+    auth_addr_of(controlled) == wallet_address
+}
+
+pub fn resolve_principal_ctx(
+    wallet_factory: u64,
+    hint: u64,
+    sender: Address,
+    caller_app: u64,
+    caller_addr: Address,
+    strict: bool,
+) -> Principal {
+    if hint == 0 {
+        return plain_principal(sender);
+    }
+    if !is_genuine_wallet(hint, wallet_factory) {
+        if strict {
+            avm_sdk::logged_err!("errHnwl");
+        }
+        return plain_principal(sender);
+    }
+    if caller_app == 0 {
+        if strict {
+            avm_sdk::logged_err!("errHtop");
+        }
+        return plain_principal(sender);
+    }
+    let mut via_plugin = false;
+    if caller_app != hint {
+        let (spending, spending_exists) =
+            intrinsics::app_global_get_ex_bytes(hint, key(ACCOUNT_KEY_SPENDING_ADDRESS));
+        if !(spending_exists
+            && spending.len() == 32
+            && spending == sender.as_bytes()
+            && sender != caller_addr)
+        {
+            if strict {
+                avm_sdk::logged_err!("errHnbd");
+            }
+            return plain_principal(sender);
+        }
+        via_plugin = true;
+    }
+    let (controlled_bytes, controlled_exists) =
+        intrinsics::app_global_get_ex_bytes(hint, key(ACCOUNT_KEY_CONTROLLED_ADDRESS));
+    if !(controlled_exists && controlled_bytes.len() == 32) {
+        if strict {
+            avm_sdk::logged_err!("errIwlt");
+        }
+        return plain_principal(sender);
+    }
+    let controlled = Address::from_bytes_unchecked(controlled_bytes);
+    let live = wallet_controls_live(hint, controlled, sender);
+    let (referrer_bytes, referrer_exists) =
+        intrinsics::app_global_get_ex_bytes(hint, key(ACCOUNT_KEY_REFERRER));
+    let referrer = if referrer_exists && referrer_bytes.len() == 32 {
+        Address::from_bytes_unchecked(referrer_bytes)
+    } else {
+        global::zero_address()
+    };
+    Principal {
+        wallet: hint,
+        principal: if live { controlled } else { sender },
+        origin: if live { controlled } else { global::zero_address() },
+        spender: sender,
+        referrer,
+        via_plugin,
+    }
+}
+
+#[inline(always)]
+pub fn principal_of(akita_dao: u64, hint: u64) -> Principal {
+    resolve_principal_ctx(
+        get_akita_app_list(akita_dao).wallet,
+        hint,
+        tx::sender(),
+        global::caller_application_id().0,
+        global::caller_application_address(),
+        true,
+    )
+}
+
+#[inline(always)]
+pub fn gate_ctx(p: Principal) -> (Address, u64, Address) {
+    (p.principal, p.wallet, p.spender)
+}
+
+pub fn get_escrow_factory(akita_dao: u64) -> u64 {
+    get_other_app_escrow(akita_dao)
+}
+
+pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
+    let data: Bytes = arc4::abi_call_1_ret::<Address, Bytes>(
+        AppId(escrow_factory),
+        SEL_ESCROW_FACTORY_GET,
+        address,
+    );
+    if data.len() != 8 {
+        return 0;
+    }
+    let wallet = data.as_u64();
+    if is_genuine_wallet(wallet, wallet_factory) {
+        wallet
+    } else {
+        0
+    }
+}
+
+pub fn legacy_wallet_of(akita_dao: u64, address: Address) -> u64 {
+    legacy_wallet_id(
+        get_escrow_factory(akita_dao),
+        get_akita_app_list(akita_dao).wallet,
+        address,
+    )
+}
+
+pub fn get_origin_account(wallet_id: u64) -> Address {
+    let (raw, exists) = intrinsics::app_global_get_ex_bytes(
+        wallet_id,
+        key(ACCOUNT_KEY_CONTROLLED_ADDRESS),
+    );
+    if !(exists && raw.len() == 32) {
+        avm_sdk::logged_err!("errIwlt");
+    }
+    Address::from_bytes_unchecked(raw)
+}
+
+pub fn get_referrer_account(wallet_id: u64) -> Address {
+    let (raw, _) =
+        intrinsics::app_global_get_ex_bytes(wallet_id, key(ACCOUNT_KEY_REFERRER));
+    Address::from_bytes_unchecked(raw)
+}
+
+pub fn legacy_origin_or(wallet_id: u64, or: Address) -> Address {
+    if wallet_id == 0 {
+        return or;
+    }
+    let origin = get_origin_account(wallet_id);
+    let wallet_addr = AppId(wallet_id).address();
+    if origin != wallet_addr && origin != tx::sender() && origin.auth_address() != wallet_addr {
+        return or;
+    }
+    origin
+}
+
+pub fn legacy_origin_or_txn_sender(wallet_id: u64) -> Address {
+    legacy_origin_or(wallet_id, tx::sender())
+}
+
+pub fn referrer_or(wallet_id: u64, or: Address) -> Address {
+    if wallet_id == 0 {
+        return or;
+    }
+    get_referrer_account(wallet_id)
+}
+
+pub fn referrer_or_zero_address(wallet_id: u64) -> Address {
+    referrer_or(wallet_id, global::zero_address())
+}
+
+pub fn legacy_seller_referrer(akita_dao: u64) -> Address {
+    referrer_or_zero_address(legacy_wallet_of(akita_dao, tx::sender()))
+}
+
+#[inline(always)]
+pub fn gate_check(
+    gate_txn: avm_sdk::gtxn::ApplicationCallTransaction,
+    akita_dao: u64,
+    caller: Address,
+    id: u64,
+) -> bool {
+    gate_txn.app_id() == AppId(get_akita_app_list(akita_dao).gate)
+        && gate_txn.on_completion() == 0
+        && gate_txn.num_app_args() == 4
+        && gate_txn.app_args(0) == Bytes::from_slice(SEL_GATE_MUST_CHECK)
+        && gate_txn.app_args(1) == caller.as_bytes()
+        && gate_txn.app_args(2) == Bytes::from_u64(id)
+}
+
+#[inline(always)]
+pub fn gate_check_ctx(
+    gate_txn: avm_sdk::gtxn::ApplicationCallTransaction,
+    akita_dao: u64,
+    ctx: (Address, u64, Address),
+    id: u64,
+) -> bool {
+    gate_txn.app_id() == AppId(get_akita_app_list(akita_dao).gate)
+        && gate_txn.on_completion() == 0
+        && gate_txn.num_app_args() == 4
+        && gate_txn.app_args(0) == Bytes::from_slice(SEL_GATE_MUST_CHECK_FOR)
+        && gate_txn.app_args(1) == ctx.arc4_encode()
+        && gate_txn.app_args(2) == Bytes::from_u64(id)
+}
+
+#[inline(always)]
+pub fn get_prize_box_owner(akita_dao: u64, prize_box: u64) -> Address {
+    if AppId(prize_box).creator() != AppId(get_akita_app_list(akita_dao).prize_box).address() {
+        avm_sdk::logged_err!("errNapb");
+    }
+    let (raw, _) = intrinsics::app_global_get_ex_bytes(prize_box, key(PRIZE_BOX_KEY_OWNER));
+    Address::from_bytes_unchecked(raw)
+}
+
+#[inline(always)]
+pub fn get_user_impact(akita_dao: u64, account: Address) -> u64 {
+    let impact = get_social_app_list(akita_dao).impact;
+    arc4::abi_call_1_ret::<Address, u64>(
+        AppId(impact),
+        SEL_SOCIAL_GET_USER_IMPACT,
+        account,
+    )
+}
+
+#[inline(always)]
+pub fn impact_range(impact: u64, min: u64, max: u64) -> u64 {
+    let min_impact = if impact > 1 { impact - 1 } else { 1 };
+    max - (((max - min) * min_impact) / IMPACT_DIVISOR)
+}
+
+#[inline(always)]
+pub fn disbursement_cost(count: u64) -> u64 {
+    (MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR) * count
+}
+
+#[inline(always)]
+pub fn rewards_opt_in_cost(akita_dao: u64, asset: u64) -> u64 {
+    if asset != 0 {
+        let rewards_app = get_akita_app_list(akita_dao).rewards;
+        if !is_opted_in(app_address(rewards_app), asset) {
+            return global::asset_opt_in_min_balance();
+        }
+    }
+    0
+}
+
+pub fn send_rewards_opt_in(akita_dao: u64, asset: u64) {
+    let rewards_app = get_akita_app_list(akita_dao).rewards;
+    let rewards_addr = app_address(rewards_app);
+    itxn::begin();
+    itxn::field_type_enum(TxnType::Payment);
+    itxn::field_receiver(rewards_addr);
+    itxn::field_amount(global::asset_opt_in_min_balance());
+    itxn::field_fee(0);
+    itxn::next();
+    itxn::field_application_id(AppId(rewards_app));
+    itxn::field_application_args(Bytes::from_slice(SEL_REWARDS_OPT_IN));
+    itxn::field_application_args(Bytes::from_u64(asset));
+    itxn::field_type_enum(TxnType::ApplicationCall);
+    itxn::field_fee(0);
+    itxn::submit();
+}
+
+pub fn create_instant_disbursement(
+    akita_dao: u64,
+    asset: u64,
+    time_to_unlock: u64,
+    expiration: u64,
+    allocations: Array<(Address, u64)>,
+    sum: u64,
+    close_out: bool,
+    reclaim_to: Address,
+) -> (u64, u64) {
+    if asset == 0 && close_out {
+        avm_sdk::logged_err!("errNcca");
+    }
+    let rewards_app = get_akita_app_list(akita_dao).rewards;
+    let rewards_addr = app_address(rewards_app);
+    let mbr = MIN_DISBURSEMENTS_MBR + (USER_ALLOCATION_MBR * allocations.len());
+    let mut cost = mbr;
+    let id: u64;
+    if asset == 0 {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::Payment);
+        itxn::field_receiver(rewards_addr);
+        itxn::field_amount(mbr + sum);
+        itxn::field_fee(0);
+        itxn::next();
+        itxn::field_application_id(AppId(rewards_app));
+        itxn::field_application_args(Bytes::from_slice(SEL_REWARDS_CREATE_INSTANT));
+        itxn::field_application_args(Bytes::from_u64(time_to_unlock));
+        itxn::field_application_args(Bytes::from_u64(expiration));
+        itxn::field_application_args(allocations.arc4_encode());
+        itxn::field_application_args(reclaim_to.arc4_encode());
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_fee(0);
+        itxn::submit();
+        id = arc4::abi_return::<u64>();
+    } else {
+        if !is_opted_in(rewards_addr, asset) {
+            cost += global::asset_opt_in_min_balance();
+            send_rewards_opt_in(akita_dao, asset);
+        }
+        itxn::begin();
+        itxn::field_type_enum(TxnType::Payment);
+        itxn::field_receiver(rewards_addr);
+        itxn::field_amount(mbr);
+        itxn::field_fee(0);
+        itxn::next();
+        itxn::field_type_enum(TxnType::AssetTransfer);
+        itxn::field_xfer_asset(AssetId(asset));
+        itxn::field_asset_receiver(rewards_addr);
+        itxn::field_asset_amount(sum);
+        if close_out {
+            itxn::field_asset_close_to(rewards_addr);
+        }
+        itxn::field_fee(0);
+        itxn::next();
+        itxn::field_application_id(AppId(rewards_app));
+        itxn::field_application_args(Bytes::from_slice(SEL_REWARDS_CREATE_INSTANT_ASA));
+        itxn::field_application_args(Bytes::from_u64(time_to_unlock));
+        itxn::field_application_args(Bytes::from_u64(expiration));
+        itxn::field_application_args(allocations.arc4_encode());
+        itxn::field_application_args(reclaim_to.arc4_encode());
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_fee(0);
+        itxn::submit();
+        id = arc4::abi_return::<u64>();
+    }
+    (id, cost)
+}
+
+pub fn send_referral_payment_to(
+    akita_dao: u64,
+    referrer: Address,
+    asset: u64,
+    amount: u64,
+    reclaim_to: Address,
+) -> ReferralPaymentInfo {
+    if amount > 0 && referrer != global::zero_address() {
+        let referrer_percentage = get_wallet_fees(akita_dao).referrer_percentage;
+        let mut referral_fee = calc_percent_checked(amount, referrer_percentage);
+        if referral_fee == 0 && amount > 0 {
+            referral_fee = 1;
+        }
+        let mut allocations = Array::<(Address, u64)>::new();
+        allocations.push((referrer, referral_fee));
+        let now = global::latest_timestamp();
+        let (_, referral_mbr) = create_instant_disbursement(
+            akita_dao,
+            asset,
+            now,
+            now + THIRTY_DAYS,
+            allocations,
+            referral_fee,
+            false,
+            reclaim_to,
+        );
+        return ReferralPaymentInfo {
+            leftover: amount - referral_fee,
+            referral_mbr,
+        };
+    }
+    ReferralPaymentInfo {
+        leftover: amount,
+        referral_mbr: 0,
+    }
+}
+
+pub fn royalties(akita_dao: u64, asset: u64, name: String, proof: Array<FixedBytes<32>>) -> u64 {
+    if proof.len() == 0 {
+        return CREATOR_ROYALTY_DEFAULT;
+    }
+    let meta_app = get_akita_app_list(akita_dao).meta_merkles;
+    let creator = AssetId(asset).creator();
+    let leaf = crypto::sha256(crypto::sha256(Bytes::from_u64(asset)));
+    let royalty_str: String = arc4::abi_call_ret::<
+        (Address, String, FixedBytes<32>, Array<FixedBytes<32>>, u64, String),
+        String,
+    >(
+        AppId(meta_app),
+        SEL_META_VERIFIED_MUST_READ,
+        (
+            creator,
+            name,
+            FixedBytes::<32>::from_bytes_unchecked(leaf),
+            proof,
+            1u64,
+            String::from_str("royalty"),
+        ),
+    );
+    let mut creator_royalty = 0u64;
+    if royalty_str.len() > 0 {
+        creator_royalty = royalty_str.as_bytes().as_u64();
+    }
+    if creator_royalty > CREATOR_ROYALTY_MAX_SINGLE {
+        return CREATOR_ROYALTY_MAX_SINGLE;
+    }
+    creator_royalty
+}
+
+// ---------------------------------------------------------------------------
+// Factory / programs helpers
+// ---------------------------------------------------------------------------
+#[inline(always)]
+pub fn program_pages(approval_size: u64, clear_size: u64) -> u64 {
+    let pages = (approval_size + clear_size + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE;
+    if pages > MAX_PROGRAM_TOTAL_PAGES {
+        avm_sdk::logged_err!("errPtlg");
+    }
+    pages
+}
+
+#[inline(always)]
+pub fn program_extra_pages(approval_size: u64, clear_size: u64, min_extra_pages: u64) -> u64 {
+    let pages = program_pages(approval_size, clear_size);
+    let extra = if pages > 0 { pages - 1 } else { 0 };
+    if extra > min_extra_pages { extra } else { min_extra_pages }
+}
+
+#[inline(always)]
+pub fn program_pages_mbr(extra_pages: u64) -> u64 {
+    MIN_PROGRAM_PAGES_MBR * (1 + extra_pages)
+}
+
+#[inline(always)]
+pub fn boxed_program_size(box_key: Bytes) -> u64 {
+    let (size, exists) = intrinsics::box_len(box_key);
+    if !exists {
+        avm_sdk::logged_err!("errCnst");
+    }
+    size
+}
+
+#[inline(always)]
+pub fn boxed_program_chunk(box_key: Bytes, index: u64) -> Bytes {
+    let size = boxed_program_size(box_key);
+    let offset = index * MAX_AVM_BYTE_ARRAY_LENGTH;
+    if offset >= size {
+        return Bytes::empty();
+    }
+    let remaining = size - offset;
+    let len = if remaining > MAX_AVM_BYTE_ARRAY_LENGTH {
+        MAX_AVM_BYTE_ARRAY_LENGTH
+    } else {
+        remaining
+    };
+    intrinsics::box_extract(box_key, offset, len)
+}
+
+// ---------------------------------------------------------------------------
+// Safe group-transaction assertions
+// ---------------------------------------------------------------------------
+#[inline(always)]
+pub fn assert_safe_payment(txn: PaymentTransaction, sender: Address) {
+    if txn.sender() != sender {
+        avm_sdk::logged_err!("errIpms");
+    }
+    if txn.close_remainder_to() != global::zero_address() {
+        avm_sdk::logged_err!("errNcls");
+    }
+    if txn.rekey_to() != global::zero_address() {
+        avm_sdk::logged_err!("errNrky");
+    }
+}
+
+#[inline(always)]
+pub fn assert_safe_asset_transfer(txn: AssetTransferTransaction, sender: Address) {
+    if txn.sender() != sender {
+        avm_sdk::logged_err!("errIpms");
+    }
+    if txn.asset_sender() != global::zero_address() {
+        avm_sdk::logged_err!("errNclw");
+    }
+    if txn.asset_close_to() != global::zero_address() {
+        avm_sdk::logged_err!("errNcls");
+    }
+    if txn.rekey_to() != global::zero_address() {
+        avm_sdk::logged_err!("errNrky");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Meta helpers
+// ---------------------------------------------------------------------------
+#[inline(always)]
+pub fn meta_record_key(account: Address, k: Bytes) -> Bytes {
+    if !(k.len() > 0 && k.len() <= META_MAX_RECORD_KEY_BYTES) {
+        avm_sdk::logged_err!("errMkey");
+    }
+    account.as_bytes().concat(k)
+}
+
+#[inline(always)]
+pub fn meta_data_key(name: String, k: String) -> Bytes {
+    let name_b = name.as_bytes();
+    let key_b = k.as_bytes();
+    if !(name_b.len() + key_b.len() < META_MAX_RECORD_KEY_BYTES) {
+        avm_sdk::logged_err!("errKtl");
+    }
+    let len_byte = Bytes::from_slice(&[name_b.len() as u8]);
+    len_byte.concat(name_b).concat(key_b)
+}
+
+#[inline(always)]
+pub fn meta_record_storage_cost(k: Bytes, size: u64) -> u64 {
+    2_500 + 400 * (33 + k.len() + META_RECORD_HEADER_BYTES + size)
+}
+
+#[inline(always)]
+pub fn is_admin_approved(wallet: u64, grant: PluginKey) -> bool {
+    if grant.escrow.len() != 0 {
+        return false;
+    }
+    if grant.caller == AppId(wallet).address() {
+        return true;
+    }
+    if grant.caller == global::zero_address() {
+        let mut keys = Array::<PluginKey>::new();
+        keys.push(grant);
+        let infos: Array<PluginInfo> = arc4::abi_call_1_ret::<Array<PluginKey>, Array<PluginInfo>>(
+            AppId(wallet),
+            SEL_ARC58_GET_PLUGINS,
+            keys,
+        );
+        return infos.get(0).use_execution_key;
+    }
+    false
+}
+
+// ---------------------------------------------------------------------------
+// Marketplace / Listing helpers
+// ---------------------------------------------------------------------------
+pub fn listing_cost(
+    akita_dao: u64,
+    akita_dao_escrow: EscrowConfig,
+    box_key: Bytes,
+    prize: u64,
+    payment_asset: u64,
+    is_prize_box: bool,
+) -> ListingCostInfo {
+    let is_algo_payment = payment_asset == 0;
+    let mut optin = 0u64;
+    let mut disbursement = 0u64;
+    if is_prize_box {
+        if is_algo_payment {
+            disbursement = disbursement_cost(1);
+        } else {
+            optin = global::asset_opt_in_min_balance();
+            disbursement =
+                disbursement_cost(4) + rewards_opt_in_cost(akita_dao, payment_asset);
+        }
+    } else {
+        disbursement = disbursement_cost(1) + rewards_opt_in_cost(akita_dao, prize);
+        if is_algo_payment {
+            optin = global::asset_opt_in_min_balance();
+            disbursement += disbursement_cost(1);
+        } else {
+            optin = global::asset_opt_in_min_balance() * 2;
+            disbursement += disbursement_cost(5) + rewards_opt_in_cost(akita_dao, payment_asset);
+        }
+    }
+    let escrow_opt_in = if is_algo_payment {
+        0
+    } else {
+        global::asset_opt_in_min_balance()
+            * split_opt_in_count(akita_dao, app_address(akita_dao_escrow.app), payment_asset)
+    };
+
+    let approval_size = boxed_program_size(box_key);
+    let clear_size = LISTING_CLEAR_PROGRAM.len() as u64;
+    let extra_pages = program_extra_pages(approval_size, clear_size, 1);
+    let create_mbr = program_pages_mbr(extra_pages)
+        + (GLOBAL_STATE_KEY_UINT_COST * 13)
+        + (GLOBAL_STATE_KEY_BYTES_COST * 7);
+    let total = create_mbr + global::min_balance() + optin + disbursement + escrow_opt_in;
+    ListingCostInfo {
+        total,
+        escrow_opt_in,
+        disbursement,
+        optin,
+        create_mbr,
+    }
+}
+
+#[inline(always)]
+pub fn released_refund(
+    recorded: u64,
+    balance_before: u64,
+    min_before: u64,
+    forwarded: u64,
+) -> u64 {
+    let self_addr = global::current_application_address();
+    let gross = self_addr.balance() + forwarded;
+    let received = if gross > balance_before {
+        gross - balance_before
+    } else {
+        0
+    };
+    let min_after = self_addr.min_balance();
+    let released = if min_before > min_after {
+        min_before - min_after
+    } else {
+        0
+    };
+    let refund = received + released;
+    if refund > recorded { recorded } else { refund }
+}
+
+pub fn refund_listing_funder(
+    legacy: bool,
+    receiver: Address,
+    amount: u64,
+    float: u64,
+    balance_before: u64,
+    min_before: u64,
+    forwarded: u64,
+) {
+    if legacy {
+        itxn::pay(receiver, amount);
+    } else {
+        let gross = released_refund(amount + float, balance_before, min_before, forwarded);
+        let refund = if gross > float { gross - float } else { 0 };
+        if refund > 0 {
+            itxn::pay(receiver, refund);
+        }
+    }
+}
+
+#[inline(always)]
+pub fn listing_is_legacy(app_id: u64) -> bool {
+    !intrinsics::app_global_get_ex_u64(app_id, key(LISTING_KEY_REV)).1
+}
+
+#[inline(always)]
+pub fn listing_float(app_id: u64) -> u64 {
+    intrinsics::app_global_get_ex_u64(app_id, key(LISTING_KEY_FACTORY_FLOAT)).0
+}
+
+#[inline(always)]
+pub fn legacy_listing_float(cost: ListingCostInfo, is_prize_box: bool) -> u64 {
+    let disbursements = if is_prize_box { 1 } else { 2 };
+    cost.create_mbr - LEGACY_LISTING_CREATE_MBR
+        + ((MIN_DISBURSEMENTS_MBR - LEGACY_MIN_DISBURSEMENTS_MBR) * disbursements)
+}
+
+pub fn assert_listing_payment(
+    payment: PaymentTransaction,
+    cost: ListingCostInfo,
+    is_algo_payment: bool,
+    is_prize_box: bool,
+    legacy_payment: bool,
+) -> u64 {
+    if payment.receiver() != global::current_application_address() {
+        avm_sdk::logged_err!("errIpay");
+    }
+    if payment.amount() == cost.total {
+        return 0;
+    }
+    let float = legacy_listing_float(cost, is_prize_box);
+    if !(legacy_payment
+        && is_algo_payment
+        && cost.create_mbr > LEGACY_LISTING_CREATE_MBR
+        && payment.amount() == cost.total - float)
+    {
+        avm_sdk::logged_err!("errIpay");
+    }
+    let self_addr = global::current_application_address();
+    if !(self_addr.balance() - self_addr.min_balance()
+        >= cost.total + LEGACY_FLOAT_RESERVE)
+    {
+        avm_sdk::logged_err!("errLflt");
+    }
+    float
+}
+
+pub fn get_escrow_by_name(akita_dao: u64, name: String) -> u64 {
+    let wallet = get_dao_wallet_id(akita_dao);
+    let mut names = Array::<String>::new();
+    names.push(name);
+    let infos: Array<(u64, Address, bool)> =
+        arc4::abi_call_1_ret::<Array<String>, Array<(u64, Address, bool)>>(
+            AppId(wallet),
+            SEL_ARC58_GET_ESCROWS,
+            names,
+        );
+    let info = infos.get(0);
+    if info.0 == 0 {
+        avm_sdk::logged_err!("errNesc");
+    }
+    info.0
+}
+
+pub fn opt_akita_escrow_in_and_send(
+    akita_dao: u64,
+    escrow: EscrowConfig,
+    asset: u64,
+    amount: u64,
+) -> u64 {
+    let wallet = get_dao_wallet_id(akita_dao);
+    let revenue_manager = get_plugin_app_list(akita_dao).revenue_manager;
+    let escrow_id = get_escrow_by_name(akita_dao, escrow.name);
+    if escrow_id != escrow.app {
+        avm_sdk::logged_err!("errWesc");
+    }
+    let escrow_addr = app_address(escrow.app);
+    let opt_in_count = split_opt_in_count(akita_dao, escrow_addr, asset);
+    let mbr_amount = global::asset_opt_in_min_balance() * opt_in_count;
+
+    itxn::begin();
+    itxn::field_type_enum(TxnType::ApplicationCall);
+    itxn::field_application_id(AppId(wallet));
+    itxn::field_application_args(Bytes::from_slice(SEL_ARC58_REKEY_TO_PLUGIN));
+    itxn::field_application_args(Bytes::from_u64(revenue_manager));
+    itxn::field_application_args(Bytes::from_u64(1)); // CallerTypeGlobal
+    itxn::field_application_args(escrow.name.arc4_encode());
+    let mut method_offsets = Array::<u64>::new();
+    method_offsets.push(0);
+    itxn::field_application_args(method_offsets.arc4_encode());
+    let funds: Array<(u64, u64)> = Array::new();
+    itxn::field_application_args(funds.arc4_encode());
+    itxn::field_fee(0);
+
+    itxn::next();
+    itxn::field_type_enum(TxnType::Payment);
+    itxn::field_receiver(escrow_addr);
+    itxn::field_amount(mbr_amount);
+    itxn::field_fee(0);
+
+    itxn::next();
+    itxn::field_type_enum(TxnType::ApplicationCall);
+    itxn::field_application_id(AppId(revenue_manager));
+    itxn::field_application_args(Bytes::from_slice(SEL_REVENUE_MANAGER_OPT_IN));
+    itxn::field_application_args(Bytes::from_u64(wallet));
+    itxn::field_application_args(true.arc4_encode());
+    let mut assets = Array::<u64>::new();
+    assets.push(asset);
+    itxn::field_application_args(assets.arc4_encode());
+    itxn::field_fee(0);
+
+    itxn::next();
+    itxn::field_type_enum(TxnType::ApplicationCall);
+    itxn::field_application_id(AppId(wallet));
+    itxn::field_application_args(Bytes::from_slice(SEL_ARC58_VERIFY_AUTH_ADDRESS));
+    itxn::field_fee(0);
+
+    if amount > 0 {
+        itxn::next();
+        itxn::field_type_enum(TxnType::AssetTransfer);
+        itxn::field_xfer_asset(AssetId(asset));
+        itxn::field_asset_receiver(escrow_addr);
+        itxn::field_asset_amount(amount);
+        itxn::field_fee(0);
+    }
+    itxn::submit();
+    mbr_amount
+}
+
+// ---------------------------------------------------------------------------
+// Sunset / abstracted account helpers
+// ---------------------------------------------------------------------------
+pub fn sunset_auth() {
+    let caller = tx::sender();
+    let authorized = caller == global::creator_address()
+        || caller == avm_sdk::template_var::<Address>("SUNSET_CALLER");
+    if !authorized {
+        avm_sdk::log(Bytes::from_str("ERR:errNdao"));
+        avm_sdk::abort();
+    }
+}
+
+pub fn box_delete_all(boxes: Array<Bytes>) {
+    let mut i = 0u64;
+    while i < boxes.len() {
+        intrinsics::box_del(boxes.get(i));
+        i += 1;
+    }
+}
+
+pub fn itxn_asset_close_outs(closes: Array<(Address, u64)>) {
+    let mut i = 0u64;
+    while i < closes.len() {
+        let c = closes.get(i);
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetTransfer);
+        itxn::field_xfer_asset(AssetId(c.1));
+        itxn::field_asset_close_to(c.0);
+        itxn::field_fee(0);
+        itxn::submit();
+        i += 1;
+    }
+}
+
+pub fn itxn_delete_assets(assets: Array<u64>) {
+    let mut i = 0u64;
+    while i < assets.len() {
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetConfig);
+        itxn::field_config_asset(AssetId(assets.get(i)));
+        itxn::field_fee(0);
+        itxn::submit();
+        i += 1;
+    }
+}
+
+pub fn itxn_delete_escrows(escrow_factory: u64, escrow_ids: Array<u64>) {
+    let mut i = 0u64;
+    while i < escrow_ids.len() {
+        arc4::abi_call_1(AppId(escrow_factory), SEL_ESCROW_FACTORY_DELETE, escrow_ids.get(i));
+        i += 1;
+    }
+}
+
+pub fn itxn_reclaim_wallet_escrows(wallet: u64, reclaims: Array<(String, u64, u64, bool)>) {
+    let mut i = 0u64;
+    while i < reclaims.len() {
+        let r = reclaims.get(i);
+        let mut wallet_reclaims = Array::<(u64, u64, bool)>::new();
+        wallet_reclaims.push((r.1, r.2, r.3));
+        arc4::abi_call_2(
+            AppId(wallet),
+            SEL_ARC58_RECLAIM,
+            r.0,
+            wallet_reclaims,
+        );
+        i += 1;
+    }
+}

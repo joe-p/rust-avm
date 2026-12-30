@@ -1,0 +1,4 @@
+akita_auction	akita	akita_auction_poll/akita_auction/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/auction/Auction.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/auction/Auction.clear.teal	-
+akita_auction_factory	akita	akita_auction_poll/akita_auction_factory/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/auction/AuctionFactory.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/auction/AuctionFactory.clear.teal	-
+akita_poll	akita	akita_auction_poll/akita_poll/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/poll/Poll.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/poll/Poll.clear.teal	-
+akita_poll_factory	akita	akita_auction_poll/akita_poll_factory/Cargo.toml	../akita-sc/projects/akita-sc/smart_contracts/artifacts/poll/PollFactory.approval.teal	../akita-sc/projects/akita-sc/smart_contracts/artifacts/poll/PollFactory.clear.teal	-

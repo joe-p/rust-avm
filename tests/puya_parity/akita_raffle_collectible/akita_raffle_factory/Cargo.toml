@@ -1,0 +1,16 @@
+[package]
+name = "akita_raffle_factory"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+avm-macros = { path = "../../../../crates/avm-macros" }
+avm-sdk = { path = "../../../../crates/avm-sdk" }
+
+[package.metadata.avm.child_contracts]
+raffle = "../akita_raffle"
+
+[workspace]

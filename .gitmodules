@@ -11,3 +11,6 @@
 [submodule "tests/references/xgov-beta-sc"]
 	path = tests/references/xgov-beta-sc
 	url = https://github.com/algorandfoundation/xgov-beta-sc
+[submodule "tests/references/akita-sc"]
+	path = tests/references/akita-sc
+	url = https://github.com/akita-protocol/akita-sc

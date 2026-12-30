@@ -1,0 +1,1694 @@
+//! Port of Akita's `AkitaDAO` (`smart_contracts/arc58/dao/contract.algo.ts`).
+
+#![no_std]
+#![allow(non_snake_case)]
+
+use avm_sdk::arc4::{self, AbiCall, AbiPayment, UInt8};
+use avm_sdk::gtxn::PaymentTxn;
+use avm_sdk::{
+    Address, AppId, Array, BoxMap, Bytes, FixedBytes, GlobalState, String, global, itxn,
+    logged_assert, logged_err, tx,
+};
+
+#[path = "../../common.rs"]
+mod common;
+use common::*;
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    avm_sdk::abort()
+}
+
+#[avm_sdk::contract(
+    name = "AkitaDAO",
+    state_totals(global_bytes = 59, global_uints = 5, local_bytes = 0, local_uints = 0)
+)]
+pub struct AkitaDAO {
+    #[state(key = "initialized")]
+    state: GlobalState<UInt8>,
+    #[state(key = "version")]
+    version: GlobalState<String>,
+    #[state(key = "wallet")]
+    wallet: GlobalState<AppId>,
+    #[state(key = "proposal_action_limit")]
+    proposalActionLimit: GlobalState<u64>,
+    #[state(key = "content_policy")]
+    contentPolicy: GlobalState<FixedBytes<36>>,
+    #[state(key = "min_rewards_impact")]
+    minRewardsImpact: GlobalState<u64>,
+    #[state(key = "aal")]
+    akitaAppList: GlobalState<AkitaAppList>,
+    #[state(key = "sal")]
+    akitaSocialAppList: GlobalState<AkitaSocialAppList>,
+    #[state(key = "pal")]
+    pluginAppList: GlobalState<PluginAppList>,
+    #[state(key = "oal")]
+    otherAppList: GlobalState<OtherAppList>,
+    #[state(key = "wallet_fees")]
+    walletFees: GlobalState<WalletFees>,
+    #[state(key = "guild_fees")]
+    guildFees: GlobalState<GuildFees>,
+    #[state(key = "social_fees")]
+    socialFees: GlobalState<SocialFees>,
+    #[state(key = "staking_fees")]
+    stakingFees: GlobalState<StakingFees>,
+    #[state(key = "subscription_fees")]
+    subscriptionFees: GlobalState<SubscriptionFees>,
+    #[state(key = "nft_fees")]
+    nftFees: GlobalState<NFTFees>,
+    #[state(key = "swap_fees")]
+    swapFees: GlobalState<SwapFees>,
+    #[state(key = "inference_fees")]
+    inferenceFees: GlobalState<InferenceFees>,
+    #[state(key = "akita_assets")]
+    akitaAssets: GlobalState<AkitaAssets>,
+    #[state(key = "revenue_splits")]
+    revenueSplits: GlobalState<Array<Split>>,
+    #[state(key = "upgrade_app_ps")]
+    upgradeAppProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "add_plugin_ps")]
+    addPluginProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "remove_plugin_ps")]
+    removePluginProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "remove_execute_plugin_ps")]
+    removeExecutePluginProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "add_allowance_ps")]
+    addAllowancesProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "remove_allowance_ps")]
+    removeAllowancesProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "new_escrow_ps")]
+    newEscrowProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "toggle_escrow_lock_ps")]
+    toggleEscrowLockProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "update_fields_ps")]
+    updateFieldsProposalSettings: GlobalState<ProposalSettings>,
+    #[state(key = "proposal_id")]
+    proposalID: GlobalState<u64>,
+    #[state(key = "bootstrap_key_count")]
+    bootstrapKeyCount: GlobalState<u64>,
+
+    #[state(key_prefix = "p")]
+    plugins: BoxMap<DAOPluginKey, ProposalSettings>,
+    #[state(key_prefix = "l")]
+    proposals: BoxMap<u64, ProposalDetails>,
+    #[state(key_prefix = "v")]
+    proposalVotes: BoxMap<ProposalVoteKey, ProposalVoteInfo>,
+    #[state(key_prefix = "w")]
+    voteReceipts: BoxMap<ProposalVoteKey, ProposalVoteReceipt>,
+    #[state(key_prefix = "r")]
+    participation: BoxMap<Address, GovernanceParticipation>,
+    #[state(key_prefix = "x")]
+    executions: BoxMap<FixedBytes<32>, ExecutionMetadata>,
+    #[state(key_prefix = "t")]
+    tallies: BoxMap<u64, ProposalTally>,
+    #[state(key_prefix = "b")]
+    bootstrapKeys: BoxMap<FixedBytes<32>, u64>,
+    #[state(key_prefix = "u")]
+    upgradeLeases: BoxMap<u64, Array<UpgradeLease>>,
+    #[state(key_prefix = "g")]
+    bootstrapGrants: BoxMap<PluginKey, u64>,
+}
+
+#[avm_sdk::contract(name = "AkitaDAO")]
+impl AkitaDAO {
+    #[avm_sdk::init]
+    pub fn init(&mut self) {
+        self.state.set(UInt8::from_u64(DAO_STATE_DRAFT as u64));
+        self.version.set(String::empty());
+    }
+
+    // PRIVATE HELPERS ---------------------------------------------------------
+
+    fn pluginsMbr(&self, escrow: String) -> u64 {
+        MIN_DAO_PLUGIN_MBR + BOX_COST_PER_BYTE * escrow.len()
+    }
+
+    fn proposalsMbr(&self, actions: Array<ProposalAction>) -> u64 {
+        let mut totalActionDataLength: u64 = 0;
+        let mut i = 0u64;
+        while i < actions.len() {
+            let action = actions.get(i);
+            totalActionDataLength += MIN_DAO_PROPOSAL_ACTION_MBR + action.1.len();
+            i += 1;
+        }
+        MIN_DAO_PROPOSAL_MBR + BOX_COST_PER_BYTE * totalActionDataLength
+    }
+
+    fn validateActions(&self, actions: Array<ProposalAction>) {
+        let walletApp: u64 = if self.wallet.exists() {
+            self.wallet.value().0
+        } else {
+            0
+        };
+        AbiCall::new(
+            AppId(self.otherAppList.value().daoProposalValidator),
+            SEL_VALIDATE_ACTIONS,
+        )
+        .args((walletApp, actions))
+        .submit();
+    }
+
+    fn validEditOrSubmit(&self, proposalID: u64) -> bool {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        let p = self.proposals.get(proposalID);
+        p.status == PROPOSAL_STATUS_DRAFT && tx::sender() == p.creator
+    }
+
+    fn lockedThrough(&self, account: Address, asset: u64, through: u64) -> (u64, u64) {
+        let info: (u64, u64, u64, u64) = AbiCall::new(
+            AppId(self.akitaAppList.value().staking),
+            SEL_STAKING_GET_INFO,
+        )
+        .args((account, (asset, 40u8)))
+        .submit_ret();
+        let amount = info.0;
+        let expiration = info.2;
+        if expiration <= through {
+            return (0, 0);
+        }
+        let remaining = expiration - global::latest_timestamp();
+        if remaining < ONE_WEEK {
+            return (0, amount);
+        }
+        let mut days = remaining / ONE_DAY;
+        if days > MAX_GOVERNANCE_LOCK_DAYS {
+            days = MAX_GOVERNANCE_LOCK_DAYS;
+        }
+        (
+            wide_ratio(amount, days, MAX_GOVERNANCE_LOCK_DAYS),
+            amount,
+        )
+    }
+
+    fn governanceWeight(&self, account: Address, through: u64) -> (u64, u64) {
+        let assets = self.akitaAssets.value();
+        if assets.akta == 0 || assets.bones == 0 {
+            return (0, 0);
+        }
+        let a = self.lockedThrough(account, assets.akta, through);
+        let b = self.lockedThrough(account, assets.bones, through);
+        (
+            if a.0 < b.0 { a.0 } else { b.0 },
+            if a.1 < b.1 { a.1 } else { b.1 },
+        )
+    }
+
+    fn lockedStake(&self) -> u64 {
+        let assets = self.akitaAssets.value();
+        if assets.akta == 0 || assets.bones == 0 {
+            return 0;
+        }
+        let mut list = Array::<u64>::new();
+        list.push(assets.akta);
+        list.push(assets.bones);
+        let totals: Array<(u64, u64, u64)> = AbiCall::new(
+            AppId(self.akitaAppList.value().staking),
+            SEL_STAKING_GET_TOTALS,
+        )
+        .args((list,))
+        .submit_ret();
+        let lockedAkta = totals.get(0).2;
+        let lockedBones = totals.get(1).2;
+        if lockedAkta < lockedBones {
+            lockedAkta
+        } else {
+            lockedBones
+        }
+    }
+
+    fn bootstrapKeysOutstanding(&self) -> u64 {
+        self.bootstrapKeyCount.get()
+    }
+
+    fn trackBootstrapKey(&self, lease: FixedBytes<32>, lastValid: u64) {
+        logged_assert!(
+            lastValid <= global::round() + MAX_BOOTSTRAP_KEY_ROUNDS,
+            "errBsfb"
+        );
+        if self.bootstrapKeys.exists(lease) {
+            if lastValid > self.bootstrapKeys.get(lease) {
+                self.bootstrapKeys.set(lease, lastValid);
+            }
+            return;
+        }
+        self.bootstrapKeys.set(lease, lastValid);
+        self.bootstrapKeyCount
+            .set(self.bootstrapKeysOutstanding() + 1);
+    }
+
+    fn assertFreshLease(&self, lease: FixedBytes<32>) {
+        logged_assert!(!self.executions.exists(lease), "errExkr");
+        let mut leases = Array::<FixedBytes<32>>::new();
+        leases.push(lease);
+        let infos: Array<ExecutionInfo> =
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_EXECUTIONS)
+                .args((leases,))
+                .submit_ret();
+        logged_assert!(infos.get(0).0.len() == 0, "errExkr");
+    }
+
+    fn recordUpgradeLease(&self, app: u64, lease: FixedBytes<32>, lastValid: u64) {
+        let mut kept = Array::<UpgradeLease>::new();
+        if self.upgradeLeases.exists(app) {
+            let current = self.upgradeLeases.get(app);
+            let mut i = 0u64;
+            while i < current.len() {
+                let entry = current.get(i);
+                if entry.lastValid >= global::round() {
+                    kept.push(entry);
+                }
+                i += 1;
+            }
+        }
+        kept.push(UpgradeLease { lease, lastValid });
+        self.upgradeLeases.set(app, kept);
+    }
+
+    fn maxSettings(&self, a: ProposalSettings, b: ProposalSettings) -> ProposalSettings {
+        ProposalSettings {
+            fee: if a.fee > b.fee { a.fee } else { b.fee },
+            power: if a.power > b.power { a.power } else { b.power },
+            duration: if a.duration > b.duration {
+                a.duration
+            } else {
+                b.duration
+            },
+            participation: if a.participation > b.participation {
+                a.participation
+            } else {
+                b.participation
+            },
+            approval: if a.approval > b.approval {
+                a.approval
+            } else {
+                b.approval
+            },
+        }
+    }
+
+    fn updateFieldSettings(&self, field: String) -> ProposalSettings {
+        let base = self.updateFieldsProposalSettings.value();
+        let fb = field.as_bytes();
+        if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_APP_LIST.as_bytes())
+            || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_SOCIAL_APP_LIST.as_bytes())
+            || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_OTHER_APP_LIST.as_bytes())
+            || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PLUGIN_APP_LIST.as_bytes())
+            || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_ASSETS.as_bytes())
+            || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REVENUE_SPLITS.as_bytes())
+            || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPGRADE_APP_PS.as_bytes())
+        {
+            self.maxSettings(base, self.upgradeAppProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_PLUGIN_PS.as_bytes()) {
+            self.maxSettings(base, self.addPluginProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_PLUGIN_PS.as_bytes()) {
+            self.maxSettings(base, self.removePluginProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_EXECUTE_PLUGIN_PS.as_bytes()) {
+            self.maxSettings(base, self.removeExecutePluginProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_ALLOWANCES_PS.as_bytes()) {
+            self.maxSettings(base, self.addAllowancesProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_ALLOWANCES_PS.as_bytes()) {
+            self.maxSettings(base, self.removeAllowancesProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NEW_ESCROW_PS.as_bytes()) {
+            self.maxSettings(base, self.newEscrowProposalSettings.value())
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_TOGGLE_ESCROW_LOCK_PS.as_bytes()) {
+            self.maxSettings(base, self.toggleEscrowLockProposalSettings.value())
+        } else {
+            base
+        }
+    }
+
+    fn votingRules(&self, proposalID: u64, actions: Array<ProposalAction>) -> ProposalTally {
+        if self.tallies.exists(proposalID) {
+            return self.tallies.get(proposalID);
+        }
+        let cost = self.proposalCost(actions);
+        ProposalTally {
+            duration: cost.duration,
+            participation: cost.participation,
+            approval: cost.approval,
+            voteCount: 0,
+            locked: 0,
+            weight: 0,
+        }
+    }
+
+    fn tallyVote(
+        &self,
+        votes: ProposalVoteTotals,
+        vote_type: u8,
+        power: u64,
+        add: bool,
+    ) -> ProposalVoteTotals {
+        let mut approvals = votes.approvals;
+        let mut rejections = votes.rejections;
+        let mut abstains = votes.abstains;
+        if vote_type == PROPOSAL_VOTE_TYPE_APPROVE {
+            approvals = if add {
+                approvals + power
+            } else {
+                approvals - power
+            };
+        } else if vote_type == PROPOSAL_VOTE_TYPE_REJECT {
+            rejections = if add {
+                rejections + power
+            } else {
+                rejections - power
+            };
+        } else if vote_type == PROPOSAL_VOTE_TYPE_ABSTAIN {
+            abstains = if add {
+                abstains + power
+            } else {
+                abstains - power
+            };
+        } else {
+            logged_err!("errIact");
+        }
+        ProposalVoteTotals {
+            approvals,
+            rejections,
+            abstains,
+        }
+    }
+
+    fn createOrUpdateProposal(
+        &self,
+        id: u64,
+        cid: FixedBytes<36>,
+        actions: Array<ProposalAction>,
+        feesPaid: u64,
+        powerRequired: u64,
+    ) -> u64 {
+        logged_assert!(actions.len() > 0, "errNact");
+        logged_assert!(
+            actions.len() <= self.proposalActionLimit.value(),
+            "errMxac"
+        );
+
+        if self.state.value().as_u64() != DAO_STATE_FULLY_INITIALIZED as u64 {
+            logged_assert!(tx::sender() == global::creator_address(), "errForb");
+            let mut i = 0u64;
+            while i < actions.len() {
+                logged_assert!(
+                    actions.get(i).0 != PROPOSAL_ACTION_TYPE_CHANGE_ADMIN,
+                    "errBsfb"
+                );
+                i += 1;
+            }
+            let new_id = self.newProposalID();
+            self.proposals.set(
+                new_id,
+                ProposalDetails {
+                    status: PROPOSAL_STATUS_APPROVED,
+                    cid,
+                    votes: ProposalVoteTotals {
+                        approvals: 0,
+                        rejections: 0,
+                        abstains: 0,
+                    },
+                    creator: tx::sender(),
+                    votingTs: 0,
+                    created: global::latest_timestamp(),
+                    feesPaid,
+                    actions,
+                },
+            );
+            return new_id;
+        }
+
+        let (userPower, _) = self.governanceWeight(tx::sender(), global::latest_timestamp() + ONE_WEEK);
+        logged_assert!(userPower >= powerRequired, "errLpow");
+
+        let mut out_id = id;
+        let created: u64;
+        if out_id == 0 {
+            out_id = self.newProposalID();
+            created = global::latest_timestamp();
+        } else {
+            created = self.proposals.get(out_id).created;
+        }
+        self.proposals.set(
+            out_id,
+            ProposalDetails {
+                status: PROPOSAL_STATUS_DRAFT,
+                cid,
+                votes: ProposalVoteTotals {
+                    approvals: 0,
+                    rejections: 0,
+                    abstains: 0,
+                },
+                creator: tx::sender(),
+                votingTs: 0,
+                created,
+                feesPaid,
+                actions,
+            },
+        );
+        out_id
+    }
+
+    fn getProposalSettings(&self, action_type: u8, data: Bytes) -> ProposalSettings {
+        match action_type {
+            PROPOSAL_ACTION_TYPE_UPGRADE_APP
+            | PROPOSAL_ACTION_TYPE_UPDATE_WALLET
+            | PROPOSAL_ACTION_TYPE_CHANGE_ADMIN => self.upgradeAppProposalSettings.value(),
+            PROPOSAL_ACTION_TYPE_ADD_PLUGIN | PROPOSAL_ACTION_TYPE_ADD_NAMED_PLUGIN => {
+                let plugin = if action_type == PROPOSAL_ACTION_TYPE_ADD_PLUGIN {
+                    arc4::decode::<ProposalAddPlugin>(data).plugin
+                } else {
+                    arc4::decode::<ProposalAddNamedPlugin>(data).plugin
+                };
+                if plugin == self.pluginAppList.value().update {
+                    self.maxSettings(
+                        self.addPluginProposalSettings.value(),
+                        self.upgradeAppProposalSettings.value(),
+                    )
+                } else {
+                    self.addPluginProposalSettings.value()
+                }
+            }
+            PROPOSAL_ACTION_TYPE_EXECUTE_PLUGIN => {
+                let a = arc4::decode::<ProposalExecutePlugin>(data);
+                logged_assert!(
+                    a.plugin != self.pluginAppList.value().update,
+                    "errIact"
+                );
+                let key = DAOPluginKey {
+                    plugin: a.plugin,
+                    escrow: a.escrow,
+                };
+                logged_assert!(self.plugins.exists(key), "errNprp");
+                self.plugins.get(key)
+            }
+            PROPOSAL_ACTION_TYPE_REMOVE_EXECUTE_PLUGIN => {
+                self.removeExecutePluginProposalSettings.value()
+            }
+            PROPOSAL_ACTION_TYPE_REMOVE_PLUGIN | PROPOSAL_ACTION_TYPE_REMOVE_NAMED_PLUGIN => {
+                self.removePluginProposalSettings.value()
+            }
+            PROPOSAL_ACTION_TYPE_ADD_ALLOWANCES => self.addAllowancesProposalSettings.value(),
+            PROPOSAL_ACTION_TYPE_REMOVE_ALLOWANCES => {
+                self.removeAllowancesProposalSettings.value()
+            }
+            PROPOSAL_ACTION_TYPE_NEW_ESCROW => self.newEscrowProposalSettings.value(),
+            PROPOSAL_ACTION_TYPE_TOGGLE_ESCROW_LOCK
+            | PROPOSAL_ACTION_TYPE_RECLAIM
+            | PROPOSAL_ACTION_TYPE_DELETE_ESCROW => {
+                self.toggleEscrowLockProposalSettings.value()
+            }
+            PROPOSAL_ACTION_TYPE_UPDATE_FIELDS => {
+                let a = arc4::decode::<ProposalUpdateField>(data);
+                self.updateFieldSettings(a.field)
+            }
+            _ => logged_err!("errIact"),
+        }
+    }
+
+    fn addPlugin(&self, data: ProposalAddNamedPlugin, bootstrap: bool) {
+        let name = data.name;
+        let plugin = data.plugin;
+        let caller = data.caller;
+        let escrow = data.escrow;
+        let defaultToEscrow = data.defaultToEscrow;
+        let effectiveEscrow = if defaultToEscrow {
+            String::empty()
+        } else {
+            escrow
+        };
+
+        if plugin == self.pluginAppList.value().update {
+            logged_assert!(
+                caller == Address::zero() && data.useExecutionKey,
+                "errIact"
+            );
+        }
+
+        if bootstrap && caller != Address::zero() {
+            self.bootstrapGrants.set(
+                PluginKey {
+                    plugin,
+                    caller,
+                    escrow: effectiveEscrow,
+                },
+                global::round(),
+            );
+        }
+
+        if data.useExecutionKey && caller == Address::zero() {
+            self.plugins.set(
+                DAOPluginKey {
+                    plugin,
+                    escrow: effectiveEscrow,
+                },
+                ProposalSettings {
+                    fee: data.fee,
+                    power: data.power,
+                    duration: data.duration,
+                    participation: data.participation,
+                    approval: data.approval,
+                },
+            );
+        }
+
+        if !name.is_empty() {
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_NAMED_PLUGIN)
+                .args((
+                    name,
+                    plugin,
+                    caller,
+                    escrow,
+                    false,
+                    data.delegationType,
+                    data.lastValid,
+                    data.cooldown,
+                    data.methods,
+                    data.useRounds,
+                    data.useExecutionKey,
+                    data.coverFees,
+                    false,
+                    defaultToEscrow,
+                ))
+                .submit();
+        } else {
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_PLUGIN)
+                .args((
+                    plugin,
+                    caller,
+                    escrow,
+                    false,
+                    data.delegationType,
+                    data.lastValid,
+                    data.cooldown,
+                    data.methods,
+                    data.useRounds,
+                    data.useExecutionKey,
+                    data.coverFees,
+                    false,
+                    defaultToEscrow,
+                ))
+                .submit();
+        }
+
+        if !escrow.is_empty() && data.allowances.len() > 0 {
+            self.addAllowances(escrow, data.allowances);
+        }
+    }
+
+    fn addAllowances(&self, escrow: String, allowances: Array<AddAllowanceInfo>) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_ALLOWANCES)
+            .args((escrow, allowances))
+            .submit();
+    }
+
+    fn removeAllowances(&self, escrow: String, assets: Array<u64>) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_ALLOWANCES)
+            .args((escrow, assets))
+            .submit();
+    }
+
+    fn removePlugin(&self, data: ProposalRemoveNamedPlugin) {
+        let name = data.name;
+        let plugin = data.plugin;
+        let caller = data.caller;
+        let escrow = data.escrow;
+        if !name.is_empty() {
+            let key: PluginKey =
+                AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_NAMED_PLUGIN_KEY)
+                    .args((name,))
+                    .submit_ret();
+            logged_assert!(
+                key.plugin == plugin && key.caller == caller && key.escrow == escrow,
+                "errIact"
+            );
+        }
+        let plugin_key = DAOPluginKey { plugin, escrow };
+        if caller == Address::zero() && self.plugins.exists(plugin_key) {
+            self.plugins.delete(plugin_key);
+        }
+        let grant_key = PluginKey {
+            plugin,
+            caller,
+            escrow,
+        };
+        if self.bootstrapGrants.exists(grant_key) {
+            self.bootstrapGrants.delete(grant_key);
+        }
+
+        if !name.is_empty() {
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_NAMED_PLUGIN)
+                .args((name,))
+                .submit();
+            return;
+        }
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_PLUGIN)
+            .args((plugin, caller, escrow))
+            .submit();
+    }
+
+    fn newEscrow(&self, escrow: String, address: Address) -> u64 {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_NEW_ESCROW)
+            .args((escrow, address))
+            .submit_ret()
+    }
+
+    fn toggleEscrowLock(&self, escrow: String) -> EscrowInfo {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_TOGGLE_ESCROW_LOCK)
+            .args((escrow,))
+            .submit_ret()
+    }
+
+    fn reclaim(&self, escrow: String, reclaims: Array<EscrowReclaim>) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_RECLAIM)
+            .args((escrow, reclaims))
+            .submit();
+    }
+
+    fn deleteEscrow(&self, escrow: String) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_DELETE_ESCROW)
+            .args((escrow,))
+            .submit();
+    }
+
+    fn changeAdmin(&self, admin: Address) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_CHANGE_ADMIN)
+            .args((admin,))
+            .submit();
+    }
+
+    fn updateField(&self, field: String, value: Bytes) {
+        let fb = field.as_bytes();
+        if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_CONTENT_POLICY.as_bytes()) {
+            self.contentPolicy.set(FixedBytes::<36>::from_bytes(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PROPOSAL_ACTION_LIMIT.as_bytes()) {
+            self.proposalActionLimit.set(value.as_u64());
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_MIN_REWARDS_IMPACT.as_bytes()) {
+            self.minRewardsImpact.set(value.as_u64());
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_APP_LIST.as_bytes()) {
+            self.akitaAppList
+                .set(arc4::decode::<AkitaAppList>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_SOCIAL_APP_LIST.as_bytes()) {
+            self.akitaSocialAppList
+                .set(arc4::decode::<AkitaSocialAppList>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PLUGIN_APP_LIST.as_bytes()) {
+            self.pluginAppList
+                .set(arc4::decode::<PluginAppList>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_OTHER_APP_LIST.as_bytes()) {
+            self.otherAppList
+                .set(arc4::decode::<OtherAppList>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_WALLET_FEES.as_bytes()) {
+            self.walletFees.set(arc4::decode::<WalletFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_GUILD_FEES.as_bytes()) {
+            self.guildFees.set(arc4::decode::<GuildFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SOCIAL_FEES.as_bytes()) {
+            self.socialFees.set(arc4::decode::<SocialFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_STAKING_FEES.as_bytes()) {
+            self.stakingFees.set(arc4::decode::<StakingFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SUBSCRIPTION_FEES.as_bytes()) {
+            self.subscriptionFees
+                .set(arc4::decode::<SubscriptionFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NFT_FEES.as_bytes()) {
+            self.nftFees.set(arc4::decode::<NFTFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SWAP_FEES.as_bytes()) {
+            self.swapFees.set(arc4::decode::<SwapFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_INFERENCE_FEES.as_bytes()) {
+            self.inferenceFees
+                .set(arc4::decode::<InferenceFees>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_ASSETS.as_bytes()) {
+            self.akitaAssets.set(arc4::decode::<AkitaAssets>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPGRADE_APP_PS.as_bytes()) {
+            self.upgradeAppProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_PLUGIN_PS.as_bytes()) {
+            self.addPluginProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_PLUGIN_PS.as_bytes()) {
+            self.removePluginProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_ALLOWANCES_PS.as_bytes()) {
+            self.addAllowancesProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_ALLOWANCES_PS.as_bytes()) {
+            self.removeAllowancesProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NEW_ESCROW_PS.as_bytes()) {
+            self.newEscrowProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_EXECUTE_PLUGIN_PS.as_bytes()) {
+            self.removeExecutePluginProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_TOGGLE_ESCROW_LOCK_PS.as_bytes()) {
+            self.toggleEscrowLockProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPDATE_FIELDS_PS.as_bytes()) {
+            self.updateFieldsProposalSettings
+                .set(arc4::decode::<ProposalSettings>(value));
+        } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REVENUE_SPLITS.as_bytes()) {
+            self.revenueSplits
+                .set(arc4::decode::<Array<Split>>(value));
+        }
+    }
+
+    fn newExecution(
+        &self,
+        key: FixedBytes<32>,
+        groups: Array<FixedBytes<32>>,
+        firstValid: u64,
+        lastValid: u64,
+    ) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_EXECUTION_KEY)
+            .args((key, groups, firstValid, lastValid))
+            .submit();
+    }
+
+    fn removeExecution(&self, key: FixedBytes<32>) {
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_EXECUTION_KEY)
+            .args((key,))
+            .submit();
+    }
+
+    fn newProposalID(&self) -> u64 {
+        let id = self.proposalID.value();
+        self.proposalID.set(id + 1);
+        id
+    }
+
+    fn updateWallet(&self) {
+        let factoryAppId = self.akitaAppList.value().wallet;
+        AbiCall::new(AppId(factoryAppId), SEL_FACTORY_UPDATE_WALLET)
+            .args((self.wallet.value().0,))
+            .submit();
+    }
+
+    // LIFE CYCLE METHODS ------------------------------------------------------
+
+    #[avm_sdk::method(name = "create", create = "require")]
+    pub fn create(
+        &self,
+        version: String,
+        akta: u64,
+        contentPolicy: FixedBytes<36>,
+        minRewardsImpact: u64,
+        apps: AkitaDAOApps,
+        fees: AkitaDAOFees,
+        proposalSettings: Object752A5B25,
+        revenueSplits: Array<Split>,
+    ) {
+        logged_assert!(self.version.value().len() == 0, "errInit");
+        logged_assert!(version.len() != 0, "errIver");
+
+        self.version.set(version);
+        self.proposalActionLimit.set(5);
+        self.akitaAssets.set(AkitaAssets { akta, bones: 0 });
+        self.contentPolicy.set(contentPolicy);
+        self.minRewardsImpact.set(minRewardsImpact);
+
+        self.akitaAppList.set(AkitaAppList {
+            staking: apps.staking,
+            rewards: apps.rewards,
+            pool: apps.pool,
+            prizeBox: apps.prizeBox,
+            subscriptions: apps.subscriptions,
+            gate: apps.gate,
+            auction: apps.auction,
+            hyperSwap: apps.hyperSwap,
+            raffle: apps.raffle,
+            metaMerkles: apps.metaMerkles,
+            marketplace: apps.marketplace,
+            wallet: apps.wallet,
+        });
+        self.akitaSocialAppList.set(AkitaSocialAppList {
+            social: apps.social,
+            graph: apps.graph,
+            impact: apps.impact,
+            moderation: apps.moderation,
+        });
+        self.pluginAppList.set(PluginAppList {
+            optin: apps.optin,
+            revenueManager: apps.revenueManager,
+            update: apps.update,
+        });
+        self.otherAppList.set(OtherAppList {
+            vrfBeacon: apps.vrfBeacon,
+            nfdRegistry: apps.nfdRegistry,
+            assetInbox: apps.assetInbox,
+            escrow: apps.escrow,
+            poll: apps.poll,
+            akitaNfd: apps.akitaNfd,
+            daoProposalValidator: apps.daoProposalValidator,
+        });
+        self.walletFees.set(WalletFees {
+            createFee: fees.walletCreateFee,
+            referrerPercentage: fees.walletReferrerPercentage,
+        });
+        self.guildFees.set(GuildFees { createFee: 0 });
+        self.socialFees.set(SocialFees {
+            postFee: fees.postFee,
+            reactFee: fees.reactFee,
+            impactTaxMin: fees.impactTaxMin,
+            impactTaxMax: fees.impactTaxMax,
+        });
+        self.stakingFees.set(StakingFees {
+            creationFee: fees.poolCreationFee,
+            impactTaxMin: fees.poolImpactTaxMin,
+            impactTaxMax: fees.poolImpactTaxMax,
+        });
+        self.subscriptionFees.set(SubscriptionFees {
+            serviceCreationFee: fees.subscriptionServiceCreationFee,
+            paymentPercentage: fees.subscriptionPaymentPercentage,
+            triggerPercentage: fees.subscriptionTriggerPercentage,
+        });
+        self.nftFees.set(NFTFees {
+            marketplaceSalePercentageMin: fees.marketplaceSalePercentageMin,
+            marketplaceSalePercentageMax: fees.marketplaceSalePercentageMax,
+            marketplaceComposablePercentage: fees.marketplaceComposablePercentage,
+            marketplaceRoyaltyDefaultPercentage: fees.marketplaceRoyaltyDefaultPercentage,
+            shuffleSalePercentage: fees.shuffleSalePercentage,
+            omnigemSaleFee: fees.omnigemSaleFee,
+            auctionCreationFee: fees.auctionCreationFee,
+            auctionSaleImpactTaxMin: fees.auctionSaleImpactTaxMin,
+            auctionSaleImpactTaxMax: fees.auctionSaleImpactTaxMax,
+            auctionComposablePercentage: fees.auctionComposablePercentage,
+            auctionRafflePercentage: fees.auctionRafflePercentage,
+            raffleCreationFee: fees.raffleCreationFee,
+            raffleSaleImpactTaxMin: fees.raffleSaleImpactTaxMin,
+            raffleSaleImpactTaxMax: fees.raffleSaleImpactTaxMax,
+            raffleComposablePercentage: fees.raffleComposablePercentage,
+        });
+        self.swapFees.set(SwapFees {
+            impactTaxMin: fees.swapFeeImpactTaxMin,
+            impactTaxMax: fees.swapFeeImpactTaxMax,
+        });
+        self.upgradeAppProposalSettings
+            .set(proposalSettings.upgradeApp);
+        self.addPluginProposalSettings.set(proposalSettings.addPlugin);
+        self.removeExecutePluginProposalSettings
+            .set(proposalSettings.removeExecutePlugin);
+        self.removePluginProposalSettings
+            .set(proposalSettings.removePlugin);
+        self.addAllowancesProposalSettings
+            .set(proposalSettings.addAllowance);
+        self.removeAllowancesProposalSettings
+            .set(proposalSettings.removeAllowance);
+        self.newEscrowProposalSettings
+            .set(proposalSettings.newEscrow);
+        self.toggleEscrowLockProposalSettings
+            .set(proposalSettings.toggleEscrowLock);
+        self.updateFieldsProposalSettings
+            .set(proposalSettings.updateFields);
+
+        self.revenueSplits.set(revenueSplits);
+        self.proposalID.set(1);
+    }
+
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    pub fn update(&self, newVersion: String) {
+        logged_assert!(
+            tx::sender() == self.wallet.value().address(),
+            "errNdao"
+        );
+        let updatePlugin = self.pluginAppList.value().update;
+        logged_assert!(
+            global::caller_application_id().0 == updatePlugin,
+            "errIupg"
+        );
+        self.version.set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "setup")]
+    pub fn setup(&self, nickname: String, salt: FixedBytes<32>) -> u64 {
+        logged_assert!(tx::sender() == global::creator_address(), "errForb");
+        logged_assert!(
+            self.state.value().as_u64() != DAO_STATE_FULLY_INITIALIZED as u64,
+            "errInit"
+        );
+        logged_assert!(!self.wallet.exists(), "errWsup");
+
+        let appId = self.akitaAppList.value().wallet;
+        let cost = self.setupCost();
+        let walletID: u64 =
+            AbiCall::new(AppId(appId), SEL_FACTORY_NEW_ACCOUNT)
+                .txns((AbiPayment::new(AppId(appId).address(), cost),))
+                .args((
+                    Address::zero(),
+                    global::current_application_address(),
+                    nickname,
+                    Address::zero(),
+                    salt,
+                    String::empty(),
+                    true,
+                    0u64,
+                    Array::<u64>::new(),
+                    Array::<PluginInstall>::new(),
+                ))
+                .submit_ret();
+        self.wallet.set(AppId(walletID));
+        walletID
+    }
+
+    #[avm_sdk::method(name = "partiallyInitialize")]
+    pub fn partiallyInitialize(&self) {
+        logged_assert!(tx::sender() == global::creator_address(), "errForb");
+        logged_assert!(self.state.value().as_u64() == DAO_STATE_DRAFT as u64, "errInit");
+        self.state.set(UInt8::from_u64(DAO_STATE_PARTIALLY_INITIALIZED as u64));
+    }
+
+    #[avm_sdk::method(name = "initialize")]
+    pub fn initialize(&self) {
+        logged_assert!(tx::sender() == global::creator_address(), "errForb");
+        logged_assert!(
+            self.state.value().as_u64() != DAO_STATE_FULLY_INITIALIZED as u64,
+            "errInit"
+        );
+        logged_assert!(self.bootstrapKeysOutstanding() == 0, "errBsko");
+        let assets = self.akitaAssets.value();
+        logged_assert!(
+            assets.akta != 0
+                && assets.bones != 0
+                && self.akitaAppList.value().staking != 0,
+            "errGnrd"
+        );
+        self.state.set(UInt8::from_u64(DAO_STATE_FULLY_INITIALIZED as u64));
+    }
+
+    #[avm_sdk::method(name = "clearBootstrapKeys")]
+    pub fn clearBootstrapKeys(&self, leases: Array<FixedBytes<32>>) {
+        let mut i = 0u64;
+        while i < leases.len() {
+            let lease = leases.get(i);
+            logged_assert!(self.bootstrapKeys.exists(lease), "errNexk");
+            let lastValid = self.bootstrapKeys.get(lease);
+            let mut lease_arr = Array::<FixedBytes<32>>::new();
+            lease_arr.push(lease);
+            let infos: Array<ExecutionInfo> =
+                AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_EXECUTIONS)
+                    .args((lease_arr,))
+                    .submit_ret();
+            let info = infos.get(0);
+            if info.0.len() > 0 {
+                logged_assert!(
+                    lastValid < global::round()
+                        || tx::sender() == global::creator_address(),
+                    "errBska"
+                );
+                self.removeExecution(lease);
+            }
+            self.bootstrapKeys.delete(lease);
+            self.bootstrapKeyCount
+                .set(self.bootstrapKeysOutstanding() - 1);
+            i += 1;
+        }
+    }
+
+    // AKITA DAO METHODS -------------------------------------------------------
+
+    #[avm_sdk::method(name = "newProposal")]
+    pub fn newProposal(
+        &self,
+        payment: PaymentTxn,
+        cid: FixedBytes<36>,
+        actions: Array<ProposalAction>,
+    ) -> u64 {
+        let cost = self.proposalCost(actions);
+        let mut fee: u64 = 0;
+        if self.state.value().as_u64() == DAO_STATE_FULLY_INITIALIZED as u64
+            || (self.state.value().as_u64() == DAO_STATE_PARTIALLY_INITIALIZED as u64
+                && tx::sender() != global::creator_address())
+        {
+            fee = cost.total;
+        }
+        let sponsor: u64 = if fee > 0 {
+            sponsor_cost(payment.sender(), tx::sender())
+        } else {
+            0
+        };
+        logged_assert!(
+            payment.receiver() == global::current_application_address()
+                && payment.amount() == fee + sponsor,
+            "errIpay"
+        );
+
+        self.validateActions(actions);
+        let id = self.createOrUpdateProposal(0, cid, actions, fee, cost.power);
+        if sponsor > 0 {
+            record_payer(self.proposals.box_key(id), payment.sender(), tx::sender());
+        }
+        id
+    }
+
+    #[avm_sdk::method(name = "editProposal")]
+    pub fn editProposal(
+        &self,
+        id: u64,
+        cid: FixedBytes<36>,
+        actions: Array<ProposalAction>,
+    ) {
+        logged_assert!(self.validEditOrSubmit(id), "errIpst");
+        let feesPaid = self.proposals.get(id).feesPaid;
+        let cost = self.proposalCost(actions);
+        logged_assert!(cost.total <= feesPaid, "errRpay");
+        self.validateActions(actions);
+        self.createOrUpdateProposal(id, cid, actions, cost.total, cost.power);
+        if feesPaid > cost.total {
+            let payer = payer_of(self.proposals.box_key(id), tx::sender());
+            let diff = feesPaid - cost.total;
+            let receiver = if can_receive_algo(payer, diff) {
+                payer
+            } else {
+                tx::sender()
+            };
+            itxn::pay(receiver, diff);
+        }
+    }
+
+    #[avm_sdk::method(name = "editProposalWithPayment")]
+    pub fn editProposalWithPayment(
+        &self,
+        payment: PaymentTxn,
+        id: u64,
+        cid: FixedBytes<36>,
+        actions: Array<ProposalAction>,
+    ) {
+        logged_assert!(self.validEditOrSubmit(id), "errIpst");
+        let feesPaid = self.proposals.get(id).feesPaid;
+        let cost = self.proposalCost(actions);
+        logged_assert!(cost.total > feesPaid, "errNpay");
+        logged_assert!(
+            payment.sender() == payer_of(self.proposals.box_key(id), tx::sender()),
+            "errIpyr"
+        );
+        logged_assert!(
+            payment.receiver() == global::current_application_address()
+                && payment.amount() == cost.total - feesPaid,
+            "errIpay"
+        );
+        self.validateActions(actions);
+        self.createOrUpdateProposal(id, cid, actions, cost.total, cost.power);
+    }
+
+    #[avm_sdk::method(name = "deleteProposal")]
+    pub fn deleteProposal(&self, proposalID: u64) {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        let p = self.proposals.get(proposalID);
+        let bootstrapLeftover = p.status == PROPOSAL_STATUS_APPROVED && p.votingTs == 0;
+        logged_assert!(
+            p.status == PROPOSAL_STATUS_DRAFT
+                || p.status == PROPOSAL_STATUS_EXECUTED
+                || p.status == PROPOSAL_STATUS_REJECTED
+                || p.status == PROPOSAL_STATUS_INVALID
+                || bootstrapLeftover,
+            "errIpst"
+        );
+        logged_assert!(tx::sender() == p.creator, "errIsnd");
+
+        let mut storage = self.proposalsMbr(p.actions);
+        if self.tallies.exists(proposalID) {
+            logged_assert!(self.tallies.get(proposalID).voteCount == 0, "errVout");
+            self.tallies.delete(proposalID);
+            storage += DAO_PROPOSAL_TALLY_MBR;
+        } else {
+            logged_assert!(p.votingTs == 0, "errVout");
+        }
+
+        let mut refund: u64 = p.feesPaid;
+        if p.status != PROPOSAL_STATUS_DRAFT {
+            refund = if p.feesPaid < storage {
+                p.feesPaid
+            } else {
+                storage
+            };
+        }
+
+        let key = self.proposals.box_key(proposalID);
+        self.proposals.delete(proposalID);
+        let (receiver, amount) = release_deposit(key, p.creator, refund);
+        if amount > 0 {
+            itxn::pay(receiver, amount);
+        }
+    }
+
+    #[avm_sdk::method(name = "submitProposal")]
+    pub fn submitProposal(&self, proposalID: u64) {
+        logged_assert!(self.validEditOrSubmit(proposalID), "errIpst");
+        let mut p = self.proposals.get(proposalID);
+        let cost = self.proposalCost(p.actions);
+        self.tallies.set(
+            proposalID,
+            ProposalTally {
+                duration: cost.duration,
+                participation: cost.participation,
+                approval: cost.approval,
+                voteCount: 0,
+                locked: self.lockedStake(),
+                weight: 0,
+            },
+        );
+        p.votingTs = global::latest_timestamp();
+        p.status = PROPOSAL_STATUS_VOTING;
+        self.proposals.set(proposalID, p);
+    }
+
+    #[avm_sdk::method(name = "cancelProposal")]
+    pub fn cancelProposal(&self, proposalID: u64) {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        let mut p = self.proposals.get(proposalID);
+        logged_assert!(
+            p.status == PROPOSAL_STATUS_APPROVED && p.votingTs != 0,
+            "errIpst"
+        );
+        logged_assert!(tx::sender() == p.creator, "errIsnd");
+        p.status = PROPOSAL_STATUS_INVALID;
+        self.proposals.set(proposalID, p);
+    }
+
+    #[avm_sdk::method(name = "voteProposal")]
+    pub fn voteProposal(&self, mbrPayment: PaymentTxn, proposalID: u64, vote: u8) {
+        logged_assert!(
+            self.state.value().as_u64() != DAO_STATE_DRAFT as u64,
+            "errNinit"
+        );
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+
+        let proposal = self.proposals.get(proposalID);
+        logged_assert!(
+            proposal.status == PROPOSAL_STATUS_VOTING,
+            "errIpst"
+        );
+
+        let mut rules = self.votingRules(proposalID, proposal.actions);
+        let votingEnds = proposal.votingTs + rules.duration;
+        logged_assert!(
+            global::latest_timestamp() <= votingEnds,
+            "errVdur"
+        );
+
+        let key = ProposalVoteKey {
+            proposalID,
+            voter: tx::sender(),
+        };
+        let mut previous = ProposalVoteReceipt {
+            vote_type: PROPOSAL_VOTE_TYPE_APPROVE,
+            power: 0,
+            weight: 0,
+        };
+        let revote = self.voteReceipts.exists(key);
+        let mut cost: u64 = 0;
+        let mut released: u64 = 0;
+        if revote {
+            previous = self.voteReceipts.get(key);
+        } else {
+            cost += DAO_PROPOSAL_VOTES_MBR;
+            if self.proposalVotes.exists(key) {
+                let legacy = self.proposalVotes.get(key);
+                previous = ProposalVoteReceipt {
+                    vote_type: legacy.vote_type,
+                    power: legacy.power,
+                    weight: 0,
+                };
+                self.proposalVotes.delete(key);
+                released = DAO_LEGACY_PROPOSAL_VOTES_MBR;
+            } else {
+                rules.voteCount += 1;
+            }
+        }
+
+        let (record, hasRecord) = self.participation.maybe(tx::sender());
+        if !hasRecord {
+            cost += DAO_PARTICIPATION_MBR;
+        }
+
+        if !revote {
+            cost += sponsor_cost(mbrPayment.sender(), tx::sender());
+        }
+        logged_assert!(
+            mbrPayment.receiver() == global::current_application_address()
+                && mbrPayment.amount() >= cost,
+            "errIpay"
+        );
+
+        let (power, weight) = self.governanceWeight(tx::sender(), votingEnds);
+        logged_assert!(power > 0, "errNpow");
+
+        let votes = self.tallyVote(proposal.votes, previous.vote_type, previous.power, false);
+        let new_votes = self.tallyVote(votes, vote, power, true);
+        let mut p = proposal;
+        p.votes = new_votes;
+        self.proposals.set(proposalID, p);
+        self.voteReceipts.set(
+            key,
+            ProposalVoteReceipt {
+                vote_type: vote,
+                power,
+                weight,
+            },
+        );
+        if !revote {
+            record_payer(
+                self.voteReceipts.box_key(key),
+                mbrPayment.sender(),
+                tx::sender(),
+            );
+        }
+
+        if self.tallies.exists(proposalID) {
+            rules.weight = rules.weight - previous.weight + weight;
+            self.tallies.set(proposalID, rules);
+        }
+
+        let mut counted: u64 = if hasRecord { record.votes } else { 0 };
+        if !revote {
+            counted += 1;
+        }
+        self.participation.set(
+            tx::sender(),
+            GovernanceParticipation {
+                lastVotedTs: global::latest_timestamp(),
+                lastProposalID: proposalID,
+                votes: counted,
+            },
+        );
+
+        let surplus = mbrPayment.amount() - cost;
+        let mut toVoter = released;
+        if mbrPayment.sender() == tx::sender() {
+            toVoter += surplus;
+        } else if surplus > 0 {
+            itxn::pay(mbrPayment.sender(), surplus);
+        }
+        if toVoter > 0 {
+            itxn::pay(tx::sender(), toVoter);
+        }
+    }
+
+    #[avm_sdk::method(name = "finalizeProposal")]
+    pub fn finalizeProposal(&self, proposalID: u64) {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        let proposal = self.proposals.get(proposalID);
+        logged_assert!(
+            proposal.status == PROPOSAL_STATUS_VOTING,
+            "errIpst"
+        );
+        let rules = self.votingRules(proposalID, proposal.actions);
+        let tallied = self.tallies.exists(proposalID);
+
+        let mut turnout = rules.weight;
+        let mut denominator = rules.locked;
+        let live = self.lockedStake();
+        if !tallied {
+            turnout = proposal.votes.approvals
+                + proposal.votes.rejections
+                + proposal.votes.abstains;
+            denominator = live;
+        } else if live > denominator {
+            denominator = live;
+        }
+        let quorumAt = calc_percent(denominator, rules.participation);
+        let passes = turnout >= quorumAt
+            && self.approvalMet(
+                proposal.votes.approvals,
+                proposal.votes.rejections,
+                rules.approval,
+            );
+
+        if global::latest_timestamp() <= proposal.votingTs + rules.duration {
+            logged_assert!(tallied, "errVdur");
+            let remaining = if live > rules.weight {
+                live - rules.weight
+            } else {
+                0
+            };
+            let decided = if passes {
+                self.approvalMet(
+                    proposal.votes.approvals,
+                    proposal.votes.rejections + remaining,
+                    rules.approval,
+                )
+            } else {
+                !(rules.weight + remaining >= quorumAt
+                    && self.approvalMet(
+                        proposal.votes.approvals + remaining,
+                        proposal.votes.rejections,
+                        rules.approval,
+                    ))
+            };
+            logged_assert!(decided, "errVdur");
+        }
+
+        let mut p = proposal;
+        p.status = if passes {
+            PROPOSAL_STATUS_APPROVED
+        } else {
+            PROPOSAL_STATUS_REJECTED
+        };
+        self.proposals.set(proposalID, p);
+    }
+
+    fn approvalMet(&self, approvals: u64, rejections: u64, approval: u64) -> bool {
+        if approvals == 0 {
+            return false;
+        }
+        if rejections == 0 {
+            return ONE_HUNDRED_PERCENT >= approval;
+        }
+        percentage_of(approvals, approvals + rejections) >= approval
+    }
+
+    #[avm_sdk::method(name = "executeProposal")]
+    pub fn executeProposal(&self, proposalID: u64) {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        let proposal = self.proposals.get(proposalID);
+        logged_assert!(
+            proposal.status == PROPOSAL_STATUS_APPROVED,
+            "errIpst"
+        );
+        let actions = proposal.actions;
+        let bootstrap = proposal.votingTs == 0;
+        if bootstrap {
+            logged_assert!(
+                self.state.value().as_u64() != DAO_STATE_FULLY_INITIALIZED as u64,
+                "errBsex"
+            );
+        } else {
+            let rules = self.votingRules(proposalID, actions);
+            logged_assert!(
+                global::latest_timestamp()
+                    <= proposal.votingTs + rules.duration + PROPOSAL_EXECUTION_WINDOW,
+                "errPrex"
+            );
+        }
+
+        let mut i = 0u64;
+        while i < actions.len() {
+            let (action_type, data) = actions.get(i);
+            match action_type {
+                PROPOSAL_ACTION_TYPE_UPGRADE_APP => {
+                    let a = arc4::decode::<ProposalUpgradeApp>(data);
+                    logged_assert!(
+                        a.app != 0 && a.executionKey != FixedBytes::<32>::zero(),
+                        "errIact"
+                    );
+                    self.assertFreshLease(a.executionKey);
+                    if bootstrap {
+                        self.trackBootstrapKey(a.executionKey, a.lastValid);
+                    }
+                    self.executions.set(
+                        a.executionKey,
+                        ExecutionMetadata {
+                            proposalID,
+                            index: i,
+                        },
+                    );
+                    self.recordUpgradeLease(a.app, a.executionKey, a.lastValid);
+                    self.newExecution(
+                        a.executionKey,
+                        a.groups,
+                        a.firstValid,
+                        a.lastValid,
+                    );
+                }
+                PROPOSAL_ACTION_TYPE_EXECUTE_PLUGIN => {
+                    let a = arc4::decode::<ProposalExecutePlugin>(data);
+                    logged_assert!(
+                        a.plugin != self.pluginAppList.value().update,
+                        "errIact"
+                    );
+                    self.assertFreshLease(a.executionKey);
+                    if bootstrap {
+                        self.trackBootstrapKey(a.executionKey, a.lastValid);
+                    }
+                    self.newExecution(
+                        a.executionKey,
+                        a.groups,
+                        a.firstValid,
+                        a.lastValid,
+                    );
+                }
+                PROPOSAL_ACTION_TYPE_REMOVE_EXECUTE_PLUGIN => {
+                    let a = arc4::decode::<ProposalRemoveExecutePlugin>(data);
+                    self.removeExecution(a.executionKey);
+                }
+                PROPOSAL_ACTION_TYPE_ADD_PLUGIN => {
+                    let a = arc4::decode::<ProposalAddPlugin>(data);
+                    self.addPlugin(
+                        ProposalAddNamedPlugin {
+                            name: String::empty(),
+                            plugin: a.plugin,
+                            caller: a.caller,
+                            escrow: a.escrow,
+                            delegationType: a.delegationType,
+                            lastValid: a.lastValid,
+                            cooldown: a.cooldown,
+                            methods: a.methods,
+                            useRounds: a.useRounds,
+                            useExecutionKey: a.useExecutionKey,
+                            coverFees: a.coverFees,
+                            defaultToEscrow: a.defaultToEscrow,
+                            fee: a.fee,
+                            power: a.power,
+                            duration: a.duration,
+                            participation: a.participation,
+                            approval: a.approval,
+                            sourceLink: a.sourceLink,
+                            allowances: a.allowances,
+                        },
+                        bootstrap,
+                    );
+                }
+                PROPOSAL_ACTION_TYPE_ADD_NAMED_PLUGIN => {
+                    let a = arc4::decode::<ProposalAddNamedPlugin>(data);
+                    self.addPlugin(a, bootstrap);
+                }
+                PROPOSAL_ACTION_TYPE_REMOVE_PLUGIN => {
+                    let a = arc4::decode::<ProposalRemovePlugin>(data);
+                    self.removePlugin(ProposalRemoveNamedPlugin {
+                        name: String::empty(),
+                        plugin: a.plugin,
+                        caller: a.caller,
+                        escrow: a.escrow,
+                    });
+                }
+                PROPOSAL_ACTION_TYPE_REMOVE_NAMED_PLUGIN => {
+                    let a = arc4::decode::<ProposalRemoveNamedPlugin>(data);
+                    self.removePlugin(a);
+                }
+                PROPOSAL_ACTION_TYPE_ADD_ALLOWANCES => {
+                    let a = arc4::decode::<ProposalAddAllowances>(data);
+                    self.addAllowances(a.escrow, a.allowances);
+                }
+                PROPOSAL_ACTION_TYPE_REMOVE_ALLOWANCES => {
+                    let a = arc4::decode::<ProposalRemoveAllowances>(data);
+                    self.removeAllowances(a.escrow, a.assets);
+                }
+                PROPOSAL_ACTION_TYPE_NEW_ESCROW => {
+                    let a = arc4::decode::<ProposalNewEscrow>(data);
+                    self.newEscrow(a.escrow, a.address);
+                }
+                PROPOSAL_ACTION_TYPE_TOGGLE_ESCROW_LOCK => {
+                    let a = arc4::decode::<ProposalToggleEscrowLock>(data);
+                    self.toggleEscrowLock(a.escrow);
+                }
+                PROPOSAL_ACTION_TYPE_RECLAIM => {
+                    let a = arc4::decode::<ProposalReclaim>(data);
+                    self.reclaim(a.escrow, a.reclaims);
+                }
+                PROPOSAL_ACTION_TYPE_DELETE_ESCROW => {
+                    let a = arc4::decode::<ProposalDeleteEscrow>(data);
+                    self.deleteEscrow(a.escrow);
+                }
+                PROPOSAL_ACTION_TYPE_CHANGE_ADMIN => {
+                    let a = arc4::decode::<ProposalChangeAdmin>(data);
+                    self.changeAdmin(a.admin);
+                }
+                PROPOSAL_ACTION_TYPE_UPDATE_FIELDS => {
+                    let a = arc4::decode::<ProposalUpdateField>(data);
+                    self.updateField(a.field, a.value);
+                }
+                PROPOSAL_ACTION_TYPE_UPDATE_WALLET => {
+                    self.updateWallet();
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+
+        let mut p = proposal;
+        p.status = PROPOSAL_STATUS_EXECUTED;
+        self.proposals.set(proposalID, p);
+    }
+
+    #[avm_sdk::method(name = "deleteProposalVotes")]
+    pub fn deleteProposalVotes(&self, proposalID: u64, voters: Array<Address>) {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        let status = self.proposals.get(proposalID).status;
+        logged_assert!(
+            status == PROPOSAL_STATUS_APPROVED
+                || status == PROPOSAL_STATUS_REJECTED
+                || status == PROPOSAL_STATUS_EXECUTED
+                || status == PROPOSAL_STATUS_INVALID,
+            "errIpst"
+        );
+
+        let mut i = 0u64;
+        while i < voters.len() {
+            let voter = voters.get(i);
+            let key = ProposalVoteKey {
+                proposalID,
+                voter,
+            };
+            let mut receiver = voter;
+            let mut deposit: u64 = DAO_PROPOSAL_VOTES_MBR;
+            if self.voteReceipts.exists(key) {
+                let receipt_key = self.voteReceipts.box_key(key);
+                self.voteReceipts.delete(key);
+                let (payer, amount) =
+                    release_deposit(receipt_key, voter, DAO_PROPOSAL_VOTES_MBR);
+                receiver = payer;
+                deposit = amount;
+            } else {
+                logged_assert!(self.proposalVotes.exists(key), "errNpvt");
+                self.proposalVotes.delete(key);
+                deposit = DAO_LEGACY_PROPOSAL_VOTES_MBR;
+            }
+            if can_receive_algo(receiver, deposit) {
+                itxn::pay(receiver, deposit);
+            }
+            i += 1;
+        }
+
+        if self.tallies.exists(proposalID) {
+            let mut t = self.tallies.get(proposalID);
+            t.voteCount -= voters.len();
+            self.tallies.set(proposalID, t);
+        }
+    }
+
+    #[avm_sdk::method(name = "setupCost", readonly)]
+    pub fn setupCost(&self) -> u64 {
+        let appId = self.akitaAppList.value().wallet;
+        AbiCall::new(AppId(appId), SEL_FACTORY_COST).submit_ret()
+    }
+
+    #[avm_sdk::method(name = "proposalCost", readonly)]
+    pub fn proposalCost(&self, actions: Array<ProposalAction>) -> ProposalCostInfo {
+        let mut mbr: u64 = self.proposalsMbr(actions);
+        let mut info = ProposalCostInfo {
+            total: 0,
+            mbr: 0,
+            fee: 0,
+            power: 0,
+            duration: 0,
+            participation: 0,
+            approval: 0,
+        };
+
+        let mut i = 0u64;
+        while i < actions.len() {
+            let (action_type, data) = actions.get(i);
+            let settings = self.getProposalSettings(action_type, data);
+            info.total += settings.fee;
+            info.fee += settings.fee;
+
+            if action_type == PROPOSAL_ACTION_TYPE_UPGRADE_APP {
+                mbr += DAO_EXECUTION_MBR + DAO_UPGRADE_LEASE_MBR;
+            } else if action_type == PROPOSAL_ACTION_TYPE_ADD_PLUGIN {
+                let a = arc4::decode::<ProposalAddPlugin>(data);
+                if a.useExecutionKey && a.caller == Address::zero() {
+                    let escrow = if a.defaultToEscrow {
+                        String::empty()
+                    } else {
+                        a.escrow
+                    };
+                    mbr += self.pluginsMbr(escrow);
+                }
+            } else if action_type == PROPOSAL_ACTION_TYPE_ADD_NAMED_PLUGIN {
+                let a = arc4::decode::<ProposalAddNamedPlugin>(data);
+                if a.useExecutionKey && a.caller == Address::zero() {
+                    let escrow = if a.defaultToEscrow {
+                        String::empty()
+                    } else {
+                        a.escrow
+                    };
+                    mbr += self.pluginsMbr(escrow);
+                }
+            }
+
+            if settings.power > info.power {
+                info.power = settings.power;
+            }
+            if settings.duration > info.duration {
+                info.duration = settings.duration;
+            }
+            if settings.participation > info.participation {
+                info.participation = settings.participation;
+            }
+            if settings.approval > info.approval {
+                info.approval = settings.approval;
+            }
+            i += 1;
+        }
+
+        if self.state.value().as_u64() == DAO_STATE_FULLY_INITIALIZED as u64 {
+            mbr += DAO_PROPOSAL_TALLY_MBR;
+        }
+
+        if info.total < mbr {
+            info.total = mbr;
+            info.mbr = mbr;
+            info.fee = 0;
+        } else {
+            info.mbr = mbr;
+            info.fee = info.total - mbr;
+        }
+
+        if self.state.value().as_u64() != DAO_STATE_FULLY_INITIALIZED as u64
+            && tx::sender() == global::creator_address()
+        {
+            info.total = 0;
+            info.fee = 0;
+        }
+
+        info
+    }
+
+    #[avm_sdk::method(name = "getProposal", readonly)]
+    pub fn getProposal(&self, proposalID: u64) -> ProposalDetails {
+        logged_assert!(self.proposals.exists(proposalID), "errNprp");
+        self.proposals.get(proposalID)
+    }
+
+    #[avm_sdk::method(name = "isUpgradeLease", readonly)]
+    pub fn isUpgradeLease(&self, app: u64, lease: FixedBytes<32>) -> bool {
+        if !self.upgradeLeases.exists(app) {
+            return false;
+        }
+        let entries = self.upgradeLeases.get(app);
+        let mut i = 0u64;
+        while i < entries.len() {
+            let entry = entries.get(i);
+            if entry.lease == lease && entry.lastValid >= global::round() {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
+    #[avm_sdk::method(name = "getGovernanceParticipation", readonly)]
+    pub fn getGovernanceParticipation(&self, account: Address) -> GovernanceParticipation {
+        let (v, _) = self.participation.maybe(account);
+        v
+    }
+
+    #[avm_sdk::method(name = "getProposalTally", readonly)]
+    pub fn getProposalTally(&self, proposalID: u64) -> ProposalTally {
+        logged_assert!(self.tallies.exists(proposalID), "errNprp");
+        self.tallies.get(proposalID)
+    }
+
+    #[avm_sdk::method(name = "mustGetExecution", readonly)]
+    pub fn mustGetExecution(&self, lease: FixedBytes<32>) -> ExecutionMetadata {
+        logged_assert!(self.executions.exists(lease), "errNexk");
+        self.executions.get(lease)
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    pub fn opUp(&self) {}
+}
