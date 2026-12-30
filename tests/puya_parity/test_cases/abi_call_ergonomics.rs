@@ -28,7 +28,9 @@ impl AbiCallErgonomics {
     ) -> u64 {
         assert_msg!(a > 0, "a must be positive");
         let sel = avm_macros::selector!("sum5(uint64,uint64,uint64,uint64,string)uint64");
-        arc4::abi_call_ret(app, sel, (a, b, c, d, arc4::String::from_str("ok")))
+        AbiCall::new(app, sel)
+            .args((a, b, c, d, arc4::String::from_str("ok")))
+            .submit_ret::<u64>()
     }
 
     /// Emits two accompanying payment arguments followed by the app call in one inner group.
@@ -99,12 +101,15 @@ impl AbiCallErgonomics {
         assert_msg!(echoed == receipt.app_call_group_index, "group index mismatch");
     }
 
-    /// Exercises the free-function tuple call helpers and explicit fee modes.
+    /// Exercises tuple-based calls and explicit fee modes.
     #[avm_sdk::method]
     pub fn call_free_functions(&self, app: AppId, receiver: Address, amount: u64) {
         let sel = avm_macros::selector!("noop(uint64,uint64)void");
-        arc4::abi_call(app, sel, (1u64, 2u64));
-        arc4::abi_call_with_fee(app, sel, (3u64, 4u64), InnerTxnFee::min_fee());
+        AbiCall::new(app, sel).args((1u64, 2u64)).submit();
+        AbiCall::new(app, sel)
+            .args((3u64, 4u64))
+            .fee(InnerTxnFee::min_fee())
+            .submit();
         AbiCall::new(app, sel)
             .args((5u64, 6u64))
             .exact_fee(0)

@@ -1,4 +1,4 @@
-# Compile-time child contracts (`compile_contract!` / `arc4_create`)
+# Compile-time child contracts (`compile_contract!` / `Arc4Create`)
 
 Phase 5B adds compile-time embedding of child contracts built by `cargo-avm`. A parent
 contract declares its children in `Cargo.toml` (Phase 5A; see
@@ -71,7 +71,7 @@ The full `APPROVAL_PROGRAM`/`CLEAR_STATE_PROGRAM` constants are available for in
 but AVM stack values are limited to 4096 bytes: use the page constants (as `Arc4Create`
 does) to materialize/deploy large programs.
 
-## Typed creation (`madefactory`/`arc4_create`)
+## Typed creation (`madefactory` / `Arc4Create`)
 
 `avm_sdk::compiled::Arc4Create` (re-exported as `avm_sdk::Arc4Create` and
 `avm_sdk::arc4::Arc4Create`) builds on the Phase 2 `AbiCallArgs`, `AbiTxnGroup`,
@@ -91,8 +91,7 @@ Submission returns `AbiCallReceipt` metadata (`created_application_id()`,
 `return_value::<R>()`, group index/size), or use convenience methods:
 `submit()`, `submit_receipt()`, `submit_created() -> AppId`,
 `submit_ret::<R>()`, `submit_created_ret::<R>() -> (AppId, R)`,
-`submit_ret_receipt::<R>()`. Free helpers `avm_sdk::arc4_create`,
-`arc4_create_app`, and `arc4_create_ret` wrap the common paths.
+`submit_ret_receipt::<R>()`.
 
 ## Template variables
 
@@ -125,7 +124,7 @@ keep the assembler defaults (0 / empty).
 
 - The child must be a Rust `#[contract]` crate built by `cargo-avm` and declared under
   `[package.metadata.avm.child_contracts]`. LogicSig children are not supported by
-  `compile_contract!` / `arc4_create`.
+  `compile_contract!` / `Arc4Create`.
 - External, legacy, or TEALScript artifacts (e.g. manually extracted `.bin`/TEAL pages)
   are not discoverable by `compile_contract!`; continue embedding them manually
   (`include_bytes!`, `base64!`, or a hand-written `CompiledContract` impl) and deploy with

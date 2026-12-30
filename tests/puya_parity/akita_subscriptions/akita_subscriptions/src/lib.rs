@@ -4,10 +4,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
     Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, String, TxnType, global,
-    gtxn, itxn, selector, tx,
+    gtxn, selector, tx,
 };
 
 #[path = "../../common.rs"]
@@ -243,7 +244,7 @@ impl Subscriptions {
                 escrow_address.is_opted_in_asset(AssetId(asset)),
                 "errNopt"
             );
-            itxn::asset_transfer(AssetId(asset), escrow_address, referral.leftover);
+            AbiAssetTransfer::new(AssetId(asset), escrow_address, referral.leftover).submit();
             assert_exact_payment(payment, global::current_application_address(), required);
             assert_safe_asset_transfer(asset_xfer, tx::sender());
             avm_sdk::logged_assert!(
@@ -254,7 +255,7 @@ impl Subscriptions {
                 asset_xfer.asset_amount() >= amount,
                 "errIxfr"
             );
-            itxn::asset_transfer(AssetId(asset), payout_target, amounts.leftOver);
+            AbiAssetTransfer::new(AssetId(asset), payout_target, amounts.leftOver).submit();
             escrowed = asset_xfer.asset_amount() - amount;
         } else {
             assert_plain_payment(payment);
@@ -266,8 +267,8 @@ impl Subscriptions {
                 payment.amount() >= (amount + required),
                 "errIpay"
             );
-            itxn::pay(escrow_address, referral.leftover);
-            itxn::pay(payout_target, amounts.leftOver);
+            AbiPayment::new(escrow_address, referral.leftover).submit();
+            AbiPayment::new(payout_target, amounts.leftOver).submit();
             escrowed = payment.amount() - (amount + required);
         }
 
@@ -521,13 +522,13 @@ impl Subscriptions {
         let amounts = self.getAmounts(sub.amount);
         let escrow_address = AppId(self.akitaDAOEscrow.value().app).address();
         if is_asa {
-            itxn::asset_transfer(AssetId(sub.asset), escrow_address, amounts.akitaFee);
-            itxn::asset_transfer(AssetId(sub.asset), tx::sender(), amounts.triggerFee);
-            itxn::asset_transfer(AssetId(sub.asset), payout_target, amounts.leftOver);
+            AbiAssetTransfer::new(AssetId(sub.asset), escrow_address, amounts.akitaFee).submit();
+            AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), amounts.triggerFee).submit();
+            AbiAssetTransfer::new(AssetId(sub.asset), payout_target, amounts.leftOver).submit();
         } else {
-            itxn::pay(escrow_address, amounts.akitaFee);
-            itxn::pay(tx::sender(), amounts.triggerFee);
-            itxn::pay(payout_target, amounts.leftOver);
+            AbiPayment::new(escrow_address, amounts.akitaFee).submit();
+            AbiPayment::new(tx::sender(), amounts.triggerFee).submit();
+            AbiPayment::new(payout_target, amounts.leftOver).submit();
         }
         self.incrementStreakOnPayment(key);
         let mut updated = self.subscriptions.get(key);
@@ -590,7 +591,7 @@ impl Subscriptions {
             global::current_application_address(),
             required_amount + referral.referralMbr,
         );
-        itxn::pay(escrow_address, referral.leftover);
+        AbiPayment::new(escrow_address, referral.leftover).submit();
 
         self.services.set(
             box_key,
@@ -829,7 +830,7 @@ impl Subscriptions {
         let record_key = self.featured.box_key(tx::sender());
         let _ = self.featured.delete(tx::sender());
         let (receiver, amount) = release_deposit(record_key, tx::sender(), FEATURED_SERVICE_MBR);
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     #[avm_sdk::method]
@@ -938,7 +939,7 @@ impl Subscriptions {
         let _ = self.blocks.delete(box_key);
         let costs = self.mbr();
         let (receiver, amount) = release_deposit(record_key, tx::sender(), costs.blocks);
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     // --- Subscriptions ----------------------------------------------------------------------
@@ -1202,9 +1203,9 @@ impl Subscriptions {
         let mut sub = self.subscriptions.get(sub_key);
         avm_sdk::logged_assert!(sub.escrowed >= amount, "errNefn");
         if sub.asset != 0 {
-            itxn::asset_transfer(AssetId(sub.asset), tx::sender(), amount);
+            AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), amount).submit();
         } else {
-            itxn::pay(tx::sender(), amount);
+            AbiPayment::new(tx::sender(), amount).submit();
         }
         sub.escrowed = sub.escrowed - amount;
         self.subscriptions.set(sub_key, sub);
@@ -1245,16 +1246,16 @@ impl Subscriptions {
         );
         if sub.asset != 0 {
             if sub.escrowed > 0 {
-                itxn::asset_transfer(AssetId(sub.asset), tx::sender(), sub.escrowed);
+                AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), sub.escrowed).submit();
             }
-            itxn::pay(receiver, refund);
+            AbiPayment::new(receiver, refund).submit();
         } else if receiver == tx::sender() {
-            itxn::pay(tx::sender(), sub.escrowed + refund);
+            AbiPayment::new(tx::sender(), sub.escrowed + refund).submit();
         } else {
             if sub.escrowed > 0 {
-                itxn::pay(tx::sender(), sub.escrowed);
+                AbiPayment::new(tx::sender(), sub.escrowed).submit();
             }
-            itxn::pay(receiver, refund);
+            AbiPayment::new(receiver, refund).submit();
         }
         let _ = self.subscriptions.delete(sub_key);
     }
@@ -1668,11 +1669,7 @@ impl Subscriptions {
             payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
             "errIpma"
         );
-        itxn::asset_transfer(
-            AssetId(asset),
-            global::current_application_address(),
-            0,
-        );
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
         if count > 0 && escrow.name.len() > 0 {
             let _ = opt_akita_escrow_in_and_send(
                 self.akitaDAO.value(),

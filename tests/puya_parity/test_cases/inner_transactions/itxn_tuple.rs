@@ -1,5 +1,6 @@
 #![no_std]
 
+use avm_sdk::arc4::AbiPayment;
 use avm_sdk::{assert, itxn, tx};
 
 #[panic_handler]
@@ -25,7 +26,7 @@ pub struct ItxnNamedTuple;
 impl ItxnNamedTuple {
     #[avm_macros::method]
     pub fn named_tuple_itxn(&self, amt: u64) {
-        itxn::pay(tx::sender(), amt);
+        AbiPayment::new(tx::sender(), amt).submit();
         let hmm = Hmmm {
             _foo: amt,
             bar: PaymentResult {
@@ -37,7 +38,7 @@ impl ItxnNamedTuple {
 
     #[avm_macros::method]
     pub fn named_tuple_itxn2(&self, amt: u64) {
-        itxn::pay(tx::sender(), amt);
+        AbiPayment::new(tx::sender(), amt).submit();
         let txn = Hmmm {
             _foo: amt,
             bar: PaymentResult {
@@ -50,7 +51,7 @@ impl ItxnNamedTuple {
 
     #[avm_macros::method]
     pub fn named_tuple_itxn3(&self, amt: u64) {
-        itxn::pay(tx::sender(), amt);
+        AbiPayment::new(tx::sender(), amt).submit();
         let hmmm = Hmmm {
             _foo: amt,
             bar: PaymentResult {

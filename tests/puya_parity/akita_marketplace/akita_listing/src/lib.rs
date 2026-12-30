@@ -1,7 +1,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTransaction, PaymentTransaction};
 use avm_sdk::{
     Address, AppId, Array, AssetId, Bytes, GlobalState, String, TxnType, global, itxn, tx,
@@ -130,7 +130,7 @@ impl Listing {
 
     fn transferPurchaseToBuyer(&self, buyer: Address) {
         if self.isPrizeBox.value() {
-            arc4::abi_call_1(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER, buyer);
+            AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((buyer,)).submit();
             return;
         }
         let prizeAsset = AssetId(self.prize.value());
@@ -171,25 +171,25 @@ impl Listing {
             amounts.akita,
             escrow,
         );
-        itxn::pay(escrow, referral.leftover);
+        AbiPayment::new(escrow, referral.leftover).submit();
         let listingMarket = self.marketplace.value();
         let receiver = if can_receive_algo(listingMarket, amounts.marketplace) {
             listingMarket
         } else {
             escrow
         };
-        itxn::pay(receiver, amounts.marketplace);
+        AbiPayment::new(receiver, amounts.marketplace).submit();
         let buyerMarket = if can_receive_algo(marketplace, amounts.marketplace) {
             marketplace
         } else {
             escrow
         };
-        itxn::pay(buyerMarket, amounts.marketplace);
+        AbiPayment::new(buyerMarket, amounts.marketplace).submit();
         if self.isPrizeBox.value() {
-            itxn::pay(self.seller.value(), amounts.seller);
+            AbiPayment::new(self.seller.value(), amounts.seller).submit();
         } else {
             let assetPrize = AssetId(self.prize.value());
-            itxn::pay(assetPrize.creator(), amounts.creator);
+            AbiPayment::new(assetPrize.creator(), amounts.creator).submit();
             let note = assetPrize.name().concat(Bytes::from_str(" Sold"));
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
@@ -213,11 +213,11 @@ impl Listing {
             amounts.akita,
             escrow,
         );
-        itxn::asset_transfer(payAsset, escrow, referral.leftover);
+        AbiAssetTransfer::new(payAsset, escrow, referral.leftover).submit();
         if !self.isPrizeBox.value() {
             let creator = AssetId(self.prize.value()).creator();
             if is_opted_in(creator, payAssetId) {
-                itxn::asset_transfer(payAsset, creator, amounts.creator);
+                AbiAssetTransfer::new(payAsset, creator, amounts.creator).submit();
             } else {
                 let mut allocations = Array::<(Address, u64)>::new();
                 allocations.push((creator, amounts.creator));
@@ -235,7 +235,7 @@ impl Listing {
         }
         let listingMarket = self.marketplace.value();
         if is_opted_in(listingMarket, payAssetId) {
-            itxn::asset_transfer(payAsset, listingMarket, amounts.marketplace);
+            AbiAssetTransfer::new(payAsset, listingMarket, amounts.marketplace).submit();
         } else {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((listingMarket, amounts.marketplace));
@@ -251,7 +251,7 @@ impl Listing {
             );
         }
         if is_opted_in(marketplace, payAssetId) {
-            itxn::asset_transfer(payAsset, marketplace, amounts.marketplace);
+            AbiAssetTransfer::new(payAsset, marketplace, amounts.marketplace).submit();
         } else {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((marketplace, amounts.marketplace));
@@ -438,11 +438,7 @@ impl Listing {
                 payAsset.creator()
             };
             if self.isPrizeBox.value() {
-                arc4::abi_call_1(
-                    AppId(self.prize.value()),
-                    SEL_PRIZE_BOX_TRANSFER,
-                    self.seller.value(),
-                );
+                AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((self.seller.value(),)).submit();
                 itxn::begin();
                 itxn::field_type_enum(TxnType::AssetTransfer);
                 itxn::field_xfer_asset(payAsset);
@@ -471,11 +467,7 @@ impl Listing {
                 itxn::submit();
             }
         } else if self.isPrizeBox.value() {
-            arc4::abi_call_1(
-                AppId(self.prize.value()),
-                SEL_PRIZE_BOX_TRANSFER,
-                self.seller.value(),
-            );
+            AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((self.seller.value(),)).submit();
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
             itxn::field_close_remainder_to(global::creator_address());

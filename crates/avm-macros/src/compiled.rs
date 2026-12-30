@@ -985,7 +985,7 @@ fn resolve_artifact_paths(
     if !approval_bin.is_file() {
         return Err(format!(
             "compile_contract! child `{alias}` has no approval program bytecode at `{}`. \
-             Ensure the child is a `#[contract]` built by `cargo-avm` (LogicSig children cannot be created with `compile_contract!`/`arc4_create`).",
+             Ensure the child is a `#[contract]` built by `cargo-avm` (LogicSig children cannot be created with `compile_contract!`/`Arc4Create`).",
             approval_bin.display()
         ));
     }

@@ -22,8 +22,7 @@ pub use avm_macros::{
 };
 pub use compiled::{
     APP_PAGE_BYTES, Arc4Create, CompiledContract, EmbeddedContract, GroupedArc4Create, MAX_PROGRAM_BYTES,
-    MAX_PROGRAM_PAGES, MAX_PROGRAM_PAGE_BYTES, TemplateVarKind, arc4_create, arc4_create_app,
-    arc4_create_ret,
+    MAX_PROGRAM_PAGES, MAX_PROGRAM_PAGE_BYTES, TemplateVarKind,
 };
 pub use storage::{
     Arc4Vec, AvmBox, AvmVec, Box, BoxMap, BoxRef, BoxResizeHook, BoxVec, BoxView, GlobalMap,
@@ -1014,29 +1013,6 @@ pub mod itxn {
         pub global_bytes: u64,
         pub local_uints: u64,
         pub local_bytes: u64,
-    }
-
-    /// Sends a zero-fee inner ALGO payment transaction (fee pooled by outer txn).
-    #[inline(always)]
-    pub fn pay(receiver: Address, amount: u64) {
-        intrinsics::itxn_begin();
-        intrinsics::itxn_field_type_enum(TxnType::Payment as u64);
-        intrinsics::itxn_field_receiver(receiver);
-        intrinsics::itxn_field_amount(amount);
-        intrinsics::itxn_field_fee(0);
-        intrinsics::itxn_submit();
-    }
-
-    /// Sends a zero-fee inner ASA transfer transaction.
-    #[inline(always)]
-    pub fn asset_transfer(asset: AssetId, receiver: Address, amount: u64) {
-        intrinsics::itxn_begin();
-        intrinsics::itxn_field_type_enum(TxnType::AssetTransfer as u64);
-        intrinsics::itxn_field_xfer_asset(asset);
-        intrinsics::itxn_field_asset_receiver(receiver);
-        intrinsics::itxn_field_asset_amount(amount);
-        intrinsics::itxn_field_fee(0);
-        intrinsics::itxn_submit();
     }
 
     #[inline(always)]

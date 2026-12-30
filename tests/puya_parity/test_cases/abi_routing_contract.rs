@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::arc4::{Address, Byte, UInt8, UInt64};
+use avm_sdk::arc4::{AbiAssetTransfer, Address, Byte, UInt8, UInt64};
 use avm_sdk::gtxn::PaymentTxn;
 use avm_sdk::{
     AppId, AssetId, Bytes, GlobalState, LocalState, StaticArray, String, assert, bare, contract,
-    global, init, itxn, method, tx,
+    global, init, method, tx,
 };
 
 #[contract]
@@ -82,7 +82,7 @@ impl Reference {
         assert(tx::sender() == self.creator.get());
         assert(self.asa.get().0 == 0);
         self.asa.set(asset);
-        itxn::asset_transfer(asset, global::current_application_address(), 0);
+        AbiAssetTransfer::new(asset, global::current_application_address(), 0).submit();
     }
 
     #[method]

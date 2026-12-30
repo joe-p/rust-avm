@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiPayment};
 use avm_sdk::gtxn::{PaymentTransaction, Transaction};
 use avm_sdk::{
     AppId, Arc4Create, Box, Bytes, GlobalState, OnCompletion, String, TxnType, global, itxn, tx,
@@ -141,7 +141,7 @@ impl PollFactory {
         } else {
             let refund = released_refund(amount, balance_before, min_before, 0);
             if refund > 0 {
-                itxn::pay(receiver, refund);
+                AbiPayment::new(receiver, refund).submit();
             }
         }
     }

@@ -1,7 +1,7 @@
 //! Shared constants, ARC-4 types and helpers for the Akita marketplace/meta/sunset port group.
 #![allow(dead_code)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTransaction, PaymentTransaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, BigUInt, Bytes, FixedBytes, OnCompletion, String,
@@ -670,11 +670,7 @@ pub fn get_escrow_factory(akita_dao: u64) -> u64 {
 }
 
 pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
-    let data: Bytes = arc4::abi_call_1_ret::<Address, Bytes>(
-        AppId(escrow_factory),
-        SEL_ESCROW_FACTORY_GET,
-        address,
-    );
+    let data: Bytes = AbiCall::new(AppId(escrow_factory), SEL_ESCROW_FACTORY_GET).args((address,)).submit_ret::<Bytes>();
     if data.len() != 8 {
         return 0;
     }
@@ -784,11 +780,7 @@ pub fn get_prize_box_owner(akita_dao: u64, prize_box: u64) -> Address {
 #[inline(always)]
 pub fn get_user_impact(akita_dao: u64, account: Address) -> u64 {
     let impact = get_social_app_list(akita_dao).impact;
-    arc4::abi_call_1_ret::<Address, u64>(
-        AppId(impact),
-        SEL_SOCIAL_GET_USER_IMPACT,
-        account,
-    )
+    AbiCall::new(AppId(impact), SEL_SOCIAL_GET_USER_IMPACT).args((account,)).submit_ret::<u64>()
 }
 
 #[inline(always)]
@@ -943,21 +935,7 @@ pub fn royalties(akita_dao: u64, asset: u64, name: String, proof: Array<FixedByt
     let meta_app = get_akita_app_list(akita_dao).meta_merkles;
     let creator = AssetId(asset).creator();
     let leaf = crypto::sha256(crypto::sha256(Bytes::from_u64(asset)));
-    let royalty_str: String = arc4::abi_call_ret::<
-        (Address, String, FixedBytes<32>, Array<FixedBytes<32>>, u64, String),
-        String,
-    >(
-        AppId(meta_app),
-        SEL_META_VERIFIED_MUST_READ,
-        (
-            creator,
-            name,
-            FixedBytes::<32>::from_bytes_unchecked(leaf),
-            proof,
-            1u64,
-            String::from_str("royalty"),
-        ),
-    );
+    let royalty_str: String = AbiCall::new(AppId(meta_app), SEL_META_VERIFIED_MUST_READ).args(( creator, name, FixedBytes::<32>::from_bytes_unchecked(leaf), proof, 1u64, String::from_str("royalty"), )).submit_ret::<String>();
     let mut creator_royalty = 0u64;
     if royalty_str.len() > 0 {
         creator_royalty = royalty_str.as_bytes().as_u64();
@@ -1087,11 +1065,7 @@ pub fn is_admin_approved(wallet: u64, grant: PluginKey) -> bool {
     if grant.caller == global::zero_address() {
         let mut keys = Array::<PluginKey>::new();
         keys.push(grant);
-        let infos: Array<PluginInfo> = arc4::abi_call_1_ret::<Array<PluginKey>, Array<PluginInfo>>(
-            AppId(wallet),
-            SEL_ARC58_GET_PLUGINS,
-            keys,
-        );
+        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_PLUGINS).args((keys,)).submit_ret::<Array<PluginInfo>>();
         return infos.get(0).use_execution_key;
     }
     false
@@ -1186,12 +1160,12 @@ pub fn refund_listing_funder(
     forwarded: u64,
 ) {
     if legacy {
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     } else {
         let gross = released_refund(amount + float, balance_before, min_before, forwarded);
         let refund = if gross > float { gross - float } else { 0 };
         if refund > 0 {
-            itxn::pay(receiver, refund);
+            AbiPayment::new(receiver, refund).submit();
         }
     }
 }
@@ -1248,11 +1222,7 @@ pub fn get_escrow_by_name(akita_dao: u64, name: String) -> u64 {
     let mut names = Array::<String>::new();
     names.push(name);
     let infos: Array<(u64, Address, bool)> =
-        arc4::abi_call_1_ret::<Array<String>, Array<(u64, Address, bool)>>(
-            AppId(wallet),
-            SEL_ARC58_GET_ESCROWS,
-            names,
-        );
+        AbiCall::new(AppId(wallet), SEL_ARC58_GET_ESCROWS).args((names,)).submit_ret::<Array<(u64, Address, bool)>>();
     let info = infos.get(0);
     if info.0 == 0 {
         avm_sdk::logged_err!("errNesc");
@@ -1375,7 +1345,7 @@ pub fn itxn_delete_assets(assets: Array<u64>) {
 pub fn itxn_delete_escrows(escrow_factory: u64, escrow_ids: Array<u64>) {
     let mut i = 0u64;
     while i < escrow_ids.len() {
-        arc4::abi_call_1(AppId(escrow_factory), SEL_ESCROW_FACTORY_DELETE, escrow_ids.get(i));
+        AbiCall::new(AppId(escrow_factory), SEL_ESCROW_FACTORY_DELETE).args((escrow_ids.get(i),)).submit();
         i += 1;
     }
 }
@@ -1386,12 +1356,7 @@ pub fn itxn_reclaim_wallet_escrows(wallet: u64, reclaims: Array<(String, u64, u6
         let r = reclaims.get(i);
         let mut wallet_reclaims = Array::<(u64, u64, bool)>::new();
         wallet_reclaims.push((r.1, r.2, r.3));
-        arc4::abi_call_2(
-            AppId(wallet),
-            SEL_ARC58_RECLAIM,
-            r.0,
-            wallet_reclaims,
-        );
+        AbiCall::new(AppId(wallet), SEL_ARC58_RECLAIM).args((r.0, wallet_reclaims)).submit();
         i += 1;
     }
 }

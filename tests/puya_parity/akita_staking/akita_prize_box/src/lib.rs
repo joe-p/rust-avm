@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::AbiAssetTransfer;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Array, AssetId, Bytes, GlobalState, OnCompletion, TxnType, assert, global,
@@ -72,11 +73,12 @@ impl PrizeBox {
             "errClwa"
         );
 
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
 
         self.optinCount.set(self.optinCount.value() + 1);
     }

@@ -1,6 +1,7 @@
 #![no_std]
 
-use avm_sdk::{AppId, String, arc4};
+use avm_sdk::arc4::{self, AbiCall};
+use avm_sdk::{AppId, String};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -35,7 +36,7 @@ impl A {
 
     #[avm_macros::method]
     pub fn ping(&self, b: AppId) -> String {
-        arc4::abi_call_0_ret::<String>(b, avm_macros::selector!("ping()string"))
+        AbiCall::new(b, avm_macros::selector!("ping()string")).submit_ret::<String>()
     }
 
     #[avm_macros::method]
@@ -45,6 +46,6 @@ impl A {
 
     #[avm_macros::method]
     pub fn create_b(&self, factory_id: AppId) -> AppId {
-        arc4::abi_call_0_ret::<AppId>(factory_id, avm_macros::selector!("deploy_b()uint64"))
+        AbiCall::new(factory_id, avm_macros::selector!("deploy_b()uint64")).submit_ret::<AppId>()
     }
 }

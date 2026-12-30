@@ -3,11 +3,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BigUInt, BoxMap, Bytes, GlobalState, String, assert, global,
-    intrinsics, itxn, logged_assert, tx,
+    intrinsics, logged_assert, tx,
 };
 
 #[path = "../../common.rs"]
@@ -346,11 +346,12 @@ impl Staking {
         );
         logged_assert!(payment.amount() == mbr, "errIpay");
 
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
 
         self.totals.set(
             asset,
@@ -661,14 +662,14 @@ impl Staking {
         let box_key = self.stakes.box_key(sk);
         let (receiver, refund) = release_deposit(box_key, tx::sender(), STAKES_MBR);
         if asset == 0 && receiver == tx::sender() {
-            itxn::pay(tx::sender(), amount + refund);
+            AbiPayment::new(tx::sender(), amount + refund).submit();
         } else {
             if asset == 0 {
-                itxn::pay(tx::sender(), amount);
+                AbiPayment::new(tx::sender(), amount).submit();
             } else {
-                itxn::asset_transfer(AssetId(asset), tx::sender(), amount);
+                AbiAssetTransfer::new(AssetId(asset), tx::sender(), amount).submit();
             }
-            itxn::pay(receiver, refund);
+            AbiPayment::new(receiver, refund).submit();
         }
 
         self.updateTotals(asset, r#type, amount, false);
@@ -946,7 +947,7 @@ impl Staking {
         self.stakes.delete(sk);
 
         let (receiver, refund) = release_deposit(box_key, tx::sender(), STAKES_MBR);
-        itxn::pay(receiver, refund);
+        AbiPayment::new(receiver, refund).submit();
     }
 
     #[avm_sdk::method(name = "closeHeartbeat")]
@@ -971,7 +972,7 @@ impl Staking {
         }
 
         let (receiver, refund) = release_deposit(box_key, tx::sender(), boxes);
-        itxn::pay(receiver, refund);
+        AbiPayment::new(receiver, refund).submit();
     }
 
     #[avm_sdk::method(name = "releaseAppStake")]
@@ -990,7 +991,7 @@ impl Staking {
         );
 
         self.appStakes.delete(key);
-        itxn::pay(address, APP_STAKES_MBR);
+        AbiPayment::new(address, APP_STAKES_MBR).submit();
     }
 
     #[avm_sdk::method(name = "reclaimAppStake")]
@@ -1004,7 +1005,7 @@ impl Staking {
         logged_assert!(self.appStakes.exists(key), "errSnex");
 
         self.appStakes.delete(key);
-        itxn::pay(global::current_application_address(), APP_STAKES_MBR);
+        AbiPayment::new(global::current_application_address(), APP_STAKES_MBR).submit();
     }
 
     // READ ONLY METHODS --------------------------------------------------------------------

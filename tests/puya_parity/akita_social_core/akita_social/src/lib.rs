@@ -5,11 +5,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::{AssetTransferTransaction, ApplicationCallTransaction, PaymentTransaction};
 use avm_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String,
-    arc4_struct, assert, global, intrinsics, itxn, tx,
+    arc4_struct, assert, global, intrinsics, tx,
 };
 
 #[path = "../../common.rs"]
@@ -1046,7 +1046,7 @@ impl AkitaSocial {
                 tx::sender(),
                 VOTELIST_MBR,
             );
-            itxn::pay(receiver, amount);
+            AbiPayment::new(receiver, amount).submit();
             return;
         }
 
@@ -1088,7 +1088,7 @@ impl AkitaSocial {
         );
 
         let impact = get_social_app_list(self.dao()).2;
-        itxn::pay(AppId(impact).address(), IMPACT_META_MBR);
+        AbiPayment::new(AppId(impact).address(), IMPACT_META_MBR).submit();
 
         if automated {
             self.create_default_meta(tx::sender(), true, wallet, true);
@@ -1740,7 +1740,7 @@ impl AkitaSocial {
             tx::sender(),
             refund,
         );
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     #[avm_sdk::method]

@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Array, BoxMap, Bytes, GlobalState, String, arc4, assert, global, intrinsics,
@@ -173,17 +174,13 @@ impl Gate {
         args: Bytes,
     ) -> bool {
         if use_ctx && self.is_ctx_aware(filter.1) {
-            return arc4::abi_call_ret(
-                AppId(filter.1),
-                CHECK_FOR_SELECTOR,
-                (ctx, filter.2, args),
-            );
+            return AbiCall::new(AppId(filter.1), CHECK_FOR_SELECTOR)
+                .args((ctx, filter.2, args))
+                .submit_ret();
         }
-        arc4::abi_call_ret(
-            AppId(filter.1),
-            CHECK_SELECTOR,
-            (ctx.principal, filter.2, args),
-        )
+        AbiCall::new(AppId(filter.1), CHECK_SELECTOR)
+            .args((ctx.principal, filter.2, args))
+            .submit_ret()
     }
 
     fn run(&self, ctx: GateCtx, use_ctx: bool, gateID: u64, args: GateArgs) -> bool {
@@ -262,7 +259,9 @@ impl Gate {
         let mut i = 0u64;
         while i < filters.len() {
             let filter = filters.get(i);
-            let cost: u64 = arc4::abi_call_ret(AppId(filter.1), COST_SELECTOR, (args.get(i),));
+            let cost: u64 = AbiCall::new(AppId(filter.1), COST_SELECTOR)
+                .args((args.get(i),))
+                .submit_ret();
             logged_assert!(cost <= MaxSubGateCost, "errScst");
             required_costs += cost;
 
@@ -326,7 +325,9 @@ impl Gate {
         let mut i = 0u64;
         while i < filters.len() {
             let filter = filters.get(i);
-            let cost: u64 = arc4::abi_call_ret(AppId(filter.1), COST_SELECTOR, (args.get(i),));
+            let cost: u64 = AbiCall::new(AppId(filter.1), COST_SELECTOR)
+                .args((args.get(i),))
+                .submit_ret();
             logged_assert!(cost <= MaxSubGateCost, "errScst");
             required_costs += cost;
             i += 1;
@@ -359,7 +360,9 @@ impl Gate {
         while i < entries.len() {
             let entry = entries.get(i);
             let entry_args: Bytes =
-                arc4::abi_call_ret(AppId(entry.1), GET_ENTRY_SELECTOR, (entry.2,));
+                AbiCall::new(AppId(entry.1), GET_ENTRY_SELECTOR)
+                    .args((entry.2,))
+                    .submit_ret();
             entries_with_args.push(GateFilterEntryWithArgs {
                 layer: entry.0,
                 app: entry.1,

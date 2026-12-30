@@ -786,17 +786,7 @@ impl CollectibleVariations {
             return false;
         }
         let leaf = intrinsics::sha256(intrinsics::sha256(writer.as_bytes()));
-        arc4::abi_call_ret::<_, bool>(
-            AppId(self.metaApp.get()),
-            selector!("verify(address,string,byte[32],byte[32][],uint64)bool"),
-            (
-                global::current_application_address(),
-                cv_meta_root_name(tag, boxName),
-                FixedBytes::<32>::from_bytes(leaf),
-                proof,
-                self.metaTreeType.get(),
-            ),
-        )
+        AbiCall::new(AppId(self.metaApp.get()), selector!("verify(address,string,byte[32],byte[32][],uint64)bool")).args(( global::current_application_address(), cv_meta_root_name(tag, boxName), FixedBytes::<32>::from_bytes(leaf), proof, self.metaTreeType.get(), )).submit_ret::<bool>()
     }
 
     fn admits_by_delegate(
@@ -1062,11 +1052,7 @@ impl CollectibleVariations {
             return MetaFlow { paid: 0, refunded: 0 };
         }
         if isMeta {
-            let cost = arc4::abi_call_ret::<_, u64>(
-                meta,
-                selector!("rootCosts(string)uint64"),
-                (name,),
-            );
+            let cost = AbiCall::new(meta, selector!("rootCosts(string)uint64")).args((name,)).submit_ret::<u64>();
             AbiCall::new(meta, selector!("addRoot(pay,string,byte[32],uint64)void"))
                 .args((
                     name,
@@ -1392,7 +1378,7 @@ impl CollectibleVariations {
         if balance == 0 && amount < global::min_balance() {
             receiver = tx::sender();
         }
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     // ---- PRIVATE: EVENTS ----

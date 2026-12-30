@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
@@ -162,7 +162,9 @@ impl AbstractedAccountFactory {
         let mut names = DynamicArray::<String>::new();
         names.push(escrow.name);
         let infos: DynamicArray<EscrowInfo> =
-            arc4::abi_call_1_ret(wallet, SELECTOR_GET_ESCROWS, names);
+            AbiCall::new(wallet, SELECTOR_GET_ESCROWS)
+                .args((names,))
+                .submit_ret::<DynamicArray<EscrowInfo>>();
         let first = infos.get(0);
         avm_sdk::logged_assert!(first.id != 0, "errNesc");
         avm_sdk::logged_assert!(first.id == escrow.app, "errWesc");

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall};
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Box, BoxMap, Bytes, GlobalState, OnCompletion, String,
@@ -180,10 +180,10 @@ impl Raffle {
         }
         if self.ticketAsset.get() == 0 {
             if self.can_receive_algo(receiver, amount) {
-                itxn::pay(receiver, amount);
+                AbiPayment::new(receiver, amount).submit();
             }
         } else {
-            itxn::asset_transfer(AssetId(self.ticketAsset.get()), receiver, amount);
+            AbiAssetTransfer::new(AssetId(self.ticketAsset.get()), receiver, amount).submit();
         }
     }
 
@@ -213,11 +213,7 @@ impl Raffle {
 
     fn transfer_prize(&self, receiver: Address) {
         if self.isPrizeBox.get() != 0 {
-            arc4::abi_call_1(
-                AppId(self.prize.get()),
-                selector!("transfer(address)void"),
-                receiver,
-            );
+            AbiCall::new(AppId(self.prize.get()), selector!("transfer(address)void")).args((receiver,)).submit();
             return;
         }
         let prize_asset = self.prize.get();
@@ -609,7 +605,7 @@ impl Raffle {
             if refund > disbursementCost
                 && self.can_receive_algo(receiver, refund - disbursementCost)
             {
-                itxn::pay(receiver, refund - disbursementCost);
+                AbiPayment::new(receiver, refund - disbursementCost).submit();
             }
             n += 1;
         }
@@ -631,7 +627,7 @@ impl Raffle {
         let returnAmount: u64 = WEIGHTS_MBR;
         let funder = self.funder.get();
         if self.can_receive_algo(funder.account, returnAmount) {
-            itxn::pay(funder.account, returnAmount);
+            AbiPayment::new(funder.account, returnAmount).submit();
         }
         returnAmount
     }
@@ -829,11 +825,7 @@ impl Raffle {
             "errNetm"
         );
         let vrf_beacon = get_other_app_list(self.akitaDAO.get()).vrfBeacon;
-        let seed: Bytes = arc4::abi_call_ret(
-            AppId(vrf_beacon),
-            selector!("get(uint64,byte[])byte[]"),
-            (self.raffleRound.get(), self.salt.get()),
-        );
+        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), selector!("get(uint64,byte[])byte[]")).args((self.raffleRound.get(), self.salt.get())).submit_ret();
         if seed.len() == 0 {
             logged_assert!(
                 global::round() >= self.raffleRound.get() + BEACON_MAX_WAIT_ROUNDS,
@@ -1065,10 +1057,6 @@ impl Raffle {
             payment.amount() == global::asset_opt_in_min_balance(),
             "errIpma"
         );
-        itxn::asset_transfer(
-            AssetId(asset),
-            global::current_application_address(),
-            0,
-        );
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
     }
 }

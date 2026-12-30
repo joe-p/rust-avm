@@ -3,11 +3,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
 use avm_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, global,
-    intrinsics, itxn, tx,
+    intrinsics, tx,
 };
 
 #[path = "../../common.rs"]
@@ -56,11 +56,9 @@ impl AkitaSocialGraph {
 
     fn is_banned(&self, account: Address) -> bool {
         let moderation = get_akita_social_app_list(self.akitaDAO.value()).moderation;
-        arc4::abi_call_ret::<_, bool>(
-            AppId(moderation),
-            SEL_MODERATION_IS_BANNED,
-            (account,),
-        )
+        AbiCall::new(AppId(moderation), SEL_MODERATION_IS_BANNED)
+            .args((account,))
+            .submit_ret::<bool>()
     }
 
     fn blk(&self, userAddress: Address, blockedAddress: Address) -> BlockListKey {
@@ -81,7 +79,9 @@ impl AkitaSocialGraph {
 
     fn get_meta(&self, address: Address) -> MetaValue {
         let social = get_akita_social_app_list(self.akitaDAO.value()).social;
-        arc4::abi_call_ret::<_, MetaValue>(AppId(social), SEL_SOCIAL_GET_META, (address,))
+        AbiCall::new(AppId(social), SEL_SOCIAL_GET_META)
+            .args((address,))
+            .submit_ret::<MetaValue>()
     }
 
     fn update_follower_meta(
@@ -91,13 +91,9 @@ impl AkitaSocialGraph {
         newFollowerCount: u64,
     ) {
         let social = get_akita_social_app_list(self.akitaDAO.value()).social;
-        arc4::abi_call_3(
-            AppId(social),
-            SEL_SOCIAL_UPDATE_FOLLOWER_META,
-            account,
-            newFollowerIndex,
-            newFollowerCount,
-        );
+        AbiCall::new(AppId(social), SEL_SOCIAL_UPDATE_FOLLOWER_META)
+            .args((account, newFollowerIndex, newFollowerCount))
+            .submit();
     }
 
     fn create_follow(&self, sender: Address, address: Address) {
@@ -178,7 +174,7 @@ impl AkitaSocialGraph {
             self.mbr_data(Bytes::empty(), String::empty(), Bytes::empty())
                 .blocks,
         );
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     #[avm_sdk::method]
@@ -243,7 +239,7 @@ impl AkitaSocialGraph {
             self.mbr_data(Bytes::empty(), String::empty(), Bytes::empty())
                 .follows,
         );
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     #[avm_sdk::method(readonly)]

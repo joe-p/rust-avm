@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, global,
@@ -72,11 +72,10 @@ impl InferenceNetwork {
 
     fn get_escrow(&self, name: String) -> EscrowInfo {
         let wallet = get_akita_dao_wallet_app(self.akitaDAO.value());
-        let escrows = arc4::abi_call_ret::<_, Array<EscrowInfo>>(
-            wallet,
-            SEL_ARC58_GET_ESCROWS,
-            (Array::<String>::from((name,)),),
-        );
+        let escrows: Array<EscrowInfo> =
+            AbiCall::new(wallet, SEL_ARC58_GET_ESCROWS)
+                .args((Array::<String>::from((name,)),))
+                .submit_ret();
         let escrow = escrows.get(0);
         avm_sdk::logged_assert!(escrow.id != 0, "errNesc");
         escrow
@@ -173,9 +172,9 @@ impl InferenceNetwork {
             return;
         }
         if asset == 0 {
-            itxn::pay(receiver, amount);
+            AbiPayment::new(receiver, amount).submit();
         } else {
-            itxn::asset_transfer(AssetId(asset), receiver, amount);
+            AbiAssetTransfer::new(AssetId(asset), receiver, amount).submit();
         }
     }
 
@@ -367,11 +366,10 @@ impl InferenceNetwork {
 
     fn paid_subscription(&self, info: Pool, subscription: SubscriptionKey) -> u64 {
         let subscriptions = get_akita_app_list(self.akitaDAO.value()).subscriptions;
-        let sub = arc4::abi_call_ret::<_, SubscriptionInfoWithExistence>(
-            AppId(subscriptions),
-            SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION,
-            (subscription,),
-        );
+        let sub: SubscriptionInfoWithExistence =
+            AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION)
+                .args((subscription,))
+                .submit_ret();
         avm_sdk::logged_assert!(
             sub.exists
                 && sub.serviceID == info.serviceID
@@ -380,11 +378,9 @@ impl InferenceNetwork {
                 && sub.startDate <= global::latest_timestamp(),
             "errInns"
         );
-        let shutdown = arc4::abi_call_ret::<_, bool>(
-            AppId(subscriptions),
-            SEL_SUBSCRIPTIONS_IS_SHUTDOWN,
-            (info.merchant, info.serviceID),
-        );
+        let shutdown = AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_IS_SHUTDOWN)
+            .args((info.merchant, info.serviceID))
+            .submit_ret::<bool>();
         avm_sdk::logged_assert!(
             !shutdown && subscription_paid_up(sub.startDate, sub.interval, sub.lastPayment),
             "errInns"
@@ -399,9 +395,9 @@ impl InferenceNetwork {
                 p
             });
         } else if info.pool == 0 && self.can_receive(info.depositor, 0) {
-            itxn::pay(info.depositor, INFERENCE_TICKET_MBR);
+            AbiPayment::new(info.depositor, INFERENCE_TICKET_MBR).submit();
         } else if self.can_receive(info.principal, 0) {
-            itxn::pay(info.principal, INFERENCE_TICKET_MBR);
+            AbiPayment::new(info.principal, INFERENCE_TICKET_MBR).submit();
         } else {
             self.unclaimedDeposits
                 .set(self.unclaimedDeposits.value() + INFERENCE_TICKET_MBR);
@@ -603,11 +599,12 @@ impl InferenceNetwork {
     #[avm_sdk::method]
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
         self.require_storage_payment(payment, global::asset_opt_in_min_balance());
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
     }
 
     #[avm_sdk::method]
@@ -728,7 +725,7 @@ impl InferenceNetwork {
         let refund = self.metadata_cost(self.metadata.get(provider));
         self.metadata.delete(provider);
         self.metadata.set(provider, metadata);
-        itxn::pay(owner, refund);
+        AbiPayment::new(owner, refund).submit();
     }
 
     #[avm_sdk::method]
@@ -930,7 +927,7 @@ impl InferenceNetwork {
         self.require_storage_payment(payment, 0);
         if !allowed && listed {
             self.poolProviders.delete(key);
-            itxn::pay(info.sponsor, INFERENCE_POOL_PROVIDER_MBR);
+            AbiPayment::new(info.sponsor, INFERENCE_POOL_PROVIDER_MBR).submit();
         }
     }
 

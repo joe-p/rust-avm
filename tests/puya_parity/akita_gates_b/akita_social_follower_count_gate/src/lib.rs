@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -59,11 +59,9 @@ impl SocialFollowerCountGate {
 
     fn follower_count_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
         let social = social_app_list_social_id(self.akitaDAO.value());
-        let has_meta: bool = arc4::abi_call_ret(
-            AppId(social),
-            SOCIAL_GET_META_EXISTS_SELECTOR,
-            (user,),
-        );
+        let has_meta: bool = AbiCall::new(AppId(social), SOCIAL_GET_META_EXISTS_SELECTOR)
+            .args((user,))
+            .submit_ret();
         if !has_meta {
             return false;
         }
@@ -80,11 +78,10 @@ impl SocialFollowerCountGate {
             _follow_gate_id,
             _address_gate_id,
             _default_paywall_id,
-        ): (bool, u64, u64, u64, u64, u64, u64, bool, u64, u64, u64) = arc4::abi_call_ret(
-            AppId(social),
-            SOCIAL_GET_META_SELECTOR,
-            (user,),
-        );
+        ): (bool, u64, u64, u64, u64, u64, u64, bool, u64, u64, u64) =
+            AbiCall::new(AppId(social), SOCIAL_GET_META_SELECTOR)
+                .args((user,))
+                .submit_ret();
 
         compare_op(follower_count, op, value)
     }

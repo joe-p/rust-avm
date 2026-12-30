@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, global, intrinsics, logged_assert,
@@ -60,11 +61,9 @@ impl PollGate {
         if !exists || creator != AppId(poll_factory).address() {
             return false;
         }
-        arc4::abi_call_ret(
-            AppId(poll_app),
-            POLL_HAS_VOTED_SELECTOR,
-            (user,),
-        )
+        AbiCall::new(AppId(poll_app), POLL_HAS_VOTED_SELECTOR)
+            .args((user,))
+            .submit_ret()
     }
 
     #[avm_sdk::method(create = "require")]

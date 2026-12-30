@@ -96,8 +96,6 @@ let ret: MyStruct = AbiCall::new(app_id, selector!("do_it(pay,uint64)(uint64,add
   `.submit_ret_receipt::<R>() -> (R, AbiCallReceipt)`.
 - `AbiCall::with_group(group)` attaches the call to an already-staged `AbiGroup` (equivalent to
   `group.call(call)`).
-- Legacy helpers `abi_call`, `abi_call_ret`, `abi_call_with_fee` and `abi_call_0..3`
-  variants remain source-compatible.
 
 `AbiCallReceipt` metadata:
 
@@ -339,9 +337,8 @@ It emits page-sliced approval/clear programs (`ApprovalProgramPages` /
 preceding txns, and supports `.global_uints` / `.global_bytes` / `.local_uints` /
 `.local_bytes` / `.schema` / `.extra_program_pages` overrides, `.sender`, `.rekey_to`,
 `.note`, `.lease`, `.accounts`/`.assets`/`.applications`, `.reject_version`, and
-`.with_group(group)`. Free helpers `arc4_create`, `arc4_create_app`, `arc4_create_ret` cover
-the common creation paths; see `crates/avm-sdk/COMPILED_CONTRACTS.md` for the embedding
-pipeline and template variables.
+`.with_group(group)`. See `crates/avm-sdk/COMPILED_CONTRACTS.md` for the embedding pipeline
+and template variables.
 
 ## 6. Puya-TS `abiCall` / `itxnCompose` mapping
 

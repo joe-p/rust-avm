@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self};
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Box, Bytes, FixedBytes, GlobalState, OnCompletion,
@@ -79,7 +79,7 @@ impl RaffleFactory {
     ) -> u64 {
         let refund = released_refund(recorded, balance_before, min_before, forwarded);
         if refund > 0 {
-            itxn::pay(receiver, refund);
+            AbiPayment::new(receiver, refund).submit();
         }
         refund
     }
@@ -216,7 +216,7 @@ impl RaffleFactory {
         logged_assert!(payment.amount() == totalMBR, "errIpay");
 
         let escrow_app = self.akitaDAOEscrow.get().app;
-        itxn::pay(app_address_of(escrow_app), fees.raffleCreationFee);
+        AbiPayment::new(app_address_of(escrow_app), fees.raffleCreationFee).submit();
 
         let clearProgram = Bytes::from_slice(RaffleChild::CLEAR_STATE_PROGRAM);
         itxn::begin();
@@ -264,10 +264,7 @@ impl RaffleFactory {
         itxn::submit();
         let appId = itxn::created_application_id();
 
-        itxn::pay(
-            app_address_of(appId.0),
-            global::min_balance() + disbursementMBR,
-        );
+        AbiPayment::new(app_address_of(appId.0), global::min_balance() + disbursementMBR).submit();
 
         if !isAlgoTicket {
             self.call_raffle_optin(appId, ticketAsset);
@@ -348,11 +345,7 @@ impl RaffleFactory {
             sellerReferrer,
         );
         self.call_raffle_optin(raffleApp, prize_asset.0);
-        itxn::asset_transfer(
-            prize_asset,
-            app_address_of(raffleApp.0),
-            assetXfer.asset_amount(),
-        );
+        AbiAssetTransfer::new(prize_asset, app_address_of(raffleApp.0), assetXfer.asset_amount()).submit();
         raffleApp.0
     }
 
@@ -401,11 +394,7 @@ impl RaffleFactory {
             weightsListCount,
             sellerReferrer,
         );
-        arc4::abi_call_1(
-            AppId(prizeBoxId),
-            selector!("transfer(address)void"),
-            app_address_of(raffleApp.0),
-        );
+        AbiCall::new(AppId(prizeBoxId), selector!("transfer(address)void")).args((app_address_of(raffleApp.0),)).submit();
         raffleApp.0
     }
 
@@ -419,7 +408,7 @@ impl RaffleFactory {
         let balanceBefore: u64 = current.balance();
         let minBefore: u64 = current.min_balance();
         let funder = get_funder(appId);
-        arc4::abi_call_0(AppId(appId), RaffleChild::METHOD_DELETEAPPLICATION);
+        AbiCall::new(AppId(appId), RaffleChild::METHOD_DELETEAPPLICATION).submit();
         let _ = self.refund_released(
             funder.account,
             funder.amount,
@@ -508,11 +497,7 @@ impl RaffleFactory {
             payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
             "errIpma"
         );
-        itxn::asset_transfer(
-            AssetId(asset),
-            global::current_application_address(),
-            0,
-        );
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
         if count > 0 && !escrow.name.is_empty() {
             let _ = opt_akita_escrow_in_and_send(dao, escrow, asset, 0);
         }

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall};
+use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
 use avm_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, OnCompletion, TxnType,
@@ -369,7 +369,7 @@ impl SocialClaim {
     fn returnGiftStorage(&self, payer: Address, senderWallet: u64, giftWallet: AppId) {
         let amount = SOCIAL_CLAIM_GIFT_MBR;
         if can_receive_algo(payer, amount) {
-            itxn::pay(payer, amount);
+            AbiPayment::new(payer, amount).submit();
             return;
         }
         let (controlledBytes, exists) = intrinsics::app_global_get_ex_bytes(
@@ -378,9 +378,9 @@ impl SocialClaim {
         );
         let controlled = Address::from_bytes_unchecked(controlledBytes);
         if exists && can_receive_algo(controlled, amount) {
-            itxn::pay(controlled, amount);
+            AbiPayment::new(controlled, amount).submit();
         } else if can_receive_algo(giftWallet.address(), amount) {
-            itxn::pay(giftWallet.address(), amount);
+            AbiPayment::new(giftWallet.address(), amount).submit();
         }
     }
 

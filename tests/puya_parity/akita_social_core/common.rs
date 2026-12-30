@@ -10,7 +10,7 @@ use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, ApplicationCallTransaction, PaymentTxn};
 use avm_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, arc4_struct,
-    assert, global, intrinsics, itxn, ops, selector, tx,
+    assert, global, intrinsics, ops, selector, tx,
 };
 
 // ============================================================================
@@ -995,11 +995,9 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
 
 #[inline(always)]
 pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
-    let data: Bytes = arc4::abi_call_ret::<(Address,), Bytes>(
-        AppId(escrow_factory),
-        SEL_ESCROW_FACTORY_GET,
-        (address,),
-    );
+    let data: Bytes = AbiCall::new(AppId(escrow_factory), SEL_ESCROW_FACTORY_GET)
+        .args((address,))
+        .submit_ret::<Bytes>();
     if data.len() != 8 {
         return 0;
     }
@@ -1127,7 +1125,7 @@ pub fn abi_asset_transfer(
     receiver: Address,
     amount: u64,
 ) {
-    itxn::asset_transfer(AssetId(asset), receiver, amount);
+    AbiAssetTransfer::new(AssetId(asset), receiver, amount).submit();
 }
 
 #[inline(always)]
@@ -1240,17 +1238,15 @@ pub fn arc58_send_reaction_payments(
 pub fn can_call_arc58_opt_in(dao: u64, wallet: u64) -> bool {
     let optin = get_plugin_app_list(dao).0;
     let optin_sel = FixedBytes::<4>::from_const_bytes(SEL_OPTIN_PLUGIN_OPT_IN);
-    arc4::abi_call_ret::<(u64, u64, Address, String, FixedBytes<4>), bool>(
-        AppId(wallet),
-        SEL_ARC58_CAN_CALL,
-        (
+    AbiCall::new(AppId(wallet), SEL_ARC58_CAN_CALL)
+        .args((
             optin,
             CALLER_TYPE_GLOBAL,
             global::zero_address(),
             String::empty(),
             optin_sel,
-        ),
-    )
+        ))
+        .submit_ret::<bool>()
 }
 
 pub fn check_tip_mbr_requirements(dao: u64, creator: Address, wallet: u64) -> tipMBRInfo {
@@ -1302,47 +1298,37 @@ pub fn social_fees_for(dao: u64) -> (u64, u64, u64, u64) {
 
 pub fn get_user_impact(dao: u64, account: Address, inputs: SocialImpactInputs) -> u64 {
     let impact = get_social_app_list(dao).2;
-    arc4::abi_call_ret::<(Address, SocialImpactInputs), u64>(
-        AppId(impact),
-        SEL_IMPACT_GET_USER_IMPACT_WITH_INPUTS,
-        (account, inputs),
-    )
+    AbiCall::new(AppId(impact), SEL_IMPACT_GET_USER_IMPACT_WITH_INPUTS)
+        .args((account, inputs))
+        .submit_ret::<u64>()
 }
 
 pub fn is_banned(dao: u64, account: Address) -> bool {
     let moderation = get_social_app_list(dao).3;
-    arc4::abi_call_ret::<(Address,), bool>(
-        AppId(moderation),
-        SEL_MODERATION_IS_BANNED,
-        (account,),
-    )
+    AbiCall::new(AppId(moderation), SEL_MODERATION_IS_BANNED)
+        .args((account,))
+        .submit_ret::<bool>()
 }
 
 pub fn is_blocked(dao: u64, user: Address, blocked: Address) -> bool {
     let graph = get_social_app_list(dao).1;
-    arc4::abi_call_ret::<(Address, Address), bool>(
-        AppId(graph),
-        SEL_GRAPH_IS_BLOCKED,
-        (user, blocked),
-    )
+    AbiCall::new(AppId(graph), SEL_GRAPH_IS_BLOCKED)
+        .args((user, blocked))
+        .submit_ret::<bool>()
 }
 
 pub fn cache_meta(dao: u64, address: Address, subscription_index: u64, nfd: u64, akita_nft: u64) -> u64 {
     let impact = get_social_app_list(dao).2;
-    arc4::abi_call_ret::<(Address, u64, u64, u64), u64>(
-        AppId(impact),
-        SEL_IMPACT_CACHE_META,
-        (address, subscription_index, nfd, akita_nft),
-    )
+    AbiCall::new(AppId(impact), SEL_IMPACT_CACHE_META)
+        .args((address, subscription_index, nfd, akita_nft))
+        .submit_ret::<u64>()
 }
 
 pub fn call_cache_meta_void(dao: u64, address: Address, subscription_index: u64, nfd: u64, akita_nft: u64) {
     let impact = get_social_app_list(dao).2;
-    arc4::abi_call::<(Address, u64, u64, u64)>(
-        AppId(impact),
-        SEL_IMPACT_CACHE_META,
-        (address, subscription_index, nfd, akita_nft),
-    );
+    AbiCall::new(AppId(impact), SEL_IMPACT_CACHE_META)
+        .args((address, subscription_index, nfd, akita_nft))
+        .submit();
 }
 
 pub fn mbr_data(ref_len: u64, ref_type_name_len: u64, ref_type_schema_len: u64) -> AkitaSocialMBRData {

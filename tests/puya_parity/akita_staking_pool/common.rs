@@ -767,11 +767,9 @@ pub fn legacy_origin_or_txn_sender(wallet_id: AppId) -> Address {
 pub fn legacy_wallet_of(dao: u64, address: Address) -> AppId {
     let escrow_factory = get_other_app_list(dao).escrow;
     let wallet_factory = get_akita_app_list(dao).wallet;
-    let data: Bytes = arc4::abi_call_ret::<(Address,), Bytes>(
-        AppId(escrow_factory),
-        SEL_ESCROW_FACTORY_GET,
-        (address,),
-    );
+    let data: Bytes = AbiCall::new(AppId(escrow_factory), SEL_ESCROW_FACTORY_GET)
+        .args((address,))
+        .submit_ret::<Bytes>();
     if data.len() != 8 {
         return AppId(0);
     }
@@ -960,11 +958,9 @@ pub fn abi_call_asset_app_void<A: AbiCallArgs>(
 
 pub fn get_user_impact(dao: u64, account: Address) -> u64 {
     let impact_app = get_akita_social_app_list(dao).impact;
-    arc4::abi_call_ret::<(Address,), u64>(
-        AppId(impact_app),
-        SEL_SOCIAL_GET_USER_IMPACT,
-        (account,),
-    )
+    AbiCall::new(AppId(impact_app), SEL_SOCIAL_GET_USER_IMPACT)
+        .args((account,))
+        .submit_ret::<u64>()
 }
 
 pub fn cost_instant_disbursement(dao: u64, asset: u64, allocations_length: u64) -> u64 {
@@ -1119,11 +1115,10 @@ pub fn legacy_send_referral_payment(
 pub fn get_escrow_id(wallet_id: u64, name: String) -> u64 {
     let mut names = DynamicArray::<String>::new();
     names.push(name);
-    let escrows: DynamicArray<EscrowInfo> = arc4::abi_call_ret::<(DynamicArray<String>,), DynamicArray<EscrowInfo>>(
-        AppId(wallet_id),
-        SEL_ARC58_GET_ESCROWS,
-        (names,),
-    );
+    let escrows: DynamicArray<EscrowInfo> =
+        AbiCall::new(AppId(wallet_id), SEL_ARC58_GET_ESCROWS)
+            .args((names,))
+            .submit_ret::<DynamicArray<EscrowInfo>>();
     let id = escrows.get(0).0;
     logged_assert!(id != 0, "errNesc");
     id
@@ -1257,7 +1252,7 @@ pub fn refund_released(
 ) -> u64 {
     let refund = released_refund(recorded, balance_before, min_before, forwarded);
     if refund > 0 {
-        itxn::pay(receiver, refund);
+        AbiPayment::new(receiver, refund).submit();
     }
     refund
 }

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -95,11 +95,13 @@ impl SubscriptionStreakGate {
             info.op.as_u64() >= Equal && info.op.as_u64() <= GreaterThanOrEqualTo,
             "errBopr"
         );
-        let _service: Service = arc4::abi_call_ret(
-            AppId(akita_app_list_subscriptions_id(self.akitaDAO.value())),
-            SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
-            (info.merchant, info.serviceID),
-        );
+        let _service: Service =
+            AbiCall::new(
+                AppId(akita_app_list_subscriptions_id(self.akitaDAO.value())),
+                SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
+            )
+            .args((info.merchant, info.serviceID))
+            .submit_ret();
 
         let id = self.new_registry_id();
         self.registry.set(id, info);

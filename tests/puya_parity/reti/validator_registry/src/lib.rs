@@ -5,7 +5,7 @@
 
 #![no_std]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, BoxRef, Bytes, FixedArray, GlobalState, OnCompletion,
@@ -811,7 +811,7 @@ impl ValidatorRegistry {
                         .set_item(i, 0);
 
                     // Force that pool offline since it's moving nodes !
-                    arc4::abi_call_0(AppId(pool_app_id), POOL_GO_OFFLINE);
+                    AbiCall::new(AppId(pool_app_id), POOL_GO_OFFLINE).submit();
 
                     self.add_pool_to_node(validator_id, pool_app_id, node_num);
                     return;
@@ -1190,12 +1190,9 @@ fn nfd_owner(nfd_app_id: u64) -> Bytes {
 /// Checks with the NFD registry that the given NFD App id (by its own claimed name) is valid.
 fn is_nfd_app_id_valid(nfd_app_id: u64) -> bool {
     let name = String::from_bytes_unchecked(app_global_bytes(nfd_app_id, b"i.name"));
-    arc4::abi_call_2_ret(
-        AppId(nfd_registry_app_id()),
-        NFD_IS_VALID_APP_ID,
-        name,
-        nfd_app_id,
-    )
+    AbiCall::new(AppId(nfd_registry_app_id()), NFD_IS_VALID_APP_ID)
+        .args((name, nfd_app_id))
+        .submit_ret::<bool>()
 }
 
 /// Checks if the address is in an (already validated) NFD's list of verified addresses, stored

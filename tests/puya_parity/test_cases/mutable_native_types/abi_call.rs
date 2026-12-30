@@ -1,7 +1,8 @@
 #![no_std]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{
-    AppId, Arc4Codec, Array, Bytes, FixedArray, OnCompletion, String, TxnType, arc4, assert, itxn,
+    AppId, Arc4Codec, Array, Bytes, FixedArray, OnCompletion, String, TxnType, assert, itxn,
     size_of, tx,
 };
 
@@ -73,27 +74,31 @@ impl TestAbiCall {
         let n = tx::num_app_args();
 
         let s1 = FixedStruct { a: n + 1, b: n + 2 };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
-            s1,
-        );
-        let r1 = arc4::abi_call_0_ret::<FixedStruct>(
+        )
+        .args((s1,))
+        .submit();
+        let r1 = AbiCall::new(
             app,
             avm_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
-        );
+        )
+        .submit_ret::<FixedStruct>();
         assert(r1 == s1);
 
         let s2 = FixedStruct { a: n + 2, b: n + 3 };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
-            s2,
-        );
-        let r2 = arc4::abi_call_0_ret::<FixedStruct>(
+        )
+        .args((s2,))
+        .submit();
+        let r2 = AbiCall::new(
             app,
             avm_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
-        );
+        )
+        .submit_ret::<FixedStruct>();
         assert(r2 == s2);
 
         delete_call_me(app);
@@ -108,30 +113,34 @@ impl TestAbiCall {
             fixed: FixedStruct { a: n + 1, b: n + 2 },
             c: n + 3,
         };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
-            s1,
-        );
-        let r1 = arc4::abi_call_0_ret::<NestedStruct>(
+        )
+        .args((s1,))
+        .submit();
+        let r1 = AbiCall::new(
             app,
             avm_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
-        );
+        )
+        .submit_ret::<NestedStruct>();
         assert(r1 == s1);
 
         let s2 = NestedStruct {
             fixed: FixedStruct { a: n + 2, b: n + 3 },
             c: n + 4,
         };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
-            s2,
-        );
-        let r2 = arc4::abi_call_0_ret::<NestedStruct>(
+        )
+        .args((s2,))
+        .submit();
+        let r2 = AbiCall::new(
             app,
             avm_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
-        );
+        )
+        .submit_ret::<NestedStruct>();
         assert(r2 == s2);
 
         delete_call_me(app);
@@ -152,19 +161,21 @@ impl TestAbiCall {
             d: String::from_str("Hello"),
             e: e1,
         };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!(
                 "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
             ),
-            s1,
-        );
-        let r1 = arc4::abi_call_0_ret::<DynamicStruct>(
+        )
+        .args((s1,))
+        .submit();
+        let r1 = AbiCall::new(
             app,
             avm_macros::selector!(
                 "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
             ),
-        );
+        )
+        .submit_ret::<DynamicStruct>();
         assert(r1 == s1);
 
         let mut e2 = Array::<FixedStruct>::new();
@@ -176,19 +187,21 @@ impl TestAbiCall {
             d: String::from_str("Hello"),
             e: e2,
         };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!(
                 "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
             ),
-            s2,
-        );
-        let r2 = arc4::abi_call_0_ret::<DynamicStruct>(
+        )
+        .args((s2,))
+        .submit();
+        let r2 = AbiCall::new(
             app,
             avm_macros::selector!(
                 "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
             ),
-        );
+        )
+        .submit_ret::<DynamicStruct>();
         assert(r2 == s2);
 
         delete_call_me(app);
@@ -201,28 +214,32 @@ impl TestAbiCall {
 
         let fs1 = FixedStruct { a: n + 1, b: n + 2 };
         let arr1 = FixedStruct3::full(fs1);
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
-            arr1,
-        );
-        let r1 = arc4::abi_call_0_ret::<FixedStruct3>(
+        )
+        .args((arr1,))
+        .submit();
+        let r1 = AbiCall::new(
             app,
             avm_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
-        );
+        )
+        .submit_ret::<FixedStruct3>();
         assert(r1 == arr1);
 
         let fs2 = FixedStruct { a: n + 2, b: n + 3 };
         let arr2 = FixedStruct3::full(fs2);
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
-            arr2,
-        );
-        let r2 = arc4::abi_call_0_ret::<FixedStruct3>(
+        )
+        .args((arr2,))
+        .submit();
+        let r2 = AbiCall::new(
             app,
             avm_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
-        );
+        )
+        .submit_ret::<FixedStruct3>();
         assert(r2 == arr2);
 
         delete_call_me(app);
@@ -238,15 +255,17 @@ impl TestAbiCall {
         arr1.push(fs1);
         arr1.push(fs1);
         arr1.push(fs1);
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
-            arr1,
-        );
-        let r1 = arc4::abi_call_0_ret::<Array<FixedStruct>>(
+        )
+        .args((arr1,))
+        .submit();
+        let r1 = AbiCall::new(
             app,
             avm_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
-        );
+        )
+        .submit_ret::<Array<FixedStruct>>();
         assert(r1 == arr1);
 
         let fs2 = FixedStruct { a: n + 2, b: n + 3 };
@@ -254,15 +273,17 @@ impl TestAbiCall {
         arr2.push(fs2);
         arr2.push(fs2);
         arr2.push(fs2);
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
-            arr2,
-        );
-        let r2 = arc4::abi_call_0_ret::<Array<FixedStruct>>(
+        )
+        .args((arr2,))
+        .submit();
+        let r2 = AbiCall::new(
             app,
             avm_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
-        );
+        )
+        .submit_ret::<Array<FixedStruct>>();
         assert(r2 == arr2);
 
         delete_call_me(app);
@@ -273,17 +294,19 @@ impl TestAbiCall {
         let app = create_call_me();
 
         let fs = FixedStruct::arc4_default();
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
-            fs,
-        );
+        )
+        .args((fs,))
+        .submit();
         let ns = NestedStruct::arc4_default();
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
-            ns,
-        );
+        )
+        .args((ns,))
+        .submit();
         let ds = DynamicStruct {
             a: 0,
             b: 0,
@@ -291,27 +314,30 @@ impl TestAbiCall {
             d: String::empty(),
             e: Array::<FixedStruct>::new(),
         };
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!(
                 "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
             ),
-            ds,
-        );
+        )
+        .args((ds,))
+        .submit();
         let fa = FixedStruct3::arc4_default();
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
-            fa,
-        );
+        )
+        .args((fa,))
+        .submit();
         let na = Array::<FixedStruct>::new();
-        arc4::abi_call_1(
+        AbiCall::new(
             app,
             avm_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
-            na,
-        );
+        )
+        .args((na,))
+        .submit();
 
-        arc4::abi_call_0(app, avm_macros::selector!("log_it()void"));
+        AbiCall::new(app, avm_macros::selector!("log_it()void")).submit();
         assert(itxn::num_logs() == 5);
         assert(itxn::log(0) == Bytes::bzero(size_of::<FixedStruct>()));
         assert(itxn::log(1) == Bytes::bzero(size_of::<NestedStruct>()));

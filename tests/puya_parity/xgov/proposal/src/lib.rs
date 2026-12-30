@@ -3,10 +3,10 @@
 
 #![no_std]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiPayment};
 use avm_sdk::gtxn::{PaymentTransaction, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, Box, BoxMap, Bytes, GlobalState, String, assert, global, itxn, tx,
+    Address, AppId, Array, Box, BoxMap, Bytes, GlobalState, String, assert, global, tx,
 };
 
 #[path = "../../common.rs"]
@@ -406,7 +406,7 @@ impl Proposal {
     }
 
     fn pay(&self, receiver: Address, amount: u64) {
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     fn transfer_locked_amount(&self, receiver: Address) {

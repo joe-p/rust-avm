@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
@@ -1364,8 +1364,9 @@ impl AbstractedAccount {
             let factory = self.escrowFactory.value();
             let mut factoryRefund = NEW_COST_FOR_ARC58;
 
-            let onRecord: bool =
-                arc4::abi_call_1_ret(factory, SELECTOR_ESCROW_FACTORY_EXISTS, address);
+            let onRecord: bool = AbiCall::new(factory, SELECTOR_ESCROW_FACTORY_EXISTS)
+                .args((address,))
+                .submit_ret::<bool>();
             if !onRecord {
                 let controlled = self.controlledAddress.value();
                 itxn::begin();
@@ -1386,7 +1387,9 @@ impl AbstractedAccount {
                 factoryRefund += ARC58_WALLET_IDS_BY_ACCOUNTS_MBR;
             }
 
-            arc4::abi_call_1(factory, SELECTOR_ESCROW_FACTORY_DELETE, id);
+            AbiCall::new(factory, SELECTOR_ESCROW_FACTORY_DELETE)
+                .args((id,))
+                .submit();
             self._refund_mbr_to_controlled(factoryRefund);
         }
 

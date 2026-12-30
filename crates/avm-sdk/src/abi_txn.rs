@@ -2273,7 +2273,7 @@ pub trait IntoAbiGroupCall<const STATE: u8, const COUNTED: bool>: Sized {
 /// Tuple of ARC-4 ABI arguments appended to an inner application call's `ApplicationArgs`.
 ///
 /// Implemented for `()` and tuples of 1..=16 [`Arc4Codec`] values, allowing arbitrary-arity
-/// ARC-4 calls via [`abi_call`] / [`AbiCall`].
+/// ARC-4 calls via [`AbiCall`].
 pub trait AbiCallArgs {
     #[doc(hidden)]
     fn append_arc4_args(self);
@@ -3212,27 +3212,4 @@ impl<const STATE: u8, A: AbiCallArgs, X: AbiTxnGroup, R: Arc4Codec>
         let receipt = self.submit_inner();
         (receipt.return_value::<R>(), receipt)
     }
-}
-
-/// Issues an inner ARC-4 ABI call with arbitrary tuple arguments and fee pooling.
-#[inline(always)]
-pub fn abi_call<A: AbiCallArgs>(app_id: AppId, selector: &[u8; 4], args: A) {
-    AbiCall::new(app_id, selector).args(args).submit();
-}
-
-/// Issues an inner ARC-4 ABI call with arbitrary tuple arguments and decodes its `R` return value.
-#[inline(always)]
-pub fn abi_call_ret<A: AbiCallArgs, R: Arc4Codec>(app_id: AppId, selector: &[u8; 4], args: A) -> R {
-    AbiCall::new(app_id, selector).args(args).submit_ret::<R>()
-}
-
-/// Issues an inner ARC-4 ABI call with arbitrary tuple arguments and an explicit fee mode.
-#[inline(always)]
-pub fn abi_call_with_fee<A: AbiCallArgs>(
-    app_id: AppId,
-    selector: &[u8; 4],
-    args: A,
-    fee: InnerTxnFee,
-) {
-    AbiCall::new(app_id, selector).args(args).fee(fee).submit();
 }

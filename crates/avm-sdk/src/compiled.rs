@@ -714,40 +714,6 @@ impl<const STATE: u8, const COUNTED: bool, C: CompiledContract, A, X>
     }
 }
 
-/// Convenience helper: creates the embedded child contract `contract` via ARC-4 method
-/// `selector` with `args`, returning call metadata (`created_application_id` / `return_value`).
-#[inline(always)]
-pub fn arc4_create<C: CompiledContract, A: crate::arc4::AbiCallArgs>(
-    contract: &EmbeddedContract<C>,
-    selector: &[u8; 4],
-    args: A,
-) -> crate::arc4::AbiCallReceipt {
-    Arc4Create::new(contract, selector).args(args).submit_receipt()
-}
-
-/// Convenience helper: creates the embedded child contract and returns the created app ID.
-#[inline(always)]
-pub fn arc4_create_app<C: CompiledContract, A: crate::arc4::AbiCallArgs>(
-    contract: &EmbeddedContract<C>,
-    selector: &[u8; 4],
-    args: A,
-) -> crate::types::AppId {
-    Arc4Create::new(contract, selector).args(args).submit_created()
-}
-
-/// Convenience helper: creates the embedded child contract and returns its decoded return value
-/// alongside call metadata.
-#[inline(always)]
-pub fn arc4_create_ret<C: CompiledContract, A: crate::arc4::AbiCallArgs, R: crate::Arc4Codec>(
-    contract: &EmbeddedContract<C>,
-    selector: &[u8; 4],
-    args: A,
-) -> (R, crate::arc4::AbiCallReceipt) {
-    Arc4Create::new(contract, selector)
-        .args(args)
-        .submit_ret_receipt::<R>()
-}
-
 
 #[cfg(test)]
 mod tests {

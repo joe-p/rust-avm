@@ -3,7 +3,7 @@
 
 #![no_std]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{Address, AppId, BoxMap, Bytes, DynamicArray, GlobalState, assert, intrinsics, tx};
 
 #[path = "../../common.rs"]
@@ -93,11 +93,12 @@ impl Council {
 
         if !self.votes.exists(proposal_id) {
             // no error handling needed here: invalid proposal ID fails the inner call
-            arc4::abi_call_1(
+            AbiCall::new(
                 AppId(self.registry_app_id.get()),
                 IS_PROPOSAL_SELECTOR,
-                proposal_id,
-            );
+            )
+            .args((proposal_id,))
+            .submit();
 
             let (status, exists) =
                 intrinsics::app_global_get_ex_u64(proposal_id, Bytes::from_slice(GS_KEY_STATUS));
@@ -139,7 +140,9 @@ impl Council {
             if approvals >= half_plus_one || rejections >= half_plus_one {
                 // this will allow the proposal to be reviewed
                 let block_result = rejections >= half_plus_one;
-                arc4::abi_call_1(AppId(proposal_id), REVIEW_SELECTOR, block_result);
+                AbiCall::new(AppId(proposal_id), REVIEW_SELECTOR)
+                    .args((block_result,))
+                    .submit();
                 let _ = self.votes.delete(proposal_id);
             }
         }

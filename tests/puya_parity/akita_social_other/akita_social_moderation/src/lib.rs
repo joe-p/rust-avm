@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{Address, AppId, BoxMap, FixedBytes, GlobalState, String, global, tx};
 
 #[path = "../../common.rs"]
@@ -80,11 +80,9 @@ impl AkitaSocialModeration {
         updateFlags: bool,
     ) -> u64 {
         let social = get_akita_social_app_list(self.akitaDAO.value()).social;
-        let post = arc4::abi_call_ret::<_, PostValue>(
-            AppId(social),
-            SEL_SOCIAL_GET_POST,
-            (r#ref,),
-        );
+        let post = AbiCall::new(AppId(social), SEL_SOCIAL_GET_POST)
+            .args((r#ref,))
+            .submit_ret::<PostValue>();
 
         let nextFlagged = if updateFlagged {
             flaggedValue
@@ -97,13 +95,9 @@ impl AkitaSocialModeration {
             post.moderatorFlags
         };
 
-        arc4::abi_call_3(
-            AppId(social),
-            SEL_SOCIAL_SET_POST_MODERATION,
-            r#ref,
-            nextFlagged,
-            nextFlags,
-        );
+        AbiCall::new(AppId(social), SEL_SOCIAL_SET_POST_MODERATION)
+            .args((r#ref, nextFlagged, nextFlags))
+            .submit();
 
         if updateFlagged && nextFlagged != post.againstContentPolicy {
             return if nextFlagged {

@@ -3,7 +3,7 @@
 
 #![allow(dead_code, non_snake_case, non_camel_case_types)]
 
-use avm_sdk::arc4::{self, Arc4Codec};
+use avm_sdk::arc4::{self, AbiCall, Arc4Codec};
 use avm_sdk::crypto;
 use avm_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, assert, global,
@@ -788,17 +788,15 @@ pub fn tip_referral_quote(dao: u64, wallet: AppId, creator: Address) -> u64 {
 pub fn can_call_arc58_opt_in(dao: u64, wallet: u64) -> bool {
     let optin_plugin = app_global_bytes(dao, KEY_PLUGIN_APP_LIST).extract_u64(0);
     let optin_sel = FixedBytes::<4>::from_const_bytes(SEL_OPTIN_PLUGIN_OPT_IN);
-    arc4::abi_call_ret::<(u64, u64, Address, String, FixedBytes<4>), bool>(
-        AppId(wallet),
-        SEL_CAN_CALL,
-        (
+    AbiCall::new(AppId(wallet), SEL_CAN_CALL)
+        .args((
             optin_plugin,
             CALLER_TYPE_GLOBAL,
             Address::zero(),
             String::empty(),
             optin_sel,
-        ),
-    )
+        ))
+        .submit_ret::<bool>()
 }
 
 pub fn check_tip_mbr_requirements(dao: u64, creator: Address, wallet: u64) -> tipMBRInfo {

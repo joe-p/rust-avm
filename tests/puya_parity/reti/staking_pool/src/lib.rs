@@ -5,7 +5,7 @@
 
 #![no_std]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType, BigUInt,
@@ -144,11 +144,12 @@ impl StakingPool {
         let _ = self.stakers.create();
 
         if holds_reward_token {
-            itxn::asset_transfer(
+            AbiAssetTransfer::new(
                 AssetId(reward_token_id),
                 global::current_application_address(),
                 0,
-            );
+            )
+            .submit();
         }
     }
 
@@ -338,7 +339,7 @@ impl StakingPool {
         // can only claim token rewards from validator that has them
         assert(reward_token != 0);
 
-        itxn::asset_transfer(AssetId(reward_token), staker, amount_to_send);
+        AbiAssetTransfer::new(AssetId(reward_token), staker, amount_to_send).submit();
     }
 
     /// Updates the (honor system) algod version for the node associated to this pool.
@@ -380,23 +381,25 @@ impl StakingPool {
         let mut our_pool_pct_of_whole = 0;
         if is_token_eligible {
             let ratio: PoolTokenPayoutRatio = if pool_id == 1 {
-                arc4::abi_call_1_ret(validator_app, SET_TOKEN_PAYOUT_RATIO, validator_id)
+                AbiCall::new(validator_app, SET_TOKEN_PAYOUT_RATIO)
+                    .args((validator_id,))
+                    .submit_ret::<PoolTokenPayoutRatio>()
             } else {
-                let pool_one_app: u64 =
-                    arc4::abi_call_2_ret(validator_app, GET_POOL_APP_ID, validator_id, 1u64);
+                let pool_one_app: u64 = AbiCall::new(validator_app, GET_POOL_APP_ID)
+                    .args((validator_id, 1u64))
+                    .submit_ret::<u64>();
                 pool_one_address = AppId(pool_one_app).address();
                 // ask pool 1 to call the validator, which only accepts this call from pool 1
-                arc4::abi_call_1_ret(
-                    AppId(pool_one_app),
-                    PROXIED_SET_TOKEN_PAYOUT_RATIO,
-                    self.pool_key(),
-                )
+                AbiCall::new(AppId(pool_one_app), PROXIED_SET_TOKEN_PAYOUT_RATIO)
+                    .args((self.pool_key(),))
+                    .submit_ret::<PoolTokenPayoutRatio>()
             };
             our_pool_pct_of_whole = ratio.pool_pct_of_whole.get(pool_id - 1);
         }
 
-        let validator_state: ValidatorCurState =
-            arc4::abi_call_1_ret(validator_app, GET_VALIDATOR_STATE, validator_id);
+        let validator_state: ValidatorCurState = AbiCall::new(validator_app, GET_VALIDATOR_STATE)
+            .args((validator_id,))
+            .submit_ret::<ValidatorCurState>();
 
         // total reward available is current balance - amount staked - MBR
         let app_address = global::current_application_address();
@@ -685,20 +688,15 @@ impl StakingPool {
         assert(pool_key.pool_id != 1);
 
         let validator_app = self.creating_validator_contract_app_id.get();
-        let caller_pool_app_id: u64 = arc4::abi_call_2_ret(
-            validator_app,
-            GET_POOL_APP_ID,
-            pool_key.id,
-            pool_key.pool_id,
-        );
+        let caller_pool_app_id: u64 = AbiCall::new(validator_app, GET_POOL_APP_ID)
+            .args((pool_key.id, pool_key.pool_id))
+            .submit_ret::<u64>();
         assert(caller_pool_app_id == pool_key.pool_app_id);
         assert(tx::sender() == AppId(pool_key.pool_app_id).address());
 
-        arc4::abi_call_1_ret(
-            validator_app,
-            SET_TOKEN_PAYOUT_RATIO,
-            self.validator_id.get(),
-        )
+        AbiCall::new(validator_app, SET_TOKEN_PAYOUT_RATIO)
+            .args((self.validator_id.get(),))
+            .submit_ret::<PoolTokenPayoutRatio>()
     }
 
     fn pool_key(&self) -> ValidatorPoolKey {
@@ -710,19 +708,21 @@ impl StakingPool {
     }
 
     fn validator_config(&self) -> ValidatorConfig {
-        arc4::abi_call_1_ret(
+        AbiCall::new(
             self.creating_validator_contract_app_id.get(),
             GET_VALIDATOR_CONFIG,
-            self.validator_id.get(),
         )
+        .args((self.validator_id.get(),))
+        .submit_ret::<ValidatorConfig>()
     }
 
     fn is_owner_or_manager_caller(&self) -> bool {
-        let (owner, manager): (Address, Address) = arc4::abi_call_1_ret(
+        let (owner, manager): (Address, Address) = AbiCall::new(
             self.creating_validator_contract_app_id.get(),
             GET_VALIDATOR_OWNER_AND_MANAGER,
-            self.validator_id.get(),
-        );
+        )
+        .args((self.validator_id.get(),))
+        .submit_ret::<(Address, Address)>();
         tx::sender() == owner || tx::sender() == manager
     }
 
@@ -731,7 +731,7 @@ impl StakingPool {
     fn pay_reward_token_if_pool_one(&self, staker: Address, amount: u64) {
         if self.pool_id.get() == 1 {
             let reward_token_id = self.validator_config().reward_token_id;
-            itxn::asset_transfer(AssetId(reward_token_id), staker, amount);
+            AbiAssetTransfer::new(AssetId(reward_token_id), staker, amount).submit();
         }
     }
 

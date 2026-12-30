@@ -4,11 +4,11 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, BoxMap, Bytes, FixedBytes, StorageKey, String, global,
-    intrinsics, itxn, ops,
+    intrinsics, ops,
 };
 
 // ============================================================================
@@ -846,7 +846,7 @@ pub fn cleanup_ballot_impl<P: StorageKey, Q: StorageKey>(
     }
 
     if reclaimed > 0 {
-        itxn::pay(guild.address(), reclaimed);
+        AbiPayment::new(guild.address(), reclaimed).submit();
     }
     ballot.voteCount
 }

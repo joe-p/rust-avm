@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, global, logged_assert, tx,
@@ -54,11 +55,13 @@ impl GovernanceParticipationGate {
     }
 
     fn participation_gate(&self, user: Address, within_seconds: u64, min_votes: u64) -> bool {
-        let (last_voted_ts, _last_proposal_id, votes): (u64, u64, u64) = arc4::abi_call_ret(
-            AppId(self.akitaDAO.value()),
-            DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR,
-            (user,),
-        );
+        let (last_voted_ts, _last_proposal_id, votes): (u64, u64, u64) =
+            AbiCall::new(
+                AppId(self.akitaDAO.value()),
+                DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR,
+            )
+            .args((user,))
+            .submit_ret();
 
         if votes < min_votes {
             return false;

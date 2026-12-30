@@ -1,6 +1,7 @@
 #![no_std]
 
-use avm_sdk::{AssetId, arc4, assert, global, gtxn, itxn, tx};
+use avm_sdk::arc4::{self, AbiAssetTransfer};
+use avm_sdk::{AssetId, assert, global, gtxn, tx};
 use avm_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
@@ -32,7 +33,7 @@ impl GroupTransactions {
 
     #[avm_macros::method]
     pub fn opt_in_to_asset(&self, asset: AssetId) {
-        itxn::asset_transfer(asset, global::current_application_address(), 0);
+        AbiAssetTransfer::new(asset, global::current_application_address(), 0).submit();
     }
 
     #[avm_macros::method]

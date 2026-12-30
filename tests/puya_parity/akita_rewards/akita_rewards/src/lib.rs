@@ -4,6 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, Bytes, GlobalState, String, TxnType, global,
@@ -317,7 +318,7 @@ impl Rewards {
         } else {
             tx::sender()
         };
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     /// Opens a draft disbursement; allocations follow in batches, then `finalizeDisbursement`.
@@ -783,9 +784,9 @@ impl Rewards {
             self.refundAllocationMbr(id);
 
             if asset != 0 {
-                itxn::asset_transfer(AssetId(asset), d.creator, userAllocation);
+                AbiAssetTransfer::new(AssetId(asset), d.creator, userAllocation).submit();
             } else {
-                itxn::pay(d.creator, userAllocation);
+                AbiPayment::new(d.creator, userAllocation).submit();
             }
             i += 1;
         }
@@ -838,7 +839,7 @@ impl Rewards {
                         reclaimTo.is_opted_in_asset(AssetId(asset)),
                         "errRcoi"
                     );
-                    itxn::asset_transfer(AssetId(asset), reclaimTo, userAllocation);
+                    AbiAssetTransfer::new(AssetId(asset), reclaimTo, userAllocation).submit();
                 }
             }
             i += 1;
@@ -855,11 +856,11 @@ impl Rewards {
         if funder == reclaimTo || !can_receive_algo(funder, storage) {
             algoAmount += storage;
         } else if storage > 0 {
-            itxn::pay(funder, storage);
+            AbiPayment::new(funder, storage).submit();
         }
 
         if algoAmount > 0 {
-            itxn::pay(reclaimTo, algoAmount);
+            AbiPayment::new(reclaimTo, algoAmount).submit();
         }
     }
 
@@ -875,7 +876,7 @@ impl Rewards {
         let released = self.deleteDisbursement(id);
         let record = self.disbursements.box_key(id);
         let (receiver, amount) = release_deposit(record, d.creator, released);
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
@@ -929,10 +930,6 @@ impl Rewards {
             "errIpma"
         );
 
-        itxn::asset_transfer(
-            AssetId(asset),
-            global::current_application_address(),
-            0,
-        );
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
     }
 }

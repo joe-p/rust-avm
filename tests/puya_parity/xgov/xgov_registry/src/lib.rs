@@ -3,7 +3,7 @@
 
 #![no_std]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, FixedArray, GlobalState, String,
@@ -285,7 +285,7 @@ impl XGovRegistry {
     }
 
     fn disburse_funds(&self, recipient: Address, amount: u64) {
-        itxn::pay(recipient, amount);
+        AbiPayment::new(recipient, amount).submit();
         self.outstanding_funds
             .set(self.outstanding_funds.value() - amount);
     }
@@ -859,10 +859,11 @@ impl XGovRegistry {
 
         let mbr_after = global::current_application_address().balance();
 
-        itxn::pay(
+        AbiPayment::new(
             AppId(proposal_id.0).address(),
             self.open_proposal_fee.value() - (mbr_after - mbr_before),
-        );
+        )
+        .submit();
 
         self.increment_pending_proposals(tx::sender());
 
@@ -895,13 +896,9 @@ impl XGovRegistry {
         xgov.field_last_vote_timestamp()
             .set(global::latest_timestamp());
 
-        let error = arc4::abi_call_3_ret::<Address, u64, u64, String>(
-            AppId(proposal_id),
-            VOTE_SELECTOR,
-            xgov_address,
-            approval_votes,
-            rejection_votes,
-        );
+        let error = AbiCall::new(AppId(proposal_id), VOTE_SELECTOR)
+            .args((xgov_address, approval_votes, rejection_votes))
+            .submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -920,11 +917,9 @@ impl XGovRegistry {
 
         assert(self._is_proposal(AppId(proposal_id)));
 
-        let error = arc4::abi_call_1_ret::<Array<Address>, String>(
-            AppId(proposal_id),
-            UNASSIGN_ABSENTEES_SELECTOR,
-            absentees,
-        );
+        let error = AbiCall::new(AppId(proposal_id), UNASSIGN_ABSENTEES_SELECTOR)
+            .args((absentees,))
+            .submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -973,7 +968,7 @@ impl XGovRegistry {
 
         self.disburse_funds(proposer, requested_amount);
 
-        let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FUND_SELECTOR);
+        let error = AbiCall::new(AppId(proposal_id), FUND_SELECTOR).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -992,7 +987,7 @@ impl XGovRegistry {
 
         assert(self._is_proposal(AppId(proposal_id)));
 
-        let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FINALIZE_SELECTOR);
+        let error = AbiCall::new(AppId(proposal_id), FINALIZE_SELECTOR).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -1014,7 +1009,7 @@ impl XGovRegistry {
         let proposer = self.get_proposal_proposer(AppId(proposal_id));
         assert(tx::sender() == proposer);
 
-        let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), DROP_SELECTOR);
+        let error = AbiCall::new(AppId(proposal_id), DROP_SELECTOR).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -1041,7 +1036,7 @@ impl XGovRegistry {
         self.outstanding_funds
             .set(self.outstanding_funds.value() - amount);
 
-        itxn::pay(self.xgov_manager.value(), amount);
+        AbiPayment::new(self.xgov_manager.value(), amount).submit();
     }
 
     #[avm_sdk::method]
@@ -1049,7 +1044,7 @@ impl XGovRegistry {
         assert(self.is_xgov_payor());
         assert(tx::fee() >= (global::min_txn_fee() * 2));
         assert(amount <= self.compute_available_funds());
-        itxn::pay(self.xgov_payor.value(), amount);
+        AbiPayment::new(self.xgov_payor.value(), amount).submit();
     }
 
     #[avm_sdk::method(readonly)]

@@ -3,9 +3,10 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Bytes, GlobalState, String, arc4, global, intrinsics, logged_assert, tx,
+    Address, AppId, Bytes, GlobalState, String, global, intrinsics, logged_assert, tx,
 };
 
 #[path = "../../common.rs"]
@@ -49,20 +50,20 @@ impl NFDGate {
             return false;
         }
 
-        let verified: bool = arc4::abi_call_ret(
-            AppId(other_app_list_nfd_registry_id(self.akitaDAO.value())),
-            NFD_REGISTRY_IS_VALID_SELECTOR,
-            (String::from_bytes_unchecked(nfd_name), appID),
-        );
+        let verified: bool =
+            AbiCall::new(
+                AppId(other_app_list_nfd_registry_id(self.akitaDAO.value())),
+                NFD_REGISTRY_IS_VALID_SELECTOR,
+            )
+            .args((String::from_bytes_unchecked(nfd_name), appID))
+            .submit_ret();
         if !verified {
             return false;
         }
 
-        let ca_algo_data: Bytes = arc4::abi_call_ret(
-            AppId(appID),
-            NFD_READ_FIELD_SELECTOR,
-            (Bytes::from_slice(NFDMetaKeyVerifiedAddresses),),
-        );
+        let ca_algo_data: Bytes = AbiCall::new(AppId(appID), NFD_READ_FIELD_SELECTOR)
+            .args((Bytes::from_slice(NFDMetaKeyVerifiedAddresses),))
+            .submit_ret();
 
         let user_bytes = user.as_bytes();
         let mut i = 0u64;

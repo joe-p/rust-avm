@@ -4,13 +4,12 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, GlobalState, TxnType, global,
     intrinsics, itxn,
 };
-use avm_sdk::arc4::abi_call_ret;
 
 #[path = "../../common.rs"]
 mod common;
@@ -114,11 +113,9 @@ impl SubscriptionGuildConsensus {
     }
 
     fn service_cost(&self) -> u64 {
-        abi_call_ret(
-            self.subscriptions.value(),
-            SUBSCRIPTIONS_NEW_SERVICE_COST,
-            (0u64, 0u64),
-        )
+        AbiCall::new(self.subscriptions.value(), SUBSCRIPTIONS_NEW_SERVICE_COST)
+            .args((0u64, 0u64))
+            .submit_ret::<u64>()
     }
 
     fn offerings_mbr(&self, count: u64) -> u64 {
@@ -227,7 +224,7 @@ impl SubscriptionGuildConsensus {
         let stored = global::current_application_address().min_balance() - minBalanceBefore;
         let refund = mbrPayment.amount() - paidOut - stored;
         if refund > 0 {
-            itxn::pay(self.guild.value().address(), refund);
+            AbiPayment::new(self.guild.value().address(), refund).submit();
         }
     }
 
@@ -279,14 +276,13 @@ impl SubscriptionGuildConsensus {
     }
 
     fn paid_service(&self, account: Address, subscriptionID: u64, openedAt: u64) -> u64 {
-        let sub: SubscriptionInfoWithExistence = abi_call_ret(
-            self.subscriptions.value(),
-            SUBSCRIPTIONS_GET_SUBSCRIPTION,
-            (SubscriptionKey {
-                address: account,
-                id: subscriptionID,
-            },),
-        );
+        let sub: SubscriptionInfoWithExistence =
+            AbiCall::new(self.subscriptions.value(), SUBSCRIPTIONS_GET_SUBSCRIPTION)
+                .args((SubscriptionKey {
+                    address: account,
+                    id: subscriptionID,
+                },))
+                .submit_ret::<SubscriptionInfoWithExistence>();
         if !sub.exists
             || sub.recipient != global::current_application_address()
             || sub.lastPayment == 0
@@ -476,11 +472,12 @@ impl SubscriptionGuildConsensus {
             },
         );
         self.offeringCount.set(self.offeringCount.value() - 1);
-        arc4::abi_call(
+        AbiCall::new(
             self.subscriptions.value(),
             SUBSCRIPTIONS_SHUTDOWN_SERVICE,
-            (serviceID,),
-        );
+        )
+        .args((serviceID,))
+        .submit();
         if self.activated.value() {
             self.validate_guild_settings();
         }
@@ -588,10 +585,11 @@ impl SubscriptionGuildConsensus {
         );
         if remaining == 0 {
             let _ = self.snapshots.delete(proposalID);
-            itxn::pay(
+            AbiPayment::new(
                 self.guild.value().address(),
                 SUBSCRIPTION_SNAPSHOT_MBR,
-            );
+            )
+            .submit();
         }
         remaining
     }

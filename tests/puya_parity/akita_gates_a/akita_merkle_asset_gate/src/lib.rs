@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, arc4, crypto, global,
@@ -100,17 +101,15 @@ impl MerkleAssetGate {
             Bytes::from_u64(params.asset),
         )));
         let meta = akita_app_list_meta_merkles_id(self.akitaDAO.value());
-        arc4::abi_call_ret(
-            AppId(meta),
-            META_VERIFY_SELECTOR,
-            (
+        AbiCall::new(AppId(meta), META_VERIFY_SELECTOR)
+            .args((
                 info.creator,
                 info.name,
                 leaf,
                 params.proof,
                 MerkleTreeTypeCollection,
-            ),
-        )
+            ))
+            .submit_ret()
     }
 
     #[avm_sdk::method(name = "getRegistrationShape")]

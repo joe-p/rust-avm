@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{
     AppCallTxn, AssetTransferTxn, PaymentTransaction, Transaction, TransactionBase,
 };
@@ -82,7 +82,7 @@ impl AuctionFactory {
     fn pay_creation_fee(&self, fee: u64) {
         if fee > 0 {
             let escrow_address = AppId(self.akitaDAOEscrow.value().app).address();
-            itxn::pay(escrow_address, fee);
+            AbiPayment::new(escrow_address, fee).submit();
         }
     }
 
@@ -315,18 +315,11 @@ impl AuctionFactory {
         );
 
         let auction_address = auction_app.address();
-        itxn::pay(
-            auction_address,
-            global::min_balance() + disbursement_mbr,
-        );
+        AbiPayment::new(auction_address, global::min_balance() + disbursement_mbr).submit();
 
         self.call_optin(auction_app, axfer_asset);
 
-        itxn::asset_transfer(
-            axfer_asset_id,
-            auction_address,
-            assetXfer.asset_amount(),
-        );
+        AbiAssetTransfer::new(axfer_asset_id, auction_address, assetXfer.asset_amount()).submit();
 
         if !is_algo_bid {
             self.call_optin(auction_app, bidAssetID);
@@ -521,16 +514,9 @@ impl AuctionFactory {
         );
 
         let auction_address = auction_app.address();
-        arc4::abi_call_1::<Address>(
-            AppId(prize_box_id),
-            SEL_PRIZE_BOX_TRANSFER,
-            auction_address,
-        );
+        AbiCall::new(AppId(prize_box_id), SEL_PRIZE_BOX_TRANSFER).args((auction_address,)).submit();
 
-        itxn::pay(
-            auction_address,
-            global::min_balance() + disbursement_mbr,
-        );
+        AbiPayment::new(auction_address, global::min_balance() + disbursement_mbr).submit();
 
         if !is_algo_bid {
             self.call_optin(auction_app, bidAssetID);
@@ -626,7 +612,7 @@ impl AuctionFactory {
 
         let refund = released_refund(funder.amount, balance_before, min_before, 0);
         if refund > 0 {
-            itxn::pay(funder.account, refund);
+            AbiPayment::new(funder.account, refund).submit();
         }
     }
 
@@ -647,7 +633,7 @@ impl AuctionFactory {
 
         let refund = released_refund(funder.amount, balance_before, min_before, 0);
         if refund > 0 {
-            itxn::pay(funder.account, refund);
+            AbiPayment::new(funder.account, refund).submit();
         }
     }
 

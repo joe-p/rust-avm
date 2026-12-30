@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, Arc4Codec};
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment, Arc4Codec};
 use avm_sdk::gtxn::{PaymentTxn, TransactionBase};
 use avm_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState,
@@ -152,7 +152,7 @@ impl StakingPoolFactory {
         let akitaRoyalty = self.poolRoyalty();
 
         if leftover > 0 {
-            itxn::pay(AppId(escrow_config.app).address(), leftover);
+            AbiPayment::new(AppId(escrow_config.app).address(), leftover).submit();
         }
 
         // pool.call.create(...)
@@ -193,15 +193,14 @@ impl StakingPoolFactory {
         itxn::submit();
         let new_pool_app = itxn::group_created_application_id(0);
 
-        itxn::pay(
+        AbiPayment::new(
             AppId(new_pool_app.0).address(),
             global::min_balance(),
-        );
-        arc4::abi_call_1(
-            AppId(new_pool_app.0),
-            SEL_STAKING_POOL_INIT,
-            akitaRoyalty,
-        );
+        )
+        .submit();
+        AbiCall::new(AppId(new_pool_app.0), SEL_STAKING_POOL_INIT)
+            .args((akitaRoyalty,))
+            .submit();
         new_pool_app.0
     }
 
@@ -400,11 +399,12 @@ impl StakingPoolFactory {
             payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
             "errIpma"
         );
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
         if count > 0 && escrow.name.as_bytes().len() != 0 {
             opt_akita_escrow_in_and_send(
                 self.akitaDAO.value(),

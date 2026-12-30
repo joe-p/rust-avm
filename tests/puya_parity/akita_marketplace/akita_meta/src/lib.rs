@@ -1,10 +1,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, BigUInt, BoxMap, Bytes, FixedBytes, GlobalState, String,
-    TxnType, global, intrinsics, itxn, tx,
+    global, intrinsics, tx,
 };
 
 #[path = "../../common.rs"]
@@ -86,13 +87,13 @@ impl Meta {
         } else {
             tx::sender()
         };
-        itxn::pay(receiver, amount);
+        AbiPayment::new(receiver, amount).submit();
     }
 
     fn releaseRecord(&self, box_key: Bytes, amount: u64) {
         let (receiver, total) = release_deposit(box_key, tx::sender(), amount);
         if total > 0 {
-            itxn::pay(receiver, total);
+            AbiPayment::new(receiver, total).submit();
         }
     }
 
@@ -441,7 +442,7 @@ impl Meta {
             tx::sender(),
         );
         if previousCost > 0 {
-            itxn::pay(previousPayer, previousCost);
+            AbiPayment::new(previousPayer, previousCost).submit();
         }
     }
 
@@ -618,7 +619,7 @@ impl Meta {
             return 0;
         }
         self.typeFees.set(fees - amount);
-        itxn::pay(AppId(escrowApp).address(), amount);
+        AbiPayment::new(AppId(escrowApp).address(), amount).submit();
         amount
     }
 

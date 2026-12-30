@@ -3,11 +3,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, crypto,
-    global, intrinsics, itxn, tx,
+    global, intrinsics, tx,
 };
 
 #[path = "../../common.rs"]
@@ -93,24 +93,22 @@ impl HyperSwap {
         proof: Array<FixedBytes<32>>,
     ) -> bool {
         let registry = self.offerRegistry.get(id);
-        arc4::abi_call_ret::<_, bool>(
-            AppId(registry),
-            SEL_META_VERIFY,
-            (
+        AbiCall::new(AppId(registry), SEL_META_VERIFY)
+            .args((
                 global::current_application_address(),
                 self.root_name(id, participants),
                 leaf,
                 proof,
                 MERKLE_TREE_TYPE_TRADE,
-            ),
-        )
+            ))
+            .submit_ret::<bool>()
     }
 
     fn refund_storage(&self, payor: Address, owner: Address, amount: u64) {
         if can_receive_algo(payor, amount) {
-            itxn::pay(payor, amount);
+            AbiPayment::new(payor, amount).submit();
         } else if can_receive_algo(owner, amount) {
-            itxn::pay(owner, amount);
+            AbiPayment::new(owner, amount).submit();
         }
     }
 
@@ -145,7 +143,7 @@ impl HyperSwap {
         self.hashes.delete(hashKey);
 
         if asset == 0 {
-            itxn::pay(receiver, amount);
+            AbiPayment::new(receiver, amount).submit();
             self.refund_storage(payor, from, refundAmount);
         } else {
             let (_, is_opted_in) =
@@ -163,17 +161,15 @@ impl HyperSwap {
                 );
 
                 let optin_plugin = get_plugin_app_list(self.akitaDAO.value()).optin;
-                let can_opt_in = arc4::abi_call_ret::<_, bool>(
-                    AppId(receiverWallet),
-                    SEL_ARC58_CAN_CALL,
-                    (
+                let can_opt_in = AbiCall::new(AppId(receiverWallet), SEL_ARC58_CAN_CALL)
+                    .args((
                         optin_plugin,
                         CALLER_TYPE_GLOBAL,
                         global::current_application_address(),
                         String::empty(),
                         FixedBytes::<4>::zero(),
-                    ),
-                );
+                    ))
+                    .submit_ret::<bool>();
                 avm_sdk::logged_assert!(can_opt_in, "errRnoi");
 
                 arc58_opt_in_and_send(
@@ -189,7 +185,7 @@ impl HyperSwap {
                     self.refund_storage(payor, from, refundAmount - optInCost);
                 }
             } else {
-                itxn::asset_transfer(AssetId(asset), receiver, amount);
+                AbiAssetTransfer::new(AssetId(asset), receiver, amount).submit();
                 self.refund_storage(payor, from, refundAmount);
             }
         }
@@ -654,9 +650,9 @@ impl HyperSwap {
         self.hashes.delete(hashKey);
 
         if asset == 0 {
-            itxn::pay(from, amount);
+            AbiPayment::new(from, amount).submit();
         } else {
-            itxn::asset_transfer(AssetId(asset), from, amount);
+            AbiAssetTransfer::new(AssetId(asset), from, amount).submit();
         }
 
         self.refund_storage(payor, from, refundAmount);
@@ -726,20 +722,16 @@ impl HyperSwap {
 
         let refund = self.offerRefunds.get(id);
         let registry = self.offerRegistry.get(id);
-        arc4::abi_call_1(
-            AppId(registry),
-            SEL_META_DELETE_ROOT,
-            self.root_name(id, false),
-        );
-        arc4::abi_call_1(
-            AppId(registry),
-            SEL_META_DELETE_ROOT,
-            self.root_name(id, true),
-        );
+        AbiCall::new(AppId(registry), SEL_META_DELETE_ROOT)
+            .args((self.root_name(id, false),))
+            .submit();
+        AbiCall::new(AppId(registry), SEL_META_DELETE_ROOT)
+            .args((self.root_name(id, true),))
+            .submit();
         self.offers.delete(id);
         self.offerRefunds.delete(id);
         self.offerRegistry.delete(id);
-        itxn::pay(refund.payor, refund.amount);
+        AbiPayment::new(refund.payor, refund.amount).submit();
     }
 
     #[avm_sdk::method(readonly)]
@@ -758,11 +750,12 @@ impl HyperSwap {
             payment.amount() == global::asset_opt_in_min_balance(),
             "errIpma"
         );
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
     }
 
     #[avm_sdk::method(allow_actions = ["UpdateApplication"])]

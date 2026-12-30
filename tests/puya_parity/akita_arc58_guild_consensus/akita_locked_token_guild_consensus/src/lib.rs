@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, BoxMap, Bytes, GlobalState, global, intrinsics,
@@ -96,17 +96,15 @@ impl LockedTokenGuildConsensus {
     }
 
     fn locked_power(&self, account: Address, requiredThrough: u64) -> u64 {
-        let info: Stake = arc4::abi_call_ret(
-            self.staking.value(),
-            STAKING_GET_INFO,
-            (
+        let info: Stake = AbiCall::new(self.staking.value(), STAKING_GET_INFO)
+            .args((
                 account,
                 StakeInfo {
                     asset: self.votingAsset.value().0,
                     r#type: arc4::UInt8::from_u64(STAKING_TYPE_LOCK),
                 },
-            ),
-        );
+            ))
+            .submit_ret::<Stake>();
         if info.expiration <= requiredThrough {
             return 0;
         }
@@ -126,7 +124,9 @@ impl LockedTokenGuildConsensus {
         let mut assets = Array::<u64>::new();
         assets.push(self.votingAsset.value().0);
         let totals: Array<TotalsInfo> =
-            arc4::abi_call_ret(self.staking.value(), STAKING_GET_TOTALS, (assets,));
+            AbiCall::new(self.staking.value(), STAKING_GET_TOTALS)
+                .args((assets,))
+                .submit_ret::<Array<TotalsInfo>>();
         totals.get(0).liveLockedStake / self.votingUnit.value()
     }
 
@@ -134,7 +134,9 @@ impl LockedTokenGuildConsensus {
         let mut assets = Array::<u64>::new();
         assets.push(self.votingAsset.value().0);
         let settings: Array<SettingsCheck> =
-            arc4::abi_call_ret(self.staking.value(), STAKING_GET_SETTINGS, (assets,));
+            AbiCall::new(self.staking.value(), STAKING_GET_SETTINGS)
+                .args((assets,))
+                .submit_ret::<Array<SettingsCheck>>();
         let first = settings.get(0);
         if first.exists { first.value } else { ONE_YEAR }
     }

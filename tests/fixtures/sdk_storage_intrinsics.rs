@@ -3,8 +3,9 @@
 #![no_std]
 
 use avm_sdk::{
-    Address, BigUInt, BoxMap, Bytes, GlobalState, approval, crypto, global, itxn, tx,
+    Address, BigUInt, BoxMap, Bytes, GlobalState, approval, crypto, global, tx,
 };
+use avm_sdk::arc4::AbiPayment;
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -31,7 +32,7 @@ pub fn approval() -> u64 {
     digest.log();
 
     if new_dep > 1000 {
-        itxn::pay(sender, 100);
+        AbiPayment::new(sender, 100).submit();
     }
 
     1

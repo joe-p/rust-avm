@@ -1,7 +1,7 @@
 # `cargo-avm` Child-Contract Artifacts (Phase 5A contract)
 
 This document is the stable contract consumed by Phase 5B's `compile_contract!` /
-`arc4_create` SDK/macro APIs and Phase 5C's xgov migrations.
+`Arc4Create` SDK/macro APIs and Phase 5C's xgov migrations.
 
 ## Declaring children
 

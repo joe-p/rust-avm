@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -81,11 +81,13 @@ impl SubscriptionGate {
 
         let info = arc4::decode::<SubscriptionGateRegistryInfo>(args);
         logged_assert!(info.serviceID != 0, "errIrga");
-        let _service: Service = arc4::abi_call_ret(
-            AppId(akita_app_list_subscriptions_id(self.akitaDAO.value())),
-            SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
-            (info.merchant, info.serviceID),
-        );
+        let _service: Service =
+            AbiCall::new(
+                AppId(akita_app_list_subscriptions_id(self.akitaDAO.value())),
+                SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
+            )
+            .args((info.merchant, info.serviceID))
+            .submit_ret();
 
         let id = self.new_registry_id();
         self.registry.set(id, info);

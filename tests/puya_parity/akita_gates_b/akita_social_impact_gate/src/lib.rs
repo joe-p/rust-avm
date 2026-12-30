@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -56,11 +56,13 @@ impl SocialImpactGate {
     }
 
     fn impact_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
-        let impact: u64 = arc4::abi_call_ret(
-            AppId(social_app_list_impact_id(self.akitaDAO.value())),
-            SOCIAL_GET_USER_IMPACT_SELECTOR,
-            (user,),
-        );
+        let impact: u64 =
+            AbiCall::new(
+                AppId(social_app_list_impact_id(self.akitaDAO.value())),
+                SOCIAL_GET_USER_IMPACT_SELECTOR,
+            )
+            .args((user,))
+            .submit_ret();
         compare_op(impact, op, value)
     }
 

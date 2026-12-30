@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -71,25 +71,21 @@ impl StakingAmountGate {
         let app_id = akita_app_list_staking_id(self.akitaDAO.value());
 
         if r#type.as_u64() == STAKING_TYPE_HEARTBEAT as u64 {
-            staked = arc4::abi_call_ret(
-                AppId(app_id),
-                STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR,
-                (user, asset, include_escrowed),
-            );
+            staked = AbiCall::new(AppId(app_id), STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR)
+                .args((user, asset, include_escrowed))
+                .submit_ret();
         } else {
-            let info: (u64, u64, u64, u64) = arc4::abi_call_ret(
-                AppId(app_id),
-                STAKING_GET_INFO_SELECTOR_FIXED,
-                (user, (asset, r#type)),
-            );
+            let info: (u64, u64, u64, u64) =
+                AbiCall::new(AppId(app_id), STAKING_GET_INFO_SELECTOR_FIXED)
+                    .args((user, (asset, r#type)))
+                    .submit_ret();
             let mut amount_staked = info.0;
 
             if r#type.as_u64() == STAKING_TYPE_SOFT as u64 && amount_staked > 0 {
-                let (_valid, balance): (bool, u64) = arc4::abi_call_ret(
-                    AppId(app_id),
-                    STAKING_SOFT_CHECK_SELECTOR,
-                    (user, asset),
-                );
+                let (_valid, balance): (bool, u64) =
+                    AbiCall::new(AppId(app_id), STAKING_SOFT_CHECK_SELECTOR)
+                        .args((user, asset))
+                        .submit_ret();
                 if balance < amount_staked {
                     amount_staked = balance;
                 }

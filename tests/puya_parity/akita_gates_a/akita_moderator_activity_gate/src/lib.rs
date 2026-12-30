@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, global, logged_assert, tx};
 
@@ -59,11 +60,9 @@ impl ModeratorActivityGate {
             u64,
             u64,
             u64,
-        ) = arc4::abi_call_ret(
-            AppId(moderation),
-            MODERATION_ACTIVITY_SELECTOR,
-            (user,),
-        );
+        ) = AbiCall::new(AppId(moderation), MODERATION_ACTIVITY_SELECTOR)
+            .args((user,))
+            .submit_ret();
 
         if !exists {
             return false;

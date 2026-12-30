@@ -3,10 +3,10 @@
 
 #![no_std]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Create, Array, Bytes, FixedArray, GlobalState, String, assert, global, itxn,
+    Address, AppId, Arc4Create, Array, Bytes, FixedArray, GlobalState, String, assert, global,
 };
 
 #[path = "../../common.rs"]
@@ -177,10 +177,11 @@ impl XGovRegistryInterface for XgovRegistryMock {
 
         let mbr_after = global::current_application_address().min_balance();
 
-        itxn::pay(
+        AbiPayment::new(
             created_app.address(),
             self.open_proposal_fee.value() - (mbr_after - mbr_before),
-        );
+        )
+        .submit();
 
         created_app.0
     }
@@ -227,13 +228,9 @@ impl XGovRegistryInterface for XgovRegistryMock {
         approval_votes: u64,
         rejection_votes: u64,
     ) {
-        let error = arc4::abi_call_3_ret::<Address, u64, u64, String>(
-            AppId(proposal_id),
-            VOTE_SELECTOR,
-            xgov_address,
-            approval_votes,
-            rejection_votes,
-        );
+        let error = AbiCall::new(AppId(proposal_id), VOTE_SELECTOR)
+            .args((xgov_address, approval_votes, rejection_votes))
+            .submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -249,11 +246,9 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: Array<Address>) {
-        let error = arc4::abi_call_1_ret::<Array<Address>, String>(
-            AppId(proposal_id),
-            UNASSIGN_ABSENTEES_SELECTOR,
-            absentees,
-        );
+        let error = AbiCall::new(AppId(proposal_id), UNASSIGN_ABSENTEES_SELECTOR)
+            .args((absentees,))
+            .submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -265,7 +260,7 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn pay_grant_proposal(&self, proposal_id: u64) {
-        let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FUND_SELECTOR);
+        let error = AbiCall::new(AppId(proposal_id), FUND_SELECTOR).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -276,7 +271,7 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn finalize_proposal(&self, proposal_id: u64) {
-        let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), FINALIZE_SELECTOR);
+        let error = AbiCall::new(AppId(proposal_id), FINALIZE_SELECTOR).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -288,7 +283,7 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn drop_proposal(&self, proposal_id: u64) {
-        let error = arc4::abi_call_0_ret::<String>(AppId(proposal_id), DROP_SELECTOR);
+        let error = AbiCall::new(AppId(proposal_id), DROP_SELECTOR).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,

@@ -6,8 +6,8 @@
 use avm_sdk::arc4::{self, AbiCall, AbiPayment, UInt8};
 use avm_sdk::gtxn::PaymentTxn;
 use avm_sdk::{
-    Address, AppId, Array, BoxMap, Bytes, FixedBytes, GlobalState, String, global, itxn,
-    logged_assert, logged_err, tx,
+    Address, AppId, Array, BoxMap, Bytes, FixedBytes, GlobalState, String, global, logged_assert,
+    logged_err, tx,
 };
 
 #[path = "../../common.rs"]
@@ -1055,7 +1055,7 @@ impl AkitaDAO {
             } else {
                 tx::sender()
             };
-            itxn::pay(receiver, diff);
+            AbiPayment::new(receiver, diff).submit();
         }
     }
 
@@ -1121,7 +1121,7 @@ impl AkitaDAO {
         self.proposals.delete(proposalID);
         let (receiver, amount) = release_deposit(key, p.creator, refund);
         if amount > 0 {
-            itxn::pay(receiver, amount);
+            AbiPayment::new(receiver, amount).submit();
         }
     }
 
@@ -1271,10 +1271,10 @@ impl AkitaDAO {
         if mbrPayment.sender() == tx::sender() {
             toVoter += surplus;
         } else if surplus > 0 {
-            itxn::pay(mbrPayment.sender(), surplus);
+            AbiPayment::new(mbrPayment.sender(), surplus).submit();
         }
         if toVoter > 0 {
-            itxn::pay(tx::sender(), toVoter);
+            AbiPayment::new(tx::sender(), toVoter).submit();
         }
     }
 
@@ -1548,7 +1548,7 @@ impl AkitaDAO {
                 deposit = DAO_LEGACY_PROPOSAL_VOTES_MBR;
             }
             if can_receive_algo(receiver, deposit) {
-                itxn::pay(receiver, deposit);
+                AbiPayment::new(receiver, deposit).submit();
             }
             i += 1;
         }

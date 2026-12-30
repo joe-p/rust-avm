@@ -1,7 +1,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{
     ApplicationCallTransaction, AssetTransferTransaction, PaymentTransaction, Transaction,
     TransactionBase,
@@ -393,9 +393,9 @@ impl Marketplace {
             float,
         );
         let listingAddr = AppId(listingAppId).address();
-        itxn::pay(listingAddr, global::min_balance() + cost.disbursement);
+        AbiPayment::new(listingAddr, global::min_balance() + cost.disbursement).submit();
         self.optinChild(listingAppId, assetXfer.xfer_asset().id());
-        itxn::asset_transfer(assetXfer.xfer_asset(), listingAddr, assetXfer.asset_amount());
+        AbiAssetTransfer::new(assetXfer.xfer_asset(), listingAddr, assetXfer.asset_amount()).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
             let escrow = self.akitaDAOEscrow.value();
@@ -469,8 +469,8 @@ impl Marketplace {
             float,
         );
         let listingAddr = AppId(listingAppId).address();
-        itxn::pay(listingAddr, global::min_balance() + cost.disbursement);
-        arc4::abi_call_1(prizeBoxTransferTxn.app_id(), SEL_PRIZE_BOX_TRANSFER, listingAddr);
+        AbiPayment::new(listingAddr, global::min_balance() + cost.disbursement).submit();
+        AbiCall::new(prizeBoxTransferTxn.app_id(), SEL_PRIZE_BOX_TRANSFER).args((listingAddr,)).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
             let escrow = self.akitaDAOEscrow.value();

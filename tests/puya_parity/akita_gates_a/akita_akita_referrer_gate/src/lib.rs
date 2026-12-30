@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, assert, global, intrinsics,
@@ -106,7 +107,9 @@ impl AkitaReferrerGate {
         let info = self.registry.get(registryID);
         let escrow = other_app_list_escrow_id(self.akitaDAO.value());
         let registered: Bytes =
-            arc4::abi_call_ret(AppId(escrow), ESCROW_GET_SELECTOR, (caller,));
+            AbiCall::new(AppId(escrow), ESCROW_GET_SELECTOR)
+                .args((caller,))
+                .submit_ret();
         if registered != args {
             return false;
         }

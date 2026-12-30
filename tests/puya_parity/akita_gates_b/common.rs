@@ -5,7 +5,7 @@
 
 #![allow(dead_code, non_upper_case_globals, non_snake_case)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::{
     Address, AppId, Bytes, FixedBytes, Packable, String, assert, crypto, global, intrinsics, ops,
     tx,
@@ -382,11 +382,9 @@ pub fn get_origin_account(wallet_id: AppId) -> Address {
 pub fn legacy_wallet_of(dao: u64, address: Address) -> AppId {
     let escrow_factory = other_app_list_escrow_id(dao);
     let wallet_factory = akita_app_list_wallet_id(dao);
-    let data: Bytes = arc4::abi_call_ret(
-        AppId(escrow_factory),
-        ESCROW_GET_SELECTOR,
-        (address,),
-    );
+    let data: Bytes = AbiCall::new(AppId(escrow_factory), ESCROW_GET_SELECTOR)
+        .args((address,))
+        .submit_ret();
     if data.len() != 8 {
         return AppId(0);
     }
@@ -487,14 +485,13 @@ pub fn get_active_subscription(
     service_id: u64,
 ) -> ActiveSubscription {
     let subscriptions_app = akita_app_list_subscriptions_id(dao);
-    let info: SubscriptionInfoWithExistence = arc4::abi_call_ret(
-        AppId(subscriptions_app),
-        SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR,
-        (SubscriptionKey {
-            address: subscriber,
-            id,
-        },),
-    );
+    let info: SubscriptionInfoWithExistence =
+        AbiCall::new(AppId(subscriptions_app), SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR)
+            .args((SubscriptionKey {
+                address: subscriber,
+                id,
+            },))
+            .submit_ret();
     let now = global::latest_timestamp();
     if !info.exists
         || service_id == 0
@@ -509,11 +506,9 @@ pub fn get_active_subscription(
         };
     }
 
-    let shutdown: bool = arc4::abi_call_ret(
-        AppId(subscriptions_app),
-        SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR,
-        (merchant, service_id),
-    );
+    let shutdown: bool = AbiCall::new(AppId(subscriptions_app), SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR)
+        .args((merchant, service_id))
+        .submit_ret();
     if shutdown {
         return ActiveSubscription {
             active: false,
@@ -547,11 +542,10 @@ pub fn divw(a: u64, b: u64, c: u64) -> u64 {
 
 /// `utils/functions.ts::getStakingPowerThrough(..., Global.latestTimestamp)`.
 pub fn get_staking_power(staking_app: u64, user: Address, asset: u64) -> u64 {
-    let info: (u64, u64, u64, u64) = arc4::abi_call_ret(
-        AppId(staking_app),
-        STAKING_GET_INFO_SELECTOR_FIXED,
-        (user, (asset, STAKING_TYPE_LOCK)),
-    );
+    let info: (u64, u64, u64, u64) =
+        AbiCall::new(AppId(staking_app), STAKING_GET_INFO_SELECTOR_FIXED)
+            .args((user, (asset, STAKING_TYPE_LOCK)))
+            .submit_ret();
     let expiration = info.2;
     let now = global::latest_timestamp();
     if expiration <= now {

@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{AppId, DynamicArray, String, global};
 
 #[path = "../../common.rs"]
@@ -37,7 +37,9 @@ impl AbstractedAccountMBR {
         let mut names = DynamicArray::<String>::new();
         names.push(escrow);
         let escrow_infos: DynamicArray<EscrowInfo> =
-            arc4::abi_call_1_ret(AppId(appId), SELECTOR_GET_ESCROWS, names);
+            AbiCall::new(AppId(appId), SELECTOR_GET_ESCROWS)
+                .args((names,))
+                .submit_ret::<DynamicArray<EscrowInfo>>();
         let first = escrow_infos.get(0);
 
         AbstractAccountBoxMBRData {

@@ -1,8 +1,36 @@
 # Legacy ABI Helper Removal Plan (`rust-avm`)
 
+## Completion summary (2026-12-30)
+
+Status: **complete** — all legacy ABI compatibility helpers and re-exports removed.
+
+- **Parity corpus migration:** 398 legacy call sites migrated across 80 `.rs` files:
+  243 `abi_call*` calls -> `AbiCall`, 109 `itxn::pay` -> `AbiPayment`, 46
+  `itxn::asset_transfer` -> `AbiAssetTransfer`. Non-parity: `tests/fixtures/
+  sdk_storage_intrinsics.rs` migrated `itxn::pay` -> `AbiPayment`, and
+  `crates/cargo-avm/tests/compiled_contract_embedding.rs` migrated from `arc4_create_app`
+  to `Arc4Create::new(...).submit_created()`.
+- **SDK cleanup:** deleted all 14 legacy `abi_call*` free functions from
+  `crates/avm-sdk/src/{arc4,abi_txn}.rs`, `itxn::pay`/`itxn::asset_transfer` from
+  `lib.rs`, and `arc4_create`/`arc4_create_app`/`arc4_create_ret` from `compiled.rs`,
+  including their `arc4`/crate-root re-exports. Updated `AGENTS.md`,
+  `ABI_ERGONOMICS.md`, `COMPILED_CONTRACTS.md`, `CHILD_ARTIFACTS.md`, and stale macro
+  diagnostics.
+- **Benchmark deltas (`BENCHMARKS.md`, algod online, 445/445 compiled cleanly):** net
+  `-103 B` across 9 contracts — `akita_social_moderation` `-93 B`,
+  `akita_arc58_dao` `-6 B`, `akita_abstracted_account` `-4 B`,
+  `akita_subscription_gate` `-2 B`, `akita_subscription_streak_gate` `-2 B`,
+  `akita_staking_power_gate` `-1 B`, `xgov_registry_mock` `-1 B`;
+  `akita_abstracted_account_factory` `+3 B`, `akita_social_impact_gate` `+3 B`. No
+  selector/ARC-56/state/event semantic changes.
+- **Verification:** `cargo +nightly-2026-12-27 build --offline`, clippy `--workspace
+  --all-targets --offline -- -D warnings`, full `cargo +nightly-2026-12-27 test --offline`
+  (including all 445 `puya_parity` contracts and ARC-56 comparison/validation), and
+  `python3 tests/puya_parity/compare.py` all pass.
+
 ## 1. Purpose
 
-Follow-up to the completed [`../../completed/abi_ergonomics/PLAN.md`](../../completed/abi_ergonomics/PLAN.md)
+Follow-up to the completed [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md)
 plan. The typed builders, generated C2C clients, and inner-group APIs are now in place, and the
 low-risk API trims have already been completed:
 
@@ -119,60 +147,60 @@ Notes:
 
 ### Phase 1 — Baseline capture & non-parity migrations
 
-- [ ] Capture baseline NFD/parity artifacts or run `compare.py` for size deltas before edits
+- [x] Capture baseline NFD/parity artifacts or run `compare.py` for size deltas before edits
       (current `BENCHMARKS.md` already reflects the low-risk trim).
-- [ ] Migrate non-parity callers/fixtures:
-  - [ ] `tests/fixtures/sdk_storage_intrinsics.rs`: `itxn::pay` -> `AbiPayment`.
-  - [ ] `tests/puya_parity/test_cases/abi_call_ergonomics.rs`: replace legacy free-function
+- [x] Migrate non-parity callers/fixtures:
+  - [x] `tests/fixtures/sdk_storage_intrinsics.rs`: `itxn::pay` -> `AbiPayment`.
+  - [x] `tests/puya_parity/test_cases/abi_call_ergonomics.rs`: replace legacy free-function
         exercises with `AbiCall` equivalents while preserving contract methods/selectors/ops.
-  - [ ] `crates/cargo-avm/tests/compiled_contract_embedding.rs`: `arc4_create_app` ->
+  - [x] `crates/cargo-avm/tests/compiled_contract_embedding.rs`: `arc4_create_app` ->
         `Arc4Create::new(...).args(...).submit_created()`.
-  - [ ] Any `crates/**` tests/examples still referencing the legacy APIs.
-- [ ] Run focused tests for migrated fixtures and `cargo check`/clippy on SDK/macros.
+  - [x] Any `crates/**` tests/examples still referencing the legacy APIs.
+- [x] Run focused tests for migrated fixtures and `cargo check`/clippy on SDK/macros.
 
 ### Phase 2 — Parity corpus migration (`tests/puya_parity/**`)
 
 Fan out across disjoint directory groups (can be parallelized with subagents):
 
-- [ ] Akita groups (`tests/puya_parity/akita_*` and their `common.rs` files).
-- [ ] xGov (`tests/puya_parity/xgov/**`), reti (`tests/puya_parity/reti/**`), devportal
+- [x] Akita groups (`tests/puya_parity/akita_*` and their `common.rs` files).
+- [x] xGov (`tests/puya_parity/xgov/**`), reti (`tests/puya_parity/reti/**`), devportal
       (`tests/puya_parity/devportal/**`).
-- [ ] Test cases/examples (`tests/puya_parity/test_cases/**`,
+- [x] Test cases/examples (`tests/puya_parity/test_cases/**`,
       `tests/puya_parity/examples/**`, other parity crates).
-- [ ] For each group: migrate `abi_call*` -> `AbiCall`, `itxn::pay`/`asset_transfer` ->
+- [x] For each group: migrate `abi_call*` -> `AbiCall`, `itxn::pay`/`asset_transfer` ->
       `AbiPayment`/`AbiAssetTransfer`, remove stale imports; compile group with
       `PUYA_PARITY_FILTER=<group>` and confirm no remaining legacy symbols.
-- [ ] Do not touch `manifest.tsv` or contract ABI method names; keep required ops satisfied.
+- [x] Do not touch `manifest.tsv` or contract ABI method names; keep required ops satisfied.
 
 ### Phase 3 — Remove legacy SDK APIs & update docs
 
-- [ ] Delete legacy `abi_call*` functions from `crates/avm-sdk/src/arc4.rs` and
+- [x] Delete legacy `abi_call*` functions from `crates/avm-sdk/src/arc4.rs` and
       `crates/avm-sdk/src/abi_txn.rs` (including free `abi_call`, `abi_call_ret`,
       `abi_call_with_fee`).
-- [ ] Delete `itxn::pay` and `itxn::asset_transfer` from `crates/avm-sdk/src/lib.rs`.
-- [ ] Delete `arc4_create`, `arc4_create_app`, `arc4_create_ret` from
+- [x] Delete `itxn::pay` and `itxn::asset_transfer` from `crates/avm-sdk/src/lib.rs`.
+- [x] Delete `arc4_create`, `arc4_create_app`, `arc4_create_ret` from
       `crates/avm-sdk/src/compiled.rs`; remove re-exports from `arc4.rs`/`lib.rs`.
-- [ ] Update docs:
-  - [ ] `AGENTS.md` §3 typed ABI calls bullet (remove legacy helper compatibility wording),
+- [x] Update docs:
+  - [x] `AGENTS.md` §3 typed ABI calls bullet (remove legacy helper compatibility wording),
         §3 child-contract bullet (remove free `arc4_create*` mention).
-  - [ ] `crates/avm-sdk/ABI_ERGONOMICS.md` (remove legacy helpers/free creation helpers
+  - [x] `crates/avm-sdk/ABI_ERGONOMICS.md` (remove legacy helpers/free creation helpers
         sections; keep `AbiCall`/`Arc4Create` builder examples).
-  - [ ] `crates/avm-sdk/COMPILED_CONTRACTS.md` (headings/examples that mention
+  - [x] `crates/avm-sdk/COMPILED_CONTRACTS.md` (headings/examples that mention
         `arc4_create`/`arc4_create_app`/`arc4_create_ret`).
-  - [ ] Any doc examples/comments still referencing removed APIs.
-- [ ] `rg` audit for zero remaining references to all removed symbol names.
+  - [x] Any doc examples/comments still referencing removed APIs.
+- [x] `rg` audit for zero remaining references to all removed symbol names.
 
 ### Phase 4 — Full verification
 
-- [ ] `cargo +nightly-2026-12-27 build --offline`
-- [ ] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
-- [ ] `cargo +nightly-2026-12-27 test --offline`
-- [ ] `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity`
-- [ ] `python3 tests/puya_parity/compare.py` (algod online if available; updates
+- [x] `cargo +nightly-2026-12-27 build --offline`
+- [x] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
+- [x] `cargo +nightly-2026-12-27 test --offline`
+- [x] `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity`
+- [x] `python3 tests/puya_parity/compare.py` (algod online if available; updates
       `BENCHMARKS.md`) — inspect all size deltas, confirm no unintended regressions and record
       intentional canonical-order deltas.
-- [ ] Spot-check migrated TEAL with `tests/localnet/verify_teal.sh` where relevant.
-- [ ] Confirm selectors/state/events/ARC-56 are unchanged in parity report; update this plan
+- [x] Spot-check migrated TEAL with `tests/localnet/verify_teal.sh` where relevant.
+- [x] Confirm selectors/state/events/ARC-56 are unchanged in parity report; update this plan
       or completion summary with final counts and benchmark deltas.
 
 ---

@@ -5,6 +5,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::{PaymentTransaction, Transaction};
 use avm_sdk::{
     AppId, Arc4Codec, BoxMap, Bytes, GlobalState, OnCompletion, String, TxnType, global,
@@ -218,7 +219,7 @@ impl GuildConsensusFactory {
         itxn::submit();
 
         let consensus = itxn::created_application_id();
-        itxn::pay(consensus.address(), global::min_balance());
+        AbiPayment::new(consensus.address(), global::min_balance()).submit();
         consensus
     }
 

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, Arc4Codec};
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment, Arc4Codec};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String,
@@ -225,9 +225,9 @@ impl StakingPool {
             return;
         }
         if asset == 0 {
-            itxn::pay(receiver, amount);
+            AbiPayment::new(receiver, amount).submit();
         } else {
-            itxn::asset_transfer(AssetId(asset), receiver, amount);
+            AbiAssetTransfer::new(AssetId(asset), receiver, amount).submit();
         }
     }
 
@@ -262,10 +262,10 @@ impl StakingPool {
         let escrow = self.akitaDAOEscrow.value();
         let escrow_addr = AppId(escrow.app).address();
         if asset == 0 {
-            itxn::pay(escrow_addr, amount);
+            AbiPayment::new(escrow_addr, amount).submit();
         } else {
             logged_assert!(is_opted_in(escrow_addr, asset), "errDnoi");
-            itxn::asset_transfer(AssetId(asset), escrow_addr, amount);
+            AbiAssetTransfer::new(AssetId(asset), escrow_addr, amount).submit();
         }
         amount
     }
@@ -600,30 +600,22 @@ impl StakingPool {
 
         let staking_app = get_akita_app_list(self.akitaDAO.value()).staking;
         if poolType == POOL_STAKING_TYPE_SOFT as u64 {
-            let (valid, balance): (bool, u64) = arc4::abi_call_ret::<
-                (u64, Address, u64),
-                (bool, u64),
-            >(
-                AppId(staking_app),
-                SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE,
-                (
-                    global::current_application_id().0,
-                    entry.address,
-                    entry.asset,
-                ),
-            );
+            let (valid, balance): (bool, u64) =
+                AbiCall::new(AppId(staking_app), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE)
+                    .args((
+                        global::current_application_id().0,
+                        entry.address,
+                        entry.asset,
+                    ))
+                    .submit_ret::<(bool, u64)>();
             if valid && balance >= entry.quantity {
                 return ObjectC3416591 { valid, balance };
             }
         } else {
-            let info: (u64, u64, u64, u64) = arc4::abi_call_ret::<
-                (Address, (u64, u8)),
-                (u64, u64, u64, u64),
-            >(
-                AppId(staking_app),
-                SEL_STAKING_GET_INFO,
-                (entry.address, (entry.asset, poolType as u8)),
-            );
+            let info: (u64, u64, u64, u64) =
+                AbiCall::new(AppId(staking_app), SEL_STAKING_GET_INFO)
+                    .args((entry.address, (entry.asset, poolType as u8)))
+                    .submit_ret::<(u64, u64, u64, u64)>();
             let amount = info.0;
             let last_update = info.1;
             let expiration = info.2;
@@ -676,11 +668,12 @@ impl StakingPool {
         } else if poolType == POOL_STAKING_TYPE_HEARTBEAT as u64 {
             let entry = self.entries.get(id);
             let staking_app = get_akita_app_list(self.akitaDAO.value()).staking;
-            let avg: u64 = arc4::abi_call_ret::<(Address, u64, bool), u64>(
+            let avg: u64 = AbiCall::new(
                 AppId(staking_app),
                 SEL_STAKING_GET_HEARTBEAT_AVERAGE,
-                (entry.address, entry.asset, true),
-            );
+            )
+            .args((entry.address, entry.asset, true))
+            .submit_ret::<u64>();
             if avg >= entry.quantity {
                 return ObjectC3416591 {
                     valid: true,
@@ -763,31 +756,25 @@ impl StakingPool {
         let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
         let (paid, tracked) = self.roundPaid.maybe(rewardID);
         if tracked && paid == 0 {
-            arc4::abi_call_1(
-                AppId(rewards_app),
-                SEL_REWARDS_CLOSE_DISBURSEMENT,
-                disbursementID,
-            );
+            AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
+                .args((disbursementID,))
+                .submit();
             return;
         }
         let title = self.title.value();
         let rewards_title = title.concat(String::from_str(" - Rewards"));
-        arc4::abi_call::<(u64, String, u64, u64, String)>(
-            AppId(rewards_app),
-            SEL_REWARDS_EDIT_DISBURSEMENT,
-            (
+        AbiCall::new(AppId(rewards_app), SEL_REWARDS_EDIT_DISBURSEMENT)
+            .args((
                 disbursementID,
                 rewards_title,
-                0,
+                0u64,
                 global::latest_timestamp() + expiration,
                 String::empty(),
-            ),
-        );
-        arc4::abi_call_1(
-            AppId(rewards_app),
-            SEL_REWARDS_FINALIZE_DISBURSEMENT,
-            disbursementID,
-        );
+            ))
+            .submit();
+        AbiCall::new(AppId(rewards_app), SEL_REWARDS_FINALIZE_DISBURSEMENT)
+            .args((disbursementID,))
+            .submit();
         self.roundRewards.set(disbursementID, rewardID);
     }
 
@@ -1054,14 +1041,9 @@ impl StakingPool {
                     intrinsics::sha256(Bytes::from_u64(asset)),
                 ));
                 let meta_app = get_akita_app_list(self.akitaDAO.value()).metaMerkles;
-                let verified: bool = arc4::abi_call_ret::<
-                    (Address, String, FixedBytes<32>, Proof, u64),
-                    bool,
-                >(
-                    AppId(meta_app),
-                    SEL_META_VERIFY,
-                    (address, name, leaf, proof, MERKLE_TREE_TYPE_ASSET),
-                );
+                let verified: bool = AbiCall::new(AppId(meta_app), SEL_META_VERIFY)
+                    .args((address, name, leaf, proof, MERKLE_TREE_TYPE_ASSET))
+                    .submit_ret::<bool>();
                 logged_assert!(verified, "errFsvf");
             }
 
@@ -1102,14 +1084,10 @@ impl StakingPool {
             } else if poolType != POOL_STAKING_TYPE_NONE as u64
                 && poolType != POOL_STAKING_TYPE_HEARTBEAT as u64
             {
-                let stake_info: (u64, u64, u64, u64) = arc4::abi_call_ret::<
-                    (Address, (u64, u8)),
-                    (u64, u64, u64, u64),
-                >(
-                    AppId(staking_app),
-                    SEL_STAKING_GET_INFO,
-                    (sender, (asset, poolType as u8)),
-                );
+                let stake_info: (u64, u64, u64, u64) =
+                    AbiCall::new(AppId(staking_app), SEL_STAKING_GET_INFO)
+                        .args((sender, (asset, poolType as u8)))
+                        .submit_ret::<(u64, u64, u64, u64)>();
                 logged_assert!(stake_info.0 >= quantity, "errUslo");
             }
 
@@ -1278,7 +1256,7 @@ impl StakingPool {
         let balance = self_addr.balance();
         let min_balance = self_addr.min_balance();
         if balance > min_balance {
-            itxn::pay(self.creator.value(), balance - min_balance);
+            AbiPayment::new(self.creator.value(), balance - min_balance).submit();
         }
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
@@ -1310,11 +1288,12 @@ impl StakingPool {
             payment.amount() == optin_mbr + rewards_mbr,
             "errIpay"
         );
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
         self.optAkitaEscrowInAndSend(asset, 0);
     }
 
@@ -1613,11 +1592,9 @@ impl StakingPool {
 
         if self.r#type.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
             let staking = get_akita_app_list(self.akitaDAO.value()).staking;
-            arc4::abi_call::<(Address, u64)>(
-                AppId(staking),
-                SEL_STAKING_RECLAIM_APP_STAKE,
-                (address, asset),
-            );
+            AbiCall::new(AppId(staking), SEL_STAKING_RECLAIM_APP_STAKE)
+                .args((address, asset))
+                .submit();
             refund += APP_SOFT_STAKES_MBR;
         }
 
@@ -1636,7 +1613,7 @@ impl StakingPool {
         if !can_receive_algo(receiver, refund) {
             return;
         }
-        itxn::pay(receiver, refund);
+        AbiPayment::new(receiver, refund).submit();
     }
 
     #[avm_sdk::method]
@@ -1702,14 +1679,12 @@ impl StakingPool {
             "errBnrd"
         );
         let beacon_app = get_other_app_list(self.akitaDAO.value()).vrfBeacon;
-        let seed: Bytes = arc4::abi_call_ret::<(u64, Bytes), Bytes>(
-            AppId(beacon_app),
-            SEL_BEACON_GET,
-            (
+        let seed: Bytes = AbiCall::new(AppId(beacon_app), SEL_BEACON_GET)
+            .args((
                 reward.activeDisbursementRoundStart,
                 self.salt.value().as_bytes(),
-            ),
-        );
+            ))
+            .submit_ret::<Bytes>();
         if seed.len() == 0 {
             logged_assert!(
                 global::round()
@@ -1717,11 +1692,9 @@ impl StakingPool {
                 "errBnrd"
             );
             let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
-            arc4::abi_call_1(
-                AppId(rewards_app),
-                SEL_REWARDS_CLOSE_DISBURSEMENT,
-                reward.activeDisbursementID,
-            );
+            AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
+                .args((reward.activeDisbursementID,))
+                .submit();
             self.closeRound(rewardID);
             return;
         }
@@ -1817,31 +1790,25 @@ impl StakingPool {
             if mode == ABORT_FINALIZE {
                 let title = self.title.value();
                 let rewards_title = title.concat(String::from_str(" - Rewards"));
-                arc4::abi_call::<(u64, String, u64, u64, String)>(
-                    AppId(rewards_app),
-                    SEL_REWARDS_EDIT_DISBURSEMENT,
-                    (
+                AbiCall::new(AppId(rewards_app), SEL_REWARDS_EDIT_DISBURSEMENT)
+                    .args((
                         reward.activeDisbursementID,
                         rewards_title,
-                        0,
+                        0u64,
                         global::latest_timestamp() + reward.expiration,
                         String::empty(),
-                    ),
-                );
-                arc4::abi_call_1(
-                    AppId(rewards_app),
-                    SEL_REWARDS_FINALIZE_DISBURSEMENT,
-                    reward.activeDisbursementID,
-                );
+                    ))
+                    .submit();
+                AbiCall::new(AppId(rewards_app), SEL_REWARDS_FINALIZE_DISBURSEMENT)
+                    .args((reward.activeDisbursementID,))
+                    .submit();
                 self.roundRewards
                     .set(reward.activeDisbursementID, rewardID);
             } else {
                 logged_assert!(mode == ABORT_CLOSE, "errIdph");
-                arc4::abi_call_1(
-                    AppId(rewards_app),
-                    SEL_REWARDS_CLOSE_DISBURSEMENT,
-                    reward.activeDisbursementID,
-                );
+                AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
+                    .args((reward.activeDisbursementID,))
+                    .submit();
             }
         }
         self.closeRound(rewardID);
@@ -1874,11 +1841,9 @@ impl StakingPool {
             } else {
                 intrinsics::asset_holding_balance(self_addr, AssetId(asset)).0
             };
-            arc4::abi_call::<(u64, DynamicArray<AllocationReclaimDetails>)>(
-                AppId(rewards_app),
-                SEL_REWARDS_RECLAIM_REWARDS,
-                (disbursementID, reclaims),
-            );
+            AbiCall::new(AppId(rewards_app), SEL_REWARDS_RECLAIM_REWARDS)
+                .args((disbursementID, reclaims))
+                .submit();
             let after = if asset == 0 {
                 self_addr.balance()
             } else {
@@ -1890,11 +1855,9 @@ impl StakingPool {
         }
 
         if close {
-            arc4::abi_call_1(
-                AppId(rewards_app),
-                SEL_REWARDS_CLOSE_DISBURSEMENT,
-                disbursementID,
-            );
+            AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
+                .args((disbursementID,))
+                .submit();
             let _ = self.roundRewards.delete(disbursementID);
         }
     }
@@ -1948,11 +1911,9 @@ impl StakingPool {
         }
         let gate_app = get_akita_app_list(self.akitaDAO.value()).gate;
         let entry = self.entries.get(id);
-        let passes: bool = arc4::abi_call_ret::<(GateCtx, u64, GateArgs), bool>(
-            AppId(gate_app),
-            SEL_GATE_CHECK_FOR,
-            (ctx, self.gateID.value(), entry.gateArgs),
-        );
+        let passes: bool = AbiCall::new(AppId(gate_app), SEL_GATE_CHECK_FOR)
+            .args((ctx, self.gateID.value(), entry.gateArgs))
+            .submit_ret::<bool>();
         if !passes {
             let mut updated = entry;
             updated.disqualified = true;

@@ -2,6 +2,7 @@
 //! InferenceNetwork ports.
 #![allow(dead_code, non_snake_case, non_camel_case_types)]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, String, arc4, assert, crypto,
@@ -953,17 +954,15 @@ pub fn gate_check_ctx(
 
 pub fn can_call_arc58_opt_in(akita_dao: u64, app_id: u64) -> bool {
     let optin = get_plugin_app_list(akita_dao).optin;
-    arc4::abi_call_ret::<_, bool>(
-        AppId(app_id),
-        SEL_ARC58_CAN_CALL,
-        (
+    AbiCall::new(AppId(app_id), SEL_ARC58_CAN_CALL)
+        .args((
             optin,
             CALLER_TYPE_GLOBAL,
             Address::zero(),
             String::empty(),
             FixedBytes::<4>::from_bytes_unchecked(Bytes::from_slice(SEL_OPTIN_PLUGIN_OPT_IN)),
-        ),
-    )
+        ))
+        .submit_ret::<bool>()
 }
 
 pub fn split_opt_in_count(escrow: Address, asset: AssetId) -> u64 {

@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
 use avm_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, GlobalState, String, TxnType, assert, global,
@@ -405,11 +405,7 @@ impl Auction {
 
     fn transfer_purchase_to_buyer(&self, buyer: Address) {
         if self.isPrizeBox.value() {
-            arc4::abi_call_1::<Address>(
-                AppId(self.prize.value()),
-                SEL_PRIZE_BOX_TRANSFER,
-                buyer,
-            );
+            AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((buyer,)).submit();
             return;
         }
 
@@ -445,10 +441,10 @@ impl Auction {
     fn send_bid_asset(&self, receiver: Address, amount: u64) {
         if self.bidAsset.value() == 0 {
             if can_receive_algo(receiver, amount) {
-                itxn::pay(receiver, amount);
+                AbiPayment::new(receiver, amount).submit();
             }
         } else {
-            itxn::asset_transfer(AssetId(self.bidAsset.value()), receiver, amount);
+            AbiAssetTransfer::new(AssetId(self.bidAsset.value()), receiver, amount).submit();
         }
     }
 
@@ -920,7 +916,7 @@ impl Auction {
     pub fn refund_bid(&self, id: u64) {
         let (receiver, return_amount) = self.mark_refunded(id);
         if self.bidAsset.value() == 0 {
-            itxn::pay(receiver, return_amount);
+            AbiPayment::new(receiver, return_amount).submit();
         } else {
             self.send_bid_asset(receiver, return_amount);
         }
@@ -982,12 +978,7 @@ impl Auction {
         );
 
         let vrf_beacon = get_other_app_list(self.akitaDAO.value()).vrfBeacon;
-        let seed: Bytes = arc4::abi_call_2_ret::<u64, Bytes, Bytes>(
-            AppId(vrf_beacon),
-            SEL_VRF_BEACON_GET,
-            self.raffleRound.value(),
-            self.salt.value(),
-        );
+        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), SEL_VRF_BEACON_GET).args((self.raffleRound.value(), self.salt.value())).submit_ret::<Bytes>();
 
         if seed.len() == 0 {
             avm_sdk::logged_assert!(
@@ -1129,7 +1120,7 @@ impl Auction {
             if total > disbursement_cost
                 && can_receive_algo(payee, total - disbursement_cost)
             {
-                itxn::pay(payee, total - disbursement_cost);
+                AbiPayment::new(payee, total - disbursement_cost).submit();
             }
             i += 1;
         }
@@ -1218,7 +1209,7 @@ impl Auction {
         let return_amount = self.mbr().weights;
         let funder_account = self.funder.value().account;
         if can_receive_algo(funder_account, return_amount) {
-            itxn::pay(funder_account, return_amount);
+            AbiPayment::new(funder_account, return_amount).submit();
         }
         return_amount
     }

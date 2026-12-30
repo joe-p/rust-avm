@@ -3,7 +3,7 @@
 
 #![allow(dead_code)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{Transaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
@@ -779,11 +779,7 @@ pub fn at_rest_principal_of(
 // --- Legacy registry helpers ----------------------------------------------------------------
 
 pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
-    let data: Bytes = arc4::abi_call_1_ret(
-        AppId(escrow_factory),
-        selector!("get(address)byte[]"),
-        address,
-    );
+    let data: Bytes = AbiCall::new(AppId(escrow_factory), selector!("get(address)byte[]")).args((address,)).submit_ret();
     if data.len() != 8 {
         return 0;
     }
@@ -1073,11 +1069,7 @@ pub fn get_escrow_id(dao: u64, name: String) -> u64 {
     let wallet_id = get_akita_dao_wallet_id(dao);
     let mut names = Array::<String>::new();
     names.push(name);
-    let infos: Array<(u64, Address, bool)> = arc4::abi_call_1_ret(
-        AppId(wallet_id),
-        selector!("arc58_getEscrows(string[])(uint64,address,bool)[]"),
-        names,
-    );
+    let infos: Array<(u64, Address, bool)> = AbiCall::new(AppId(wallet_id), selector!("arc58_getEscrows(string[])(uint64,address,bool)[]")).args((names,)).submit_ret();
     let info = infos.get(0);
     avm_sdk::logged_assert!(info.0 != 0, "errNesc");
     info.0
@@ -1165,11 +1157,11 @@ pub fn send_to_akita_escrow(dao: u64, escrow: EscrowConfig, asset: u64, amount: 
     }
     let escrow_address = AppId(escrow.app).address();
     if asset == 0 {
-        itxn::pay(escrow_address, amount);
+        AbiPayment::new(escrow_address, amount).submit();
         return 0;
     }
     if escrow_address.is_opted_in_asset(AssetId(asset)) {
-        itxn::asset_transfer(AssetId(asset), escrow_address, amount);
+        AbiAssetTransfer::new(AssetId(asset), escrow_address, amount).submit();
         return 0;
     }
     opt_akita_escrow_in_and_send(dao, escrow, asset, amount)
@@ -1475,7 +1467,7 @@ pub fn impact_range(impact: u64, min: u64, max: u64) -> u64 {
 
 pub fn get_user_impact(dao: u64, account: Address) -> u64 {
     let impact_app = get_social_app_list(dao).impact;
-    arc4::abi_call_1_ret::<Address, u64>(AppId(impact_app), SEL_SOCIAL_GET_USER_IMPACT, account)
+    AbiCall::new(AppId(impact_app), SEL_SOCIAL_GET_USER_IMPACT).args((account,)).submit_ret::<u64>()
 }
 
 pub fn royalties(dao: u64, asset: u64, name: String, proof: Array<FixedBytes<32>>) -> u64 {
@@ -1484,18 +1476,7 @@ pub fn royalties(dao: u64, asset: u64, name: String, proof: Array<FixedBytes<32>
     }
     let meta = get_akita_app_list(dao).metaMerkles;
     let leaf = intrinsics::sha256(intrinsics::sha256(Bytes::from_u64(asset)));
-    let royalty_string: String = arc4::abi_call_ret(
-        AppId(meta),
-        SEL_META_VERIFIED_MUST_READ,
-        (
-            AssetId(asset).creator(),
-            name,
-            FixedBytes::<32>::from_bytes(leaf),
-            proof,
-            1u64,
-            String::from_str("royalty"),
-        ),
-    );
+    let royalty_string: String = AbiCall::new(AppId(meta), SEL_META_VERIFIED_MUST_READ).args(( AssetId(asset).creator(), name, FixedBytes::<32>::from_bytes(leaf), proof, 1u64, String::from_str("royalty"), )).submit_ret();
     let mut creator_royalty: u64 = 0;
     let raw = royalty_string.as_bytes();
     if raw.len() > 0 {

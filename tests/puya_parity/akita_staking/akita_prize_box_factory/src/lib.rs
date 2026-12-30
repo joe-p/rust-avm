@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiCall;
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{PaymentTransaction, Transaction};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Arc4Create, Array, AssetId, Box, Bytes, GlobalState,
@@ -88,7 +88,7 @@ impl PrizeBoxFactory {
             ))
             .submit_created();
 
-        itxn::pay(prizeBoxApp.address(), global::min_balance());
+        AbiPayment::new(prizeBoxApp.address(), global::min_balance()).submit();
 
         prizeBoxApp.0
     }
@@ -152,7 +152,7 @@ impl PrizeBoxFactory {
     ) -> u64 {
         let refund = self.released_refund(recorded, balanceBefore, minBefore, forwarded);
         if refund > 0 {
-            itxn::pay(receiver, refund);
+            AbiPayment::new(receiver, refund).submit();
         }
         refund
     }
@@ -231,11 +231,12 @@ impl PrizeBoxFactory {
             "errIpma"
         );
 
-        itxn::asset_transfer(
+        AbiAssetTransfer::new(
             AssetId(asset),
             global::current_application_address(),
             0,
-        );
+        )
+        .submit();
 
         if count > 0 && !escrow.name.is_empty() {
             let _ = self.opt_akita_escrow_in_and_send(AssetId(asset), 0);

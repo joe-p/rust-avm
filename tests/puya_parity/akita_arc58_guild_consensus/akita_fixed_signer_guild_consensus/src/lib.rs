@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, GlobalState, String, TxnType, global,
@@ -483,7 +483,7 @@ impl FixedSignerGuildConsensus {
         let refund =
             mbrPayment.amount() - (global::current_application_address().min_balance() - previousMbr);
         if refund > 0 {
-            itxn::pay(self.guild.value().address(), refund);
+            AbiPayment::new(self.guild.value().address(), refund).submit();
         }
     }
 
@@ -652,7 +652,7 @@ impl FixedSignerGuildConsensus {
         );
         if remaining == 0 {
             let _ = self.memberSnapshots.delete(proposalID);
-            itxn::pay(self.guild.value().address(), FIXED_SIGNER_SNAPSHOT_MBR);
+            AbiPayment::new(self.guild.value().address(), FIXED_SIGNER_SNAPSHOT_MBR).submit();
         }
         remaining
     }
@@ -789,7 +789,7 @@ impl FixedSignerGuildConsensus {
 
         let balanceAfter = global::current_application_address().balance();
         if balanceAfter > balanceBefore {
-            itxn::pay(self.guild.value().address(), balanceAfter - balanceBefore);
+            AbiPayment::new(self.guild.value().address(), balanceAfter - balanceBefore).submit();
         }
     }
 

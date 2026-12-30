@@ -1,6 +1,7 @@
 #![no_std]
 
-use avm_sdk::{AppId, String, arc4, assert, itxn};
+use avm_sdk::arc4::AbiCall;
+use avm_sdk::{AppId, String, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -13,12 +14,16 @@ pub struct HelloWorldClient;
 impl HelloWorldClient {
     #[inline(always)]
     pub fn hello(app: AppId, name: String) -> String {
-        arc4::abi_call_1_ret(app, avm_macros::selector!("hello(string)string"), name)
+        AbiCall::new(app, avm_macros::selector!("hello(string)string"))
+            .args((name,))
+            .submit_ret::<String>()
     }
 
     #[inline(always)]
     pub fn add(app: AppId, a: u64, b: u64) -> u64 {
-        arc4::abi_call_2_ret(app, avm_macros::selector!("add(uint64,uint64)uint64"), a, b)
+        AbiCall::new(app, avm_macros::selector!("add(uint64,uint64)uint64"))
+            .args((a, b))
+            .submit_ret::<u64>()
     }
 }
 

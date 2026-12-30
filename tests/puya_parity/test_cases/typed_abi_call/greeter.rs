@@ -1,5 +1,6 @@
 #![no_std]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, BigUInt, arc4, assert,
     global, itxn,
@@ -26,11 +27,9 @@ pub struct LogStruct {
 
 #[inline(always)]
 fn call_echo(app: AppId, s: &str) -> arc4::String {
-    arc4::abi_call_1_ret(
-        app,
-        avm_macros::selector!("echo(string)string"),
-        arc4::String::from_str(s),
-    )
+    AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+        .args((arc4::String::from_str(s),))
+        .submit_ret::<arc4::String>()
 }
 
 #[inline(always)]
@@ -108,7 +107,9 @@ pub struct Greeter;
 impl Greeter {
     #[avm_macros::method]
     pub fn test_is_a_b(&self, a: Bytes, b: Bytes, app: AppId) {
-        arc4::abi_call_2(app, avm_macros::selector!("is_a_b(byte[],byte[])void"), a, b);
+        AbiCall::new(app, avm_macros::selector!("is_a_b(byte[],byte[])void"))
+            .args((a, b))
+            .submit();
     }
 
     #[avm_macros::method]
@@ -128,11 +129,9 @@ impl Greeter {
                 == String::from_str("echo: typed + ignore"),
         );
 
-        arc4::abi_call_1(
-            app,
-            avm_macros::selector!("echo(string)string"),
-            arc4::String::from_str("untyped + ignore"),
-        );
+        AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+            .args((arc4::String::from_str("untyped + ignore"),))
+            .submit();
         assert(
             arc4::from_log::<arc4::String>(itxn::last_log()).native()
                 == String::from_str("echo: untyped + ignore"),
@@ -145,11 +144,9 @@ impl Greeter {
                 == String::from_str("echo: tuple"),
         );
 
-        arc4::abi_call_1(
-            app,
-            avm_macros::selector!("echo(string)string"),
-            arc4::String::from_str("untyped"),
-        );
+        AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+            .args((arc4::String::from_str("untyped"),))
+            .submit();
         assert(
             arc4::from_log::<arc4::String>(itxn::last_log()).native()
                 == String::from_str("echo: untyped"),
@@ -158,31 +155,29 @@ impl Greeter {
 
     #[avm_macros::method]
     pub fn test_arg_conversion(&self, app: AppId) {
-        arc4::abi_call_1(
-            app,
-            avm_macros::selector!("log(string)void"),
-            arc4::String::from_str("converted1"),
-        );
+        AbiCall::new(app, avm_macros::selector!("log(string)void"))
+            .args((arc4::String::from_str("converted1"),))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("converted1"));
 
-        arc4::abi_call_1(app, avm_macros::selector!("log(uint64)void"), 2u64);
+        AbiCall::new(app, avm_macros::selector!("log(uint64)void"))
+            .args((2u64,))
+            .submit();
         assert(itxn::last_log() == Bytes::from_u64(2));
 
-        arc4::abi_call_1(
-            app,
-            avm_macros::selector!("log(uint512)void"),
-            arc4::UInt512::from_u64(3),
-        );
+        AbiCall::new(app, avm_macros::selector!("log(uint512)void"))
+            .args((arc4::UInt512::from_u64(3),))
+            .submit();
         assert(itxn::last_log() == Bytes::bzero(56).concat(Bytes::from_u64(3)));
 
-        arc4::abi_call_1(
-            app,
-            avm_macros::selector!("log(byte[])void"),
-            Bytes::from_str("4"),
-        );
+        AbiCall::new(app, avm_macros::selector!("log(byte[])void"))
+            .args((Bytes::from_str("4"),))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("4"));
 
-        arc4::abi_call_1(app, avm_macros::selector!("log(bool)void"), true);
+        AbiCall::new(app, avm_macros::selector!("log(bool)void"))
+            .args((true,))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("True"));
     }
 
@@ -227,13 +222,21 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_void(&self, app: AppId) {
         let sel = avm_macros::selector!("log(string)void");
-        arc4::abi_call_1(app, sel, String::from_str("World1"));
+        AbiCall::new(app, sel)
+            .args((String::from_str("World1"),))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("World1"));
-        arc4::abi_call_1(app, sel, String::from_str("World2"));
+        AbiCall::new(app, sel)
+            .args((String::from_str("World2"),))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("World2"));
-        arc4::abi_call_1(app, sel, arc4::String::from_str("World3"));
+        AbiCall::new(app, sel)
+            .args((arc4::String::from_str("World3"),))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("World3"));
-        arc4::abi_call_1(app, sel, String::from_str("World4"));
+        AbiCall::new(app, sel)
+            .args((String::from_str("World4"),))
+            .submit();
         assert(itxn::last_log() == Bytes::from_str("World4"));
     }
 
@@ -263,56 +266,73 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_account_to_address(&self, app: AppId) {
         let app_addr = global::current_application_address();
-        arc4::abi_call_1(app, avm_macros::selector!("log(address)void"), app_addr);
+        AbiCall::new(app, avm_macros::selector!("log(address)void"))
+            .args((app_addr,))
+            .submit();
         assert(itxn::last_log() == app_addr.as_bytes());
     }
 
     #[avm_macros::method]
     pub fn test_native_string(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_string(string)string");
-        let r1 = arc4::abi_call_1_ret::<String, String>(app, sel, String::from_str("s"));
+        let r1 = AbiCall::new(app, sel)
+            .args((String::from_str("s"),))
+            .submit_ret::<String>();
         assert(r1 == String::from_str("echo: s"));
-        let r2 = arc4::abi_call_1_ret::<String, String>(app, sel, String::from_str("s"));
+        let r2 = AbiCall::new(app, sel)
+            .args((String::from_str("s"),))
+            .submit_ret::<String>();
         assert(r2 == r1);
-        let r3 = arc4::abi_call_1_ret::<arc4::String, String>(app, sel, arc4::String::from_str("s"));
+        let r3 = AbiCall::new(app, sel)
+            .args((arc4::String::from_str("s"),))
+            .submit_ret::<String>();
         assert(r3 == r1);
     }
 
     #[avm_macros::method]
     pub fn test_native_bytes(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_bytes(byte[])byte[]");
-        let r1 = arc4::abi_call_1_ret::<Bytes, Bytes>(app, sel, Bytes::from_str("b"));
+        let r1 = AbiCall::new(app, sel)
+            .args((Bytes::from_str("b"),))
+            .submit_ret::<Bytes>();
         assert(r1 == Bytes::from_str("echo: b"));
-        let r2 = arc4::abi_call_1_ret::<Bytes, Bytes>(app, sel, Bytes::from_str("b"));
+        let r2 = AbiCall::new(app, sel)
+            .args((Bytes::from_str("b"),))
+            .submit_ret::<Bytes>();
         assert(r2 == r1);
-        let r3 = arc4::abi_call_1_ret::<DynamicBytes, Bytes>(
-            app,
-            sel,
-            DynamicBytes::new(Bytes::from_str("b")),
-        );
+        let r3 = AbiCall::new(app, sel)
+            .args((DynamicBytes::new(Bytes::from_str("b")),))
+            .submit_ret::<Bytes>();
         assert(r3 == r1);
     }
 
     #[avm_macros::method]
     pub fn test_native_uint64(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_uint64(uint64)uint64");
-        let r1 = arc4::abi_call_1_ret::<u64, u64>(app, sel, 1);
+        let r1 = AbiCall::new(app, sel).args((1u64,)).submit_ret::<u64>();
         assert(r1 == 2);
-        let r2 = arc4::abi_call_1_ret::<u64, u64>(app, sel, 1);
+        let r2 = AbiCall::new(app, sel).args((1u64,)).submit_ret::<u64>();
         assert(r2 == r1);
-        let r3 = arc4::abi_call_1_ret::<arc4::UInt64, u64>(app, sel, arc4::UInt64::from_u64(1));
+        let r3 = AbiCall::new(app, sel)
+            .args((arc4::UInt64::from_u64(1),))
+            .submit_ret::<u64>();
         assert(r3 == r1);
     }
 
     #[avm_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_biguint(uint512)uint512");
-        let r1 = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, BigUInt::from_u64(2));
+        let r1 = AbiCall::new(app, sel)
+            .args((BigUInt::from_u64(2),))
+            .submit_ret::<BigUInt>();
         assert(r1 == BigUInt::from_u64(3));
-        let r2 = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, BigUInt::from_u64(2));
+        let r2 = AbiCall::new(app, sel)
+            .args((BigUInt::from_u64(2),))
+            .submit_ret::<BigUInt>();
         assert(r2 == r1);
-        let r3 =
-            arc4::abi_call_1_ret::<arc4::UInt512, BigUInt>(app, sel, arc4::UInt512::from_u64(2));
+        let r3 = AbiCall::new(app, sel)
+            .args((arc4::UInt512::from_u64(2),))
+            .submit_ret::<BigUInt>();
         assert(r3 == r1);
     }
 
@@ -344,17 +364,14 @@ impl Greeter {
         let sel = avm_macros::selector!(
             "echo_nested_tuple(((string,string),(uint64,uint64,byte[])))((string,string),(uint64,uint64,byte[]))"
         );
-        let r = arc4::abi_call_1_ret::<
-            ((String, arc4::String), (u64, arc4::UInt64, Bytes)),
-            ((String, arc4::String), (u64, arc4::UInt64, Bytes)),
-        >(
-            app,
-            sel,
-            (
-                (String::from_str("s1"), arc4::String::from_str("s2")),
-                (1, arc4::UInt64::from_u64(2), Bytes::from_str("3")),
-            ),
-        );
+        let r = AbiCall::new(app, sel)
+            .args((
+                (
+                    (String::from_str("s1"), arc4::String::from_str("s2")),
+                    (1u64, arc4::UInt64::from_u64(2), Bytes::from_str("3")),
+                ),
+            ))
+            .submit_ret::<((String, arc4::String), (u64, arc4::UInt64, Bytes))>();
         assert(r.0.0 == String::from_str("echo: s1"));
         assert(r.0.1.native() == String::from_str("echo: s2"));
         assert(r.1.0 == 2);
@@ -365,11 +382,11 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_no_args(&self, app: AppId) {
         let sel = avm_macros::selector!("no_args()uint64");
-        let r1 = arc4::abi_call_0_ret::<u64>(app, sel);
+        let r1 = AbiCall::new(app, sel).submit_ret::<u64>();
         assert(r1 == 42);
-        let r2 = arc4::abi_call_0_ret::<arc4::UInt64>(app, sel);
+        let r2 = AbiCall::new(app, sel).submit_ret::<arc4::UInt64>();
         assert(r2.as_u64() == 42);
-        let _ = arc4::abi_call_0_ret::<u64>(app, sel);
+        let _ = AbiCall::new(app, sel).submit_ret::<u64>();
         assert(arc4::from_log::<u64>(itxn::last_log()) == 42);
     }
 
@@ -384,12 +401,8 @@ impl Greeter {
             level: 2,
             message: String::from_str("log 2"),
         };
-        assert(arc4::abi_call_2_ret::<LogMessage, LogMessage, bool>(
-            app, sel, m1, m1,
-        ));
-        assert(!arc4::abi_call_2_ret::<LogMessage, LogMessage, bool>(
-            app, sel, m2, m1,
-        ));
+        assert(AbiCall::new(app, sel).args((m1, m1)).submit_ret::<bool>());
+        assert(!AbiCall::new(app, sel).args((m2, m1)).submit_ret::<bool>());
     }
 
     #[avm_macros::method]
@@ -398,11 +411,12 @@ impl Greeter {
             level: arc4::UInt64::from_u64(1),
             message: arc4::String::from_str("log 1"),
         };
-        let res = arc4::abi_call_1_ret::<LogStruct, LogStruct>(
+        let res = AbiCall::new(
             app,
             avm_macros::selector!("echo_log_struct((uint64,string))(uint64,string)"),
-            log_s,
-        );
+        )
+        .args((log_s,))
+        .submit_ret::<LogStruct>();
         assert(res == log_s);
         assert(arc4::from_log::<LogStruct>(itxn::last_log()) == log_s);
     }

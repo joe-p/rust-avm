@@ -14,7 +14,7 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | Contract ID | Category | Puya-TS (@algorandfoundation/puya-ts 1.3.1) Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
 |---|---|---:|---:|---:|---|
 | `akita_social` | akita | 11693 B | 15136 B | +3443 (+29.4%) | OK |
-| `akita_arc58_dao` | akita | 10866 B | 12881 B | +2015 (+18.5%) | OK |
+| `akita_arc58_dao` | akita | 10866 B | 12875 B | +2009 (+18.5%) | OK |
 | `akita_arc58_guild` | akita | 12958 B | 14604 B | +1646 (+12.7%) | OK |
 | `akita_subscriptions` | akita | 10818 B | 11741 B | +923 (+8.5%) | OK |
 | `akita_arc58_nfd_plugin` | akita | 4042 B | 4709 B | +667 (+16.5%) | OK |
@@ -25,8 +25,8 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_locked_token_guild_consensus` | akita | 3282 B | 3770 B | +488 (+14.9%) | OK |
 | `akita_marketplace` | akita | 5753 B | 6099 B | +346 (+6.0%) | OK |
 | `akita_staking` | akita | 7302 B | 7643 B | +341 (+4.7%) | OK |
-| `akita_abstracted_account` | akita | 8923 B | 9217 B | +294 (+3.3%) | OK |
 | `akita_revenue_manager_plugin` | akita | 5218 B | 5509 B | +291 (+5.6%) | OK |
+| `akita_abstracted_account` | akita | 8923 B | 9213 B | +290 (+3.3%) | OK |
 | `akita_marketplace_plugin` | akita | 2650 B | 2884 B | +234 (+8.8%) | OK |
 | `akita_meta_plugin` | akita | 4075 B | 4305 B | +230 (+5.6%) | OK |
 | `akita_poll_plugin_contract` | akita | 998 B | 1206 B | +208 (+20.8%) | OK |
@@ -37,7 +37,6 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_rewards_plugin` | akita | 2580 B | 2729 B | +149 (+5.8%) | OK |
 | `akita_update_akita_dao_plugin` | akita | 2809 B | 2951 B | +142 (+5.1%) | OK |
 | `akita_sunset_plugin` | akita | 522 B | 646 B | +124 (+23.8%) | OK |
-| `akita_social_moderation` | akita | 1525 B | 1646 B | +121 (+7.9%) | OK |
 | `akita_staking_plugin` | akita | 1852 B | 1957 B | +105 (+5.7%) | OK |
 | `akita_raffle_factory` | akita | 3751 B | 3856 B | +105 (+2.8%) | OK |
 | `akita_merkle_asset_gate` | akita | 769 B | 859 B | +90 (+11.7%) | OK |
@@ -49,6 +48,7 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_gate_plugin` | akita | 481 B | 531 B | +50 (+10.4%) | OK |
 | `akita_raffle_plugin` | akita | 4300 B | 4337 B | +37 (+0.9%) | OK |
 | `akita_pay_plugin` | akita | 2478 B | 2509 B | +31 (+1.3%) | OK |
+| `akita_social_moderation` | akita | 1525 B | 1553 B | +28 (+1.8%) | OK |
 | `akita_arc58_dao_types` | akita | 962 B | 988 B | +26 (+2.7%) | OK |
 | `akita_asa_manager_plugin` | akita | 749 B | 775 B | +26 (+3.5%) | OK |
 | `akita_subscriptions_plugin` | akita | 4794 B | 4820 B | +26 (+0.5%) | OK |
@@ -59,10 +59,10 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_social_activity_gate` | akita | 756 B | 774 B | +18 (+2.4%) | OK |
 | `akita_akita_referrer_gate` | akita | 803 B | 819 B | +16 (+2.0%) | OK |
 | `akita_dual_stake_plugin` | akita | 620 B | 634 B | +14 (+2.3%) | OK |
-| `akita_subscription_gate` | akita | 1599 B | 1613 B | +14 (+0.9%) | OK |
 | `akita_self_optin_plugin` | akita | 428 B | 441 B | +13 (+3.0%) | OK |
 | `akita_prize_box_factory` | akita | 2150 B | 2163 B | +13 (+0.6%) | OK |
 | `akita_social_follower_index_gate` | akita | 739 B | 751 B | +12 (+1.6%) | OK |
+| `akita_subscription_gate` | akita | 1599 B | 1611 B | +12 (+0.8%) | OK |
 | `akita_governance_participation_gate` | akita | 791 B | 802 B | +11 (+1.4%) | OK |
 | `akita_secp256r1_passkey` | akita | 119 B | 129 B | +10 (+8.4%) | OK |
 | `akita_arc58_agent_revoker` | akita | 115 B | 122 B | +7 (+6.1%) | OK |
@@ -70,8 +70,8 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_test_proxy_rekey_plugin` | akita | 189 B | 193 B | +4 (+2.1%) | OK |
 | `akita_social_follower_count_gate` | akita | 736 B | 740 B | +4 (+0.5%) | OK |
 | `akita_ed25519_passkey` | akita | 108 B | 111 B | +3 (+2.8%) | OK |
+| `akita_social_impact_gate` | akita | 670 B | 673 B | +3 (+0.4%) | OK |
 | `akita_social_moderator_gate` | akita | 718 B | 721 B | +3 (+0.4%) | OK |
-| `akita_social_impact_gate` | akita | 670 B | 670 B | 0 (0.0%) | OK |
 | `akita_prize_box` | akita | 595 B | 593 B | -2 (-0.3%) | OK |
 | `akita_optin_plugin` | akita | 288 B | 284 B | -4 (-1.4%) | OK |
 | `akita_abstracted_account_update_stub` | akita | 53 B | 48 B | -5 (-9.4%) | OK |
@@ -83,7 +83,7 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_escrow_factory` | akita | 1416 B | 1401 B | -15 (-1.1%) | OK |
 | `akita_arc58_nfd_instance_mock` | akita | 722 B | 705 B | -17 (-2.4%) | OK |
 | `akita_staking_pool_plugin` | akita | 2698 B | 2679 B | -19 (-0.7%) | OK |
-| `akita_abstracted_account_factory` | akita | 3618 B | 3595 B | -23 (-0.6%) | OK |
+| `akita_abstracted_account_factory` | akita | 3618 B | 3598 B | -20 (-0.6%) | OK |
 | `akita_poll_factory` | akita | 4305 B | 4282 B | -23 (-0.5%) | OK |
 | `akita_social_impact` | akita | 3146 B | 3121 B | -25 (-0.8%) | OK |
 | `akita_staking_amount_gate` | akita | 982 B | 955 B | -27 (-2.7%) | OK |
@@ -91,11 +91,11 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_abstracted_account_balance_reader` | akita | 283 B | 255 B | -28 (-9.9%) | OK |
 | `akita_arc58_social_claim` | akita | 2697 B | 2667 B | -30 (-1.1%) | OK |
 | `akita_hyper_swap` | akita | 4056 B | 4023 B | -33 (-0.8%) | OK |
-| `akita_subscription_streak_gate` | akita | 1840 B | 1806 B | -34 (-1.8%) | OK |
 | `akita_haystack_router_plugin` | akita | 932 B | 897 B | -35 (-3.8%) | OK |
+| `akita_subscription_streak_gate` | akita | 1840 B | 1804 B | -36 (-2.0%) | OK |
 | `akita_social_plugin` | akita | 7915 B | 7876 B | -39 (-0.5%) | OK |
 | `akita_arc58_dao_proposal_validator` | akita | 4073 B | 4016 B | -57 (-1.4%) | OK |
-| `akita_staking_power_gate` | akita | 862 B | 802 B | -60 (-7.0%) | OK |
+| `akita_staking_power_gate` | akita | 862 B | 801 B | -61 (-7.1%) | OK |
 | `akita_nfd_root_gate` | akita | 936 B | 865 B | -71 (-7.6%) | OK |
 | `akita_auction` | akita | 8521 B | 8444 B | -77 (-0.9%) | OK |
 | `akita_social_graph` | akita | 2609 B | 2518 B | -91 (-3.5%) | OK |
@@ -119,7 +119,7 @@ The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `
 | `xgov_council` | xgov | 620 B | 611 B | -9 (-1.5%) | OK |
 | `xgov_proposal` | xgov | 4217 B | 4162 B | -55 (-1.3%) | OK |
 | `xgov_registry` | xgov | 5481 B | 5297 B | -184 (-3.4%) | OK |
-| `xgov_registry_mock` | xgov | 7389 B | 7148 B | -241 (-3.3%) | OK |
+| `xgov_registry_mock` | xgov | 7389 B | 7147 B | -242 (-3.3%) | OK |
 
 ## `reti` vs. TEALScript
 

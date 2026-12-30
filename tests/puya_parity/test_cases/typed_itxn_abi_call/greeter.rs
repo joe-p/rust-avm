@@ -1,5 +1,6 @@
 #![no_std]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, BigUInt, arc4, assert,
     global, itxn,
@@ -26,11 +27,9 @@ pub struct LogStruct {
 
 #[inline(always)]
 fn call_echo(app: AppId, s: &str) -> arc4::String {
-    arc4::abi_call_1_ret(
-        app,
-        avm_macros::selector!("echo(string)string"),
-        arc4::String::from_str(s),
-    )
+    AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+        .args((arc4::String::from_str(s),))
+        .submit_ret::<arc4::String>()
 }
 
 #[avm_macros::contract]
@@ -40,7 +39,9 @@ pub struct Greeter;
 impl Greeter {
     #[avm_macros::method]
     pub fn test_is_a_b(&self, a: Bytes, b: Bytes, app: AppId) {
-        arc4::abi_call_2(app, avm_macros::selector!("is_a_b(byte[],byte[])void"), a, b);
+        AbiCall::new(app, avm_macros::selector!("is_a_b(byte[],byte[])void"))
+            .args((a, b))
+            .submit();
     }
 
     #[avm_macros::method]
@@ -55,11 +56,9 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_method_overload(&self, app: AppId) {
         // Lazy `itxn.abi_call(...).submit()` does not decode LastLog unless `.result` is read.
-        arc4::abi_call_1(
-            app,
-            avm_macros::selector!("echo(string)string"),
-            arc4::String::from_str("typed + ignore"),
-        );
+        AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+            .args((arc4::String::from_str("typed + ignore"),))
+            .submit();
         assert(
             arc4::from_log::<arc4::String>(itxn::last_log()).native()
                 == String::from_str("echo: typed + ignore"),
@@ -72,16 +71,20 @@ impl Greeter {
     #[avm_macros::method]
     pub fn test_native_uint64(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_uint64(uint64)uint64");
-        let r1 = arc4::abi_call_1_ret::<u64, u64>(app, sel, 1);
+        let r1 = AbiCall::new(app, sel).args((1u64,)).submit_ret::<u64>();
         assert(r1 == 2);
-        let r2 = arc4::abi_call_1_ret::<arc4::UInt64, u64>(app, sel, arc4::UInt64::from_u64(1));
+        let r2 = AbiCall::new(app, sel)
+            .args((arc4::UInt64::from_u64(1),))
+            .submit_ret::<u64>();
         assert(r2 == r1);
     }
 
     #[avm_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
         let sel = avm_macros::selector!("echo_native_biguint(uint512)uint512");
-        let r1 = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, BigUInt::from_u64(2));
+        let r1 = AbiCall::new(app, sel)
+            .args((BigUInt::from_u64(2),))
+            .submit_ret::<BigUInt>();
         assert(r1 == BigUInt::from_u64(3));
         // Max-width uint512: (2^512 - 2) + 1 == 2^512 - 1
         let max_minus_1 = BigUInt::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
@@ -90,7 +93,9 @@ impl Greeter {
         let max_u512 = BigUInt::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
             "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         )));
-        let r_max = arc4::abi_call_1_ret::<BigUInt, BigUInt>(app, sel, max_minus_1);
+        let r_max = AbiCall::new(app, sel)
+            .args((max_minus_1,))
+            .submit_ret::<BigUInt>();
         assert(r_max == max_u512);
     }
 
@@ -121,11 +126,12 @@ impl Greeter {
             level: arc4::UInt64::from_u64(1),
             message: arc4::String::from_str("log 1"),
         };
-        let res = arc4::abi_call_1_ret::<LogStruct, LogStruct>(
+        let res = AbiCall::new(
             app,
             avm_macros::selector!("echo_log_struct((uint64,string))(uint64,string)"),
-            log_s,
-        );
+        )
+        .args((log_s,))
+        .submit_ret::<LogStruct>();
         assert(res == log_s);
         let _ = DynamicBytes::empty();
         let _ = LogMessage {

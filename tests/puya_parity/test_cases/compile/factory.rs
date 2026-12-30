@@ -1,5 +1,6 @@
 #![no_std]
 
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Bytes, OnCompletion, String, TxnType, arc4, assert, global, itxn,
 };
@@ -84,11 +85,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("world"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("world"),))
+            .submit_ret::<String>();
         delete_child(app);
         assert(res == String::from_str("hello world"));
     }
@@ -104,11 +103,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("world"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("world"),))
+            .submit_ret::<String>();
         delete_child(app);
         assert(res == String::from_str("hey world"));
     }
@@ -124,11 +121,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("world"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("world"),))
+            .submit_ret::<String>();
         delete_child(app);
         assert(res == String::from_str("hi world"));
     }
@@ -136,10 +131,8 @@ impl HelloFactory {
     #[avm_macros::method]
     pub fn test_compile_contract_large(&self) {
         let app = deploy_child(None, None, 0, 0, 0, 0, 0);
-        let res = arc4::abi_call_0_ret::<u64>(
-            app,
-            avm_macros::selector!("get_big_bytes_length()uint64"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("get_big_bytes_length()uint64"))
+            .submit_ret::<u64>();
         delete_child(app);
         assert(res == 4096);
     }
@@ -155,11 +148,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("world"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("world"),))
+            .submit_ret::<String>();
         delete_child(app);
         assert(res == String::from_str("hello world"));
     }
@@ -175,11 +166,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("world"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("world"),))
+            .submit_ret::<String>();
         delete_child(app);
         assert(res == String::from_str("tmpl2 world"));
     }
@@ -195,11 +184,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("world"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("world"),))
+            .submit_ret::<String>();
         delete_child(app);
         assert(res == String::from_str("prfx2 world"));
     }
@@ -207,10 +194,8 @@ impl HelloFactory {
     #[avm_macros::method]
     pub fn test_arc4_create_large(&self) {
         let app = deploy_child(None, None, 0, 0, 0, 0, 0);
-        let res = arc4::abi_call_0_ret::<u64>(
-            app,
-            avm_macros::selector!("get_big_bytes_length()uint64"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("get_big_bytes_length()uint64"))
+            .submit_ret::<u64>();
         assert(res == 4096);
         delete_child(app);
     }
@@ -230,11 +215,9 @@ impl HelloFactory {
         assert(app.global_num_uint() == 4);
         assert(app.local_num_byte_slice() == 5);
         assert(app.global_num_byte_slice() == 6);
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("there"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("there"),))
+            .submit_ret::<String>();
         assert(res == String::from_str("hey there"));
         delete_child(app);
     }
@@ -242,11 +225,9 @@ impl HelloFactory {
     #[avm_macros::method]
     pub fn test_arc4_update(&self) {
         let app = deploy_child(None, None, 2, 2, 2, 2, 1);
-        let r1 = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("there"),
-        );
+        let r1 = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("there"),))
+            .submit_ret::<String>();
         assert(r1 == String::from_str("hi there"));
 
         itxn::begin();
@@ -258,11 +239,9 @@ impl HelloFactory {
         itxn::field_fee(0);
         itxn::submit();
 
-        let r2 = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("there"),
-        );
+        let r2 = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("there"),))
+            .submit_ret::<String>();
         assert(r2 == String::from_str("hi there"));
         delete_child(app);
     }
@@ -279,11 +258,9 @@ impl HelloFactory {
             0,
         );
         let _ = arc4::abi_return::<u64>();
-        let res = arc4::abi_call_1_ret::<String, Bytes>(
-            app,
-            avm_macros::selector!("greet(string)byte[]"),
-            String::from_str("Johnny"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)byte[]"))
+            .args((String::from_str("Johnny"),))
+            .submit_ret::<Bytes>();
         assert(
             res == Bytes::from_str("hello Johnny5")
                 .concat(global::zero_address().as_bytes())
@@ -303,11 +280,9 @@ impl HelloFactory {
             0,
             0,
         );
-        let res = arc4::abi_call_1_ret::<String, String>(
-            app,
-            avm_macros::selector!("greet(string)string"),
-            String::from_str("there"),
-        );
+        let res = AbiCall::new(app, avm_macros::selector!("greet(string)string"))
+            .args((String::from_str("there"),))
+            .submit_ret::<String>();
         assert(res == String::from_str("hey there"));
         delete_child(app);
     }

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -57,11 +57,10 @@ impl SocialModeratorGate {
 
     fn moderator_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
         let moderation = social_app_list_moderation_id(self.akitaDAO.value());
-        let (exists, last_active): (bool, u64) = arc4::abi_call_ret(
-            AppId(moderation),
-            MODERATOR_META_SELECTOR,
-            (user,),
-        );
+        let (exists, last_active): (bool, u64) =
+            AbiCall::new(AppId(moderation), MODERATOR_META_SELECTOR)
+                .args((user,))
+                .submit_ret();
 
         if !exists {
             return false;

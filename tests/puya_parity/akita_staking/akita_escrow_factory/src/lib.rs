@@ -3,6 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::{AbiCall, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Create, Array, BoxMap, Bytes, OnCompletion, TxnType, assert, global,
@@ -64,14 +65,16 @@ impl EscrowFactory {
             .args((creator,))
             .submit_created();
 
-        itxn::pay(newEscrow.address(), global::min_balance());
+        AbiPayment::new(newEscrow.address(), global::min_balance()).submit();
 
         let rekeyTo = if nonAppCaller {
             tx::sender()
         } else {
             global::caller_application_address()
         };
-        avm_sdk::arc4::abi_call_1(newEscrow, ESCROW_REKEY_SELECTOR, rekeyTo);
+        AbiCall::new(newEscrow, ESCROW_REKEY_SELECTOR)
+            .args((rekeyTo,))
+            .submit();
 
         newEscrow.0
     }
@@ -154,7 +157,7 @@ impl EscrowFactory {
         } else {
             tx::sender()
         };
-        itxn::pay(receiver, refundAmount);
+        AbiPayment::new(receiver, refundAmount).submit();
     }
 
     #[avm_sdk::method(name = "cost", readonly)]

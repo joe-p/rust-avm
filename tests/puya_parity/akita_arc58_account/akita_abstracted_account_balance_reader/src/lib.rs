@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::AbiCall;
 use avm_sdk::{Address, AppId, AssetId, DynamicArray, GlobalState, intrinsics};
 
 #[path = "../../common.rs"]
@@ -52,12 +52,10 @@ impl AbstractedAccountBalanceReader {
             }
 
             let staking_app = get_akita_app_staking(self.akitaDAO.value().0);
-            let (hard, lock): (u64, u64) = arc4::abi_call_2_ret(
-                AppId(staking_app),
-                SELECTOR_STAKING_GET_ESCROW_INFO,
-                address,
-                asset_id,
-            );
+            let (hard, lock): (u64, u64) =
+                AbiCall::new(AppId(staking_app), SELECTOR_STAKING_GET_ESCROW_INFO)
+                    .args((address, asset_id))
+                    .submit_ret::<(u64, u64)>();
 
             amounts.push(amount + hard + lock);
             i += 1;

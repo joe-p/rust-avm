@@ -1,6 +1,7 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, String, TxnType, arc4, global, itxn, tx};
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
+use avm_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, String, TxnType, global, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -18,7 +19,7 @@ pub struct InnerTransactions;
 impl InnerTransactions {
     #[avm_macros::method]
     pub fn payment(&self) -> u64 {
-        itxn::pay(tx::sender(), 5000);
+        AbiPayment::new(tx::sender(), 5000).submit();
         itxn::amount()
     }
 
@@ -56,12 +57,12 @@ impl InnerTransactions {
 
     #[avm_macros::method]
     pub fn asset_opt_in(&self, asset: AssetId) {
-        itxn::asset_transfer(asset, global::current_application_address(), 0);
+        AbiAssetTransfer::new(asset, global::current_application_address(), 0).submit();
     }
 
     #[avm_macros::method]
     pub fn asset_transfer(&self, asset: AssetId, receiver: Address, amount: u64) {
-        itxn::asset_transfer(asset, receiver, amount);
+        AbiAssetTransfer::new(asset, receiver, amount).submit();
     }
 
     #[avm_macros::method]
@@ -155,16 +156,12 @@ impl InnerTransactions {
 
     #[avm_macros::method]
     pub fn noop_app_call(&self, app_id: AppId) -> (String, String) {
-        let first = arc4::abi_call_1_ret::<String, String>(
-            app_id,
-            avm_macros::selector!("hello(string)string"),
-            String::from_str("World"),
-        );
-        let second = arc4::abi_call_1_ret::<String, String>(
-            app_id,
-            avm_macros::selector!("hello(string)string"),
-            String::from_str("again"),
-        );
+        let first = AbiCall::new(app_id, avm_macros::selector!("hello(string)string"))
+            .args((String::from_str("World"),))
+            .submit_ret::<String>();
+        let second = AbiCall::new(app_id, avm_macros::selector!("hello(string)string"))
+            .args((String::from_str("again"),))
+            .submit_ret::<String>();
         (first, second)
     }
 }

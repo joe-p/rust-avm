@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, UInt8};
+use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
@@ -67,20 +67,16 @@ impl SocialFollowerIndexGate {
     ) -> bool {
         let graph = social_app_list_graph_id(self.akitaDAO.value());
 
-        let is_following: bool = arc4::abi_call_ret(
-            AppId(graph),
-            GRAPH_IS_FOLLOWING_SELECTOR,
-            (follower, user),
-        );
+        let is_following: bool = AbiCall::new(AppId(graph), GRAPH_IS_FOLLOWING_SELECTOR)
+            .args((follower, user))
+            .submit_ret();
         if !is_following {
             return false;
         }
 
-        let index: u64 = arc4::abi_call_ret(
-            AppId(graph),
-            GRAPH_GET_FOLLOW_INDEX_SELECTOR,
-            (follower, user),
-        );
+        let index: u64 = AbiCall::new(AppId(graph), GRAPH_GET_FOLLOW_INDEX_SELECTOR)
+            .args((follower, user))
+            .submit_ret();
 
         compare_op(index, op, value)
     }

@@ -1,4 +1,4 @@
-//! Integration coverage for Phase 5B `compile_contract!` / `arc4_create` child embedding:
+//! Integration coverage for Phase 5B `compile_contract!` / `Arc4Create` child embedding:
 //! builds a parent + multi-page child via `cargo-avm`, embeds the child from the Phase 5A
 //! artifact env vars, and verifies selectors, schema totals, schema fields, program pages,
 //! extra pages, metadata and item/expression macro forms.
@@ -220,7 +220,9 @@ impl Parent {
     #[avm_sdk::method]
     pub fn create_child_expr(&self, greeting: String) -> AppId {
         let child = avm_sdk::compile_contract!("child");
-        avm_sdk::arc4::arc4_create_app(&child, Child::METHOD_CREATE, (greeting,))
+        Arc4Create::new(&child, Child::METHOD_CREATE)
+            .args((greeting,))
+            .submit_created()
     }
 
     #[avm_sdk::method]
@@ -279,7 +281,7 @@ impl Parent {
 "#;
 
 #[test]
-fn compile_contract_embeds_child_and_arc4_create_deploys_it() {
+fn compile_contract_embeds_child_and_creation_deploys_it() {
     let root = workspace_root();
     let target_dir = root.join("target/avm-compiled-contract-embedding-target");
     let profile_dir = target_dir.join("avm-unknown-unknown/release");
