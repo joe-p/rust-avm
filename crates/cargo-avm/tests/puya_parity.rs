@@ -126,8 +126,8 @@ fn invalidate_crate_cache(target_dir: &Path, crate_name: &str) {
 
 /// If `librustc_codegen_avm.so` changed since the last parity run, invalidate `avm-sdk`
 /// inside `target_dir` so cross-crate MIR/rlibs match the updated backend (keeping `core`
-/// cached).
-fn sync_backend_stamp(target_dir: &Path, backend: &Path) {
+/// cached) and report that callers must also invalidate cached contract crates.
+fn sync_backend_stamp(target_dir: &Path, backend: &Path) -> bool {
     let mtime = fs::metadata(backend)
         .and_then(|m| m.modified())
         .ok()
@@ -141,6 +141,9 @@ fn sync_backend_stamp(target_dir: &Path, backend: &Path) {
         invalidate_crate_cache(target_dir, "avm-sdk");
         let _ = fs::create_dir_all(target_dir);
         let _ = fs::write(&stamp_path, mtime);
+        true
+    } else {
+        false
     }
 }
 
@@ -148,9 +151,74 @@ struct StagedCase<'a> {
     case: &'a ParityCase,
     manifest_path: PathBuf,
     crate_name: String,
-    /// True for multi-file crates that must be built standalone with their own
-    /// `[workspace]` manifest instead of as a member of the shared parity workspace.
+    /// True for multi-file crates with child contracts that must be built standalone with
+    /// their own `[workspace]` manifest instead of as a member of the shared parity
+    /// workspace.
     in_place: bool,
+    /// Relative path of this crate's directory inside `target/puya-parity-workspace`.
+    workspace_member: Option<String>,
+}
+
+fn write_if_changed(path: &Path, contents: &str) {
+    if fs::read_to_string(path).ok().as_deref() != Some(contents) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("create staged parent dir");
+        }
+        fs::write(path, contents).expect("write staged file");
+    }
+}
+
+fn copy_file_if_changed(src: &Path, dst: &Path) {
+    let bytes = fs::read(src).unwrap_or_else(|e| panic!("failed to read {}: {e}", src.display()));
+    if fs::read(dst).ok().as_deref() != Some(bytes.as_slice()) {
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).expect("create staged parent dir");
+        }
+        fs::write(dst, bytes).unwrap_or_else(|e| panic!("failed to write {}: {e}", dst.display()));
+    }
+}
+
+/// Recursively copies a crate's sources into the staged workspace, skipping Cargo
+/// manifests/lockfiles (the caller generates those).
+fn copy_crate_sources(src_dir: &Path, dst_dir: &Path) {
+    let entries = fs::read_dir(src_dir)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", src_dir.display()));
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if name == "Cargo.toml" || name == "Cargo.lock" || name == "target" {
+            continue;
+        }
+        let dest = dst_dir.join(&name);
+        if path.is_dir() {
+            copy_crate_sources(&path, &dest);
+        } else {
+            copy_file_if_changed(&path, &dest);
+        }
+    }
+}
+
+fn staged_cargo_toml(root: &Path, crate_name: &str) -> String {
+    let macros_path = root.join("crates/avm-macros");
+    let sdk_path = root.join("crates/avm-sdk");
+    // No `[workspace]` table here: staged crates are members of the generated
+    // `target/puya-parity-workspace` so Cargo compiles them all in parallel.
+    format!(
+        r#"[package]
+name = "{crate_name}"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+avm-macros = {{ path = "{}" }}
+avm-sdk = {{ path = "{}" }}
+"#,
+        macros_path.display(),
+        sdk_path.display(),
+    )
 }
 
 fn stage_case<'a>(root: &Path, case: &'a ParityCase) -> StagedCase<'a> {
@@ -161,13 +229,56 @@ fn stage_case<'a>(root: &Path, case: &'a ParityCase) -> StagedCase<'a> {
         src_path.display()
     );
 
-    // Multi-file crate with its own Cargo.toml: compile in place.
+    // Multi-file crate with its own Cargo.toml: crates declaring child contracts must
+    // still be built standalone (the workspace-only cargo-avm path does not stage child
+    // artifacts); all other multi-file crates are copied into the shared workspace so
+    // Cargo can build them in parallel with the single-file fixtures.
     if src_path.file_name().and_then(|n| n.to_str()) == Some("Cargo.toml") {
+        let manifest_text = fs::read_to_string(&src_path)
+            .unwrap_or_else(|e| panic!("failed to read {}: {e}", src_path.display()));
+        if manifest_text.contains("child_contracts") {
+            return StagedCase {
+                case,
+                manifest_path: src_path,
+                crate_name: case.id.clone(),
+                in_place: true,
+                workspace_member: None,
+            };
+        }
+
+        let crate_src_dir = src_path.parent().expect("crate manifest parent");
+        let rel_crate_dir = crate_src_dir
+            .strip_prefix(root.join("tests/puya_parity"))
+            .expect("multi-file parity crate under tests/puya_parity");
+        let staged_crate_dir = root
+            .join("target/puya-parity-workspace/crates")
+            .join(rel_crate_dir);
+        copy_crate_sources(crate_src_dir, &staged_crate_dir);
+        // Copy group-level shared Rust modules referenced via `#[path = "../../common.rs"]`.
+        if let Some(group_src_dir) = crate_src_dir.parent()
+            && let Ok(entries) = fs::read_dir(group_src_dir)
+        {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                    let dest = staged_crate_dir
+                        .parent()
+                        .expect("staged crate parent")
+                        .join(entry.file_name());
+                    copy_file_if_changed(&path, &dest);
+                }
+            }
+        }
+        let manifest_path = staged_crate_dir.join("Cargo.toml");
+        let cargo_toml = staged_cargo_toml(root, &case.id);
+        write_if_changed(&manifest_path, &cargo_toml);
+        let workspace_member = format!("crates/{}", rel_crate_dir.display());
         return StagedCase {
             case,
-            manifest_path: src_path,
+            manifest_path,
             crate_name: case.id.clone(),
-            in_place: true,
+            in_place: false,
+            workspace_member: Some(workspace_member),
         };
     }
 
@@ -182,42 +293,18 @@ fn stage_case<'a>(root: &Path, case: &'a ParityCase) -> StagedCase<'a> {
     let src_dir = crate_dir.join("src");
     fs::create_dir_all(&src_dir).expect("create parity crate src dir");
 
-    let macros_path = root.join("crates/avm-macros");
-    let sdk_path = root.join("crates/avm-sdk");
-    // No `[workspace]` table here: staged crates are members of the generated
-    // `target/puya-parity-workspace` so Cargo compiles them all in parallel.
-    let cargo_toml = format!(
-        r#"[package]
-name = "{}"
-version = "0.1.0"
-edition = "2024"
-
-[lib]
-crate-type = ["cdylib"]
-
-[dependencies]
-avm-macros = {{ path = "{}" }}
-avm-sdk = {{ path = "{}" }}
-"#,
-        case.id,
-        macros_path.display(),
-        sdk_path.display(),
-    );
+    let cargo_toml = staged_cargo_toml(root, &case.id);
     let manifest_path = crate_dir.join("Cargo.toml");
     // Only rewrite if changed to avoid needless Cargo fingerprinting churn.
-    if fs::read_to_string(&manifest_path).ok().as_deref() != Some(cargo_toml.as_str()) {
-        fs::write(&manifest_path, cargo_toml).expect("write parity Cargo.toml");
-    }
-    let lib_path = src_dir.join("lib.rs");
-    if fs::read_to_string(&lib_path).ok().as_deref() != Some(lib_rs.as_str()) {
-        fs::write(&lib_path, lib_rs).expect("write parity src/lib.rs");
-    }
+    write_if_changed(&manifest_path, &cargo_toml);
+    write_if_changed(&src_dir.join("lib.rs"), &lib_rs);
 
     StagedCase {
         case,
         manifest_path,
         crate_name: case.id.clone(),
         in_place: false,
+        workspace_member: Some(format!("crates/{}", case.id)),
     }
 }
 
@@ -232,7 +319,11 @@ fn copy_crate_artifacts(target_dir: &Path, crate_name: &str, out_dir: &Path) {
         if let Some(name) = src.file_name() {
             let dest = out_dir.join(name);
             fs::copy(&src, &dest).unwrap_or_else(|e| {
-                panic!("failed to copy {} to {}: {e}", src.display(), dest.display())
+                panic!(
+                    "failed to copy {} to {}: {e}",
+                    src.display(),
+                    dest.display()
+                )
             });
         }
     }
@@ -266,7 +357,13 @@ fn write_parity_workspace(root: &Path, members: &[&StagedCase]) -> PathBuf {
     fs::create_dir_all(&ws_dir).expect("create parity workspace dir");
     let mut manifest = String::from("[workspace]\nresolver = \"2\"\nmembers = [\n");
     for staged in members {
-        manifest.push_str(&format!("    \"crates/{}\",\n", staged.case.id));
+        manifest.push_str(&format!(
+            "    \"{}\",\n",
+            staged
+                .workspace_member
+                .as_deref()
+                .expect("workspace member path for non-in-place case")
+        ));
     }
     manifest.push_str("]\n");
     let manifest_path = ws_dir.join("Cargo.toml");
@@ -302,7 +399,9 @@ fn top_level_event_names(arc56: &str) -> Vec<String> {
 fn count_teal_ops(teal: &str) -> usize {
     teal.lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("//") && !l.ends_with(':'))
+        .filter(|l| {
+            !l.is_empty() && !l.starts_with('#') && !l.starts_with("//") && !l.ends_with(':')
+        })
         .count()
 }
 
@@ -352,7 +451,7 @@ fn compile_and_verify_all_puya_parity_contracts() {
     let cargo_avm = env!("CARGO_BIN_EXE_cargo-avm");
     let backend = backend_path();
     let shared_target_dir = root.join("target/avm-puya-parity-target");
-    sync_backend_stamp(&shared_target_dir, &backend);
+    let backend_changed = sync_backend_stamp(&shared_target_dir, &backend);
 
     let filter = std::env::var("PUYA_PARITY_FILTER").ok();
     let mut total_compiled = 0usize;
@@ -374,15 +473,20 @@ fn compile_and_verify_all_puya_parity_contracts() {
         .collect();
 
     for staged in &selected {
-        let out_dir = root.join("target/test-out/puya_parity").join(&staged.case.id);
+        let out_dir = root
+            .join("target/test-out/puya_parity")
+            .join(&staged.case.id);
         let _ = fs::remove_dir_all(&out_dir);
-        invalidate_crate_cache(&shared_target_dir, &staged.crate_name);
+        // Cargo fingerprints source changes itself, but not changes to the codegen
+        // backend `.so`, so only force-rebuild every contract when the backend changed.
+        if backend_changed {
+            invalidate_crate_cache(&shared_target_dir, &staged.crate_name);
+        }
     }
 
     // Single-file fixtures compile as one generated Cargo workspace so Cargo can build
     // all of them in parallel (sharing the cached `core` / `avm-sdk` artifacts).
-    let workspace_members: Vec<&StagedCase> =
-        selected.iter().filter(|s| !s.in_place).collect();
+    let workspace_members: Vec<&StagedCase> = selected.iter().filter(|s| !s.in_place).collect();
     let mut build_failures: Vec<(String, String)> = Vec::new();
     let mut global_build_stderr = String::new();
     if !workspace_members.is_empty() {
@@ -468,7 +572,11 @@ fn compile_and_verify_all_puya_parity_contracts() {
             )
         });
         let approval_map = fs::read_to_string(&map_path).unwrap_or_else(|e| {
-            panic!("missing compiled sourcemap for `{}` at {}: {e}", case.id, map_path.display())
+            panic!(
+                "missing compiled sourcemap for `{}` at {}: {e}",
+                case.id,
+                map_path.display()
+            )
         });
 
         assert!(
@@ -630,10 +738,7 @@ fn compile_and_verify_all_puya_parity_contracts() {
                 &mut failures,
             ),
             "reg_itxn_box_optimization_barrier" => {
-                let box_get_count = approval
-                    .lines()
-                    .filter(|l| l.trim() == "box_get")
-                    .count();
+                let box_get_count = approval.lines().filter(|l| l.trim() == "box_get").count();
                 if box_get_count < 3 {
                     failures.push(format!(
                         "case `{}` expected >= 3 box_get ops across itxn_submit & app_box_put barriers, got {box_get_count}:\n{approval}",
@@ -642,10 +747,7 @@ fn compile_and_verify_all_puya_parity_contracts() {
                 }
             }
             "reg_box_read_cache" => {
-                let box_get_count = approval
-                    .lines()
-                    .filter(|l| l.trim() == "box_get")
-                    .count();
+                let box_get_count = approval.lines().filter(|l| l.trim() == "box_get").count();
                 if box_get_count < 2 {
                     failures.push(format!(
                         "case `{}` expected >= 2 box_get ops across box_create barrier, got {box_get_count}:\n{approval}",

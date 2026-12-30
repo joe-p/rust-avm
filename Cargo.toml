@@ -19,3 +19,25 @@ license = "MIT OR Apache-2.0"
 
 [workspace.metadata.rust-analyzer]
 rustc_private = true
+
+# Contract compilation (tests, snapshot/parity harnesses) is dominated by the codegen
+# backend and the Puya pipeline crates. Optimize just those packages in dev/test builds
+# so `cargo test` gets release-like contract compile speed without rebuilding test
+# binaries or switching to `--release`.
+[profile.dev.package.rustc_codegen_avm]
+opt-level = 3
+
+[profile.dev.package.puya-common]
+opt-level = 3
+
+[profile.dev.package.puya-ir]
+opt-level = 3
+
+[profile.dev.package.puya-mir]
+opt-level = 3
+
+[profile.dev.package.puya-teal]
+opt-level = 3
+
+[profile.dev.package.puya-ussemble]
+opt-level = 3
