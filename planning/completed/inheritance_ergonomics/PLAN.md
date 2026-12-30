@@ -36,11 +36,11 @@ This plan adds:
    for stateful base methods.
 
 **Related plans:**
-- [`../../completed/abi_ergonomics/PLAN.md`](../../completed/abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
+- [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
   ergonomics (independent)
-- [`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
+- [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
   Akita/xGov spec parity (independent, but coordinate storage metadata helpers with Phase 2)
-- [`../completed/puyapy_frontend_parity/PLAN.md`](../completed/puyapy_frontend_parity/PLAN.md) — frontend parity history
+- [`../puyapy_frontend_parity/PLAN.md`](../puyapy_frontend_parity/PLAN.md) — frontend parity history
 - `tests/puya_parity/akita_PORTING.md` — Akita port conventions from the 95-contract port
 
 ---
@@ -297,17 +297,17 @@ Required changes in `crates/rustc_codegen_avm/src/attrs.rs` and
 **Primary files:** `crates/avm-macros/src/{lib.rs,contract.rs}` (optional new module),
 `crates/avm-sdk/src/lib.rs`
 
-- [ ] Refactor `expand_contract_struct` storage-field processing into a reusable helper:
+- [x] Refactor `expand_contract_struct` storage-field processing into a reusable helper:
   - field classification/rewrite
   - ZST key marker generation (parameterized by struct name)
   - `__avm_storage` doc alias emission
   - `__avm_init()` generation
-- [ ] Add `expand_contract_state` using that helper with mode differences:
+- [x] Add `expand_contract_state` using that helper with mode differences:
   - marker `__avm_contract_state` (not `__avm_contract`)
   - no router/approval/clear entrypoint generation
   - `pub` marker/init visibility for cross-module/crate use
-- [ ] Add `#[avm_sdk::contract_state]` proc macro export and SDK re-export.
-- [ ] Add compile tests/fixtures for standalone contract state structs, including nested field
+- [x] Add `#[avm_sdk::contract_state]` proc macro export and SDK re-export.
+- [x] Add compile tests/fixtures for standalone contract state structs, including nested field
   types and all storage handle kinds.
 
 **Exit criteria:** base state struct expands to a compiling zero-sized state container with
@@ -317,15 +317,15 @@ Required changes in `crates/rustc_codegen_avm/src/attrs.rs` and
 
 **Primary files:** `crates/avm-macros/src/contract.rs`
 
-- [ ] Extend contract/base-state struct field parsing to recognize/consume `#[flatten]`.
-- [ ] Reject `#[flatten]` on storage-handle fields or on non-struct/unsupported types with
+- [x] Extend contract/base-state struct field parsing to recognize/consume `#[flatten]`.
+- [x] Reject `#[flatten]` on storage-handle fields or on non-struct/unsupported types with
   actionable diagnostics.
-- [ ] In `__avm_init()`, initialize flattened fields with `<Ty>::__avm_init()`.
-- [ ] Emit flatten metadata alias (e.g. `__avm_flatten:<field>`) on the enclosing struct.
-- [ ] Generate `Deref`/`DerefMut` when the struct has exactly one `#[flatten]` field; document
+- [x] In `__avm_init()`, initialize flattened fields with `<Ty>::__avm_init()`.
+- [x] Emit flatten metadata alias (e.g. `__avm_flatten:<field>`) on the enclosing struct.
+- [x] Generate `Deref`/`DerefMut` when the struct has exactly one `#[flatten]` field; document
   and implement explicit field access semantics for multiple flattened bases.
-- [ ] Support recursively flattened state chains (`Contract -> StateA -> StateB`).
-- [ ] Verify interface macro preserves `Deref` supertraits and default bodies compile against
+- [x] Support recursively flattened state chains (`Contract -> StateA -> StateB`).
+- [x] Verify interface macro preserves `Deref` supertraits and default bodies compile against
   flattened state fields; add a focused macro/fixture test (may be a small light-touch change in
   `interface.rs` if token preservation or dispatch generation needs adjustment).
 
@@ -336,19 +336,19 @@ access and default interface methods using base state.
 
 **Primary files:** `crates/rustc_codegen_avm/src/{attrs.rs,arc56.rs}`
 
-- [ ] Add recursive flattened-storage traversal helper in `attrs.rs` / `arc56.rs`:
+- [x] Add recursive flattened-storage traversal helper in `attrs.rs` / `arc56.rs`:
   - resolve flatten fields from metadata;
   - resolve each flattened field's ADT `DefId`;
   - collect `storage_attrs` and descendant flattened fields;
   - track visited state types/fields to avoid duplicates/cycles;
   - produce flat ordered lists of keys/maps with source field names and kinds.
-- [ ] Update `arc56.rs` storage emission:
+- [x] Update `arc56.rs` storage emission:
   - use recursive key/map lists for `state.keys` / `state.maps`;
   - auto-count schema `global`/`local` ints/bytes across flattened fields;
   - keep explicit `state_totals` override behavior;
   - validate duplicate keys/prefixes/field names and emit actionable diagnostics.
-- [ ] Confirm max key length / box key validation still runs through normal IR/validation paths.
-- [ ] Add unit/backend tests for metadata order, totals, duplicates, nested flatten, and empty
+- [x] Confirm max key length / box key validation still runs through normal IR/validation paths.
+- [x] Add unit/backend tests for metadata order, totals, duplicates, nested flatten, and empty
   base states.
 
 **Exit criteria:** emitted ARC-56 for a flattened contract matches the hand-flattened contract
@@ -358,23 +358,23 @@ for state schema, keys, maps, and TEAL selectors/entrypoints.
 
 **Primary files:** `tests/fixtures/`, `crates/cargo-avm/tests/`, `AGENTS.md` / SDK docs
 
-- [ ] Add a fixture/equivalence test with:
+- [x] Add a fixture/equivalence test with:
   - `#[contract_state]` base with `GlobalState`, `LocalState`, `GlobalState`+`GlobalMap`,
     `BoxMap`, `Box` fields;
   - contract with `#[flatten]` base + own storage fields;
   - nested flatten chain;
   - `#[interface]` trait with `Deref<Target = BaseState>` supertrait and default method bodies;
   - explicit `#[method]` override and `interface_stub_impl!`.
-- [ ] Verify fixture ARC-56 state keys/maps/schema/ABI methods and compare emitted
+- [x] Verify fixture ARC-56 state keys/maps/schema/ABI methods and compare emitted
   approval/clear TEAL against an equivalent hand-flattened contract (selectors, storage ops,
   sizes).
-- [ ] Add compile-fail/UI tests for:
+- [x] Add compile-fail/UI tests for:
   - `#[flatten]` on a storage handle;
   - duplicate base/contract state key or field;
   - ambiguous multiple `#[flatten]` behavior (at minimum documented/diagnostic).
-- [ ] Update `AGENTS.md` (contract/interface rules) and `tests/puya_parity/akita_PORTING.md`
+- [x] Update `AGENTS.md` (contract/interface rules) and `tests/puya_parity/akita_PORTING.md`
   with the new composition pattern.
-- [ ] Update any snapshots/ARC-56 checks affected by base state metadata changes.
+- [x] Update any snapshots/ARC-56 checks affected by base state metadata changes.
 
 **Exit criteria:** all new fixtures pass `algod` compilation/parity harness; existing tests
 unaffected.
@@ -384,16 +384,23 @@ unaffected.
 **Primary files:** selected `tests/puya_parity/akita_*/**` (e.g.
 `akita_rewards`, `akita_gates_a`, or an Arc-58 plugin group)
 
-- [ ] Extract `AkitaBaseState` / shared base traits into the relevant group `common.rs`.
-- [ ] Convert one representative group (start with `akita_rewards` or a gate group) to use
+- [x] Extract `AkitaBaseState` / shared base traits into the relevant group `common.rs`.
+- [x] Convert one representative group (start with `akita_rewards` or a gate group) to use
   `#[contract_state]` + `#[flatten]` + `#[interface]` default methods.
-- [ ] Confirm:
+- [x] Confirm:
   - selectors, method lists, state keys/maps, schema totals, events, and ARC-65 error codes
     unchanged;
   - `PUYA_PARITY_FILTER=<group>` passes;
   - `compare.py` bytecode sizes do not regress (report exact delta).
-- [ ] Decide whether to migrate remaining groups incrementally (optional follow-up; not required
-  for feature completion).
+  - Migrated `akita_rewards`: all selectors/methods/state keys/schema unchanged and ARC-56
+    semantic parity passes; Rust approval bytecode `5028 B -> 5127 B` (`+99 B`, `+2.0%`;
+    still `116 B` smaller than Puya-TS `5243 B`). Added `method_order = "explicit_first"` for
+    Akita TS's derived-methods-first ARC-56 ordering and grouped explicit-method OC/create
+    guards in the interface router.
+- [x] Decide whether to migrate remaining groups incrementally (optional follow-up; not required
+  for feature completion). Decision: keep remaining Akita/xGov groups as-is for now and migrate
+  them incrementally with the documented pattern as follow-up work; Phase 5's pilot group is
+  complete.
 
 **Exit criteria:** at least one real Akita group migrated cleanly with no semantic/ABI/state
 drift; migration pattern documented for other groups.
@@ -449,7 +456,7 @@ storage/key handling changes.
   supertraits need a small macro adjustment, keep it minimal and covered by an interface fixture.
 - **ARC-56 metadata interaction with the ARC-56 compliance plan:** this plan should collect
   recursive storage metadata; if
-  [`arc56_compliance`](../../completed/arc56_compliance/PLAN.md) Phase 2 lands first, reuse its
+  [`arc56_compliance`](../arc56_compliance/PLAN.md) Phase 2 lands first, reuse its
   storage-type rendering helpers instead of duplicating `ty_to_arc56` logic.
 - **Backward compatibility:** existing `#[contract]` structs without `#[flatten]` must expand and
   emit identical TEAL/ARC-56 metadata; no changes to existing generated key marker names or init

@@ -207,19 +207,34 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
             }
         }
     }
+    let mut has_supertraits = false;
+    let mut seen_supertrait_colon = false;
+    let mut angle_depth: usize = 0;
     for tt in &tokens[trait_pos + 2..body_pos] {
         match tt {
             TokenTree::Punct(p) if p.as_char() == '<' => {
-                return compile_err(&format!(
-                    "generic interface trait `{trait_name}` is not supported by generated typed call clients"
-                ));
+                // Generic parameters on the trait itself (`trait Foo<T>`) are unsupported, but
+                // angle brackets inside a supertrait bound (`trait Foo: Deref<Target = S>`) are
+                // allowed.
+                if !seen_supertrait_colon && angle_depth == 0 {
+                    return compile_err(&format!(
+                        "generic interface trait `{trait_name}` is not supported by generated typed call clients"
+                    ));
+                }
+                angle_depth += 1;
             }
-            TokenTree::Punct(p) if p.as_char() == ':' => {
-                return compile_err(&format!(
-                    "supertrait bounds on interface trait `{trait_name}` are not supported by generated typed call clients"
-                ));
+            TokenTree::Punct(p) if p.as_char() == '>' => {
+                angle_depth = angle_depth.saturating_sub(1);
             }
-            TokenTree::Ident(id) if id.to_string() == "where" => {
+            TokenTree::Punct(p) if p.as_char() == ':' && angle_depth == 0 => {
+                // Preserve supertraits such as `Deref<Target = State>`; default method bodies
+                // rely on the `Self: supertrait` bound for auto-deref field access.
+                if !seen_supertrait_colon {
+                    seen_supertrait_colon = true;
+                    has_supertraits = true;
+                }
+            }
+            TokenTree::Ident(id) if id.to_string() == "where" && angle_depth == 0 => {
                 return compile_err(&format!(
                     "`where` clauses on interface trait `{trait_name}` are not supported by generated typed call clients"
                 ));
@@ -466,9 +481,14 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
     ))));
     out.extend(tokens[body_pos + 1..].iter().cloned());
 
-    match crate::abi_client::generate_interface_client(&trait_name, &vis_prefix, &specs) {
-        Ok(client_ts) => out.extend(client_ts),
-        Err(e) => return e,
+    // The stateless generated client marker `__AvmClientMarker` cannot satisfy arbitrary
+    // supertraits (e.g. `Deref<Target = State>`), so only emit the companion typed call client
+    // for plain traits without supertraits.
+    if !has_supertraits {
+        match crate::abi_client::generate_interface_client(&trait_name, &vis_prefix, &specs) {
+            Ok(client_ts) => out.extend(client_ts),
+            Err(e) => return e,
+        }
     }
     out
 }

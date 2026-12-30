@@ -61,7 +61,7 @@ operations.
 **Related plans/harnesses:**
 - [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
   Akita/xGov spec parity (independent, split out from this work)
-- [`../../todo/inheritance_ergonomics/PLAN.md`](../../todo/inheritance_ergonomics/PLAN.md) — storage-aware
+- [`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md) — storage-aware
   contract composition
 - [`../../adrs/0001-defer-interface-impl.md`](../../adrs/0001-defer-interface-impl.md) — ADR on
   explicit interface composition

@@ -909,6 +909,10 @@ struct StorageFieldSpec {
     key: String,
     key_type: Option<String>,
     value_type: Option<String>,
+    /// `#[flatten]` embedded `contract_state` struct field.
+    flatten: bool,
+    /// Original field type tokens (string form) for `#[flatten]` fields.
+    flatten_ty: Option<String>,
 }
 
 fn storage_type_head(ty_tokens: &[TokenTree]) -> Option<String> {
@@ -922,6 +926,62 @@ fn storage_type_head(ty_tokens: &[TokenTree]) -> Option<String> {
         }
     }
     last_ident
+}
+
+fn validate_flatten_field_type(ty_tokens: &[TokenTree]) -> Result<(), String> {
+    if ty_tokens.is_empty() {
+        return Err("missing field type".to_string());
+    }
+    let mut has_ident = false;
+    for tt in ty_tokens {
+        match tt {
+            TokenTree::Group(g) => match g.delimiter() {
+                Delimiter::Parenthesis => {
+                    return Err("tuple or parenthesized types are not supported".to_string());
+                }
+                Delimiter::Bracket => {
+                    return Err("array and slice types are not supported".to_string());
+                }
+                Delimiter::Brace => {
+                    return Err("brace-delimited types are not supported".to_string());
+                }
+                Delimiter::None => {
+                    let inner: Vec<TokenTree> = g.stream().into_iter().collect();
+                    validate_flatten_field_type(&inner)?;
+                }
+            },
+            TokenTree::Punct(p) => match p.as_char() {
+                '&' => return Err("reference types (`&T`) are not supported".to_string()),
+                '*' => return Err("raw pointer types are not supported".to_string()),
+                _ => {}
+            },
+            TokenTree::Literal(_) => {
+                return Err("literal types are not supported".to_string());
+            }
+            TokenTree::Ident(id) => {
+                let name = id.to_string();
+                if matches!(
+                    name.as_str(),
+                    "impl" | "dyn" | "fn" | "unsafe" | "extern" | "for" | "where" | "mut"
+                        | "const" | "static" | "ref"
+                ) {
+                    return Err(format!("`{name}` types are not supported"));
+                }
+                if matches!(
+                    name.as_str(),
+                    "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "i8" | "i16" | "i32"
+                        | "i64" | "i128" | "isize" | "f32" | "f64" | "bool" | "char" | "str"
+                ) {
+                    return Err(format!("primitive type `{name}` is not supported"));
+                }
+                has_ident = true;
+            }
+        }
+    }
+    if !has_ident {
+        return Err("expected a `contract_state` struct type path".to_string());
+    }
+    Ok(())
 }
 
 fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
@@ -1113,7 +1173,77 @@ fn expand_contract_struct(
         Ok(v) => v,
         Err(e) => return e,
     };
+    expand_state_struct(
+        tokens,
+        struct_pos,
+        &name_str,
+        meta_attrs,
+        "#[avm_macros::contract]",
+    )
+}
 
+/// Expands a `#[avm_sdk::contract_state]` struct (embeddable storage container with no
+/// deployable contract entrypoints).
+pub fn expand_contract_state(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
+    if !attr_tokens.is_empty() {
+        return compile_err("#[avm_sdk::contract_state] does not accept arguments");
+    }
+    let tokens: Vec<TokenTree> = item.into_iter().collect();
+
+    let mut i = 0;
+    while i < tokens.len() {
+        if let Some((_, _, next)) = parse_outer_attr(&tokens, i) {
+            i = next;
+            continue;
+        }
+        if matches!(&tokens[i], TokenTree::Ident(id) if matches!(id.to_string().as_str(), "pub" | "unsafe"))
+        {
+            i += 1;
+            if i < tokens.len()
+                && matches!(&tokens[i], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis)
+            {
+                i += 1;
+            }
+            continue;
+        }
+        break;
+    }
+
+    let Some(TokenTree::Ident(kw)) = tokens.get(i) else {
+        return compile_err("#[avm_sdk::contract_state] can only be applied to a `struct`");
+    };
+    if kw.to_string() != "struct" {
+        return compile_err("#[avm_sdk::contract_state] can only be applied to a `struct`");
+    }
+    let Some(TokenTree::Ident(struct_name)) = tokens.get(i + 1) else {
+        return compile_err("#[avm_sdk::contract_state] expected a struct name");
+    };
+    let name_str = struct_name.to_string();
+    let meta_attrs = "#[doc(alias = \"__avm_contract_state\")]\n".to_string();
+    expand_state_struct(
+        &tokens,
+        i,
+        &name_str,
+        meta_attrs,
+        "#[avm_sdk::contract_state]",
+    )
+}
+
+/// Shared struct expansion for `#[contract]` and `#[contract_state]`.
+///
+/// Processes `#[state(...)]` storage handles, `#[flatten]` embedded state structs, generates
+/// ZST storage key markers and metadata doc aliases, and emits `__avm_init()`. When the struct
+/// has exactly one `#[flatten]` field, also emits `Deref`/`DerefMut` to it; with multiple
+/// flattened fields no `Deref` is generated because the target would be ambiguous (access them
+/// by field name instead, or nest state structs into a single chain).
+fn expand_state_struct(
+    tokens: &[TokenTree],
+    struct_pos: usize,
+    name_str: &str,
+    meta_attrs: String,
+    ctx: &str,
+) -> TokenStream {
     // Unit struct (`pub struct Foo;`)
     let body_idx = tokens[struct_pos + 2..]
         .iter()
@@ -1144,12 +1274,15 @@ fn expand_contract_struct(
         let mut custom_key: Option<String> = None;
         let mut custom_key_type: Option<String> = None;
         let mut custom_value_type: Option<String> = None;
+        let mut has_state_attr = false;
+        let mut is_flatten = false;
         let mut kept_tokens: Vec<TokenTree> = Vec::new();
         let mut i = 0;
 
         while i < chunk.len() {
             if let Some((attr_name, args, next)) = parse_outer_attr(&chunk, i) {
                 if attr_name == "state" {
+                    has_state_attr = true;
                     if let Some(arg_toks) = args {
                         for (k, v) in parse_attr_kv(&arg_toks) {
                             let Some(val) = v else { continue };
@@ -1161,6 +1294,14 @@ fn expand_contract_struct(
                             }
                         }
                     }
+                    i = next;
+                    continue;
+                }
+                if attr_name == "flatten" {
+                    if args.is_some() {
+                        return compile_err("#[flatten] does not accept arguments");
+                    }
+                    is_flatten = true;
                     i = next;
                     continue;
                 }
@@ -1195,7 +1336,7 @@ fn expand_contract_struct(
             || !matches!(&kept_tokens[j], TokenTree::Ident(_))
             || !matches!(&kept_tokens[j + 1], TokenTree::Punct(p) if p.as_char() == ':')
         {
-            return compile_err("#[avm_macros::contract] could not parse struct field");
+            return compile_err(&format!("{ctx} could not parse struct field"));
         }
 
         let rust_field_name = kept_tokens[j].to_string();
@@ -1205,8 +1346,34 @@ fn expand_contract_struct(
         let escaped_key = key.replace('\\', "\\\\").replace('"', "\\\"");
         let kind_opt = classify_storage_type(ty_tokens);
 
+        if is_flatten {
+            if has_state_attr {
+                return compile_err(&format!(
+                    "`#[flatten]` field `{field_name}` cannot also have `#[state(...)]` (flatten embeds a `#[avm_sdk::contract_state]` struct, not a storage handle)"
+                ));
+            }
+            if kind_opt.is_some() {
+                return compile_err(&format!(
+                    "`#[flatten]` field `{field_name}` cannot be a storage handle type; flatten only embeds a `#[avm_sdk::contract_state]` struct"
+                ));
+            }
+            if let Err(reason) = validate_flatten_field_type(ty_tokens) {
+                return compile_err(&format!(
+                    "`#[flatten]` field `{field_name}` has an unsupported field type: {reason}; flatten requires a plain `#[avm_sdk::contract_state]` struct path"
+                ));
+            }
+        }
+
         let zst_key_ident = format!("__AvmKey_{name_str}_{field_name}");
-        let (ctor_expr, rewritten_ty) = match kind_opt {
+        let (ctor_expr, rewritten_ty, flatten_ty) = if is_flatten {
+            let ty_str = tokens_to_string(ty_tokens);
+            (
+                format!("<{ty_str}>::__avm_init()"),
+                None,
+                Some(ty_str),
+            )
+        } else {
+            let (ctor_expr, rewritten_ty) = match kind_opt {
             Some("global") => {
                 if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
                     (
@@ -1313,6 +1480,8 @@ fn expand_contract_struct(
                 }
             }
             _ => ("core::default::Default::default()".to_string(), None),
+            };
+            (ctor_expr, rewritten_ty, None)
         };
 
         if let Some(new_ty) = rewritten_ty {
@@ -1343,17 +1512,29 @@ impl avm_sdk::StorageKey for {zst_key_ident} {{
             key,
             key_type: custom_key_type,
             value_type: custom_value_type,
+            flatten: is_flatten,
+            flatten_ty,
         };
 
         specs.push(spec);
         cleaned_fields.push(kept_tokens);
     }
 
-    // Reconstruct struct with `#[doc(alias = ...)]` metadata attributes.
+    // Reconstruct struct with `#[doc(alias = ...)]` metadata attributes (in field declaration
+    // order).
     let mut alias_attrs = meta_attrs;
     for spec in &specs {
-        if spec.kind != "other" {
-            let safe_key = spec.key.replace(':', "\\:");
+        if spec.flatten {
+            alias_attrs.push_str(&format!(
+                "#[doc(alias = \"__avm_flatten:{}\")]\n",
+                spec.field_name
+            ));
+        } else if spec.kind != "other" {
+            let safe_key = spec
+                .key
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+                .replace(':', "\\\\:");
             alias_attrs.push_str(&format!(
                 "#[doc(alias = \"__avm_storage:{}:{}:{}\")]\n",
                 spec.kind, spec.field_name, safe_key
@@ -1415,6 +1596,40 @@ impl {name_str} {{
     );
     let init_ts: TokenStream = init_impl.parse().expect("valid __avm_init impl");
     reconstructed.extend(init_ts);
+
+    // With multiple `#[flatten]` fields auto-`Deref` would be ambiguous: do not silently pick
+    // one; leave all flattened bases accessible by field name (or nest state structs into a
+    // single chain). With exactly one flatten field, deref to it so inherited storage fields
+    // and stateful interface default methods work through `self`.
+    let flatten_specs: Vec<&StorageFieldSpec> = specs.iter().filter(|s| s.flatten).collect();
+    if flatten_specs.len() == 1 {
+        let spec = flatten_specs[0];
+        let ty_str = spec
+            .flatten_ty
+            .as_deref()
+            .expect("flatten field must record its type");
+        let deref_impl = format!(
+            r#"
+impl core::ops::Deref for {name_str} {{
+    type Target = {ty_str};
+    #[inline(always)]
+    fn deref(&self) -> &{ty_str} {{
+        &self.{}
+    }}
+}}
+
+impl core::ops::DerefMut for {name_str} {{
+    #[inline(always)]
+    fn deref_mut(&mut self) -> &mut {ty_str} {{
+        &mut self.{}
+    }}
+}}
+"#,
+            spec.rust_field_name, spec.rust_field_name
+        );
+        let deref_ts: TokenStream = deref_impl.parse().expect("valid Deref impls");
+        reconstructed.extend(deref_ts);
+    }
     reconstructed
 }
 
@@ -1624,11 +1839,25 @@ fn expand_contract_impl(
     let contract_name = ty_name.to_string();
     let mut display_contract_name = contract_name.clone();
     let mut interfaces: Vec<String> = Vec::new();
+    let mut method_order = "interfaces_first".to_string();
     for (k, v) in parse_attr_items(attr_tokens) {
         match (k.as_str(), v) {
             ("name", AttrVal::Str(s)) => display_contract_name = s,
             ("interfaces", AttrVal::List(list)) => interfaces.extend(list),
             ("interfaces", AttrVal::Str(s)) => interfaces.push(s),
+            ("method_order", AttrVal::Str(s)) => match s.as_str() {
+                "interfaces_first" | "explicit_first" => method_order = s,
+                other => {
+                    return compile_err(&format!(
+                        "unknown method_order `{other}` in #[contract] (expected \"interfaces_first\" or \"explicit_first\")"
+                    ));
+                }
+            },
+            ("method_order", _) => {
+                return compile_err(
+                    "invalid method_order in #[contract] (expected a string literal)",
+                );
+            }
             ("key_type", AttrVal::Str(_)) => {}
             _ => {}
         }
@@ -2068,6 +2297,8 @@ fn expand_contract_impl(
     // Generate the ARC-4 approval router and clear-state entry point.
     let router = generate_router(
         &contract_name,
+        &display_contract_name,
+        &method_order,
         &abi_methods,
         &bare_methods,
         init_method.as_deref(),
@@ -3005,14 +3236,20 @@ fn emit_router_body(
 /// `#[avm_sdk::interface]` traits. Explicit `#[method]` impl methods are dispatched first via
 /// `__avm_dispatch_explicit`; unmatched selectors then fall through to each interface's
 /// generated `__avm_interface_dispatch` default trait method.
+#[allow(clippy::too_many_arguments)]
 fn generate_interface_router(
     contract_name: &str,
+    display_contract_name: &str,
+    method_order: &str,
     abi_methods: &[AbiMethodSpec],
     bare_methods: &[BareMethodSpec],
     init_method: Option<&str>,
     custom_approval: Option<bool>,
     interfaces: &[String],
 ) -> String {
+    let method_order_alias = format!(
+        "#[doc(alias = \"__avm_contract_method_order:{display_contract_name}:{method_order}\")]\n"
+    );
     let approval_bares: Vec<&BareMethodSpec> = bare_methods.iter().filter(|b| !b.clear).collect();
     let explicit_has_create = abi_methods
         .iter()
@@ -3037,22 +3274,15 @@ impl {contract_name} {{
         let __avm_selector = avm_sdk::tx::app_arg(0);
 "#
     ));
-    for m in abi_methods {
-        let sel_expr = emit_selector_expr(contract_name, m);
-        emit_selector_comment(&mut code, "        ", m);
-        code.push_str(&format!("        if __avm_selector == {sel_expr} {{\n"));
-        emit_single_method_route_inner(
-            &mut code,
-            contract_name,
-            m,
-            true,
-            true,
-            true,
-            "            ",
-        );
-        code.push_str("        }\n");
-    }
-    code.push_str("        return false;\n    }\n");
+    let explicit_refs: Vec<&AbiMethodSpec> = abi_methods.iter().collect();
+    emit_interface_abi_dispatch(
+        &mut code,
+        contract_name,
+        &explicit_refs,
+        "        ",
+        DispatchSelector::Var("__avm_selector"),
+    );
+    code.push_str("    }\n");
 
     // Full dispatch router shared by standard/custom-approval entry points.
     code.push_str(
@@ -3134,12 +3364,12 @@ impl {contract_name} {{
     }
 
     if let Some(returns_bool) = custom_approval {
-        code.push_str(
+        code.push_str(&format!(
             r#"
-#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {
-"#,
-        );
+{method_order_alias}#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {{
+"#
+        ));
         code.push_str(&format!(
             "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n"
         ));
@@ -3154,12 +3384,12 @@ pub fn __avm_contract_approval() -> u64 {
             code.push_str("    __avm_self.approval_program()\n}\n");
         }
     } else {
-        code.push_str(
+        code.push_str(&format!(
             r#"
-#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {
-"#,
-        );
+{method_order_alias}#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {{
+"#
+        ));
         if let Some(init_fn) = init_method {
             code.push_str(&format!(
                 "    if avm_sdk::tx::application_id() == 0 {{\n        #[allow(unused_mut)]\n        let mut __avm_init_self = {contract_name}::__avm_init();\n        __avm_init_self.{init_fn}();\n    }}\n"
@@ -3197,8 +3427,11 @@ pub fn __avm_contract_clear() -> u64 {
     code
 }
 
+#[allow(clippy::too_many_arguments)]
 fn generate_router(
     contract_name: &str,
+    display_contract_name: &str,
+    method_order: &str,
     abi_methods: &[AbiMethodSpec],
     bare_methods: &[BareMethodSpec],
     init_method: Option<&str>,
@@ -3208,6 +3441,8 @@ fn generate_router(
     if !interfaces.is_empty() {
         return generate_interface_router(
             contract_name,
+            display_contract_name,
+            method_order,
             abi_methods,
             bare_methods,
             init_method,
@@ -3215,6 +3450,9 @@ fn generate_router(
             interfaces,
         );
     }
+    let method_order_alias = format!(
+        "#[doc(alias = \"__avm_contract_method_order:{display_contract_name}:{method_order}\")]\n"
+    );
     let mut code = String::new();
 
     if let Some(returns_bool) = custom_approval {
@@ -3229,12 +3467,12 @@ impl {contract_name} {{
         emit_router_body(&mut code, contract_name, abi_methods, bare_methods, true, true);
         code.push_str("    }\n}\n");
 
-        code.push_str(
+        code.push_str(&format!(
             r#"
-#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {
-"#,
-        );
+{method_order_alias}#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {{
+"#
+        ));
         code.push_str(&format!(
             "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n"
         ));
@@ -3250,12 +3488,12 @@ pub fn __avm_contract_approval() -> u64 {
         }
     } else {
         // --- Standard ARC-4 Approval program router ---
-        code.push_str(
+        code.push_str(&format!(
             r#"
-#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {
-"#,
-        );
+{method_order_alias}#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {{
+"#
+        ));
         if let Some(init_fn) = init_method {
             code.push_str(&format!(
                 "    if avm_sdk::tx::application_id() == 0 {{\n        #[allow(unused_mut)]\n        let mut __avm_init_self = {contract_name}::__avm_init();\n        __avm_init_self.{init_fn}();\n    }}\n"

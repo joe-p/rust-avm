@@ -70,6 +70,90 @@ Artifacts land in `target/akita-work/<contract_id>/<contract_id>.{approval,clear
 where local algod is reachable (`http://localhost:4001`) you may also run
 `tests/localnet/verify_teal.sh <teal>`.
 
+## Storage-aware contract composition
+
+For Akita groups whose contracts share base storage (for example `AkitaBaseContract`'s
+`version`/`akita_dao`, or shared `BaseRewards` state), declare the shared storage in the group's
+`common.rs` with `#[avm_sdk::contract_state]`, flatten it into each contract, and put stateful
+base methods on an `#[avm_sdk::interface]` trait with a `Deref<Target = BaseState>` supertrait:
+
+```rust
+#[avm_sdk::contract_state]
+pub struct AkitaBaseState {
+    #[state(key = "version")]
+    pub version: GlobalState<u64>,
+    #[state(key = "akita_dao")]
+    pub akita_dao: GlobalState<AppId>,
+    // GlobalMap/LocalState/BoxMap/Box/BoxRef/BoxVec fields work the same way
+}
+
+#[avm_sdk::interface]
+pub trait AkitaBase: core::ops::Deref<Target = AkitaBaseState> {
+    #[method]
+    fn update_akita_dao(&mut self, dao: AppId) {
+        // default body accesses flattened storage through `Deref`
+        self.akita_dao.set(dao);
+    }
+
+    #[method]
+    fn op_up(&mut self) {}
+
+    fn dao_wallet(&self) -> Address { /* helper using self.akita_dao */ }
+}
+
+#[avm_sdk::contract(name = "Rewards")]
+pub struct Rewards {
+    #[flatten]
+    pub base: AkitaBaseState,
+    // contract-specific #[state(...)] fields...
+}
+
+#[avm_sdk::contract(
+    name = "Rewards",
+    interfaces = [AkitaBase, BaseRewards],
+    method_order = "explicit_first"
+)]
+impl Rewards {
+    #[avm_sdk::init]
+    pub fn init(&mut self) {
+        // initialValue is still assigned explicitly here
+        self.version.set(1);
+    }
+}
+
+avm_sdk::interface_stub_impl!(AkitaBase for Rewards);
+```
+
+The `method_order = "explicit_first"` option makes ARC-56 list contract-only methods before
+inherited interface methods, matching Akita TS derived-first reference order; the default
+(`"interfaces_first"`) matches puyapy interface-first references.
+
+Rules of thumb for ports:
+
+- One `#[flatten]` field gives automatic `Deref`/`DerefMut` to that base, so `self.version`,
+  base helpers, and default trait methods work transparently; nested chains
+  (`Rewards -> MidState -> AkitaBaseState`) auto-deref transitively.
+- Multiple `#[flatten]` fields generate no `Deref` (ambiguous); access each base via its field
+  name (`self.rewards_base.foo`, `self.opt_in.bar`) or nest states into one chain.
+- The trait supertrait must match the contract's flatten target (`Deref<Target = AkitaBaseState>`
+  when flattening `AkitaBaseState` directly; use `Deref<Target = MidState>` for a nested
+  chain). Supertrait traits skip generated typed C2C clients.
+- Prefer `contract_state` for shared storage structs and `#[interface]` default bodies for shared
+  method behavior; there is no C3 MRO. Resolve named overrides explicitly with an inherent
+  `#[method]` or `impl Trait for Contract`, and use `interface_stub_impl!` for default-only
+  interfaces.
+- ARC-56 keys/maps and schema counts are collected recursively in declared field order, so keep
+  key strings/prefixes and field declaration order matching the TypeScript reference; explicit
+  `state_totals(...)` on the contract still overrides auto-computed totals.
+- Duplicate state keys/prefixes or storage field names across flattened bases fail compilation
+  with backend diagnostics; rename fields/keys or share one base state struct instead.
+- `akita_rewards` is the migrated reference example: `common.rs` defines `AkitaBaseState`
+  (`version`, `akitaDAO`), `AkitaBase: Deref<Target = AkitaBaseState>`, `BaseRewards`, and
+  `ContractWithOptIn`; `Rewards` flattens `AkitaBaseState` after its own `disbursementID` field
+  (preserving ARC-56 key order) and uses `interface_stub_impl!` for the default-only traits.
+  Migrate other groups incrementally with this pattern while preserving each reference artifact's
+  state-key and method declaration order.
+
 ## `manifest.tsv` snippet format
 
 Tab-separated, 6 columns (matching `tests/puya_parity/manifest.tsv`):

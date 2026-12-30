@@ -61,6 +61,29 @@ pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
         .find_map(|s| s.strip_prefix("__avm_contract:").map(str::to_string))
 }
 
+/// Returns `true` if `def_id` is a `#[avm_sdk::contract_state]` struct.
+pub fn is_contract_state(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    doc_aliases(tcx, def_id)
+        .iter()
+        .any(|s| s == "__avm_contract_state")
+}
+
+/// Parses a flattened-field metadata alias `__avm_flatten:<field_name>`.
+fn parse_flatten_alias(alias: &str) -> Option<&str> {
+    alias
+        .strip_prefix("__avm_flatten:")
+        .filter(|name| !name.is_empty())
+}
+
+/// Returns flattened field names from `#[doc(alias = "__avm_flatten:<field>")]` metadata in
+/// alias declaration order.
+pub fn flatten_fields(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
+    doc_aliases(tcx, def_id)
+        .iter()
+        .filter_map(|alias| parse_flatten_alias(alias).map(str::to_string))
+        .collect()
+}
+
 /// Returns the explicit AVM pragma version (`avm_version = 11|12|13`) if declared on any
 /// `#[avm_macros::contract]` or `#[avm_macros::logicsig]` item in the crate.
 pub fn contract_avm_version(tcx: TyCtxt<'_>) -> Option<u32> {
@@ -345,4 +368,21 @@ pub fn bare_action_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<BareActionAttr
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_flatten_alias;
+
+    #[test]
+    fn parses_flatten_alias_names() {
+        assert_eq!(parse_flatten_alias("__avm_flatten:base"), Some("base"));
+        assert_eq!(
+            parse_flatten_alias("__avm_flatten:nested_base"),
+            Some("nested_base")
+        );
+        assert_eq!(parse_flatten_alias("__avm_flatten:"), None);
+        assert_eq!(parse_flatten_alias("__avm_contract_state"), None);
+        assert_eq!(parse_flatten_alias("__avm_storage:global:foo:key"), None);
+    }
 }

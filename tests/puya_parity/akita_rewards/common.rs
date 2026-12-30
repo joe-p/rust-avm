@@ -4,8 +4,11 @@
 
 #![allow(dead_code, non_snake_case)]
 
+use avm_sdk::arc4::AbiAssetTransfer;
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
-use avm_sdk::{Address, AssetId, Bytes, String, crypto, global, intrinsics};
+use avm_sdk::{
+    Address, AppId, AssetId, Bytes, GlobalState, String, crypto, global, intrinsics, tx,
+};
 
 // ============================================================================
 // Constants (`rewards/constants.ts`, `utils/constants/index.ts`)
@@ -264,4 +267,76 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
         owner
     };
     (receiver, total)
+}
+
+// ============================================================================
+// Shared Akita base state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by all Akita
+/// contracts in this group through `#[avm_sdk::contract_state]` + `#[flatten]`.
+#[avm_sdk::contract_state]
+pub struct AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    pub version: GlobalState<String>,
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    pub akitaDAO: GlobalState<AppId>,
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the flattened `AkitaBaseState` via `Deref`.
+#[avm_sdk::interface]
+pub trait AkitaBase: core::ops::Deref<Target = AkitaBaseState> {
+    #[avm_sdk::method]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == self.getAkitaDAOWallet().address(),
+            "errNdao"
+        );
+        self.akitaDAO.set(AppId(akitaDAO));
+    }
+
+    #[avm_sdk::method]
+    fn opUp(&self) {}
+
+    fn getAkitaDAOWallet(&self) -> AppId {
+        let dao = self.akitaDAO.value();
+        let (wallet_id, _) = intrinsics::app_global_get_ex_u64(
+            dao.0,
+            Bytes::from_slice(AKITA_DAO_WALLET_KEY),
+        );
+        AppId(wallet_id)
+    }
+}
+
+/// `BaseRewards` MBR calculation shared across Akita rewards contracts.
+#[avm_sdk::interface]
+pub trait BaseRewards {
+    #[avm_sdk::method(readonly)]
+    fn mbr(&self, title: String, note: String) -> RewardsMBRData {
+        RewardsMBRData {
+            disbursements: MIN_DISBURSEMENTS_MBR
+                + (BOX_COST_PER_BYTE * (title.len() + note.len())),
+            userAllocations: USER_ALLOCATION_MBR,
+        }
+    }
+}
+
+/// `ContractWithOptIn` opt-in flow shared across Akita contracts.
+#[avm_sdk::interface]
+pub trait ContractWithOptIn {
+    #[avm_sdk::method]
+    fn optIn(&self, payment: PaymentTxn, asset: u64) {
+        avm_sdk::logged_assert!(
+            payment.receiver() == global::current_application_address(),
+            "errIpmr"
+        );
+        avm_sdk::logged_assert!(
+            payment.amount() == global::asset_opt_in_min_balance(),
+            "errIpma"
+        );
+
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
+    }
 }

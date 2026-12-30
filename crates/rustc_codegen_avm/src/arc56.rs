@@ -193,6 +193,449 @@ struct StorageMapMeta {
     value_ty: String,
 }
 
+#[derive(Clone, Copy)]
+enum StorageSection {
+    Global,
+    Local,
+    Box,
+}
+
+impl StorageSection {
+    fn key_desc(self) -> &'static str {
+        match self {
+            StorageSection::Global => "global state key",
+            StorageSection::Local => "local state key",
+            StorageSection::Box => "box state key",
+        }
+    }
+
+    fn map_desc(self) -> &'static str {
+        match self {
+            StorageSection::Global => "global map prefix",
+            StorageSection::Local => "local map prefix",
+            StorageSection::Box => "box map prefix",
+        }
+    }
+}
+
+#[derive(Default)]
+struct StorageMetaCollector {
+    global_ints: u64,
+    global_bytes: u64,
+    local_ints: u64,
+    local_bytes: u64,
+    global_keys: Vec<StorageKeyMeta>,
+    local_keys: Vec<StorageKeyMeta>,
+    box_keys: Vec<StorageKeyMeta>,
+    global_maps: Vec<StorageMapMeta>,
+    local_maps: Vec<StorageMapMeta>,
+    box_maps: Vec<StorageMapMeta>,
+    seen_global_keys: HashMap<Vec<u8>, (String, String)>,
+    seen_local_keys: HashMap<Vec<u8>, (String, String)>,
+    seen_box_keys: HashMap<Vec<u8>, (String, String)>,
+    seen_global_map_prefixes: HashMap<Vec<u8>, (String, String)>,
+    seen_local_map_prefixes: HashMap<Vec<u8>, (String, String)>,
+    seen_box_map_prefixes: HashMap<Vec<u8>, (String, String)>,
+    seen_field_names: HashMap<String, String>,
+    errors: Vec<String>,
+}
+
+fn report_duplicate_key(
+    seen: &mut HashMap<Vec<u8>, (String, String)>,
+    errors: &mut Vec<String>,
+    description: &str,
+    raw_key: &str,
+    field_name: &str,
+    state_path: &str,
+) {
+    let bytes = raw_key.as_bytes().to_vec();
+    if let Some((prev_field, prev_path)) = seen.get(&bytes) {
+        errors.push(format!(
+            "duplicate {description} \"{raw_key}\": field \"{field_name}\" in \"{state_path}\" collides with field \"{prev_field}\" in \"{prev_path}\""
+        ));
+    } else {
+        seen.insert(bytes, (field_name.to_string(), state_path.to_string()));
+    }
+}
+
+impl StorageMetaCollector {
+    fn check_unique_field_name(&mut self, field_name: &str, state_path: &str) {
+        if let Some(prev_path) = self.seen_field_names.get(field_name) {
+            self.errors.push(format!(
+                "duplicate storage field name \"{field_name}\": declared in \"{prev_path}\" and again in \"{state_path}\""
+            ));
+        } else {
+            self.seen_field_names
+                .insert(field_name.to_string(), state_path.to_string());
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_key(
+        &mut self,
+        section: StorageSection,
+        field_name: String,
+        raw_key: &str,
+        key_ty: String,
+        value_ty: String,
+        state_path: &str,
+    ) {
+        self.check_unique_field_name(&field_name, state_path);
+        let seen = match section {
+            StorageSection::Global => &mut self.seen_global_keys,
+            StorageSection::Local => &mut self.seen_local_keys,
+            StorageSection::Box => &mut self.seen_box_keys,
+        };
+        report_duplicate_key(
+            seen,
+            &mut self.errors,
+            section.key_desc(),
+            raw_key,
+            &field_name,
+            state_path,
+        );
+        let meta = StorageKeyMeta {
+            name: field_name,
+            key_b64: base64_encode(raw_key.as_bytes()),
+            key_ty,
+            value_ty,
+        };
+        match section {
+            StorageSection::Global => self.global_keys.push(meta),
+            StorageSection::Local => self.local_keys.push(meta),
+            StorageSection::Box => self.box_keys.push(meta),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_map(
+        &mut self,
+        section: StorageSection,
+        field_name: String,
+        raw_prefix: &str,
+        key_ty: String,
+        value_ty: String,
+        state_path: &str,
+    ) {
+        self.check_unique_field_name(&field_name, state_path);
+        let seen = match section {
+            StorageSection::Global => &mut self.seen_global_map_prefixes,
+            StorageSection::Local => &mut self.seen_local_map_prefixes,
+            StorageSection::Box => &mut self.seen_box_map_prefixes,
+        };
+        report_duplicate_key(
+            seen,
+            &mut self.errors,
+            section.map_desc(),
+            raw_prefix,
+            &field_name,
+            state_path,
+        );
+        let meta = StorageMapMeta {
+            name: field_name,
+            prefix_b64: base64_encode(raw_prefix.as_bytes()),
+            key_ty,
+            value_ty,
+        };
+        match section {
+            StorageSection::Global => self.global_maps.push(meta),
+            StorageSection::Local => self.local_maps.push(meta),
+            StorageSection::Box => self.box_maps.push(meta),
+        }
+    }
+
+    fn record_storage_attr<'tcx>(
+        &mut self,
+        tcx: TyCtxt<'tcx>,
+        ctx: &mut Arc56TypeCtx<'tcx>,
+        s_attr: &attrs::StorageAttr,
+        field_ty: Ty<'tcx>,
+        default_key_type: &str,
+        state_path: &str,
+    ) {
+        let ty::Adt(_, gen_args) = field_ty.kind() else {
+            return;
+        };
+
+        match s_attr.kind.as_str() {
+            "global" => {
+                if let Some(val_ty) = gen_args.types().next() {
+                    if is_avm_uint_storage(tcx, val_ty) {
+                        self.global_ints += 1;
+                    } else {
+                        self.global_bytes += 1;
+                    }
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| default_key_type.to_string());
+                    let value_ty = s_attr
+                        .value_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.state_value_type(val_ty));
+                    self.push_key(
+                        StorageSection::Global,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            "local" => {
+                if let Some(val_ty) = gen_args.types().next() {
+                    if is_avm_uint_storage(tcx, val_ty) {
+                        self.local_ints += 1;
+                    } else {
+                        self.local_bytes += 1;
+                    }
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| default_key_type.to_string());
+                    let value_ty = s_attr
+                        .value_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.state_value_type(val_ty));
+                    self.push_key(
+                        StorageSection::Local,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            "global_map" => {
+                let mut types = gen_args.types();
+                if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.packable_storage_type(k_ty));
+                    let value_ty = s_attr
+                        .value_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.state_value_type(v_ty));
+                    self.push_map(
+                        StorageSection::Global,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            "local_map" => {
+                let mut types = gen_args.types();
+                if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.packable_storage_type(k_ty));
+                    let value_ty = s_attr
+                        .value_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.state_value_type(v_ty));
+                    self.push_map(
+                        StorageSection::Local,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            "box_ref" => {
+                let key_ty = s_attr
+                    .key_type
+                    .clone()
+                    .unwrap_or_else(|| default_key_type.to_string());
+                let value_ty = s_attr
+                    .value_type
+                    .clone()
+                    .unwrap_or_else(|| "AVMBytes".to_string());
+                self.push_key(
+                    StorageSection::Box,
+                    s_attr.field_name.clone(),
+                    &s_attr.key,
+                    key_ty,
+                    value_ty,
+                    state_path,
+                );
+            }
+            "box" => {
+                if let Some(val_ty) = gen_args.types().next() {
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| default_key_type.to_string());
+                    let value_ty = s_attr
+                        .value_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.packable_storage_type(val_ty));
+                    self.push_key(
+                        StorageSection::Box,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            "box_map" => {
+                let mut types = gen_args.types();
+                if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.packable_storage_type(k_ty));
+                    let value_ty = s_attr
+                        .value_type
+                        .clone()
+                        .unwrap_or_else(|| ctx.packable_storage_type(v_ty));
+                    self.push_map(
+                        StorageSection::Box,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            "box_vec" => {
+                if let Some(elem_ty) = gen_args.types().next() {
+                    let key_ty = s_attr
+                        .key_type
+                        .clone()
+                        .unwrap_or_else(|| default_key_type.to_string());
+                    let value_ty = s_attr.value_type.clone().unwrap_or_else(|| {
+                        let elem_arc = ctx.abi_string(elem_ty);
+                        format!("{elem_arc}[]")
+                    });
+                    self.push_key(
+                        StorageSection::Box,
+                        s_attr.field_name.clone(),
+                        &s_attr.key,
+                        key_ty,
+                        value_ty,
+                        state_path,
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn collect_struct<'tcx>(
+        &mut self,
+        tcx: TyCtxt<'tcx>,
+        ctx: &mut Arc56TypeCtx<'tcx>,
+        struct_did: DefId,
+        default_key_type: &str,
+        stack: &mut Vec<DefId>,
+    ) {
+        let struct_path = crate::lower::canonical_def_path(tcx, struct_did);
+        let adt_def = tcx.adt_def(struct_did);
+        if !adt_def.is_struct() {
+            self.errors.push(format!(
+                "contract state type \"{struct_path}\" must be a struct to collect flattened storage metadata"
+            ));
+            return;
+        }
+        let variant = adt_def.non_enum_variant();
+        let storage_attrs = attrs::storage_attrs(tcx, struct_did);
+        let flatten_fields = attrs::flatten_fields(tcx, struct_did);
+        let typing_env = TypingEnv::fully_monomorphized();
+        let mut found_flatten: HashSet<String> = HashSet::new();
+
+        for field in &variant.fields {
+            let field_name = field.name.as_str().to_string();
+            let is_flatten = flatten_fields.iter().any(|name| name == &field_name);
+            let field_storage_attrs: Vec<&attrs::StorageAttr> = storage_attrs
+                .iter()
+                .filter(|a| a.field_name == field_name)
+                .collect();
+
+            if is_flatten {
+                found_flatten.insert(field_name.clone());
+                if !field_storage_attrs.is_empty() {
+                    self.errors.push(format!(
+                        "flattened field \"{field_name}\" on \"{struct_path}\" must not also declare storage metadata"
+                    ));
+                }
+                let field_ty = tcx.normalize_erasing_regions(
+                    typing_env,
+                    tcx.type_of(field.did).instantiate_identity(),
+                );
+                let ty::Adt(base_adt, _) = field_ty.kind() else {
+                    self.errors.push(format!(
+                        "flattened field \"{field_name}\" on \"{struct_path}\" must have a #[avm_sdk::contract_state] struct type, but its type is not an ADT"
+                    ));
+                    continue;
+                };
+                let base_did = base_adt.did();
+                if stack.contains(&base_did) {
+                    let base_path = crate::lower::canonical_def_path(tcx, base_did);
+                    let chain = stack
+                        .iter()
+                        .map(|did| crate::lower::canonical_def_path(tcx, *did))
+                        .chain(std::iter::once(base_path))
+                        .collect::<Vec<_>>()
+                        .join(" -> ");
+                    self.errors.push(format!(
+                        "flattened field \"{field_name}\" on \"{struct_path}\" creates a contract state cycle: {chain}"
+                    ));
+                    continue;
+                }
+                if !attrs::is_contract_state(tcx, base_did) {
+                    let base_path = crate::lower::canonical_def_path(tcx, base_did);
+                    self.errors.push(format!(
+                        "flattened field \"{field_name}\" on \"{struct_path}\" has type \"{base_path}\" which is not marked #[avm_sdk::contract_state]"
+                    ));
+                    continue;
+                }
+                stack.push(base_did);
+                self.collect_struct(tcx, ctx, base_did, default_key_type, stack);
+                stack.pop();
+                continue;
+            }
+
+            if field_storage_attrs.is_empty() {
+                continue;
+            }
+            let field_ty = tcx.normalize_erasing_regions(
+                typing_env,
+                tcx.type_of(field.did).instantiate_identity(),
+            );
+            for s_attr in field_storage_attrs {
+                self.record_storage_attr(
+                    tcx,
+                    ctx,
+                    s_attr,
+                    field_ty,
+                    default_key_type,
+                    &struct_path,
+                );
+            }
+        }
+
+        for flatten_name in &flatten_fields {
+            if !found_flatten.contains(flatten_name) {
+                self.errors.push(format!(
+                    "flattened field \"{flatten_name}\" declared on \"{struct_path}\" was not found on that struct"
+                ));
+            }
+        }
+    }
+}
+
 /// Emits an ARC-56 JSON string if the local crate defines a `#[avm_macros::contract]`.
 pub fn emit_arc56_json<'tcx>(
     tcx: TyCtxt<'tcx>,
@@ -204,6 +647,7 @@ pub fn emit_arc56_json<'tcx>(
     let mut bare_action_defs: Vec<(DefId, attrs::BareActionAttr)> = Vec::new();
     let mut event_defs: Vec<(DefId, attrs::EventAttr)> = Vec::new();
     let mut interface_trait_defs: Vec<DefId> = Vec::new();
+    let mut contract_method_orders: Vec<(String, String)> = Vec::new();
 
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_id = local_def_id.to_def_id();
@@ -229,6 +673,14 @@ pub fn emit_arc56_json<'tcx>(
                 if let Some(b) = attrs::bare_action_attr(tcx, def_id) {
                     bare_action_defs.push((def_id, b));
                 }
+                for alias in attrs::doc_aliases(tcx, def_id) {
+                    if let Some(rest) = alias.strip_prefix("__avm_contract_method_order:")
+                        && let Some((name, order)) = rest.split_once(':')
+                    {
+                        contract_method_orders
+                            .push((name.to_string(), order.to_string()));
+                    }
+                }
             }
             _ => {}
         }
@@ -240,6 +692,9 @@ pub fn emit_arc56_json<'tcx>(
             .map(|(_, m)| m.contract_name.clone())
             .or_else(|| bare_action_defs.first().map(|(_, b)| b.contract_name.clone()))
     })?;
+    let explicit_first = contract_method_orders
+        .iter()
+        .any(|(name, order)| name == &contract_name && order == "explicit_first");
 
     let contract_parent = contract_def_id.and_then(|did| tcx.opt_parent(did));
     let mut ctx = Arc56TypeCtx::new(tcx, contract_parent);
@@ -355,39 +810,69 @@ pub fn emit_arc56_json<'tcx>(
         }
         if !implemented.is_empty() {
             let explicit_methods = std::mem::take(&mut methods);
-            let mut explicit_overrides: HashMap<String, MethodMeta> = explicit_methods
-                .iter()
-                .cloned()
-                .map(|m| (m.name.clone(), m))
-                .collect();
             let mut emitted_names: HashSet<String> = HashSet::new();
-            for &trait_did in &interface_trait_defs {
-                if !implemented.contains(&trait_did) {
-                    continue;
+            if explicit_first {
+                for explicit in explicit_methods {
+                    emitted_names.insert(explicit.name.clone());
+                    methods.push(explicit);
                 }
-                let Some(trait_methods) = interface_methods.get(&trait_did) else {
-                    continue;
-                };
-                for (def_id, attr) in trait_methods {
-                    let meta = method_meta_from_def(
-                        tcx,
-                        *def_id,
-                        attr,
-                        &events_by_name,
-                        &event_def_names,
-                        &mut ctx,
-                        false,
-                    );
-                    if !emitted_names.insert(meta.name.clone()) {
+                for &trait_did in &interface_trait_defs {
+                    if !implemented.contains(&trait_did) {
                         continue;
                     }
-                    let chosen = explicit_overrides.remove(&meta.name).unwrap_or(meta);
-                    methods.push(chosen);
+                    let Some(trait_methods) = interface_methods.get(&trait_did) else {
+                        continue;
+                    };
+                    for (def_id, attr) in trait_methods {
+                        let meta = method_meta_from_def(
+                            tcx,
+                            *def_id,
+                            attr,
+                            &events_by_name,
+                            &event_def_names,
+                            &mut ctx,
+                            false,
+                        );
+                        if !emitted_names.insert(meta.name.clone()) {
+                            continue;
+                        }
+                        methods.push(meta);
+                    }
                 }
-            }
-            for explicit in explicit_methods {
-                if emitted_names.insert(explicit.name.clone()) {
-                    methods.push(explicit);
+            } else {
+                let mut explicit_overrides: HashMap<String, MethodMeta> = explicit_methods
+                    .iter()
+                    .cloned()
+                    .map(|m| (m.name.clone(), m))
+                    .collect();
+                for &trait_did in &interface_trait_defs {
+                    if !implemented.contains(&trait_did) {
+                        continue;
+                    }
+                    let Some(trait_methods) = interface_methods.get(&trait_did) else {
+                        continue;
+                    };
+                    for (def_id, attr) in trait_methods {
+                        let meta = method_meta_from_def(
+                            tcx,
+                            *def_id,
+                            attr,
+                            &events_by_name,
+                            &event_def_names,
+                            &mut ctx,
+                            false,
+                        );
+                        if !emitted_names.insert(meta.name.clone()) {
+                            continue;
+                        }
+                        let chosen = explicit_overrides.remove(&meta.name).unwrap_or(meta);
+                        methods.push(chosen);
+                    }
+                }
+                for explicit in explicit_methods {
+                    if emitted_names.insert(explicit.name.clone()) {
+                        methods.push(explicit);
+                    }
                 }
             }
         }
@@ -426,188 +911,27 @@ pub fn emit_arc56_json<'tcx>(
     let mut box_maps: Vec<StorageMapMeta> = Vec::new();
 
     if let Some(struct_did) = contract_def_id {
-        let storage_attrs = attrs::storage_attrs(tcx, struct_did);
         let default_key_type = attrs::contract_key_type(tcx, struct_did)
             .unwrap_or_else(|| "AVMString".to_string());
-        let adt_def = tcx.adt_def(struct_did);
-        let variant = adt_def.non_enum_variant();
-        let typing_env = TypingEnv::fully_monomorphized();
-
-        for s_attr in &storage_attrs {
-            let Some(field) = variant
-                .fields
-                .iter()
-                .find(|f| f.name.as_str() == s_attr.field_name)
-            else {
-                continue;
-            };
-            let field_ty = tcx.normalize_erasing_regions(
-                typing_env,
-                tcx.type_of(field.did).instantiate_identity(),
-            );
-            let ty::Adt(_, gen_args) = field_ty.kind() else {
-                continue;
-            };
-
-            match s_attr.kind.as_str() {
-                "global" => {
-                    if let Some(val_ty) = gen_args.types().next() {
-                        if is_avm_uint_storage(tcx, val_ty) {
-                            global_ints += 1;
-                        } else {
-                            global_bytes += 1;
-                        }
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| default_key_type.clone());
-                        let value_ty = s_attr
-                            .value_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.state_value_type(val_ty));
-                        global_keys.push(StorageKeyMeta {
-                            name: s_attr.field_name.clone(),
-                            key_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                "local" => {
-                    if let Some(val_ty) = gen_args.types().next() {
-                        if is_avm_uint_storage(tcx, val_ty) {
-                            local_ints += 1;
-                        } else {
-                            local_bytes += 1;
-                        }
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| default_key_type.clone());
-                        let value_ty = s_attr
-                            .value_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.state_value_type(val_ty));
-                        local_keys.push(StorageKeyMeta {
-                            name: s_attr.field_name.clone(),
-                            key_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                "global_map" => {
-                    let mut types = gen_args.types();
-                    if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.packable_storage_type(k_ty));
-                        let value_ty = s_attr
-                            .value_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.state_value_type(v_ty));
-                        global_maps.push(StorageMapMeta {
-                            name: s_attr.field_name.clone(),
-                            prefix_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                "local_map" => {
-                    let mut types = gen_args.types();
-                    if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.packable_storage_type(k_ty));
-                        let value_ty = s_attr
-                            .value_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.state_value_type(v_ty));
-                        local_maps.push(StorageMapMeta {
-                            name: s_attr.field_name.clone(),
-                            prefix_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                "box_ref" => {
-                    let key_ty = s_attr
-                        .key_type
-                        .clone()
-                        .unwrap_or_else(|| default_key_type.clone());
-                    let value_ty = s_attr
-                        .value_type
-                        .clone()
-                        .unwrap_or_else(|| "AVMBytes".to_string());
-                    box_keys.push(StorageKeyMeta {
-                        name: s_attr.field_name.clone(),
-                        key_b64: base64_encode(s_attr.key.as_bytes()),
-                        key_ty,
-                        value_ty,
-                    });
-                }
-                "box" => {
-                    if let Some(val_ty) = gen_args.types().next() {
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| default_key_type.clone());
-                        let value_ty = s_attr
-                            .value_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.packable_storage_type(val_ty));
-                        box_keys.push(StorageKeyMeta {
-                            name: s_attr.field_name.clone(),
-                            key_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                "box_map" => {
-                    let mut types = gen_args.types();
-                    if let (Some(k_ty), Some(v_ty)) = (types.next(), types.next()) {
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.packable_storage_type(k_ty));
-                        let value_ty = s_attr
-                            .value_type
-                            .clone()
-                            .unwrap_or_else(|| ctx.packable_storage_type(v_ty));
-                        box_maps.push(StorageMapMeta {
-                            name: s_attr.field_name.clone(),
-                            prefix_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                "box_vec" => {
-                    if let Some(elem_ty) = gen_args.types().next() {
-                        let key_ty = s_attr
-                            .key_type
-                            .clone()
-                            .unwrap_or_else(|| default_key_type.clone());
-                        let value_ty = s_attr.value_type.clone().unwrap_or_else(|| {
-                            let elem_arc = ctx.abi_string(elem_ty);
-                            format!("{elem_arc}[]")
-                        });
-                        box_keys.push(StorageKeyMeta {
-                            name: s_attr.field_name.clone(),
-                            key_b64: base64_encode(s_attr.key.as_bytes()),
-                            key_ty,
-                            value_ty,
-                        });
-                    }
-                }
-                _ => {}
-            }
-        }
+        let mut collector = StorageMetaCollector::default();
+        let mut stack = vec![struct_did];
+        collector.collect_struct(
+            tcx,
+            &mut ctx,
+            struct_did,
+            &default_key_type,
+            &mut stack,
+        );
+        global_ints = collector.global_ints;
+        global_bytes = collector.global_bytes;
+        local_ints = collector.local_ints;
+        local_bytes = collector.local_bytes;
+        global_keys = collector.global_keys;
+        local_keys = collector.local_keys;
+        box_keys = collector.box_keys;
+        global_maps = collector.global_maps;
+        local_maps = collector.local_maps;
+        box_maps = collector.box_maps;
 
         if let Some(totals) = attrs::contract_state_totals(tcx, struct_did) {
             if let Some(v) = totals.global_uints {
@@ -622,6 +946,11 @@ pub fn emit_arc56_json<'tcx>(
             if let Some(v) = totals.local_bytes {
                 local_bytes = v;
             }
+        }
+
+        let root_span = tcx.def_span(struct_did);
+        for msg in collector.errors {
+            tcx.dcx().span_err(root_span, msg);
         }
     }
 

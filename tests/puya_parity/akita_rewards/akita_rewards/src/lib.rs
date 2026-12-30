@@ -7,8 +7,8 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, BoxMap, Bytes, GlobalState, String, TxnType, global,
-    intrinsics, itxn, tx,
+    Address, AppId, Array, AssetId, BoxMap, GlobalState, String, TxnType, global,
+    interface_stub_impl, itxn, tx,
 };
 
 #[path = "../../common.rs"]
@@ -29,12 +29,9 @@ pub struct Rewards {
     /// the disbursement id cursor
     #[state(key = "disbursement_id")]
     disbursementID: GlobalState<u64>,
-    /// the current version of the contract
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
+    /// the shared Akita base state (`version`, `akitaDAO`)
+    #[flatten]
+    akita: AkitaBaseState,
 
     // BOXES
     /// the disbursement map of tokens; key = uint64 disbursement id
@@ -45,7 +42,11 @@ pub struct Rewards {
     userAllocations: BoxMap<UserAllocationsKey, u64>,
 }
 
-#[avm_sdk::contract(name = "Rewards")]
+#[avm_sdk::contract(
+    name = "Rewards",
+    interfaces = [AkitaBase, BaseRewards, ContractWithOptIn],
+    method_order = "explicit_first"
+)]
 impl Rewards {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -53,15 +54,6 @@ impl Rewards {
     }
 
     // PRIVATE METHODS ------------------------------------------------------------------------------
-
-    fn getAkitaDAOWallet(&self) -> AppId {
-        let dao = self.akitaDAO.value();
-        let (wallet_id, _) = intrinsics::app_global_get_ex_u64(
-            dao.0,
-            Bytes::from_slice(AKITA_DAO_WALLET_KEY),
-        );
-        AppId(wallet_id)
-    }
 
     fn newDisbursementID(&self) -> u64 {
         let id = self.disbursementID.value();
@@ -893,43 +885,8 @@ impl Rewards {
 
         mbrAmount - credits
     }
-
-    // AKITA BASE CONTRACT METHODS ----------------------------------------------------------------
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == self.getAkitaDAOWallet().address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(AppId(akitaDAO));
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
-
-    // BASE REWARDS & OPT-IN METHODS --------------------------------------------------------------
-
-    #[avm_sdk::method(readonly)]
-    pub fn mbr(&self, title: String, note: String) -> RewardsMBRData {
-        RewardsMBRData {
-            disbursements: MIN_DISBURSEMENTS_MBR
-                + (BOX_COST_PER_BYTE * (title.len() + note.len())),
-            userAllocations: USER_ALLOCATION_MBR,
-        }
-    }
-
-    #[avm_sdk::method]
-    pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
-        avm_sdk::logged_assert!(
-            payment.receiver() == global::current_application_address(),
-            "errIpmr"
-        );
-        avm_sdk::logged_assert!(
-            payment.amount() == global::asset_opt_in_min_balance(),
-            "errIpma"
-        );
-
-        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
-    }
 }
+
+interface_stub_impl!(AkitaBase for Rewards);
+interface_stub_impl!(BaseRewards for Rewards);
+interface_stub_impl!(ContractWithOptIn for Rewards);

@@ -100,9 +100,9 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_auction` | akita | 8521 B | 8444 B | -77 (-0.9%) | OK |
 | `akita_social_graph` | akita | 2609 B | 2518 B | -91 (-3.5%) | OK |
 | `akita_poll` | akita | 2349 B | 2254 B | -95 (-4.0%) | OK |
+| `akita_rewards` | akita | 5243 B | 5127 B | -116 (-2.2%) | OK |
 | `akita_auction_factory` | akita | 4867 B | 4736 B | -131 (-2.7%) | OK |
 | `akita_listing` | akita | 3326 B | 3175 B | -151 (-4.5%) | OK |
-| `akita_rewards` | akita | 5243 B | 5028 B | -215 (-4.1%) | OK |
 | `akita_welcome_plugin` | akita | 1310 B | 1081 B | -229 (-17.5%) | OK |
 | `akita_gate` | akita | 3320 B | 3030 B | -290 (-8.7%) | OK |
 | `akita_staking_pool_factory` | akita | 3972 B | 3632 B | -340 (-8.6%) | OK |

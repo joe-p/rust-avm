@@ -51,7 +51,7 @@ completion summary).
 **Related plans/harnesses:**
 - [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
   ergonomics (independent, split out from this work)
-- [`../../todo/inheritance_ergonomics/PLAN.md`](../../todo/inheritance_ergonomics/PLAN.md) — storage-aware
+- [`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md) — storage-aware
   contract composition (coordinate recursive storage metadata with Phase 2)
 - [`../../adrs/0001-defer-interface-impl.md`](../../adrs/0001-defer-interface-impl.md) — ADR on
   explicit interface composition
