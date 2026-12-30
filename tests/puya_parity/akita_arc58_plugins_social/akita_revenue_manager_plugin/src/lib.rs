@@ -22,7 +22,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "RevenueManagerPlugin",
-    state_totals(global_bytes = 1, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct RevenueManagerPlugin {
     #[state(key_prefix = "e")]

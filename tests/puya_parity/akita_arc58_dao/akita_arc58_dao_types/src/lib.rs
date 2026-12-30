@@ -14,7 +14,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "AkitaDAOTypes",
-    state_totals(global_bytes = 0, global_uints = 0, local_bytes = 0, local_uints = 0)
 )]
 pub struct AkitaDAOTypes {}
 

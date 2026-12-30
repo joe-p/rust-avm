@@ -21,7 +21,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "PrizeBox",
-    state_totals(global_uints = 1, global_bytes = 2, local_uints = 0, local_bytes = 0)
 )]
 pub struct PrizeBox {
     #[state(key = "owner")]

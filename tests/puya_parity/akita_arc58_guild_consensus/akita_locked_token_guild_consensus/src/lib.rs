@@ -39,7 +39,7 @@ const STAKING_GET_SETTINGS: &[u8; 4] =
 #[avm_sdk::contract(
     name = "LockedTokenGuildConsensus",
     avm_version = 13,
-    state_totals(global_bytes = 8, global_uints = 12, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 8, global_uints = 12)
 )]
 pub struct LockedTokenGuildConsensus {
     // GLOBAL STATE

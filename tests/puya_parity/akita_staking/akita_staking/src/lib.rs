@@ -43,7 +43,6 @@ fn stake_as_tuple(s: Stake) -> (u64, u64, u64, u64) {
 
 #[avm_sdk::contract(
     name = "Staking",
-    state_totals(global_uints = 1, global_bytes = 2, local_uints = 0, local_bytes = 0)
 )]
 pub struct Staking {
     #[state(key = "heartbeat_manager_address")]

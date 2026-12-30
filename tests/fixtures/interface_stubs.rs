@@ -29,7 +29,7 @@ pub trait ExtraInterface {
     fn tail(&self);
 }
 
-#[contract(state_totals(global_uints = 1))]
+#[contract]
 pub struct ViaStub {
     #[state(key = "counter")]
     counter: GlobalState<u64>,

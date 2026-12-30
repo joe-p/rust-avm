@@ -49,7 +49,7 @@ pub struct NativeDynamicStruct {
     pub c: String,
 }
 
-#[contract(state_totals(global_bytes = 1))]
+#[contract]
 pub struct ValidationContract {
     #[state(key = "v")]
     pub raw: GlobalState<Bytes>,

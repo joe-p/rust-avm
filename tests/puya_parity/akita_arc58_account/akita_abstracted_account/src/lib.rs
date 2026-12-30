@@ -23,7 +23,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[avm_sdk::contract(
     name = "AbstractedAccount",
     avm_version = 13,
-    state_totals(global_bytes = 30, global_uints = 12, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 30, global_uints = 12)
 )]
 pub struct AbstractedAccount {
     #[state(key = "version")]

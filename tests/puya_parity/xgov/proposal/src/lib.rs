@@ -31,7 +31,6 @@ fn to_u32(v: u64) -> arc4::UInt32 {
 #[avm_sdk::contract(
     name = "Proposal",
     key_type = "AVMBytes",
-    state_totals(global_uints = 27, global_bytes = 3, local_uints = 0, local_bytes = 0)
 )]
 pub struct Proposal {
     // Base State

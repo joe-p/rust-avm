@@ -140,12 +140,7 @@ fn panic(_: &PanicInfo) -> ! {
     avm_sdk::abort()
 }
 
-#[avm_sdk::contract(state_totals(
-    global_uints = 2,
-    global_bytes = 1,
-    local_uints = 1,
-    local_bytes = 2
-))]
+#[avm_sdk::contract(state_totals(local_bytes = 2))]
 pub struct Child {
     pub greeting: GlobalState<String>,
     pub count: GlobalState<u64>,

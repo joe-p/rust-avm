@@ -21,7 +21,6 @@ const MAX_POLICY_ENTRIES: u64 = 8;
 #[avm_sdk::contract(
     name = "InferencePlugin",
     avm_version = 13,
-    state_totals(global_bytes = 0, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct InferencePlugin {
     #[state(key = "registry")]

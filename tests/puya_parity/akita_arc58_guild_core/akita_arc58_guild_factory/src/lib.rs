@@ -32,12 +32,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[avm_sdk::contract(
     name = "GuildFactory",
     avm_version = "13",
-    state_totals(
-        global_bytes = 56,
-        global_uints = 8,
-        local_bytes = 0,
-        local_uints = 0
-    )
+    state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct GuildFactory {
     #[state(key = "child_contract_version")]

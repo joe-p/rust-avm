@@ -27,7 +27,7 @@ const SEL_AUCTION_CREATE: &[u8; 4] = selector!(
 
 #[avm_sdk::contract(
     name = "AuctionFactory",
-    state_totals(global_bytes = 56, global_uints = 8, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct AuctionFactory {
     // Factory state (`childContractVersion`, `boxedContract`) and fee-generator/base state

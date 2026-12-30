@@ -22,7 +22,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "SocialClaim",
-    state_totals(global_bytes = 2, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct SocialClaim {
     #[state(key = "welcome")]

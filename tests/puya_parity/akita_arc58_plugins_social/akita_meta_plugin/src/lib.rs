@@ -24,7 +24,6 @@ const MAX_SCOPE_NAME_BYTES: u64 = 31;
 #[avm_sdk::contract(
     name = "MetaPlugin",
     avm_version = "13",
-    state_totals(global_bytes = 0, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct MetaPlugin {
     #[state(key = "registry")]

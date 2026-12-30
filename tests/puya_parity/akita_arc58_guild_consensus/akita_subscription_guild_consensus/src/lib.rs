@@ -44,7 +44,7 @@ const SUBSCRIPTIONS_GET_SUBSCRIPTION: &[u8; 4] =
 #[avm_sdk::contract(
     name = "SubscriptionGuildConsensus",
     avm_version = 13,
-    state_totals(global_bytes = 8, global_uints = 12, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 8, global_uints = 12)
 )]
 pub struct SubscriptionGuildConsensus {
     // GLOBAL STATE

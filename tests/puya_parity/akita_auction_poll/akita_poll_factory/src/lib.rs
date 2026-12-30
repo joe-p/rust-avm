@@ -22,7 +22,7 @@ avm_sdk::compile_contract!(pub struct Poll = "poll");
 
 #[avm_sdk::contract(
     name = "PollFactory",
-    state_totals(global_bytes = 56, global_uints = 8, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct PollFactory {
     // Factory state (`childContractVersion`, `boxedContract`) and fee-generator/base state

@@ -25,7 +25,6 @@ const ZERO_COMMITTEE_ID: &[u8; 32] = b"00000000000000000000000000000000";
 #[avm_sdk::contract(
     name = "XgovRegistryMock",
     key_type = "AVMBytes",
-    state_totals(global_bytes = 3, global_uints = 29, local_bytes = 0, local_uints = 0)
 )]
 pub struct XgovRegistryMock {}
 

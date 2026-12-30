@@ -20,7 +20,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "RafflePlugin",
-    state_totals(global_bytes = 1, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct RafflePlugin {
     #[state(key = "raffle_factory")]

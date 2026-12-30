@@ -20,7 +20,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "Poll",
-    state_totals(global_bytes = 9, global_uints = 11, local_bytes = 0, local_uints = 0)
 )]
 pub struct Poll {
     #[state(key = "type")]

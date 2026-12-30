@@ -22,7 +22,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[avm_sdk::contract(
     name = "XGovRegistry",
     key_type = "AVMBytes",
-    state_totals(global_bytes = 28, global_uints = 36, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 28)
 )]
 pub struct XGovRegistry {
     // Role-Based Access Control (RBAC)

@@ -28,7 +28,7 @@ fn invalidAction() -> ! {
 #[avm_sdk::contract(
     name = "Guild",
     avm_version = "13",
-    state_totals(global_bytes = 24, global_uints = 12, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 24, global_uints = 12)
 )]
 pub struct Guild {
     #[state(key = "state")]

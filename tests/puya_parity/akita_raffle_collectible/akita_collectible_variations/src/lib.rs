@@ -48,7 +48,6 @@ struct MetaFlow {
 #[avm_sdk::contract(
     name = "CollectibleVariations",
     avm_version = "13",
-    state_totals(global_uints = 3, global_bytes = 0, local_uints = 0, local_bytes = 0)
 )]
 pub struct CollectibleVariations {
     #[state(key = "r")]

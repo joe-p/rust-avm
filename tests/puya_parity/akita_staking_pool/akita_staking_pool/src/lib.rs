@@ -42,7 +42,6 @@ const SEL_ADD_REWARD: &[u8; 4] =
 
 #[avm_sdk::contract(
     name = "StakingPool",
-    state_totals(global_uints = 14, global_bytes = 10, local_uints = 0, local_bytes = 0)
 )]
 pub struct StakingPool {
     #[state(key = "status")]

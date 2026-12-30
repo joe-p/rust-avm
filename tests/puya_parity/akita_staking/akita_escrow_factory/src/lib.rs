@@ -26,7 +26,6 @@ const ESCROW_DELETE_SELECTOR: &[u8; 4] = selector!("delete()void");
 
 #[avm_sdk::contract(
     name = "EscrowFactory",
-    state_totals(global_uints = 0, global_bytes = 0, local_uints = 0, local_bytes = 0)
 )]
 pub struct EscrowFactory {
     #[state(key_prefix = "")]

@@ -21,7 +21,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "NFDGate",
-    state_totals(global_bytes = 3, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 #[allow(non_snake_case)]
 pub struct NFDGate {

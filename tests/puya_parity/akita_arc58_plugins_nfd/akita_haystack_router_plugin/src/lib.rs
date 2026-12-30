@@ -29,7 +29,6 @@ const FINALIZE_TERMS_REFERRER_OFFSET: u64 = 61;
 
 #[avm_sdk::contract(
     name = "HaystackRouterPlugin",
-    state_totals(global_bytes = 2, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct HaystackRouterPlugin {
     #[state(key = "router")]

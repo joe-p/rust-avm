@@ -16,7 +16,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "Escrow",
-    state_totals(global_uints = 0, global_bytes = 1, local_uints = 0, local_bytes = 0)
 )]
 pub struct Escrow {
     #[state(key = "creator")]

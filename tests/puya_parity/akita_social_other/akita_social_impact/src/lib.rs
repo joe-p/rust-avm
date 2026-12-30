@@ -34,7 +34,6 @@ struct SubscriptionState {
 
 #[avm_sdk::contract(
     name = "AkitaSocialImpact",
-    state_totals(global_bytes = 1, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct AkitaSocialImpact {
     // The shared Akita base state (`version`, `akitaDAO`) comes from the

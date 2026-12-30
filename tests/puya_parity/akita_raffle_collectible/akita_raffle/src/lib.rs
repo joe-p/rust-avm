@@ -49,7 +49,6 @@ struct RoyaltyAmounts {
 #[avm_sdk::contract(
     name = "Raffle",
     avm_version = "11",
-    state_totals(global_uints = 23, global_bytes = 9, local_uints = 0, local_bytes = 0)
 )]
 pub struct Raffle {
     #[state(key = "ticket_asset")]

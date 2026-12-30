@@ -68,7 +68,7 @@ const ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] = avm_sdk::selector!("arc58_verifyAuth
 #[avm_sdk::contract(
     name = "FixedSignerGuildConsensus",
     avm_version = 13,
-    state_totals(global_bytes = 8, global_uints = 12, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 8, global_uints = 12)
 )]
 pub struct FixedSignerGuildConsensus {
     // GLOBAL STATE

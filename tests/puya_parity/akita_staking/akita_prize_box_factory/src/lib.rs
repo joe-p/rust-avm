@@ -37,7 +37,7 @@ const DELETE_APPLICATION_SELECTOR: &[u8; 4] = selector!("deleteApplication(addre
 
 #[avm_sdk::contract(
     name = "PrizeBoxFactory",
-    state_totals(global_uints = 8, global_bytes = 56, local_uints = 0, local_bytes = 0)
+    state_totals(global_uints = 8, global_bytes = 56)
 )]
 pub struct PrizeBoxFactory {}
 

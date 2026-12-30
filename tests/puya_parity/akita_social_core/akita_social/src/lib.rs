@@ -33,7 +33,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "AkitaSocial",
-    state_totals(global_bytes = 56, global_uints = 8, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct AkitaSocial {
     // GLOBAL STATE

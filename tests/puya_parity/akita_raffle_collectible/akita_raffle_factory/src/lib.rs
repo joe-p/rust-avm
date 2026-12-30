@@ -38,12 +38,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[avm_sdk::contract(
     name = "RaffleFactory",
     avm_version = "11",
-    state_totals(
-        global_uints = 8,
-        global_bytes = 56,
-        local_uints = 0,
-        local_bytes = 0
-    )
+    state_totals(global_uints = 8, global_bytes = 56)
 )]
 pub struct RaffleFactory {}
 

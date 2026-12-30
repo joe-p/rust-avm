@@ -25,7 +25,6 @@ const MinCheckArgsLength: u64 = 12;
 
 #[avm_sdk::contract(
     name = "MerkleAssetGate",
-    state_totals(global_bytes = 3, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 #[allow(non_snake_case)]
 pub struct MerkleAssetGate {

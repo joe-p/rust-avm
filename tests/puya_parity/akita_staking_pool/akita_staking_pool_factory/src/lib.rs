@@ -32,7 +32,7 @@ const STAKING_POOL_CLEAR_PROGRAM: &[u8] = &[0x0b, 0x81, 0x01, 0x43];
 
 #[avm_sdk::contract(
     name = "StakingPoolFactory",
-    state_totals(global_uints = 8, global_bytes = 56, local_uints = 0, local_bytes = 0)
+    state_totals(global_uints = 8, global_bytes = 56)
 )]
 pub struct StakingPoolFactory {}
 

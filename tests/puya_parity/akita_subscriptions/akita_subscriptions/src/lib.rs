@@ -34,7 +34,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "Subscriptions",
-    state_totals(global_bytes = 56, global_uints = 8, local_bytes = 0, local_uints = 0)
+    state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct Subscriptions {
     #[state(key = "passes_repriced_at")]

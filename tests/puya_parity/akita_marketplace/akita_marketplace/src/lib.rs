@@ -22,12 +22,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[avm_sdk::contract(
     name = "Marketplace",
     avm_version = "11",
-    state_totals(
-        global_bytes = 56,
-        global_uints = 8,
-        local_bytes = 0,
-        local_uints = 0
-    )
+    state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct Marketplace {
     // Factory state (`childContractVersion`, `boxedContract`) and fee-generator/base state

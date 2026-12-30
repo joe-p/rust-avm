@@ -32,7 +32,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "InferenceNetwork",
-    state_totals(global_bytes = 4, global_uints = 5, local_bytes = 0, local_uints = 0)
 )]
 pub struct InferenceNetwork {
     #[state(key = "admin")]
