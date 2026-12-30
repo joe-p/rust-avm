@@ -1,13 +1,13 @@
 //! Constants, ARC-4 structs, DAO/wallet/gate/rewards helpers and shared base behavior for the
 //! Akita `Subscriptions` port (`smart_contracts/subscriptions/*` and shared `utils/*`).
 
-#![allow(dead_code)]
+#![allow(dead_code, non_snake_case)]
 
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{Transaction, TransactionBase};
+use avm_sdk::gtxn::{PaymentTransaction, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
-    assert, global, intrinsics, itxn, ops, selector, tx,
+    Address, AppId, Arc4Codec, Array, AssetId, Box, Bytes, FixedBytes, GlobalState, OnCompletion,
+    String, TxnType, assert, global, intrinsics, itxn, ops, selector, tx,
 };
 
 // --- Subscriptions box prefixes -------------------------------------------------------------
@@ -1580,4 +1580,258 @@ pub fn get_legacy_seller_referrer(dao: u64) -> Address {
 
 pub fn poll_get_user_impact(dao: u64, account: Address) -> u64 {
     get_user_impact(dao, account)
+}
+
+// ============================================================================
+// Shared Akita base / fee-generator state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`) shared by all contracts
+/// in this group through `#[avm_sdk::contract_state]` state traits.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// Fee-generator base storage (`utils/base-contracts/fee-generator.ts`): adds the Akita DAO
+/// escrow configuration to the classic Akita base storage.
+#[avm_sdk::contract_state]
+pub trait FeeGeneratorState: AkitaBaseState {
+    /// the Akita DAO escrow configuration
+    #[state(key = "akita_escrow")]
+    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+}
+
+/// Classic Akita base methods used by `Poll`.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+}
+
+/// Fee-generator base methods shared by `Auction` (and the factories).
+#[avm_sdk::interface]
+pub trait FeeGeneratorBase: FeeGeneratorState {
+    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    fn update_akita_dao_escrow(&self, config: EscrowConfig) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAOEscrow().set(config);
+    }
+
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        let plugins = get_plugin_app_list(self.akitaDAO().value());
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == plugins.update,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+}
+
+/// `optin` flow shared by `Auction` (and `Listing` in the marketplace group).
+#[avm_sdk::interface]
+pub trait ContractWithOptIn {
+    #[avm_sdk::method(name = "optin")]
+    fn optin(&self, payment: PaymentTransaction, asset: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == global::creator_address(),
+            "errForb"
+        );
+        avm_sdk::logged_assert!(
+            payment.receiver() == global::current_application_address(),
+            "errIpmr"
+        );
+        avm_sdk::logged_assert!(
+            payment.amount() == global::asset_opt_in_min_balance(),
+            "errIpma"
+        );
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetTransfer);
+        itxn::field_xfer_asset(AssetId(asset));
+        itxn::field_asset_receiver(global::current_application_address());
+        itxn::field_asset_amount(0);
+        itxn::field_fee(0);
+        itxn::submit();
+    }
+}
+
+
+/// Factory base storage (`childContractVersion`, `boxedContract`) composed with the
+/// fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`).
+#[avm_sdk::contract_state]
+pub trait FactoryState: FeeGeneratorState {
+    /// the current child contract version
+    #[state(key = "child_contract_version")]
+    fn childContractVersion(&self) -> GlobalState<String>;
+
+    /// the boxed child approval program
+    #[state(key = "bc")]
+    fn boxedContract(&self) -> Box<Bytes>;
+}
+
+/// Shared factory base methods whose bodies are identical across the group's factories.
+#[avm_sdk::interface]
+pub trait FactoryBase: FactoryState {
+    #[avm_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, version: String, size: u64) {
+        let dao_wallet_id = get_akita_dao_wallet_id(self.akitaDAO().value());
+        let authorized = if dao_wallet_id == 0 {
+            tx::sender() == global::creator_address()
+        } else {
+            tx::sender() == AppId(dao_wallet_id).address()
+        };
+        avm_sdk::logged_assert!(authorized, "errNdao");
+        self.childContractVersion().set(version);
+        if !self.boxedContract().exists() {
+            let _ = self.boxedContract().create(size);
+        } else {
+            self.boxedContract().resize(size);
+        }
+    }
+
+    #[avm_sdk::method(name = "loadBoxedContract")]
+    fn load_boxed_contract(&self, offset: u64, data: Bytes) {
+        let expected_previous_calls = offset / 2032;
+        let txn = Transaction::from_group_index(
+            tx::group_index() - expected_previous_calls - 1,
+        );
+        avm_sdk::logged_assert!(
+            txn.type_enum() == TxnType::ApplicationCall as u64
+                && txn.app_id() == global::current_application_id()
+                && txn.num_app_args() == 3
+                && txn.on_completion() == OnCompletion::NoOp as u64
+                && txn.app_args(0) == Bytes::from_slice(SEL_FACTORY_INIT_BOXED)
+                && txn.sender() == tx::sender(),
+            "errIcor"
+        );
+        avm_sdk::logged_assert!(self.boxedContract().exists(), "errCnst");
+        self.boxedContract().replace(offset, data);
+    }
+
+    #[avm_sdk::method(name = "deleteBoxedContract")]
+    fn delete_boxed_contract(&self) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        let _ = self.boxedContract().delete();
+    }
+
+    #[avm_sdk::method(name = "optIn")]
+    fn opt_in(&self, payment: PaymentTransaction, asset: u64) {
+        let escrow = self.akitaDAOEscrow().value();
+        let escrow_address = AppId(escrow.app).address();
+        let count = split_opt_in_count(escrow_address, asset);
+        avm_sdk::logged_assert!(
+            payment.receiver() == global::current_application_address(),
+            "errIpmr"
+        );
+        avm_sdk::logged_assert!(
+            payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
+            "errIpma"
+        );
+
+        itxn::begin();
+        itxn::field_type_enum(TxnType::AssetTransfer);
+        itxn::field_xfer_asset(AssetId(asset));
+        itxn::field_asset_receiver(global::current_application_address());
+        itxn::field_asset_amount(0);
+        itxn::field_fee(0);
+        itxn::submit();
+
+        if count > 0 && escrow.name.len() > 0 {
+            let _ = opt_akita_escrow_in_and_send(self.akitaDAO().value(), escrow, asset, 0);
+        }
+    }
+
+    #[avm_sdk::method(name = "optInCost", readonly)]
+    fn opt_in_cost(&self, asset: u64) -> u64 {
+        let escrow = self.akitaDAOEscrow().value();
+        let count = split_opt_in_count(AppId(escrow.app).address(), asset);
+        global::asset_opt_in_min_balance() * (1 + count)
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    fn update_akita_dao_escrow(&self, config: EscrowConfig) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAOEscrow().set(config);
+    }
+
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        let plugins = get_plugin_app_list(self.akitaDAO().value());
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == plugins.update,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+}
+
+/// `AuctionFactory` MBR metadata, ordered after the shared factory base methods.
+#[avm_sdk::interface]
+pub trait AuctionFactoryMbr {
+    #[avm_sdk::method(readonly)]
+    fn mbr(&self) -> AuctionMBRData {
+        AuctionMBRData {
+            bids: AUCTION_MBR_BIDS,
+            weights: AUCTION_MBR_WEIGHTS,
+            bidsByAddress: AUCTION_MBR_BIDS_BY_ADDRESS,
+            locations: AUCTION_MBR_LOCATIONS,
+        }
+    }
 }

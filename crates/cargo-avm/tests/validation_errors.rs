@@ -493,29 +493,9 @@ pub fn approval() -> u64 {
 }
 
 #[test]
-fn rejects_flatten_on_storage_handle() {
+fn rejects_flatten_on_contract_field_with_migration_hint() {
     assert_compile_fail_with_sdk(
-        "reject_flatten_storage_handle",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract};
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-#[contract]
-pub struct BadFlattenHandle {
-    #[flatten]
-    pub base: GlobalState<u64>,
-}
-"#,
-        "cannot be a storage handle type",
-    );
-}
-
-#[test]
-fn rejects_flatten_combined_with_state_attr() {
-    assert_compile_fail_with_sdk(
-        "reject_flatten_with_state_attr",
+        "reject_flatten_contract_field",
         r#"#![no_std]
 use core::panic::PanicInfo;
 use avm_sdk::{GlobalState, contract, contract_state};
@@ -523,207 +503,24 @@ use avm_sdk::{GlobalState, contract, contract_state};
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
 #[contract_state]
-pub struct BaseState {
+pub trait BaseState {
     #[state(key = "x")]
-    pub x: GlobalState<u64>,
+    fn x(&self) -> GlobalState<u64>;
 }
 
 #[contract]
-pub struct BadFlattenState {
+pub struct BadFlattenField {
     #[flatten]
-    #[state(key = "base")]
-    pub base: BaseState,
-}
-"#,
-        "cannot also have `#[state(...)]`",
-    );
-}
-
-#[test]
-fn rejects_flatten_unsupported_field_types() {
-    assert_compile_fail_with_sdk(
-        "reject_flatten_primitive",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::contract;
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-#[contract]
-pub struct BadFlattenPrimitive {
-    #[flatten]
-    pub base: u64,
-}
-"#,
-        "primitive type `u64` is not supported",
-    );
-    assert_compile_fail_with_sdk(
-        "reject_flatten_reference",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-#[contract_state]
-pub struct BaseState {
-    #[state(key = "x")]
-    pub x: GlobalState<u64>,
-}
-
-#[contract]
-pub struct BadFlattenRef<'a> {
-    #[flatten]
-    pub base: &'a BaseState,
-}
-"#,
-        "reference types (`&T`) are not supported",
-    );
-}
-
-#[test]
-fn rejects_flatten_non_contract_state_type() {
-    assert_compile_fail_with_sdk(
-        "reject_flatten_non_contract_state",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract};
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-pub struct NotState {
-    pub value: u64,
-}
-
-impl NotState {
-    pub fn __avm_init() -> Self { Self { value: 0 } }
-}
-
-#[contract]
-pub struct BadFlattenNonState {
-    #[flatten]
-    pub base: NotState,
+    pub base: LegacyBase,
     #[state(key = "own")]
     pub own: GlobalState<u64>,
 }
 
-#[contract]
-impl BadFlattenNonState {
-    #[method]
-    pub fn ping(&self) -> u64 { 1 }
+pub struct LegacyBase {
+    pub x: GlobalState<u64>,
 }
 "#,
-        "which is not marked #[avm_sdk::contract_state]",
-    );
-}
-
-#[test]
-fn rejects_duplicate_state_key_across_flattened_base() {
-    assert_compile_fail_with_sdk(
-        "reject_duplicate_flatten_key",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-#[contract_state]
-pub struct DupBase {
-    #[state(key = "shared")]
-    pub a: GlobalState<u64>,
-}
-
-#[contract]
-pub struct DupKeyContract {
-    #[flatten]
-    pub base: DupBase,
-    #[state(key = "shared")]
-    pub b: GlobalState<u64>,
-}
-
-#[contract]
-impl DupKeyContract {
-    #[method]
-    pub fn ping(&self) -> u64 { 1 }
-}
-"#,
-        "duplicate global state key \"shared\"",
-    );
-}
-
-#[test]
-fn rejects_duplicate_storage_field_name_across_flattened_base() {
-    assert_compile_fail_with_sdk(
-        "reject_duplicate_flatten_field",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-#[contract_state]
-pub struct NameBase {
-    #[state(key = "base_key")]
-    pub shared: GlobalState<u64>,
-}
-
-#[contract]
-pub struct DupFieldContract {
-    #[flatten]
-    pub base: NameBase,
-    #[state(key = "own_key")]
-    pub shared: GlobalState<u64>,
-}
-
-#[contract]
-impl DupFieldContract {
-    #[method]
-    pub fn ping(&self) -> u64 { 1 }
-}
-"#,
-        "duplicate storage field name \"shared\"",
-    );
-}
-
-#[test]
-fn rejects_ambiguous_deref_access_with_multiple_flatten_fields() {
-    assert_compile_fail_with_sdk(
-        "reject_multiple_flatten_deref",
-        r#"#![no_std]
-use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
-#[panic_handler]
-fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
-
-#[contract_state]
-pub struct Alpha {
-    #[state(key = "alpha")]
-    pub alpha: GlobalState<u64>,
-}
-
-#[contract_state]
-pub struct Beta {
-    #[state(key = "beta")]
-    pub beta: GlobalState<u64>,
-}
-
-#[contract]
-pub struct BothFlatten {
-    #[flatten]
-    pub left: Alpha,
-    #[flatten]
-    pub right: Beta,
-}
-
-#[contract]
-impl BothFlatten {
-    #[method]
-    pub fn bad(&self) -> u64 {
-        self.alpha.get()
-    }
-}
-"#,
-        "no field `alpha`",
+        "`#[flatten]` is no longer supported",
     );
 }
 
@@ -810,6 +607,26 @@ pub trait BadReturnState {
 }
 
 #[test]
+fn rejects_contract_state_on_struct_with_trait_only_diagnostic() {
+    assert_compile_fail_with_sdk(
+        "reject_contract_state_on_struct",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{GlobalState, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub struct LegacyState {
+    #[state(key = "x")]
+    pub x: GlobalState<u64>,
+}
+"#,
+        "can only be applied to a trait",
+    );
+}
+
+#[test]
 fn rejects_contract_state_on_unsupported_item() {
     assert_compile_fail_with_sdk(
         "reject_contract_state_on_fn",
@@ -822,7 +639,7 @@ fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 #[contract_state]
 pub fn not_a_state() {}
 "#,
-        "can only be applied",
+        "can only be applied to a trait",
     );
 }
 
@@ -891,5 +708,40 @@ impl DupFieldTraitContract {
 }
 "#,
         "duplicate storage field name",
+    );
+}
+
+
+#[test]
+fn rejects_duplicate_storage_prefix_across_state_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_duplicate_state_trait_prefix",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{BoxMap, contract, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait DupPrefixState {
+    #[state(key_prefix = "shared")]
+    fn trait_map(&self) -> BoxMap<u64, u64>;
+}
+
+#[contract]
+pub struct DupPrefixTraitContract {
+    #[state(key_prefix = "shared")]
+    pub direct_map: BoxMap<u64, u64>,
+}
+
+impl DupPrefixState for DupPrefixTraitContract {}
+
+#[contract]
+impl DupPrefixTraitContract {
+    #[method]
+    pub fn ping(&self) -> u64 { 1 }
+}
+"#,
+        "duplicate box map prefix",
     );
 }

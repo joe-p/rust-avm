@@ -5,8 +5,8 @@
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, String, arc4, assert, crypto,
-    global, intrinsics, itxn, ops, tx,
+    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, GlobalState, String, arc4,
+    assert, crypto, global, intrinsics, itxn, ops, tx,
 };
 
 // ============================================================================
@@ -1157,4 +1157,171 @@ pub fn subscription_paid_up(start_date: u64, interval: u64, last_payment: u64) -
         SUBSCRIPTION_GRACE_MAX
     };
     last_payment >= previous_window_start && now < current_window_start + grace
+}
+
+
+// ============================================================================
+// Shared Akita base state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`) shared by the
+/// contracts in this group.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// `FeeGeneratorContract` storage: the Akita base state plus the configured DAO escrow.
+#[avm_sdk::contract_state]
+pub trait FeeGeneratorState: AkitaBaseState {
+    /// the named DAO escrow this contract routes fees to (name + app)
+    #[state(key = "akita_escrow")]
+    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        let dao = self.akitaDAO().value();
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet_address(dao),
+            "errNdao"
+        );
+        let update_plugin = get_plugin_app_list(dao).update;
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == update_plugin,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn opUp(&self) {}
+}
+
+/// `FeeGeneratorContract` methods; default bodies reach the shared `FeeGeneratorState` getters.
+#[avm_sdk::interface]
+pub trait FeeGeneratorBase: FeeGeneratorState {
+    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAOEscrow().set(config);
+    }
+
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        let dao = self.akitaDAO().value();
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet_address(dao),
+            "errNdao"
+        );
+        let update_plugin = get_plugin_app_list(dao).update;
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == update_plugin,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn opUp(&self) {}
+}
+
+/// `HyperSwap` shared storage-cost query (appended after the Akita base methods).
+#[avm_sdk::interface]
+pub trait HyperSwapMbr {
+    #[avm_sdk::method(readonly)]
+    fn mbr(&self) -> HyperSwapMBRData {
+        HyperSwapMBRData {
+            offers: OFFERS_MBR + OFFER_REFUNDS_MBR + OFFER_REGISTRY_MBR,
+            participants: PARTICIPANTS_MBR,
+            hashes: HASHES_MBR,
+            mm: Object57CB3C34 {
+                root: META_MERKLE_HYPER_SWAP_ROOT_MBR,
+                data: META_MERKLE_HYPER_SWAP_DATA_MBR,
+            },
+        }
+    }
+}
+
+/// `AkitaSocialGraph` helpers appended after the Akita base methods.
+#[avm_sdk::interface]
+pub trait SocialGraphMbr {
+    #[avm_sdk::method]
+    fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
+        AkitaSocialMBRData {
+            follows: FOLLOWS_MBR,
+            blocks: BLOCKS_MBR,
+            posts: MIN_POSTS_MBR + (BOX_COST_PER_BYTE * r#ref.len()),
+            votes: VOTES_MBR,
+            votelist: VOTELIST_MBR,
+            reactions: REACTIONS_MBR,
+            reactionlist: REACTION_RECORD_MBR,
+            meta: META_MBR,
+            moderators: MODERATORS_MBR,
+            banned: BANNED_MBR,
+            actions: ACTIONS_MBR,
+            refTypes: REF_TYPES_BASE_MBR
+                + (BOX_COST_PER_BYTE * (refTypeName.as_bytes().len() + refTypeSchema.len())),
+        }
+    }
+
+    #[avm_sdk::method]
+    fn payWallMbr(&self, paywall: ViewPayWallValue) -> u64 {
+        MIN_PAY_WALL_MBR
+            + (BOX_COST_PER_BYTE
+                * (PAY_WALL_PAY_OPTION_SIZE
+                    * (paywall.agentPayInfo.len() + paywall.userPayInfo.len())))
+    }
+
+    #[avm_sdk::method]
+    fn checkTipMbrRequirements(
+        &self,
+        akitaDAO: u64,
+        creator: Address,
+        wallet: u64,
+    ) -> tipMBRInfo {
+        let akta = get_akita_assets(akitaDAO).akta;
+        if wallet != 0 && !creator.is_opted_in_asset(AssetId(akta)) {
+            if can_call_arc58_opt_in(akitaDAO, wallet) {
+                return tipMBRInfo {
+                    r#type: arc4::UInt8::from_u64(20),
+                    arc58: global::asset_opt_in_min_balance(),
+                };
+            }
+        }
+        tipMBRInfo {
+            r#type: arc4::UInt8::from_u64(10),
+            arc58: 0,
+        }
+    }
 }

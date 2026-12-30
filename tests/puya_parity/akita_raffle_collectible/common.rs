@@ -1,12 +1,13 @@
 //! Constants, ARC-4 structs, DAO/wallet/gate/rewards helpers and shared base behavior for the
 //! Akita `Subscriptions` port (`smart_contracts/subscriptions/*` and shared `utils/*`).
 
-#![allow(dead_code)]
+#![allow(dead_code, non_snake_case)]
 
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
+    Address, AppId, Arc4Codec, Array, AssetId, Box, Bytes, FixedBytes, GlobalState, OnCompletion,
+    String, TxnType,
     assert, global, intrinsics, itxn, ops, selector, tx,
 };
 
@@ -1779,5 +1780,242 @@ pub fn pcg64_random_one(
         if candidate >= threshold {
             return (state, (candidate % absolute_bound) + lower_bound);
         }
+    }
+}
+
+// ============================================================================
+// Shared Akita base / fee-generator state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`version`, `akitaDAO`), composed with the fee-generator state.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// `AkitaFeeGeneratorContract` storage (`akitaDAOEscrow`); extends `AkitaBaseState`.
+#[avm_sdk::contract_state]
+pub trait FeeGeneratorState: AkitaBaseState {
+    /// the Akita DAO escrow configuration
+    #[state(key = "akita_escrow")]
+    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+}
+
+/// `FactoryContract` storage (`childContractVersion`, `boxedContract`), extending the
+/// Akita base/fee-generator state.
+#[avm_sdk::contract_state]
+pub trait FactoryState: FeeGeneratorState {
+    /// the version of the child contract program
+    #[state(key = "child_contract_version")]
+    fn childContractVersion(&self) -> GlobalState<String>;
+
+    /// the boxed child contract approval program
+    #[state(key = "bc")]
+    fn boxedContract(&self) -> Box<Bytes>;
+}
+
+/// Shared factory program helpers and ABI methods.
+#[avm_sdk::interface]
+pub trait FactoryBase: FactoryState {
+    fn child_approval_chunk(&self, index: u64) -> Bytes {
+        boxed_program_chunk(Bytes::from_slice(b"bc"), index)
+    }
+
+    fn child_approval_size(&self) -> u64 {
+        boxed_program_size(Bytes::from_slice(b"bc"))
+    }
+
+    fn child_extra_pages(&self, clear_size: u64) -> u64 {
+        program_extra_pages(
+            self.child_approval_size(),
+            clear_size,
+            LEGACY_CHILD_EXTRA_PROGRAM_PAGES,
+        )
+    }
+
+    fn child_pages_mbr(&self, clear_size: u64) -> u64 {
+        program_pages_mbr(self.child_extra_pages(clear_size))
+    }
+
+    fn refund_released(
+        &self,
+        receiver: Address,
+        recorded: u64,
+        balance_before: u64,
+        min_before: u64,
+        forwarded: u64,
+    ) -> u64 {
+        let refund = released_refund(recorded, balance_before, min_before, forwarded);
+        if refund > 0 {
+            AbiPayment::new(receiver, refund).submit();
+        }
+        refund
+    }
+
+    #[avm_sdk::method]
+    fn initBoxedContract(&self, version: String, size: u64) {
+        let dao = self.akitaDAO().get();
+        let (daoWalletId, _) = intrinsics::app_global_get_ex_u64(
+            dao,
+            Bytes::from_slice(b"wallet"),
+        );
+        let allowed = if daoWalletId == 0 {
+            tx::sender() == global::creator_address()
+        } else {
+            tx::sender() == app_address_of(daoWalletId)
+        };
+        avm_sdk::logged_assert!(allowed, "errNdao");
+        self.childContractVersion().set(version);
+        if !self.boxedContract().exists() {
+            let _ = self.boxedContract().create(size);
+        } else {
+            self.boxedContract().resize(size);
+        }
+    }
+
+    #[avm_sdk::method]
+    fn loadBoxedContract(&self, offset: u64, data: Bytes) {
+        let expectedPreviousCalls: u64 = offset / 2032;
+        let txn = Transaction::from_group_index(
+            tx::group_index() - expectedPreviousCalls - 1,
+        );
+        avm_sdk::logged_assert!(
+            txn.type_enum() == TxnType::ApplicationCall as u64
+                && txn.app_id() == global::current_application_id()
+                && txn.num_app_args() == 3
+                && txn.on_completion() == OnCompletion::NoOp as u64
+                && txn.app_args(0)
+                    == Bytes::from_slice(selector!("initBoxedContract(string,uint64)void"))
+                && txn.sender() == tx::sender(),
+            "errIcor"
+        );
+        avm_sdk::logged_assert!(self.boxedContract().exists(), "errCnst");
+        self.boxedContract().replace(offset, data);
+    }
+
+    #[avm_sdk::method]
+    fn deleteBoxedContract(&self) {
+        let dao = self.akitaDAO().get();
+        let wallet = get_akita_dao_wallet_id(dao);
+        avm_sdk::logged_assert!(
+            tx::sender() == app_address_of(wallet),
+            "errNdao"
+        );
+        let _ = self.boxedContract().delete();
+    }
+
+    #[avm_sdk::method(name = "optIn")]
+    fn optIn(&self, payment: PaymentTxn, asset: u64) {
+        let dao = self.akitaDAO().get();
+        let escrow = self.akitaDAOEscrow().get();
+        let count = split_opt_in_count(app_address_of(escrow.app), asset);
+        avm_sdk::logged_assert!(
+            payment.receiver() == global::current_application_address(),
+            "errIpmr"
+        );
+        avm_sdk::logged_assert!(
+            payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
+            "errIpma"
+        );
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
+        if count > 0 && !escrow.name.is_empty() {
+            let _ = opt_akita_escrow_in_and_send(dao, escrow, asset, 0);
+        }
+    }
+
+    #[avm_sdk::method(name = "optInCost", readonly = true)]
+    fn optInCost(&self, asset: u64) -> u64 {
+        let dao = self.akitaDAO().get();
+        let escrow = self.akitaDAOEscrow().get();
+        let count = split_opt_in_count(app_address_of(escrow.app), asset);
+        global::asset_opt_in_min_balance() * (1 + count)
+    }
+}
+
+/// Fee-generator base methods; default bodies reach the shared state trait getters.
+#[avm_sdk::interface]
+pub trait FeeGeneratorBase: FeeGeneratorState {
+    #[avm_sdk::method]
+    fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
+        let dao = self.akitaDAO().get();
+        let wallet = get_akita_dao_wallet_id(dao);
+        avm_sdk::logged_assert!(
+            tx::sender() == app_address_of(wallet),
+            "errNdao"
+        );
+        self.akitaDAOEscrow().set(config);
+    }
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the shared state trait getters.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        let dao = self.akitaDAO().get();
+        let wallet = get_akita_dao_wallet_id(dao);
+        avm_sdk::logged_assert!(
+            tx::sender() == app_address_of(wallet),
+            "errNdao"
+        );
+        let updatePlugin = get_plugin_app_list(dao).update;
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == updatePlugin,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        let wallet = get_akita_dao_wallet_id(self.akitaDAO().get());
+        avm_sdk::logged_assert!(
+            tx::sender() == app_address_of(wallet),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method]
+    fn opUp(&self) {}
+}
+
+/// `RaffleFactory` MBR metadata, ordered after the shared base methods on the factory.
+#[avm_sdk::interface]
+pub trait RaffleFactoryBase {
+    #[avm_sdk::method(readonly)]
+    fn mbr(&self) -> RaffleMBRData {
+        RaffleMBRData {
+            entries: ENTRIES_MBR,
+            weights: WEIGHTS_MBR,
+            entriesByAddress: ENTRIES_BY_ADDRESS_MBR,
+        }
+    }
+}
+
+/// `Raffle` custom opt-in flow, ordered after the shared base methods.
+#[avm_sdk::interface]
+pub trait RaffleBase {
+    #[avm_sdk::method(name = "optin")]
+    fn optin(&self, payment: PaymentTxn, asset: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == global::creator_address(),
+            "errForb"
+        );
+        avm_sdk::logged_assert!(
+            payment.receiver() == global::current_application_address(),
+            "errIpmr"
+        );
+        avm_sdk::logged_assert!(
+            payment.amount() == global::asset_opt_in_min_balance(),
+            "errIpma"
+        );
+        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
     }
 }

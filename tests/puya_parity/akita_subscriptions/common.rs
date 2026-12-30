@@ -6,8 +6,8 @@
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
-    assert, global, intrinsics, itxn, ops, selector, tx,
+    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion,
+    String, TxnType, assert, global, intrinsics, itxn, ops, selector, tx,
 };
 
 // --- Subscriptions box prefixes -------------------------------------------------------------
@@ -1175,4 +1175,61 @@ pub fn send_to_akita_escrow(dao: u64, escrow: EscrowConfig, asset: u64, amount: 
         return 0;
     }
     opt_akita_escrow_in_and_send(dao, escrow, asset, amount)
+}
+
+
+// --- Shared fee-generator base state and interface -------------------------------------------
+
+#[avm_sdk::contract_state]
+pub trait FeeGeneratorState {
+    #[state(key = "akita_escrow")]
+    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+#[avm_sdk::interface]
+pub trait FeeGeneratorBase: FeeGeneratorState {
+    #[avm_sdk::method]
+    fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
+        let wallet_id = get_akita_dao_wallet_id(self.akitaDAO().value());
+        avm_sdk::logged_assert!(
+            tx::sender() == AppId(wallet_id).address(),
+            "errNdao"
+        );
+        self.akitaDAOEscrow().set(config);
+    }
+
+    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        let dao = self.akitaDAO().value();
+        let wallet_id = get_akita_dao_wallet_id(dao);
+        avm_sdk::logged_assert!(
+            tx::sender() == AppId(wallet_id).address(),
+            "errNdao"
+        );
+        let plugins = get_plugin_app_list(dao);
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == plugins.update,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        let wallet_id = get_akita_dao_wallet_id(self.akitaDAO().value());
+        avm_sdk::logged_assert!(
+            tx::sender() == AppId(wallet_id).address(),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method]
+    fn opUp(&self) {}
 }

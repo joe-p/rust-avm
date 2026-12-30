@@ -8,7 +8,8 @@ use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment, Arc4Codec};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String,
-    TxnType, assert, global, intrinsics, itxn, logged_assert, ops, selector, tx,
+    TxnType, assert, global, interface_stub_impl, intrinsics, itxn, logged_assert, ops, selector,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -68,12 +69,6 @@ pub struct StakingPool {
     salt: GlobalState<FixedBytes<32>>,
     #[state(key = "pv")]
     principalVersion: GlobalState<u64>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key = "funder")]
     funder: GlobalState<FunderInfo>,
 
@@ -101,7 +96,14 @@ pub struct StakingPool {
     principals: BoxMap<Address, StoredPrincipal>,
 }
 
-#[avm_sdk::contract(name = "StakingPool")]
+impl AkitaBaseState for StakingPool {}
+impl FeeGeneratorState for StakingPool {}
+
+#[avm_sdk::contract(
+    name = "StakingPool",
+    interfaces = [FeeGeneratorBase, AkitaBase],
+    method_order = "explicit_first"
+)]
 impl StakingPool {
     // ========================================================================
     // Private helpers
@@ -259,7 +261,7 @@ impl StakingPool {
         if amount == 0 {
             return 0;
         }
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let escrow_addr = AppId(escrow.app).address();
         if asset == 0 {
             AbiPayment::new(escrow_addr, amount).submit();
@@ -598,7 +600,7 @@ impl StakingPool {
             };
         }
 
-        let staking_app = get_akita_app_list(self.akitaDAO.value()).staking;
+        let staking_app = get_akita_app_list(self.akitaDAO().value()).staking;
         if poolType == POOL_STAKING_TYPE_SOFT as u64 {
             let (valid, balance): (bool, u64) =
                 AbiCall::new(AppId(staking_app), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE)
@@ -667,7 +669,7 @@ impl StakingPool {
             };
         } else if poolType == POOL_STAKING_TYPE_HEARTBEAT as u64 {
             let entry = self.entries.get(id);
-            let staking_app = get_akita_app_list(self.akitaDAO.value()).staking;
+            let staking_app = get_akita_app_list(self.akitaDAO().value()).staking;
             let avg: u64 = AbiCall::new(
                 AppId(staking_app),
                 SEL_STAKING_GET_HEARTBEAT_AVERAGE,
@@ -692,7 +694,7 @@ impl StakingPool {
     }
 
     fn createRewards(&self, title: String, timeToUnlock: u64, expiration: u64) -> u64 {
-        let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
+        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
         let rewards_addr = AppId(rewards_app).address();
         let reward_mbr = MIN_DISBURSEMENTS_MBR + (BOX_COST_PER_BYTE * title.as_bytes().len());
         abi_call_pay_ret::<(String, u64, u64, String), u64>(
@@ -705,7 +707,7 @@ impl StakingPool {
     }
 
     fn fundRewardMbrCredits(&self, disbursementID: u64, allocationCount: u64) {
-        let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
+        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
         let rewards_addr = AppId(rewards_app).address();
         let mbr_amount = USER_ALLOCATION_MBR * allocationCount;
         if mbr_amount == 0 {
@@ -730,7 +732,7 @@ impl StakingPool {
         if allocations.len() == 0 {
             return;
         }
-        let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
+        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
         let rewards_addr = AppId(rewards_app).address();
         if asset == 0 {
             abi_call_pay_void(
@@ -753,7 +755,7 @@ impl StakingPool {
     }
 
     fn settleDisbursement(&self, rewardID: u64, disbursementID: u64, expiration: u64) {
-        let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
+        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
         let (paid, tracked) = self.roundPaid.maybe(rewardID);
         if tracked && paid == 0 {
             AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
@@ -908,7 +910,7 @@ impl StakingPool {
         }
         let mut pair_wallet = 0u64;
         if entries.len() > 0 && !self.principals.exists(address) {
-            pair_wallet = legacy_wallet_of(self.akitaDAO.value(), address).0;
+            pair_wallet = legacy_wallet_of(self.akitaDAO().value(), address).0;
         }
         self.getEnterCost(
             address,
@@ -1011,7 +1013,7 @@ impl StakingPool {
         let stakeKey = self.stakeKey.value();
         let address = stakeKey.address;
         let name = stakeKey.name;
-        let staking_app = get_akita_app_list(self.akitaDAO.value()).staking;
+        let staking_app = get_akita_app_list(self.akitaDAO().value()).staking;
         let staking_addr = AppId(staking_app).address();
         let poolType = self.r#type.value().as_u64();
 
@@ -1040,7 +1042,7 @@ impl StakingPool {
                 let leaf = FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
                     intrinsics::sha256(Bytes::from_u64(asset)),
                 ));
-                let meta_app = get_akita_app_list(self.akitaDAO.value()).metaMerkles;
+                let meta_app = get_akita_app_list(self.akitaDAO().value()).metaMerkles;
                 let verified: bool = AbiCall::new(AppId(meta_app), SEL_META_VERIFY)
                     .args((address, name, leaf, proof, MERKLE_TREE_TYPE_ASSET))
                     .submit_ret::<bool>();
@@ -1151,38 +1153,6 @@ impl StakingPool {
             * BEACON_ROUND_INTERVAL
     }
 
-    fn baseUpdateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        let dao_wallet = get_akita_dao_wallet(self.akitaDAO.value());
-        logged_assert!(
-            tx::sender() == AppId(dao_wallet).address(),
-            "errNdao"
-        );
-        self.akitaDAOEscrow.set(config);
-    }
-
-    fn baseUpdate(&self, newVersion: String) {
-        let dao_wallet = get_akita_dao_wallet(self.akitaDAO.value());
-        logged_assert!(
-            tx::sender() == AppId(dao_wallet).address(),
-            "errNdao"
-        );
-        let plugins = get_plugin_app_list(self.akitaDAO.value());
-        logged_assert!(
-            global::caller_application_id().0 == plugins.update,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    fn baseUpdateAkitaDAO(&self, akitaDAO: u64) {
-        let dao_wallet = get_akita_dao_wallet(self.akitaDAO.value());
-        logged_assert!(
-            tx::sender() == AppId(dao_wallet).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
     // ========================================================================
     // Life cycle methods
     // ========================================================================
@@ -1225,8 +1195,8 @@ impl StakingPool {
         self.salt
             .set(FixedBytes::<32>::from_bytes_unchecked(tx::tx_id()));
         self.principalVersion.set(POOL_PRINCIPAL_VERSION);
-        self.akitaDAO.set(akitaDAO);
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.akitaDAO().set(akitaDAO);
+        self.akitaDAOEscrow().set(akitaDAOEscrow);
     }
 
     #[avm_sdk::method]
@@ -1273,10 +1243,10 @@ impl StakingPool {
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         let mut optin_mbr = global::asset_opt_in_min_balance();
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let escrow_addr = AppId(escrow.app).address();
         if !is_opted_in(escrow_addr, asset) {
-            let count = split_opt_in_count(self.akitaDAO.value(), escrow_addr, asset);
+            let count = split_opt_in_count(self.akitaDAO().value(), escrow_addr, asset);
             optin_mbr += global::asset_opt_in_min_balance() * count;
         }
         let rewards_mbr = rewards_mbr(WINNER_COUNT_CAP) * 2;
@@ -1299,8 +1269,8 @@ impl StakingPool {
 
     fn optAkitaEscrowInAndSend(&self, asset: u64, amount: u64) -> u64 {
         opt_akita_escrow_in_and_send(
-            self.akitaDAO.value(),
-            self.akitaDAOEscrow.value(),
+            self.akitaDAO().value(),
+            self.akitaDAOEscrow().value(),
             asset,
             amount,
         )
@@ -1493,11 +1463,11 @@ impl StakingPool {
         entries: DynamicArray<StakeEntry>,
         wallet: u64,
     ) {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         logged_assert!(self.gateID.value() != 0, "errGins");
         let ctx: GateCtx = (p.principal, p.wallet, p.spender);
         logged_assert!(
-            gate_check_ctx(gateTxn, self.akitaDAO.value(), ctx, self.gateID.value()),
+            gate_check_ctx(gateTxn, self.akitaDAO().value(), ctx, self.gateID.value()),
             "errFgte"
         );
         self.createPoolEntries(
@@ -1517,11 +1487,11 @@ impl StakingPool {
         gateTxn: AppCallTxn,
         entries: DynamicArray<StakeEntry>,
     ) {
-        let wallet = legacy_wallet_of(self.akitaDAO.value(), tx::sender());
+        let wallet = legacy_wallet_of(self.akitaDAO().value(), tx::sender());
         let origin = legacy_origin_or_txn_sender(wallet);
         logged_assert!(self.gateID.value() != 0, "errGins");
         logged_assert!(
-            gate_check(gateTxn, self.akitaDAO.value(), origin, self.gateID.value()),
+            gate_check(gateTxn, self.akitaDAO().value(), origin, self.gateID.value()),
             "errFgte"
         );
         self.createPoolEntries(
@@ -1591,7 +1561,7 @@ impl StakingPool {
         }
 
         if self.r#type.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
-            let staking = get_akita_app_list(self.akitaDAO.value()).staking;
+            let staking = get_akita_app_list(self.akitaDAO().value()).staking;
             AbiCall::new(AppId(staking), SEL_STAKING_RECLAIM_APP_STAKE)
                 .args((address, asset))
                 .submit();
@@ -1678,7 +1648,7 @@ impl StakingPool {
                 >= reward.activeDisbursementRoundStart + BEACON_LAG_ROUNDS,
             "errBnrd"
         );
-        let beacon_app = get_other_app_list(self.akitaDAO.value()).vrfBeacon;
+        let beacon_app = get_other_app_list(self.akitaDAO().value()).vrfBeacon;
         let seed: Bytes = AbiCall::new(AppId(beacon_app), SEL_BEACON_GET)
             .args((
                 reward.activeDisbursementRoundStart,
@@ -1691,7 +1661,7 @@ impl StakingPool {
                     >= reward.activeDisbursementRoundStart + BEACON_MAX_WAIT_ROUNDS,
                 "errBnrd"
             );
-            let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
+            let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
             AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
                 .args((reward.activeDisbursementID,))
                 .submit();
@@ -1763,7 +1733,7 @@ impl StakingPool {
 
     #[avm_sdk::method]
     pub fn abortRound(&self, rewardID: u64, mode: u64) {
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let dao_wallet = get_akita_dao_wallet(dao);
         let dao_wallet_addr = AppId(dao_wallet).address();
         logged_assert!(
@@ -1826,7 +1796,7 @@ impl StakingPool {
             "errRnfd"
         );
         let rewardID = self.roundRewards.get(disbursementID);
-        let rewards_app = get_akita_app_list(self.akitaDAO.value()).rewards;
+        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
 
         if reclaims.len() > 0 {
             let mut asset = 0u64;
@@ -1882,12 +1852,12 @@ impl StakingPool {
             let pair = self.principals.get(address);
             ctx = (
                 at_rest_principal_of(
-                    self.akitaDAO.value(),
+                    self.akitaDAO().value(),
                     address,
                     pair.wallet,
                     pair.principal,
                 ),
-                if owns_at_rest_of(self.akitaDAO.value(), pair.wallet, address) {
+                if owns_at_rest_of(self.akitaDAO().value(), pair.wallet, address) {
                     pair.wallet
                 } else {
                     0
@@ -1895,11 +1865,11 @@ impl StakingPool {
                 address,
             );
         } else if self.entries.get(id).legacyCharged {
-            let wallet = legacy_wallet_of(self.akitaDAO.value(), address);
-            if wallet.0 != 0 && owns_at_rest_of(self.akitaDAO.value(), wallet.0, address) {
+            let wallet = legacy_wallet_of(self.akitaDAO().value(), address);
+            if wallet.0 != 0 && owns_at_rest_of(self.akitaDAO().value(), wallet.0, address) {
                 ctx = (
                     at_rest_principal_of(
-                        self.akitaDAO.value(),
+                        self.akitaDAO().value(),
                         address,
                         wallet.0,
                         AppId(wallet.0).address(),
@@ -1909,7 +1879,7 @@ impl StakingPool {
                 );
             }
         }
-        let gate_app = get_akita_app_list(self.akitaDAO.value()).gate;
+        let gate_app = get_akita_app_list(self.akitaDAO().value()).gate;
         let entry = self.entries.get(id);
         let passes: bool = AbiCall::new(AppId(gate_app), SEL_GATE_CHECK_FOR)
             .args((ctx, self.gateID.value(), entry.gateArgs))
@@ -1950,9 +1920,9 @@ impl StakingPool {
 
     #[avm_sdk::method(readonly)]
     pub fn optInCost(&self, asset: u64) -> u64 {
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let count = split_opt_in_count(
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             AppId(escrow.app).address(),
             asset,
         );
@@ -2055,21 +2025,7 @@ impl StakingPool {
         }
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        self.baseUpdateAkitaDAOEscrow(config);
-    }
-
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        self.baseUpdate(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        self.baseUpdateAkitaDAO(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(FeeGeneratorBase for StakingPool);
+interface_stub_impl!(AkitaBase for StakingPool);

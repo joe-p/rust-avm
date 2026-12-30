@@ -6,9 +6,11 @@
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, arc4, crypto, global,
-    intrinsics, logged_assert, tx,
+    Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, String, arc4, crypto, global,
+    intrinsics, logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -28,40 +30,31 @@ const MinCheckArgsLength: u64 = 12;
 )]
 #[allow(non_snake_case)]
 pub struct MerkleAssetGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, MerkleAssetGateRegistryInfo>,
 }
 
-#[avm_sdk::contract(name = "MerkleAssetGate")]
+impl AkitaBaseState for MerkleAssetGate {}
+impl GateBaseState for MerkleAssetGate {}
+
+#[avm_sdk::contract(
+    name = "MerkleAssetGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl MerkleAssetGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape.set(String::from_str("(address,string)"));
-        self.checkShape.set(String::from_str("(uint64,byte[32][])"));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.registryCursor().set(1);
+        self.registrationShape().set(String::from_str("(address,string)"));
+        self.checkShape().set(String::from_str("(uint64,byte[32][])"));
     }
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -100,7 +93,7 @@ impl MerkleAssetGate {
         let leaf = FixedBytes::<32>::from_bytes_unchecked(crypto::sha256(crypto::sha256(
             Bytes::from_u64(params.asset),
         )));
-        let meta = akita_app_list_meta_merkles_id(self.akitaDAO.value());
+        let meta = akita_app_list_meta_merkles_id(self.akitaDAO().value());
         AbiCall::new(AppId(meta), META_VERIFY_SELECTOR)
             .args((
                 info.creator,
@@ -129,16 +122,6 @@ impl MerkleAssetGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for MerkleAssetGate);

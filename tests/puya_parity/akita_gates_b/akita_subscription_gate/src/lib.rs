@@ -7,8 +7,10 @@
 use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
+    Address, AppId, BoxMap, Bytes, String, global, logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -28,41 +30,32 @@ const CheckArgsByteLength: u64 = 40;
 )]
 #[allow(non_snake_case)]
 pub struct SubscriptionGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, SubscriptionGateRegistryInfo>,
 }
 
-#[avm_sdk::contract(name = "SubscriptionGate")]
+impl AkitaBaseState for SubscriptionGate {}
+impl GateBaseState for SubscriptionGate {}
+
+#[avm_sdk::contract(
+    name = "SubscriptionGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl SubscriptionGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape
+        self.registryCursor().set(1);
+        self.registrationShape()
             .set(String::from_str("(address,uint64)"));
-        self.checkShape.set(String::from_str("(address,uint64)"));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.checkShape().set(String::from_str("(address,uint64)"));
     }
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -83,7 +76,7 @@ impl SubscriptionGate {
         logged_assert!(info.serviceID != 0, "errIrga");
         let _service: Service =
             AbiCall::new(
-                AppId(akita_app_list_subscriptions_id(self.akitaDAO.value())),
+                AppId(akita_app_list_subscriptions_id(self.akitaDAO().value())),
                 SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
             )
             .args((info.merchant, info.serviceID))
@@ -101,12 +94,12 @@ impl SubscriptionGate {
         let info = self.registry.get(registryID);
         let params = arc4::decode::<SubscriptionGateCheckParams>(args);
 
-        if !subscriber_controlled_by(self.akitaDAO.value(), params.subscriber, caller) {
+        if !subscriber_controlled_by(self.akitaDAO().value(), params.subscriber, caller) {
             return false;
         }
 
         get_active_subscription(
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             params.subscriber,
             params.id,
             info.merchant,
@@ -122,12 +115,12 @@ impl SubscriptionGate {
         let info = self.registry.get(registryID);
         let params = arc4::decode::<SubscriptionGateCheckParams>(args);
 
-        if !ctx_owns_of(self.akitaDAO.value(), ctx, params.subscriber) {
+        if !ctx_owns_of(self.akitaDAO().value(), ctx, params.subscriber) {
             return false;
         }
 
         get_active_subscription(
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             params.subscriber,
             params.id,
             info.merchant,
@@ -156,16 +149,6 @@ impl SubscriptionGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for SubscriptionGate);

@@ -5,7 +5,7 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::Arc4Codec;
-use avm_sdk::{Address, AppId, Array, Bytes, GlobalState, String, tx};
+use avm_sdk::{Address, AppId, Array, Bytes, GlobalState, String};
 
 #[path = "../../common.rs"]
 mod common;
@@ -21,21 +21,23 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 1, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct PollPluginContract {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
     #[state(key = "poll_factory")]
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "PollPluginContract")]
+impl AkitaBaseState for PollPluginContract {}
+
+#[avm_sdk::contract(
+    name = "PollPluginContract",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl PollPluginContract {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
-        self.version.set(version);
+        self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
@@ -124,7 +126,7 @@ impl PollPluginContract {
         let receiver = AppId(pollAppID).address();
 
         if args.len() > 0 {
-            let gate = akita_app_gate(self.akitaDAO.value());
+            let gate = akita_app_gate(self.akitaDAO().value());
             let gateID = app_global_u64_ignoring_existence(AppId(pollAppID), KEY_POLL_GATE_ID);
             emit_payment(true, sender, receiver, POLL_VOTES_MBR);
             emit_gate_call(
@@ -164,15 +166,6 @@ impl PollPluginContract {
         }
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO.value()).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(AppId(akitaDAO));
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+avm_sdk::interface_stub_impl!(AkitaBase for PollPluginContract);

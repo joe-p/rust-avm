@@ -533,80 +533,31 @@ impl StorageMetaCollector {
         }
     }
 
-    fn collect_struct<'tcx>(
+    fn collect_contract_fields<'tcx>(
         &mut self,
         tcx: TyCtxt<'tcx>,
         ctx: &mut Arc56TypeCtx<'tcx>,
         struct_did: DefId,
         default_key_type: &str,
-        stack: &mut Vec<DefId>,
     ) {
         let struct_path = crate::lower::canonical_def_path(tcx, struct_did);
         let adt_def = tcx.adt_def(struct_did);
         if !adt_def.is_struct() {
             self.errors.push(format!(
-                "contract state type \"{struct_path}\" must be a struct to collect flattened storage metadata"
+                "contract type \"{struct_path}\" must be a struct to collect storage metadata"
             ));
             return;
         }
         let variant = adt_def.non_enum_variant();
         let storage_attrs = attrs::storage_attrs(tcx, struct_did);
-        let flatten_fields = attrs::flatten_fields(tcx, struct_did);
         let typing_env = TypingEnv::fully_monomorphized();
-        let mut found_flatten: HashSet<String> = HashSet::new();
 
         for field in &variant.fields {
             let field_name = field.name.as_str().to_string();
-            let is_flatten = flatten_fields.iter().any(|name| name == &field_name);
             let field_storage_attrs: Vec<&attrs::StorageAttr> = storage_attrs
                 .iter()
                 .filter(|a| a.field_name == field_name)
                 .collect();
-
-            if is_flatten {
-                found_flatten.insert(field_name.clone());
-                if !field_storage_attrs.is_empty() {
-                    self.errors.push(format!(
-                        "flattened field \"{field_name}\" on \"{struct_path}\" must not also declare storage metadata"
-                    ));
-                }
-                let field_ty = tcx.normalize_erasing_regions(
-                    typing_env,
-                    tcx.type_of(field.did).instantiate_identity(),
-                );
-                let ty::Adt(base_adt, _) = field_ty.kind() else {
-                    self.errors.push(format!(
-                        "flattened field \"{field_name}\" on \"{struct_path}\" must have a #[avm_sdk::contract_state] struct type, but its type is not an ADT"
-                    ));
-                    continue;
-                };
-                let base_did = base_adt.did();
-                if stack.contains(&base_did) {
-                    let base_path = crate::lower::canonical_def_path(tcx, base_did);
-                    let chain = stack
-                        .iter()
-                        .map(|did| crate::lower::canonical_def_path(tcx, *did))
-                        .chain(std::iter::once(base_path))
-                        .collect::<Vec<_>>()
-                        .join(" -> ");
-                    self.errors.push(format!(
-                        "flattened field \"{field_name}\" on \"{struct_path}\" creates a contract state cycle: {chain}"
-                    ));
-                    continue;
-                }
-                if !attrs::is_contract_state(tcx, base_did) {
-                    let base_path = crate::lower::canonical_def_path(tcx, base_did);
-                    self.errors.push(format!(
-                        "flattened field \"{field_name}\" on \"{struct_path}\" has type \"{base_path}\" which is not marked #[avm_sdk::contract_state]"
-                    ));
-                    continue;
-                }
-                stack.push(base_did);
-                self.collect_struct(tcx, ctx, base_did, default_key_type, stack);
-                stack.pop();
-                continue;
-            }
-
             if field_storage_attrs.is_empty() {
                 continue;
             }
@@ -623,14 +574,6 @@ impl StorageMetaCollector {
                     default_key_type,
                     &struct_path,
                 );
-            }
-        }
-
-        for flatten_name in &flatten_fields {
-            if !found_flatten.contains(flatten_name) {
-                self.errors.push(format!(
-                    "flattened field \"{flatten_name}\" declared on \"{struct_path}\" was not found on that struct"
-                ));
             }
         }
     }
@@ -1102,14 +1045,7 @@ pub fn emit_arc56_json<'tcx>(
         let default_key_type = attrs::contract_key_type(tcx, struct_did)
             .unwrap_or_else(|| "AVMString".to_string());
         let mut collector = StorageMetaCollector::default();
-        let mut stack = vec![struct_did];
-        collector.collect_struct(
-            tcx,
-            &mut ctx,
-            struct_did,
-            &default_key_type,
-            &mut stack,
-        );
+        collector.collect_contract_fields(tcx, &mut ctx, struct_did, &default_key_type);
         collector.collect_state_traits(tcx, &mut ctx, struct_did, &default_key_type);
         global_ints = collector.global_ints;
         global_bytes = collector.global_bytes;

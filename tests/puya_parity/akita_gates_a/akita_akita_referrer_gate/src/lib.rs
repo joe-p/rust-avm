@@ -6,9 +6,11 @@
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, assert, global, intrinsics,
-    logged_assert, tx,
+    Address, AppId, BoxMap, Bytes, String, arc4, assert, global, intrinsics,
+    logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -25,38 +27,29 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 #[allow(non_snake_case)]
 pub struct AkitaReferrerGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, AkitaReferrerGateRegistryInfo>,
 }
 
-#[avm_sdk::contract(name = "AkitaReferrerGate")]
+impl AkitaBaseState for AkitaReferrerGate {}
+impl GateBaseState for AkitaReferrerGate {}
+
+#[avm_sdk::contract(
+    name = "AkitaReferrerGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl AkitaReferrerGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape.set(String::from_str("address"));
-        self.checkShape.set(String::from_str(""));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.registryCursor().set(1);
+        self.registrationShape().set(String::from_str("address"));
+        self.checkShape().set(String::from_str(""));
     }
 
     fn referrer_gate(&self, wallet: u64, referrer: Address) -> bool {
-        let factory = akita_app_list_wallet_id(self.akitaDAO.value());
+        let factory = akita_app_list_wallet_id(self.akitaDAO().value());
         if wallet == 0 || !is_genuine_wallet(wallet, factory) {
             return false;
         }
@@ -75,8 +68,8 @@ impl AkitaReferrerGate {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -105,7 +98,7 @@ impl AkitaReferrerGate {
         logged_assert!(self.registry.exists(registryID), "errIrga");
 
         let info = self.registry.get(registryID);
-        let escrow = other_app_list_escrow_id(self.akitaDAO.value());
+        let escrow = other_app_list_escrow_id(self.akitaDAO().value());
         let registered: Bytes =
             AbiCall::new(AppId(escrow), ESCROW_GET_SELECTOR)
                 .args((caller,))
@@ -127,16 +120,6 @@ impl AkitaReferrerGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for AkitaReferrerGate);

@@ -10,6 +10,8 @@ use avm_sdk::{
     logged_assert, tx,
 };
 
+use avm_sdk::interface_stub_impl;
+
 #[path = "../../common.rs"]
 mod common;
 use common::*;
@@ -34,19 +36,19 @@ pub struct Gate {
     /// 1 once the creator sealed legacy imports and handed allowlist control to the DAO
     #[state(key = "imports_sealed")]
     importsSealed: GlobalState<u64>,
-    /// the current version of the contract
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "g")]
     gateRegistry: BoxMap<u64, Array<GateFilterEntry>>,
     #[state(key_prefix = "s")]
     subGates: BoxMap<u64, Bytes>,
 }
 
-#[avm_sdk::contract(name = "Gate")]
+impl AkitaBaseState for Gate {}
+
+#[avm_sdk::contract(
+    name = "Gate",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl Gate {
     // PRIVATE METHODS --------------------------------------------------------------------------
@@ -68,7 +70,7 @@ impl Gate {
         if self.importsSealed.value() == 0 {
             return tx::sender() == global::creator_address();
         }
-        tx::sender() == dao_wallet_address(self.akitaDAO.value())
+        tx::sender() == dao_wallet_address(self.akitaDAO().value())
     }
 
     fn validate_structure(
@@ -200,8 +202,8 @@ impl Gate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, legacyCutoff: u64) {
         logged_assert!(legacyCutoff <= FirstGateV2ID, "errIgid");
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
         self.gateCursor.set(FirstGateV2ID);
         self.legacyCutoff.set(legacyCutoff);
         self.importsSealed.set(0);
@@ -385,13 +387,6 @@ impl Gate {
 
     #[avm_sdk::method(name = "opUp", readonly)]
     pub fn op_up(&self) {}
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
 }
+
+interface_stub_impl!(AkitaBase for Gate);

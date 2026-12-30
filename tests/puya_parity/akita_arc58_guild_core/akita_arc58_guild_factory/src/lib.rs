@@ -7,8 +7,8 @@
 use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
-    AppId, Arc4Codec, BoxMap, Bytes, GlobalState, OnCompletion, String, TxnType, global, intrinsics,
-    logged_assert, tx,
+    AppId, Arc4Codec, Bytes, GlobalState, OnCompletion, String, TxnType, global,
+    interface_stub_impl, intrinsics, logged_assert, tx,
 };
 
 #[path = "../../common.rs"]
@@ -35,111 +35,25 @@ pub struct GuildFactory {
     childContractVersion: GlobalState<String>,
     #[state(key = "consensus_factory")]
     consensusFactory: GlobalState<AppId>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
-
-    #[state(key_prefix = "p")]
-    programs: BoxMap<String, Bytes>,
 }
 
-#[avm_sdk::contract(name = "GuildFactory")]
+impl AkitaBaseState for GuildFactory {}
+impl FeeGeneratorState for GuildFactory {}
+impl ProgramRegistryState for GuildFactory {}
+
+#[avm_sdk::contract(
+    name = "GuildFactory",
+    interfaces = [ProgramRegistryBase, FeeGeneratorBase, AkitaBase],
+    method_order = "explicit_first"
+)]
 impl GuildFactory {
     // =========================================================================
-    // Private helpers (program registry)
+    // Private helpers
     // =========================================================================
-
-    fn validateProgramName(&self, name: String) {
-        logged_assert!(
-            !name.is_empty() && name.as_bytes().len() <= MAX_GUILD_PROGRAM_NAME_BYTES,
-            "errGfty"
-        );
-    }
-
-    fn requireProgram(&self, name: String) {
-        self.validateProgramName(name);
-        logged_assert!(self.programs.exists(name), "errCnst");
-    }
-
-    fn programChunk(&self, name: String, offset: u64) -> Bytes {
-        self.requireProgram(name);
-        let length = self.programs.box_at(name).length_checked();
-        if offset >= length {
-            return Bytes::empty();
-        }
-        let remaining = length - offset;
-        let take = if remaining > MAX_AVM_BYTE_ARRAY_LENGTH {
-            MAX_AVM_BYTE_ARRAY_LENGTH
-        } else {
-            remaining
-        };
-        self.programs.box_at(name).extract(offset, take)
-    }
-
-    fn pagesCount(&self, approvalSize: u64, clearSize: u64) -> u64 {
-        (approvalSize + clearSize + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE
-    }
-
-    fn initializeProgram(&self, mbrPayment: PaymentTxn, programName: String, size: u64) {
-        self.validateProgramName(programName);
-        logged_assert!(
-            size > 0 && size <= MAX_GUILD_APPROVAL_PROGRAM_SIZE,
-            "errGfcf"
-        );
-        logged_assert!(
-            mbrPayment.receiver() == global::current_application_address()
-                && mbrPayment.amount() == self.programFunding(programName, size),
-            "errGfpy"
-        );
-
-        let chunks: u64 = (size + PROGRAM_UPLOAD_CHUNK_SIZE - 1) / PROGRAM_UPLOAD_CHUNK_SIZE;
-        logged_assert!(
-            tx::group_index() + chunks < global::group_size(),
-            "errIcor"
-        );
-        let mut i = 0u64;
-        while i < chunks {
-            let txn = Transaction::from_group_index(tx::group_index() + i + 1);
-            let remaining: u64 = size - i * PROGRAM_UPLOAD_CHUNK_SIZE;
-            let chunkSize: u64 = if remaining > PROGRAM_UPLOAD_CHUNK_SIZE {
-                PROGRAM_UPLOAD_CHUNK_SIZE
-            } else {
-                remaining
-            };
-            logged_assert!(
-                txn.type_enum() == TxnType::ApplicationCall as u64
-                    && txn.application_id() == global::current_application_id()
-                    && txn.on_completion() == OnCompletion::NoOp as u64
-                    && txn.sender() == tx::sender()
-                    && txn.num_app_args() == 3
-                    && txn.app_args(0) == Bytes::from_slice(SEL_LOAD_PROGRAM)
-                    && txn.app_args(1).as_u64() == i * PROGRAM_UPLOAD_CHUNK_SIZE
-                    && txn.app_args(2).len() == chunkSize + 2,
-                "errIcor"
-            );
-            i += 1;
-        }
-        if self.programs.exists(programName) {
-            self.programs.box_at(programName).resize(size);
-        } else {
-            let _ = self.programs.box_at(programName).create_with_size(size);
-        }
-    }
-
-    fn getAkitaDAOWallet(&self) -> AppId {
-        let (walletID, _) = intrinsics::app_global_get_ex_u64(
-            self.akitaDAO.get().0,
-            Bytes::from_str(GS_KEY_DAO_WALLET),
-        );
-        AppId(walletID)
-    }
 
     fn getAkitaAppList(&self) -> AkitaAppList {
         let (bytes, _) = intrinsics::app_global_get_ex_bytes(
-            self.akitaDAO.get().0,
+            self.akitaDAO().get().0,
             Bytes::from_str(GS_KEY_DAO_APP_LIST),
         );
         arc4::decode::<AkitaAppList>(bytes)
@@ -147,7 +61,7 @@ impl GuildFactory {
 
     fn getGuildCreateFee(&self) -> u64 {
         let (fees, exists) = intrinsics::app_global_get_ex_bytes(
-            self.akitaDAO.get().0,
+            self.akitaDAO().get().0,
             Bytes::from_str(GS_KEY_DAO_GUILD_FEES),
         );
         logged_assert!(exists, "errGfgf");
@@ -174,20 +88,20 @@ impl GuildFactory {
     #[avm_sdk::method]
     pub fn initProgram(&self, mbrPayment: PaymentTxn, programName: String, size: u64) {
         let name = programName;
-        self.validateProgramName(name);
+        self.validate_program_name(name);
         logged_assert!(
             name == String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY),
             "errGfty"
         );
-        let expectedSender = if self.programs.exists(name) {
-            self.getAkitaDAOWallet().address()
+        let expectedSender = if self.programs().exists(name) {
+            self.get_akita_dao_wallet().address()
         } else {
             global::creator_address()
         };
         logged_assert!(tx::sender() == expectedSender, "errNdao");
-        let v = self.version.get();
+        let v = self.version().get();
         self.childContractVersion.set(v);
-        self.initializeProgram(mbrPayment, name, size);
+        self.initialize_program(mbrPayment, name, size);
     }
 
     #[avm_sdk::method(create = "require")]
@@ -206,25 +120,25 @@ impl GuildFactory {
                 && consensusFactory.0 > 0,
             "errGfcf"
         );
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
+        self.akitaDAOEscrow().set(akitaDAOEscrow);
         self.consensusFactory.set(consensusFactory);
     }
 
     #[avm_sdk::method]
     pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
         logged_assert!(
-            tx::sender() == self.getAkitaDAOWallet().address(),
+            tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAOEscrow.set(config);
+        self.akitaDAOEscrow().set(config);
     }
 
     #[avm_sdk::method]
     pub fn initBoxedContract(&self, version: String, size: u64) {
         logged_assert!(
-            tx::sender() == self.getAkitaDAOWallet().address(),
+            tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
         logged_assert!(!version.is_empty(), "errGfvr");
@@ -232,7 +146,7 @@ impl GuildFactory {
             size > 0 && size <= MAX_GUILD_APPROVAL_PROGRAM_SIZE,
             "errGfcf"
         );
-        self.requireProgram(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
+        self.require_program(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
 
         let chunks: u64 = (size + GUILD_FACTORY_PUSH_CHUNK_SIZE - 1) / GUILD_FACTORY_PUSH_CHUNK_SIZE;
         logged_assert!(
@@ -263,7 +177,7 @@ impl GuildFactory {
         }
 
         self.childContractVersion.set(version);
-        self.programs
+        self.programs()
             .box_at(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY))
             .resize(size);
     }
@@ -289,7 +203,7 @@ impl GuildFactory {
                 && txn.app_args(0) == Bytes::from_slice(SEL_INIT_BOXED_CONTRACT),
             "errIcor"
         );
-        self.programs
+        self.programs()
             .box_at(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY))
             .replace(offset, data);
     }
@@ -300,7 +214,7 @@ impl GuildFactory {
 
     #[avm_sdk::method]
     pub fn updateGuild(&self, guild: AppId) {
-        self.requireProgram(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
+        self.require_program(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
         let (creator, exists) = intrinsics::app_global_get_ex_bytes(
             guild.0,
             Bytes::from_str(GS_KEY_CREATOR),
@@ -312,10 +226,10 @@ impl GuildFactory {
 
         let version = self.childContractVersion.get();
         let key = String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY);
-        let p0 = self.programChunk(key, 0);
-        let p1 = self.programChunk(key, MAX_AVM_BYTE_ARRAY_LENGTH);
-        let p2 = self.programChunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 2);
-        let p3 = self.programChunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 3);
+        let p0 = self.program_chunk(key, 0);
+        let p1 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH);
+        let p2 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 2);
+        let p3 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 3);
 
         intrinsics::itxn_begin();
         intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
@@ -340,7 +254,7 @@ impl GuildFactory {
         baseConfig: GuildBaseConfig,
         governanceConfig: Bytes,
     ) -> GuildDeployment {
-        self.requireProgram(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
+        self.require_program(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
         let consensusCost = self.consensusCost(consensusName);
         let createFee = self.getGuildCreateFee();
         let walletFactory = AppId(self.getAkitaAppList().wallet);
@@ -359,10 +273,10 @@ impl GuildFactory {
 
         let version = self.childContractVersion.get();
         let key = String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY);
-        let p0 = self.programChunk(key, 0);
-        let p1 = self.programChunk(key, MAX_AVM_BYTE_ARRAY_LENGTH);
-        let p2 = self.programChunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 2);
-        let p3 = self.programChunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 3);
+        let p0 = self.program_chunk(key, 0);
+        let p1 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH);
+        let p2 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 2);
+        let p3 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH * 3);
 
         intrinsics::itxn_begin();
         intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
@@ -390,7 +304,7 @@ impl GuildFactory {
             .args((guild,))
             .submit();
         if createFee > 0 {
-            inner_pay(self.akitaDAOEscrow.get().app.address(), createFee);
+            inner_pay(self.akitaDAOEscrow().get().app.address(), createFee);
         }
         GuildDeployment { guild, consensus }
     }
@@ -406,91 +320,11 @@ impl GuildFactory {
 
     #[avm_sdk::method(readonly)]
     pub fn cost(&self, consensusName: String) -> u64 {
-        self.requireProgram(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
+        self.require_program(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
         self.guildMbr() + self.consensusCost(consensusName) + self.getGuildCreateFee()
     }
-
-    #[avm_sdk::method]
-    pub fn loadProgram(&self, offset: u64, data: Bytes) {
-        logged_assert!(
-            offset % PROGRAM_UPLOAD_CHUNK_SIZE == 0,
-            "errIcor"
-        );
-        let previousCalls: u64 = offset / PROGRAM_UPLOAD_CHUNK_SIZE + 1;
-        logged_assert!(
-            tx::group_index() >= previousCalls,
-            "errIcor"
-        );
-        let txn = Transaction::from_group_index(tx::group_index() - previousCalls);
-        logged_assert!(
-            txn.type_enum() == TxnType::ApplicationCall as u64
-                && txn.application_id() == global::current_application_id()
-                && txn.on_completion() == OnCompletion::NoOp as u64
-                && txn.sender() == tx::sender()
-                && txn.num_app_args() == 3
-                && txn.app_args(0) == Bytes::from_slice(SEL_INIT_PROGRAM),
-            "errIcor"
-        );
-        let name = arc4::decode::<String>(txn.app_args(1));
-        self.requireProgram(name);
-        logged_assert!(
-            self.programs.length(name) == txn.app_args(2).as_u64(),
-            "errGfcf"
-        );
-        self.programs.box_at(name).replace(offset, data);
-    }
-
-    #[avm_sdk::method(readonly)]
-    pub fn programMbr(&self, programName: String, size: u64) -> u64 {
-        self.validateProgramName(programName);
-        2_500 + 400 * (1 + programName.as_bytes().len() + size)
-    }
-
-    #[avm_sdk::method(readonly)]
-    pub fn programFunding(&self, programName: String, size: u64) -> u64 {
-        let requested = self.programMbr(programName, size);
-        if !self.programs.exists(programName) {
-            return requested;
-        }
-        let current = self.programMbr(programName, self.programs.length(programName));
-        if requested > current {
-            requested - current
-        } else {
-            0
-        }
-    }
-
-    // =========================================================================
-    // Base contract methods (~/utils/base-contracts/upgradeable.ts)
-    // =========================================================================
-
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        logged_assert!(
-            tx::sender() == self.getAkitaDAOWallet().address(),
-            "errNdao"
-        );
-        let (plugins, _) = intrinsics::app_global_get_ex_bytes(
-            self.akitaDAO.get().0,
-            Bytes::from_str(GS_KEY_DAO_PLUGIN_APP_LIST),
-        );
-        let pluginList = arc4::decode::<PluginAppList>(plugins);
-        logged_assert!(
-            global::caller_application_id().0 == pluginList.update,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: AppId) {
-        logged_assert!(
-            tx::sender() == self.getAkitaDAOWallet().address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(FeeGeneratorBase for GuildFactory);
+interface_stub_impl!(ProgramRegistryBase for GuildFactory);
+interface_stub_impl!(AkitaBase for GuildFactory);

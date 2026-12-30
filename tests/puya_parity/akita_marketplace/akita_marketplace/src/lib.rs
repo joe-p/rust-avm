@@ -2,13 +2,13 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{
-    ApplicationCallTransaction, AssetTransferTransaction, PaymentTransaction, Transaction,
-    TransactionBase,
+    ApplicationCallTransaction, AssetTransferTransaction, PaymentTransaction,
 };
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Box, Bytes, FixedBytes, GlobalState, OnCompletion,
-    String, TxnType, global, intrinsics, itxn, tx,
+    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
+    global, intrinsics, itxn, tx,
 };
 
 #[path = "../../common.rs"]
@@ -31,24 +31,21 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     )
 )]
 pub struct Marketplace {
-    #[state(key = "child_contract_version")]
-    childContractVersion: GlobalState<String>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
-    #[state(key = "bc")]
-    boxedContract: Box<Bytes>,
+    // Factory state (`childContractVersion`, `boxedContract`) and fee-generator/base state
+    // (`version`, `akitaDAO`, `akitaDAOEscrow`) come from the `FactoryState` /
+    // `FeeGeneratorState` / `AkitaBaseState` traits implemented below.
 }
 
-#[avm_sdk::contract(name = "Marketplace")]
-impl Marketplace {
-    fn key_bc(&self) -> Bytes {
-        Bytes::from_slice(GLOBAL_KEY_BOXED_CONTRACT)
-    }
+impl AkitaBaseState for Marketplace {}
+impl FeeGeneratorState for Marketplace {}
+impl FactoryState for Marketplace {}
 
+#[avm_sdk::contract(
+    name = "Marketplace",
+    interfaces = [FactoryBase],
+    method_order = "explicit_first"
+)]
+impl Marketplace {
     fn listingCost(
         &self,
         prize: u64,
@@ -56,9 +53,9 @@ impl Marketplace {
         isPrizeBox: bool,
     ) -> ListingCostInfo {
         listing_cost(
-            self.akitaDAO.value(),
-            self.akitaDAOEscrow.value(),
-            self.key_bc(),
+            self.akitaDAO().value(),
+            self.akitaDAOEscrow().value(),
+            self.boxedContract().key(),
             prize,
             paymentAsset,
             isPrizeBox,
@@ -108,11 +105,11 @@ impl Marketplace {
     }
 
     fn assertGatePassed(&self, gateTxn: ApplicationCallTransaction, appId: u64, wallet: u64) {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         let gateID = intrinsics::app_global_get_ex_u64(appId, Bytes::from_slice(LISTING_KEY_GATE_ID)).0;
         if !gate_check_ctx(
             gateTxn,
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             gate_ctx(p),
             gateID,
         ) {
@@ -121,16 +118,16 @@ impl Marketplace {
     }
 
     fn assertLegacyGatePassed(&self, gateTxn: ApplicationCallTransaction, appId: u64) {
-        let wallet = legacy_wallet_of(self.akitaDAO.value(), tx::sender());
+        let wallet = legacy_wallet_of(self.akitaDAO().value(), tx::sender());
         let origin = legacy_origin_or_txn_sender(wallet);
         let gateID = intrinsics::app_global_get_ex_u64(appId, Bytes::from_slice(LISTING_KEY_GATE_ID)).0;
-        if !gate_check(gateTxn, self.akitaDAO.value(), origin, gateID) {
+        if !gate_check(gateTxn, self.akitaDAO().value(), origin, gateID) {
             avm_sdk::logged_err!("errFgte");
         }
     }
 
     fn legacySellerReferrer(&self) -> Address {
-        legacy_seller_referrer(self.akitaDAO.value())
+        legacy_seller_referrer(self.akitaDAO().value())
     }
 
     fn assertListingPayment(
@@ -271,13 +268,11 @@ impl Marketplace {
         sellerReferrer: Address,
         float: u64,
     ) -> u64 {
-        let key_bc = self.key_bc();
         let clear_program = Bytes::from_slice(LISTING_CLEAR_PROGRAM);
-        let size = boxed_program_size(key_bc);
-        let extra = program_extra_pages(size, clear_program.len() as u64, 1);
-        let childVersion = self.childContractVersion.value();
-        let dao = self.akitaDAO.value();
-        let escrow = self.akitaDAOEscrow.value();
+        let extra = self.child_extra_pages_at_least(clear_program.len() as u64, 1);
+        let childVersion = self.childContractVersion().value();
+        let dao = self.akitaDAO().value();
+        let escrow = self.akitaDAOEscrow().value();
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_global_num_uint(13);
@@ -285,10 +280,10 @@ impl Marketplace {
         itxn::field_on_completion(OnCompletion::NoOp);
         itxn::field_extra_program_pages(extra);
         itxn::field_clear_state_program_pages(clear_program);
-        itxn::field_approval_program_pages(boxed_program_chunk(key_bc, 0));
-        itxn::field_approval_program_pages(boxed_program_chunk(key_bc, 1));
-        itxn::field_approval_program_pages(boxed_program_chunk(key_bc, 2));
-        itxn::field_approval_program_pages(boxed_program_chunk(key_bc, 3));
+        itxn::field_approval_program_pages(self.child_approval_chunk(0));
+        itxn::field_approval_program_pages(self.child_approval_chunk(1));
+        itxn::field_approval_program_pages(self.child_approval_chunk(2));
+        itxn::field_approval_program_pages(self.child_approval_chunk(3));
         itxn::field_application_args(Bytes::from_slice(SEL_LISTING_CREATE));
         itxn::field_application_args(prize.arc4_encode());
         itxn::field_application_args(isPrizeBox.arc4_encode());
@@ -347,7 +342,7 @@ impl Marketplace {
         if price < LISTING_MINIMUM_PRICE {
             avm_sdk::logged_err!("errPrlo");
         }
-        if !self.boxedContract.exists() {
+        if !self.boxedContract().exists() {
             avm_sdk::logged_err!("errCnst");
         }
         assert_safe_asset_transfer(assetXfer, tx::sender());
@@ -364,7 +359,7 @@ impl Marketplace {
         let cost = self.listingCost(assetXfer.xfer_asset().id(), paymentAsset, false);
         let float = self.assertListingPayment(payment, cost, isAlgoPayment, false, legacyPayment);
         let creatorRoyalty = royalties(
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             assetXfer.xfer_asset().id(),
             name,
             proof,
@@ -398,11 +393,11 @@ impl Marketplace {
         AbiAssetTransfer::new(assetXfer.xfer_asset(), listingAddr, assetXfer.asset_amount()).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
-            let escrow = self.akitaDAOEscrow.value();
+            let escrow = self.akitaDAOEscrow().value();
             let escrowAddr = AppId(escrow.app).address();
             if !is_opted_in(escrowAddr, paymentAsset) {
                 opt_akita_escrow_in_and_send(
-                    self.akitaDAO.value(),
+                    self.akitaDAO().value(),
                     escrow,
                     paymentAsset,
                     0,
@@ -428,7 +423,7 @@ impl Marketplace {
         if price < LISTING_MINIMUM_PRICE {
             avm_sdk::logged_err!("errPrlo");
         }
-        if !self.boxedContract.exists() {
+        if !self.boxedContract().exists() {
             avm_sdk::logged_err!("errCnst");
         }
         if !(prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER)
@@ -440,7 +435,7 @@ impl Marketplace {
             avm_sdk::logged_err!("errNpbo");
         }
         let prizeBoxId = prizeBoxTransferTxn.app_id().0;
-        if get_prize_box_owner(self.akitaDAO.value(), prizeBoxId)
+        if get_prize_box_owner(self.akitaDAO().value(), prizeBoxId)
             != global::current_application_address()
         {
             avm_sdk::logged_err!("errNpbo");
@@ -473,11 +468,11 @@ impl Marketplace {
         AbiCall::new(prizeBoxTransferTxn.app_id(), SEL_PRIZE_BOX_TRANSFER).args((listingAddr,)).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
-            let escrow = self.akitaDAOEscrow.value();
+            let escrow = self.akitaDAOEscrow().value();
             let escrowAddr = AppId(escrow.app).address();
             if !is_opted_in(escrowAddr, paymentAsset) {
                 opt_akita_escrow_in_and_send(
-                    self.akitaDAO.value(),
+                    self.akitaDAO().value(),
                     escrow,
                     paymentAsset,
                     0,
@@ -495,10 +490,10 @@ impl Marketplace {
         akitaDAO: u64,
         akitaDAOEscrow: EscrowConfig,
     ) {
-        self.version.set(version);
-        self.childContractVersion.set(childVersion);
-        self.akitaDAO.set(akitaDAO);
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.version().set(version);
+        self.childContractVersion().set(childVersion);
+        self.akitaDAO().set(akitaDAO);
+        self.akitaDAOEscrow().set(akitaDAOEscrow);
     }
 
     #[avm_sdk::method(name = "optInPrize")]
@@ -534,7 +529,7 @@ impl Marketplace {
         wallet: u64,
         maxCreatorRoyalty: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         self.listImpl(
             payment,
             assetXfer,
@@ -597,7 +592,7 @@ impl Marketplace {
         marketplace: Address,
         wallet: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         self.listPrizeBoxImpl(
             prizeBoxTransferTxn,
             payment,
@@ -761,119 +756,6 @@ impl Marketplace {
     pub fn listCost(&self, prize: u64, paymentAsset: u64, isPrizeBox: bool) -> u64 {
         self.listingCost(prize, paymentAsset, isPrizeBox).total
     }
-
-    #[avm_sdk::method(name = "initBoxedContract")]
-    pub fn initBoxedContract(&self, version: String, size: u64) {
-        let daoWalletId = get_dao_wallet_id(self.akitaDAO.value());
-        let authorized = if daoWalletId == 0 {
-            tx::sender() == global::creator_address()
-        } else {
-            tx::sender() == AppId(daoWalletId).address()
-        };
-        if !authorized {
-            avm_sdk::logged_err!("errNdao");
-        }
-        self.childContractVersion.set(version);
-        if !self.boxedContract.exists() {
-            self.boxedContract.create(size);
-        } else {
-            self.boxedContract.resize(size);
-        }
-    }
-
-    #[avm_sdk::method(name = "loadBoxedContract")]
-    pub fn loadBoxedContract(&self, offset: u64, data: Bytes) {
-        let expectedPreviousCalls = offset / 2032;
-        let idx = tx::group_index() - expectedPreviousCalls - 1;
-        let txn = Transaction::from_group_index(idx);
-        if !(txn.type_enum() == TxnType::ApplicationCall as u64
-            && txn.application_id() == AppId(global::current_application_id().0)
-            && txn.num_app_args() == 3
-            && txn.on_completion() == 0
-            && txn.app_args(0) == Bytes::from_slice(SEL_FACTORY_INIT_BOXED)
-            && txn.sender() == tx::sender())
-        {
-            avm_sdk::logged_err!("errIcor");
-        }
-        if !self.boxedContract.exists() {
-            avm_sdk::logged_err!("errCnst");
-        }
-        self.boxedContract.replace(offset, data);
-    }
-
-    #[avm_sdk::method(name = "deleteBoxedContract")]
-    pub fn deleteBoxedContract(&self) {
-        if tx::sender() != dao_wallet_address(self.akitaDAO.value()) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        self.boxedContract.delete();
-    }
-
-    #[avm_sdk::method(name = "optIn")]
-    pub fn optIn(&self, payment: PaymentTransaction, asset: u64) {
-        let escrow = self.akitaDAOEscrow.value();
-        let count = split_opt_in_count(
-            self.akitaDAO.value(),
-            AppId(escrow.app).address(),
-            asset,
-        );
-        if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpmr");
-        }
-        if payment.amount() != global::asset_opt_in_min_balance() * (1 + count) {
-            avm_sdk::logged_err!("errIpma");
-        }
-        itxn::begin();
-        itxn::field_type_enum(TxnType::AssetTransfer);
-        itxn::field_xfer_asset(AssetId(asset));
-        itxn::field_asset_receiver(global::current_application_address());
-        itxn::field_asset_amount(0);
-        itxn::field_fee(0);
-        itxn::submit();
-        if count > 0 && escrow.name.len() != 0 {
-            opt_akita_escrow_in_and_send(self.akitaDAO.value(), escrow, asset, 0);
-        }
-    }
-
-    #[avm_sdk::method(name = "optInCost", readonly)]
-    pub fn optInCost(&self, asset: u64) -> u64 {
-        let count = split_opt_in_count(
-            self.akitaDAO.value(),
-            AppId(self.akitaDAOEscrow.value().app).address(),
-            asset,
-        );
-        global::asset_opt_in_min_balance() * (1 + count)
-    }
-
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
-    pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        if tx::sender() != dao_wallet_address(self.akitaDAO.value()) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        self.akitaDAOEscrow.set(config);
-    }
-
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        if tx::sender() != dao_wallet_address(dao) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        let updatePlugin = get_plugin_app_list(dao).update;
-        if global::caller_application_id().0 != updatePlugin {
-            avm_sdk::logged_err!("errIupg");
-        }
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        if tx::sender() != dao_wallet_address(self.akitaDAO.value()) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(FactoryBase for Marketplace);

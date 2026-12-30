@@ -7,8 +7,10 @@
 use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, BoxMap, Bytes, GlobalState, String, global, logged_assert, tx,
+    Address, AppId, BoxMap, Bytes, String, global, logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -25,40 +27,31 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 #[allow(non_snake_case)]
 pub struct SocialImpactGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, OperatorAndValue>,
 }
 
-#[avm_sdk::contract(name = "SocialImpactGate")]
+impl AkitaBaseState for SocialImpactGate {}
+impl GateBaseState for SocialImpactGate {}
+
+#[avm_sdk::contract(
+    name = "SocialImpactGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl SocialImpactGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape.set(String::from_str("(uint8,uint64)"));
-        self.checkShape.set(String::from_str(""));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.registryCursor().set(1);
+        self.registrationShape().set(String::from_str("(uint8,uint64)"));
+        self.checkShape().set(String::from_str(""));
     }
 
     fn impact_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
         let impact: u64 =
             AbiCall::new(
-                AppId(social_app_list_impact_id(self.akitaDAO.value())),
+                AppId(social_app_list_impact_id(self.akitaDAO().value())),
                 SOCIAL_GET_USER_IMPACT_SELECTOR,
             )
             .args((user,))
@@ -68,8 +61,8 @@ impl SocialImpactGate {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -108,16 +101,6 @@ impl SocialImpactGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for SocialImpactGate);

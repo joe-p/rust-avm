@@ -8,7 +8,8 @@ use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Box, BoxMap, Bytes, GlobalState, OnCompletion, String,
-    TxnType, assert, global, intrinsics, itxn, logged_assert, ops, selector, tx,
+    TxnType, assert, global, interface_stub_impl, intrinsics, itxn, logged_assert, ops, selector,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -90,12 +91,6 @@ pub struct Raffle {
     failed: GlobalState<u64>,
     #[state(key = "seller_referrer")]
     sellerReferrer: GlobalState<Address>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key = "funder")]
     funder: GlobalState<FunderInfo>,
 
@@ -109,7 +104,14 @@ pub struct Raffle {
     entriesByAddress: BoxMap<Address, u64>,
 }
 
-#[avm_sdk::contract(name = "Raffle")]
+impl AkitaBaseState for Raffle {}
+impl FeeGeneratorState for Raffle {}
+
+#[avm_sdk::contract(
+    name = "Raffle",
+    interfaces = [FeeGeneratorBase, AkitaBase, RaffleBase],
+    method_order = "explicit_first"
+)]
 impl Raffle {
     // ---- PRIVATE HELPERS ----
 
@@ -199,7 +201,7 @@ impl Raffle {
         let mut allocations = Array::<(Address, u64)>::new();
         allocations.push((receiver, amount));
         let (_id, cost) = create_instant_disbursement(
-            self.akitaDAO.get(),
+            self.akitaDAO().get(),
             ticket_asset,
             0,
             u64::MAX,
@@ -234,7 +236,7 @@ impl Raffle {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((receiver, prize_amount));
             let _ = create_instant_disbursement(
-                self.akitaDAO.get(),
+                self.akitaDAO().get(),
                 prize_asset,
                 0,
                 u64::MAX,
@@ -321,12 +323,12 @@ impl Raffle {
     }
 
     fn gate_subject(&self) -> Address {
-        let dao = self.akitaDAO.get();
+        let dao = self.akitaDAO().get();
         legacy_origin_or_txn_sender(legacy_wallet_of(dao, tx::sender()))
     }
 
     fn assert_gate(&self, gateTxn: AppCallTxn, legacy: bool, wallet: u64) {
-        let dao = self.akitaDAO.get();
+        let dao = self.akitaDAO().get();
         let gateID = self.gateID.get();
         let passed = if legacy {
             gate_check(gateTxn.0, dao, self.gate_subject(), gateID)
@@ -524,8 +526,8 @@ impl Raffle {
         self.gateID.set(gateID);
         self.marketplace.set(marketplace);
         self.sellerReferrer.set(sellerReferrer);
-        self.akitaDAO.set(akitaDAO);
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.akitaDAO().set(akitaDAO);
+        self.akitaDAOEscrow().set(akitaDAOEscrow);
 
         let fees = get_nft_fees(akitaDAO);
         self.marketplaceRoyalties
@@ -824,7 +826,7 @@ impl Raffle {
             global::round() >= self.raffleRound.get() + BEACON_LAG_ROUNDS,
             "errNetm"
         );
-        let vrf_beacon = get_other_app_list(self.akitaDAO.get()).vrfBeacon;
+        let vrf_beacon = get_other_app_list(self.akitaDAO().get()).vrfBeacon;
         let seed: Bytes = AbiCall::new(AppId(vrf_beacon), selector!("get(uint64,byte[])byte[]")).args((self.raffleRound.get(), self.salt.get())).submit_ret();
         if seed.len() == 0 {
             logged_assert!(
@@ -927,9 +929,9 @@ impl Raffle {
 
         let mut leftover: u64 = amounts.akita;
         if amounts.akita > 0 {
-            let escrow_app = self.akitaDAOEscrow.get().app;
+            let escrow_app = self.akitaDAOEscrow().get().app;
             let info = send_referral_payment_to(
-                self.akitaDAO.get(),
+                self.akitaDAO().get(),
                 self.sellerReferrer.get(),
                 self.ticketAsset.get(),
                 amounts.akita,
@@ -939,8 +941,8 @@ impl Raffle {
         }
 
         let ticket_asset = self.ticketAsset.get();
-        let dao = self.akitaDAO.get();
-        let escrow_conf = self.akitaDAOEscrow.get();
+        let dao = self.akitaDAO().get();
+        let escrow_conf = self.akitaDAOEscrow().get();
         if ticket_asset == 0 {
             if amounts.creator > 0 {
                 self.send_tickets(AssetId(self.prize.get()).creator(), amounts.creator);
@@ -1005,58 +1007,8 @@ impl Raffle {
             raffleRound: self.raffleRound.get(),
         }
     }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        let dao = self.akitaDAO.get();
-        let wallet = get_akita_dao_wallet_id(dao);
-        logged_assert!(
-            tx::sender() == app_address_of(wallet),
-            "errNdao"
-        );
-        self.akitaDAOEscrow.set(config);
-    }
-
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.get();
-        let wallet = get_akita_dao_wallet_id(dao);
-        logged_assert!(
-            tx::sender() == app_address_of(wallet),
-            "errNdao"
-        );
-        let updatePlugin = get_plugin_app_list(dao).update;
-        logged_assert!(
-            global::caller_application_id().0 == updatePlugin,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        let wallet = get_akita_dao_wallet_id(self.akitaDAO.get());
-        logged_assert!(
-            tx::sender() == app_address_of(wallet),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
-
-    #[avm_sdk::method(name = "optin")]
-    pub fn optin(&self, payment: PaymentTxn, asset: u64) {
-        logged_assert!(tx::sender() == global::creator_address(), "errForb");
-        logged_assert!(
-            payment.receiver() == global::current_application_address(),
-            "errIpmr"
-        );
-        logged_assert!(
-            payment.amount() == global::asset_opt_in_min_balance(),
-            "errIpma"
-        );
-        AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
-    }
 }
+
+interface_stub_impl!(FeeGeneratorBase for Raffle);
+interface_stub_impl!(AkitaBase for Raffle);
+interface_stub_impl!(RaffleBase for Raffle);

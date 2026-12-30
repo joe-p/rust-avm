@@ -9,8 +9,8 @@
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, ApplicationCallTransaction, PaymentTxn};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, arc4_struct,
-    assert, global, intrinsics, ops, selector, tx,
+    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, String, TxnType,
+    arc4_struct, assert, global, intrinsics, ops, selector, tx,
 };
 
 // ============================================================================
@@ -1373,4 +1373,52 @@ fn _x_noop(v: u64) -> u64 {
 // Keep `_get_origin_account_inner` referenced (mirrors the inline helper shape used elsewhere).
 pub fn _keep_origin_helper(w: u64) -> Address {
     get_origin_account_inner(w)
+}
+
+
+// ============================================================================
+// Shared Akita base state and interface
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`).
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        let dao = self.akitaDAO().value();
+        avm_sdk::logged_assert!(
+            tx::sender() == AppId(get_dao_wallet(dao)).address(),
+            "errNdao"
+        );
+        let update_plugin = get_plugin_app_list(dao).2;
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == update_plugin,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == AppId(get_dao_wallet(self.akitaDAO().value())).address(),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn opUp(&self) {}
 }

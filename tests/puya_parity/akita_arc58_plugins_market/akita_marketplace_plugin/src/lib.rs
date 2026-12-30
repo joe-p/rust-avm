@@ -6,7 +6,7 @@
 
 use avm_sdk::arc4::Arc4Codec;
 use avm_sdk::{
-    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, global, intrinsics, tx,
+    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, global, intrinsics,
 };
 
 #[path = "../../common.rs"]
@@ -23,21 +23,23 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 1, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct MarketplacePlugin {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
     #[state(key = "factory")]
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "MarketplacePlugin")]
+impl AkitaBaseState for MarketplacePlugin {}
+
+#[avm_sdk::contract(
+    name = "MarketplacePlugin",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl MarketplacePlugin {
     #[avm_sdk::method(create = "require")]
     pub fn createApplication(&self, version: String, factory: u64, akitaDAO: u64) {
-        self.version.set(version);
+        self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
@@ -163,7 +165,7 @@ impl MarketplacePlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         avm_sdk::logged_assert!(
-            get_prize_box_owner(self.akitaDAO.value(), AppId(prizeBox)) == sender,
+            get_prize_box_owner(self.akitaDAO().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
 
@@ -256,10 +258,10 @@ impl MarketplacePlugin {
 
         if paymentAsset == 0 {
             if args.len() > 0 {
-                let gate = akita_app_gate(self.akitaDAO.value());
+                let gate = akita_app_gate(self.akitaDAO().value());
                 let gateID =
                     app_global_u64_ignoring_existence(AppId(appId), KEY_LISTING_GATE_ID);
-                let ctx = gate_ctx_bytes(self.akitaDAO.value(), AppId(wallet));
+                let ctx = gate_ctx_bytes(self.akitaDAO().value(), AppId(wallet));
                 emit_payment(true, sender, factoryAddress, price);
                 emit_gate_call(
                     false,
@@ -297,9 +299,9 @@ impl MarketplacePlugin {
                 submit_inner();
             }
         } else if args.len() > 0 {
-            let gate = akita_app_gate(self.akitaDAO.value());
+            let gate = akita_app_gate(self.akitaDAO().value());
             let gateID = app_global_u64_ignoring_existence(AppId(appId), KEY_LISTING_GATE_ID);
-            let ctx = gate_ctx_bytes(self.akitaDAO.value(), AppId(wallet));
+            let ctx = gate_ctx_bytes(self.akitaDAO().value(), AppId(wallet));
             emit_asset_transfer(true, sender, factoryAddress, paymentAsset, price);
             emit_gate_call(
                 false,
@@ -380,15 +382,6 @@ impl MarketplacePlugin {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO.value()).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(AppId(akitaDAO));
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+avm_sdk::interface_stub_impl!(AkitaBase for MarketplacePlugin);

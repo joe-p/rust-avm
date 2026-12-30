@@ -62,40 +62,19 @@ pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
         .find_map(|s| s.strip_prefix("__avm_contract:").map(str::to_string))
 }
 
-/// Returns `true` if `def_id` is marked with `#[avm_sdk::contract_state]` metadata.
-///
-/// Accepts both `contract_state` structs and `contract_state` traits (the marker is encoded
-/// as `#[doc(alias = "__avm_contract_state")]` on either item kind).
-pub fn is_contract_state(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
-    doc_aliases(tcx, def_id)
-        .iter()
-        .any(|s| s == "__avm_contract_state")
-}
-
 /// Returns `true` if `def_id` is a `#[avm_sdk::contract_state]` trait.
+///
+/// The marker is encoded as `#[doc(alias = "__avm_contract_state")]` on the trait.
 pub fn is_contract_state_trait(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
-    tcx.def_kind(def_id) == DefKind::Trait && is_contract_state(tcx, def_id)
+    tcx.def_kind(def_id) == DefKind::Trait
+        && doc_aliases(tcx, def_id)
+            .iter()
+            .any(|s| s == "__avm_contract_state")
 }
 
 /// Strips a Rust raw-identifier prefix (`r#type` -> `type`) for canonical name matching.
 pub fn canonical_ident_name(name: &str) -> &str {
     name.strip_prefix("r#").unwrap_or(name)
-}
-
-/// Parses a flattened-field metadata alias `__avm_flatten:<field_name>`.
-fn parse_flatten_alias(alias: &str) -> Option<&str> {
-    alias
-        .strip_prefix("__avm_flatten:")
-        .filter(|name| !name.is_empty())
-}
-
-/// Returns flattened field names from `#[doc(alias = "__avm_flatten:<field>")]` metadata in
-/// alias declaration order.
-pub fn flatten_fields(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
-    doc_aliases(tcx, def_id)
-        .iter()
-        .filter_map(|alias| parse_flatten_alias(alias).map(str::to_string))
-        .collect()
 }
 
 /// Returns the explicit AVM pragma version (`avm_version = 11|12|13`) if declared on any
@@ -386,19 +365,7 @@ pub fn bare_action_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<BareActionAttr
 
 #[cfg(test)]
 mod tests {
-    use super::{canonical_ident_name, parse_flatten_alias};
-
-    #[test]
-    fn parses_flatten_alias_names() {
-        assert_eq!(parse_flatten_alias("__avm_flatten:base"), Some("base"));
-        assert_eq!(
-            parse_flatten_alias("__avm_flatten:nested_base"),
-            Some("nested_base")
-        );
-        assert_eq!(parse_flatten_alias("__avm_flatten:"), None);
-        assert_eq!(parse_flatten_alias("__avm_contract_state"), None);
-        assert_eq!(parse_flatten_alias("__avm_storage:global:foo:key"), None);
-    }
+    use super::canonical_ident_name;
 
     #[test]
     fn canonical_ident_name_strips_raw_prefix() {

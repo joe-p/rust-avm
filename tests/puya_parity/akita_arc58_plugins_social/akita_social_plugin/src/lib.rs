@@ -7,7 +7,7 @@
 use avm_sdk::Arc4Codec;
 use avm_sdk::crypto;
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, String, intrinsics,
+    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, intrinsics,
 };
 
 #[path = "../../common.rs"]
@@ -31,41 +31,65 @@ struct CreatorDetails {
     name = "AkitaSocialPlugin",
     state_totals(global_bytes = 1, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
-pub struct AkitaSocialPlugin {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
+pub struct AkitaSocialPlugin {}
+
+#[avm_sdk::interface]
+pub trait AkitaSocialPluginTail {
+    #[avm_sdk::method]
+    fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
+        mbr_data(r#ref.len(), refTypeName.len(), refTypeSchema.len())
+    }
+
+    #[avm_sdk::method]
+    fn payWallMbr(&self, paywall: ViewPayWallValue) -> u64 {
+        pay_wall_mbr_value(paywall)
+    }
+
+    #[avm_sdk::method]
+    fn checkTipMbrRequirements(
+        &self,
+        akitaDAO: u64,
+        creator: Address,
+        wallet: u64,
+    ) -> tipMBRInfo {
+        check_tip_mbr_requirements(akitaDAO, creator, wallet)
+    }
 }
 
-#[avm_sdk::contract(name = "AkitaSocialPlugin")]
+impl AkitaBaseState for AkitaSocialPlugin {}
+
+#[avm_sdk::contract(
+    name = "AkitaSocialPlugin",
+    interfaces = [AkitaBase, AkitaSocialPluginTail],
+    method_order = "explicit_first"
+)]
 impl AkitaSocialPlugin {
     fn social_app(&self) -> AppId {
-        AppId(social_app_list_u64(self.akitaDAO.get().0, 0))
+        AppId(social_app_list_u64(self.akitaDAO().get().0, 0))
     }
 
     fn graph_app(&self) -> AppId {
-        AppId(social_app_list_u64(self.akitaDAO.get().0, 1))
+        AppId(social_app_list_u64(self.akitaDAO().get().0, 1))
     }
 
     fn impact_app(&self) -> AppId {
-        AppId(social_app_list_u64(self.akitaDAO.get().0, 2))
+        AppId(social_app_list_u64(self.akitaDAO().get().0, 2))
     }
 
     fn moderation_app(&self) -> AppId {
-        AppId(social_app_list_u64(self.akitaDAO.get().0, 3))
+        AppId(social_app_list_u64(self.akitaDAO().get().0, 3))
     }
 
     fn akta(&self) -> AssetId {
-        AssetId(akita_assets_u64(self.akitaDAO.get().0, 0))
+        AssetId(akita_assets_u64(self.akitaDAO().get().0, 0))
     }
 
     fn post_fee(&self) -> u64 {
-        social_fees_u64(self.akitaDAO.get().0, 0)
+        social_fees_u64(self.akitaDAO().get().0, 0)
     }
 
     fn react_fee(&self) -> u64 {
-        social_fees_u64(self.akitaDAO.get().0, 1)
+        social_fees_u64(self.akitaDAO().get().0, 1)
     }
 
     fn ref_key(&self, ty: u64, r#ref: Bytes) -> FixedBytes<32> {
@@ -188,7 +212,7 @@ impl AkitaSocialPlugin {
     }
 
     fn gate_ctx_arg_for(&self, wallet: AppId) -> Bytes {
-        gate_ctx_arg(self.akitaDAO.get().0, wallet)
+        gate_ctx_arg(self.akitaDAO().get().0, wallet)
     }
 
     fn mbr_base(&self, ref_len: u64) -> AkitaSocialMBRData {
@@ -196,17 +220,17 @@ impl AkitaSocialPlugin {
     }
 
     fn referral_quote_for(&self, wallet: AppId) -> u64 {
-        referral_quote(self.akitaDAO.get().0, wallet)
+        referral_quote(self.akitaDAO().get().0, wallet)
     }
 
     fn tip_referral_quote_for(&self, wallet: AppId, creator: Address) -> u64 {
-        tip_referral_quote(self.akitaDAO.get().0, wallet, creator)
+        tip_referral_quote(self.akitaDAO().get().0, wallet, creator)
     }
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.version().set(version);
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
@@ -313,7 +337,7 @@ impl AkitaSocialPlugin {
         let react_fee = self.react_fee();
         let rekey = rekey_address(rekeyBack, wallet);
         let ctx_arg = self.gate_ctx_arg_for(wallet);
-        let gate_app = akita_app_list_u64(self.akitaDAO.get().0, 5);
+        let gate_app = akita_app_list_u64(self.akitaDAO().get().0, 5);
         let args_encoded = args.arc4_encode();
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
@@ -424,7 +448,7 @@ impl AkitaSocialPlugin {
         let react_fee = self.react_fee();
         let rekey = rekey_address(rekeyBack, wallet);
         let ctx_arg = self.gate_ctx_arg_for(wallet);
-        let gate_app = akita_app_list_u64(self.akitaDAO.get().0, 5);
+        let gate_app = akita_app_list_u64(self.akitaDAO().get().0, 5);
         let args_encoded = args.arc4_encode();
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
@@ -626,7 +650,7 @@ impl AkitaSocialPlugin {
         let react_fee = self.react_fee();
         let rekey = rekey_address(rekeyBack, wallet);
         let ctx_arg = self.gate_ctx_arg_for(wallet);
-        let gate_app = akita_app_list_u64(self.akitaDAO.get().0, 5);
+        let gate_app = akita_app_list_u64(self.akitaDAO().get().0, 5);
         let args_encoded = args.arc4_encode();
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
@@ -725,7 +749,7 @@ impl AkitaSocialPlugin {
         let mbr_payment = self.mbr_base(0).follows;
         let rekey = rekey_address(rekeyBack, wallet);
         let ctx_arg = self.gate_ctx_arg_for(wallet);
-        let gate_app = akita_app_list_u64(self.akitaDAO.get().0, 5);
+        let gate_app = akita_app_list_u64(self.akitaDAO().get().0, 5);
         let args_encoded = args.arc4_encode();
 
         emit_payment(true, true, sender, graph_addr, mbr_payment, false, Address::zero());
@@ -1056,35 +1080,7 @@ impl AkitaSocialPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            avm_sdk::tx::sender() == get_akita_dao_wallet(self.akitaDAO.get()).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(AppId(akitaDAO));
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
-
-    #[avm_sdk::method]
-    pub fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
-        mbr_data(r#ref.len(), refTypeName.len(), refTypeSchema.len())
-    }
-
-    #[avm_sdk::method]
-    pub fn payWallMbr(&self, paywall: ViewPayWallValue) -> u64 {
-        pay_wall_mbr_value(paywall)
-    }
-
-    #[avm_sdk::method]
-    pub fn checkTipMbrRequirements(
-        &self,
-        akitaDAO: u64,
-        creator: Address,
-        wallet: u64,
-    ) -> tipMBRInfo {
-        check_tip_mbr_requirements(akitaDAO, creator, wallet)
-    }
 }
+
+avm_sdk::interface_stub_impl!(AkitaBase for AkitaSocialPlugin);
+avm_sdk::interface_stub_impl!(AkitaSocialPluginTail for AkitaSocialPlugin);

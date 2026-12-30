@@ -4,10 +4,10 @@
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
+use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, arc4, assert,
-    intrinsics, itxn, logged_assert, selector,
+    Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, OnCompletion,
+    String, TxnType, arc4, assert, global, intrinsics, itxn, logged_assert, selector, tx,
 };
 
 // ============================================================================
@@ -725,4 +725,221 @@ pub fn release_payer(record: Bytes, owner: Address) -> Address {
     }
     let _ = intrinsics::box_del(key);
     Address::from_bytes(payer)
+}
+
+
+// ============================================================================
+// Shared guild factory state and interface defaults
+// ============================================================================
+
+/// `AkitaBaseContract` storage: shared by Akita contracts through a state trait.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<AppId>;
+}
+
+/// `AkitaBaseFeeGeneratorContract` storage: Akita base plus the configured fee escrow.
+#[avm_sdk::contract_state]
+pub trait FeeGeneratorState: AkitaBaseState {
+    #[state(key = "akita_escrow")]
+    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+}
+
+/// `GuildProgramRegistry` storage: shared by guild factory contracts.
+#[avm_sdk::contract_state]
+pub trait ProgramRegistryState {
+    #[state(key_prefix = "p")]
+    fn programs(&self) -> BoxMap<String, Bytes>;
+}
+
+/// Shared program-registry helpers and ABI methods.
+#[avm_sdk::interface]
+pub trait ProgramRegistryBase: ProgramRegistryState {
+    fn validate_program_name(&self, name: String) {
+        logged_assert!(
+            !name.is_empty() && name.as_bytes().len() <= MAX_GUILD_PROGRAM_NAME_BYTES,
+            "errGfty"
+        );
+    }
+
+    fn require_program(&self, name: String) {
+        self.validate_program_name(name);
+        logged_assert!(self.programs().exists(name), "errCnst");
+    }
+
+    fn program_chunk(&self, name: String, offset: u64) -> Bytes {
+        self.require_program(name);
+        let len = self.programs().length(name);
+        if offset >= len {
+            return Bytes::empty();
+        }
+        let remaining = len - offset;
+        let chunk_len = if remaining > MAX_AVM_BYTE_ARRAY_LENGTH {
+            MAX_AVM_BYTE_ARRAY_LENGTH
+        } else {
+            remaining
+        };
+        self.programs().box_at(name).extract(offset, chunk_len)
+    }
+
+    fn pages_count(&self, approval_size: u64, clear_size: u64) -> u64 {
+        (approval_size + clear_size + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE
+    }
+
+    fn initialize_program(&self, mbrPayment: PaymentTxn, programName: String, size: u64) {
+        self.validate_program_name(programName);
+        logged_assert!(
+            size > 0 && size <= MAX_GUILD_APPROVAL_PROGRAM_SIZE,
+            "errGfcf"
+        );
+        logged_assert!(
+            mbrPayment.receiver() == global::current_application_address()
+                && mbrPayment.amount() == self.program_funding(programName, size),
+            "errGfpy"
+        );
+
+        let chunks: u64 = (size + PROGRAM_UPLOAD_CHUNK_SIZE - 1) / PROGRAM_UPLOAD_CHUNK_SIZE;
+        logged_assert!(
+            tx::group_index() + chunks < global::group_size(),
+            "errIcor"
+        );
+        let mut i = 0u64;
+        while i < chunks {
+            let txn = Transaction::from_group_index(tx::group_index() + i + 1);
+            let remaining: u64 = size - i * PROGRAM_UPLOAD_CHUNK_SIZE;
+            let chunkSize: u64 = if remaining > PROGRAM_UPLOAD_CHUNK_SIZE {
+                PROGRAM_UPLOAD_CHUNK_SIZE
+            } else {
+                remaining
+            };
+            logged_assert!(
+                txn.type_enum() == TxnType::ApplicationCall as u64
+                    && txn.application_id() == global::current_application_id()
+                    && txn.on_completion() == OnCompletion::NoOp as u64
+                    && txn.sender() == tx::sender()
+                    && txn.num_app_args() == 3
+                    && txn.app_args(0) == Bytes::from_slice(SEL_LOAD_PROGRAM)
+                    && txn.app_args(1).as_u64() == i * PROGRAM_UPLOAD_CHUNK_SIZE
+                    && txn.app_args(2).len() == chunkSize + 2,
+                "errIcor"
+            );
+            i += 1;
+        }
+        if self.programs().exists(programName) {
+            self.programs().box_at(programName).resize(size);
+        } else {
+            let _ = self.programs().box_at(programName).create_with_size(size);
+        }
+    }
+
+    #[avm_sdk::method(name = "loadProgram")]
+    fn load_program(&self, offset: u64, data: Bytes) {
+        logged_assert!(
+            offset % PROGRAM_UPLOAD_CHUNK_SIZE == 0,
+            "errIcor"
+        );
+        let previousCalls: u64 = offset / PROGRAM_UPLOAD_CHUNK_SIZE + 1;
+        logged_assert!(
+            tx::group_index() >= previousCalls,
+            "errIcor"
+        );
+        let txn = Transaction::from_group_index(tx::group_index() - previousCalls);
+        logged_assert!(
+            txn.type_enum() == TxnType::ApplicationCall as u64
+                && txn.application_id() == global::current_application_id()
+                && txn.on_completion() == OnCompletion::NoOp as u64
+                && txn.sender() == tx::sender()
+                && txn.num_app_args() == 3
+                && txn.app_args(0) == Bytes::from_slice(SEL_INIT_PROGRAM),
+            "errIcor"
+        );
+        let name = arc4::decode::<String>(txn.app_args(1));
+        self.require_program(name);
+        logged_assert!(
+            self.programs().length(name) == txn.app_args(2).as_u64(),
+            "errGfcf"
+        );
+        self.programs().box_at(name).replace(offset, data);
+    }
+
+    #[avm_sdk::method(name = "programMbr", readonly)]
+    fn program_mbr(&self, programName: String, size: u64) -> u64 {
+        self.validate_program_name(programName);
+        2_500 + 400 * (1 + programName.as_bytes().len() + size)
+    }
+
+    #[avm_sdk::method(name = "programFunding", readonly)]
+    fn program_funding(&self, programName: String, size: u64) -> u64 {
+        let requested = self.program_mbr(programName, size);
+        if !self.programs().exists(programName) {
+            return requested;
+        }
+        let current = self.program_mbr(programName, self.programs().length(programName));
+        if requested > current {
+            requested - current
+        } else {
+            0
+        }
+    }
+}
+
+/// `AkitaBaseFeeGeneratorContract` methods: fee escrow update shared with guild factory.
+#[avm_sdk::interface]
+pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
+    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    fn update_akita_dao_escrow(&self, config: EscrowConfig) {
+        logged_assert!(
+            tx::sender() == self.get_akita_dao_wallet().address(),
+            "errNdao"
+        );
+        self.akitaDAOEscrow().set(config);
+    }
+}
+
+/// `AkitaBaseContract` / `UpgradeableAkitaBaseContract` methods.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    fn get_akita_dao_wallet(&self) -> AppId {
+        let (walletID, _) = intrinsics::app_global_get_ex_u64(
+            self.akitaDAO().get().0,
+            Bytes::from_str(GS_KEY_DAO_WALLET),
+        );
+        AppId(walletID)
+    }
+
+    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        logged_assert!(
+            tx::sender() == self.get_akita_dao_wallet().address(),
+            "errNdao"
+        );
+        let (plugins, _) = intrinsics::app_global_get_ex_bytes(
+            self.akitaDAO().get().0,
+            Bytes::from_str(GS_KEY_DAO_PLUGIN_APP_LIST),
+        );
+        let pluginList = arc4::decode::<PluginAppList>(plugins);
+        logged_assert!(
+            global::caller_application_id().0 == pluginList.update,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: AppId) {
+        logged_assert!(
+            tx::sender() == self.get_akita_dao_wallet().address(),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
 }

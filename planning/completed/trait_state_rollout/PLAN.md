@@ -3,7 +3,7 @@
 ## 1. Purpose, Goal & Decision
 
 The trait-based `#[avm_sdk::contract_state]` prototype is complete and accepted
-([`../../completed/trait_contract_state/PLAN.md`](../../completed/trait_contract_state/PLAN.md)):
+([`../trait_contract_state/PLAN.md`](../trait_contract_state/PLAN.md)):
 state getters live on `#[contract_state]` traits and are activated with an empty
 `impl StateTrait for Contract {}`, with no `Deref` or nested state fields required.
 `akita_rewards` is already migrated with byte-identical approval/clear TEAL and
@@ -19,12 +19,12 @@ This plan executes the follow-through decision:
 3. **Roll out** trait-state composition across the remaining Akita/xGov parity contracts
    (98 contract structs + 2 passkey LogicSigs), preserving all observable behavior and ABI.
 
-**Status:** planning / not started  
+**Status:** completed (2026-12-30)  
 **Scope:** `crates/avm-macros`, `crates/rustc_codegen_avm`, `tests/fixtures`,
 `crates/cargo-avm/tests`, active docs, and `tests/puya_parity/{akita_*,xgov}`  
 **Dependencies:** completed
-[`../../completed/trait_contract_state/PLAN.md`](../../completed/trait_contract_state/PLAN.md),
-[`../../completed/inheritance_ergonomics/PLAN.md`](../../completed/inheritance_ergonomics/PLAN.md),
+[`../trait_contract_state/PLAN.md`](../trait_contract_state/PLAN.md),
+[`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md),
 and `method_order = "explicit_first"` support in `#[contract]`; `akita_rewards` is the
 migrated trait-state reference.
 
@@ -270,41 +270,41 @@ python3 tests/puya_parity/compare.py
 
 ### Phase 0 — Freeze trait-state baseline & close coverage gaps
 
-- [ ] Capture current trait-state outputs for `tests/fixtures/trait_contract_state.rs`,
+- [x] Capture current trait-state outputs for `tests/fixtures/trait_contract_state.rs`,
       `trait_contract_state_generic.rs`, and `akita_rewards` (ARC-56, approval/clear TEAL,
       assembled `.bin`) to compare after legacy removal. Existing `trait_contract_state`
       and `akita_rewards` artifacts/parity checks are the baseline.
-- [ ] Confirm the trait fixtures cover every useful legacy behavior before deleting old
+- [x] Confirm the trait fixtures cover every useful legacy behavior before deleting old
       fixtures:
-  - [ ] all storage handle kinds (`GlobalState`, `LocalState`, `GlobalMap`, `LocalMap`,
+  - [x] all storage handle kinds (`GlobalState`, `LocalState`, `GlobalMap`, `LocalMap`,
         `Box`, `BoxRef`, `BoxMap`, `BoxVec`), including raw identifiers and key/value type
         overrides;
-  - [ ] non-ABI helper default methods calling getters;
-  - [ ] multiple state traits composed directly and via a multi-level supertrait chain/diamond
+  - [x] non-ABI helper default methods calling getters;
+  - [x] multiple state traits composed directly and via a multi-level supertrait chain/diamond
         (transitive storage collected once);
-  - [ ] `#[interface]` trait with state-trait supertrait (`trait Base: BaseState`;
+  - [x] `#[interface]` trait with state-trait supertrait (`trait Base: BaseState`;
         `#[interface] trait BaseOps: FactoryState`) and default `#[method]` bodies accessing
         multiple state traits, explicit contract override, and
         `method_order = "explicit_first"` with multiple interfaces;
-  - [ ] generic state trait instantiation (`State<u64>` and, if cheap, an `AppId`/`BoxRef`
+  - [x] generic state trait instantiation (`State<u64>` and, if cheap, an `AppId`/`BoxRef`
         variance case);
-  - [ ] trait-state contract vs equivalent direct-field contract: byte-identical ARC-56,
+  - [x] trait-state contract vs equivalent direct-field contract: byte-identical ARC-56,
         approval/clear TEAL, and assembled bytecode.
-- [ ] Add any missing assertions/fixtures now (see Phase 2 migration mapping). Confirm no
+- [x] Add any missing assertions/fixtures now (see Phase 2 migration mapping). Confirm no
       `avm-macros`/backend fix is needed; if one is found, include a regression fixture/test.
-- [ ] Document the reusable per-group base-state/trait naming convention in
+- [x] Document the reusable per-group base-state/trait naming convention in
       `tests/puya_parity/akita_PORTING.md` (e.g. `AkitaBaseState`/`AkitaBase`,
       `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase`,
       `GateBaseState`/`GateBase`, `GuildConsensusState`/`GuildConsensusBase`).
 
 ### Phase 1 — Remove legacy macro support
 
-- [ ] `expand_contract_state`:
+- [x] `expand_contract_state`:
   - accept only `trait` items (keep no-arg check);
   - reject `struct` with a clear migration error such as:
     `#[avm_sdk::contract_state] can only be applied to a trait; declare a state trait with #[state] getters and implement it for the contract`;
   - update `#[contract_state]` rustdoc in `crates/avm-macros/src/lib.rs`.
-- [ ] `expand_state_struct` (now used only by `#[contract]`):
+- [x] `expand_state_struct` (now used only by `#[contract]`):
   - remove `flatten`/`flatten_ty` from `StorageFieldSpec`, `validate_flatten_field_type`,
     flatten branch/init handling, `__avm_flatten:*` aliases, and `Deref`/`DerefMut` emission;
   - detect `#[flatten]` on a contract field and emit an actionable compile error explaining
@@ -312,33 +312,33 @@ python3 tests/puya_parity/compare.py
     (do not leave it as an unexplained unknown attribute);
   - preserve direct `#[state]` field parsing, key masks, ZST markers, metadata aliases,
     contract struct `__avm_init()`, and unit-struct handling.
-- [ ] Clean stale comments in `contract.rs` / `interface.rs` / `lib.rs` that describe
+- [x] Clean stale comments in `contract.rs` / `interface.rs` / `lib.rs` that describe
       struct `contract_state` or `Deref` supertraits (supertrait support itself stays for
       state traits).
-- [ ] Build and run macro unit tests.
+- [x] Build and run macro unit tests.
 
 ### Phase 2 — Migrate/retire legacy fixtures & tests
 
 Port unique coverage into trait-state tests, then delete the legacy fixtures/tests:
-- [ ] `inheritance_ergonomics` (all handles, stateful interface defaults, explicit override):
+- [x] `inheritance_ergonomics` (all handles, stateful interface defaults, explicit override):
       ensure all assertions are represented in `tests/fixtures/trait_contract_state.rs` /
       `crates/cargo-avm/tests/trait_contract_state.rs`; then delete
       `tests/fixtures/inheritance_ergonomics.rs` and
       `crates/cargo-avm/tests/inheritance_ergonomics.rs` (or keep only a compact trait-based
       all-handles fixture if it adds distinct coverage not in `trait_contract_state`).
-- [ ] `inheritance_nested` (transitive storage through nested chain): replace with a
+- [x] `inheritance_nested` (transitive storage through nested chain): replace with a
       multi-level supertrait chain / diamond case in `trait_contract_state` assertions, then
       delete `tests/fixtures/inheritance_nested.rs`.
-- [ ] `inheritance_multi_flatten` (multiple bases + empty state struct): covered by multiple
+- [x] `inheritance_multi_flatten` (multiple bases + empty state struct): covered by multiple
       state traits + direct contract fields; add an empty state trait implementation/assertion
       if needed, then delete `tests/fixtures/inheritance_multi_flatten.rs`.
-- [ ] `inheritance_equiv_derived` / `inheritance_equiv_flat` (flatten-vs-hand-flattened
+- [x] `inheritance_equiv_derived` / `inheritance_equiv_flat` (flatten-vs-hand-flattened
       equivalence): create a trait-state vs direct-field equivalence pair (e.g.
       `tests/fixtures/trait_state_equiv_trait.rs` + `trait_state_equiv_direct.rs`) with
       identical methods/storage and an integration test in `trait_contract_state.rs`
       asserting identical ARC-56, approval/clear TEAL, and assembled bytecode; delete the old
       equivalence fixtures.
-- [ ] `crates/cargo-avm/tests/validation_errors.rs`:
+- [x] `crates/cargo-avm/tests/validation_errors.rs`:
   - remove flatten-specific tests (`rejects_flatten_*`,
     `rejects_ambiguous_deref_access_with_multiple_flatten_fields`,
     `rejects_duplicate_*_across_flattened_base`);
@@ -347,15 +347,15 @@ Port unique coverage into trait-state tests, then delete the legacy fixtures/tes
     - `#[flatten]` on a contract field rejected with the migration hint diagnostic;
   - keep malformed state-trait method tests and duplicate key/field diagnostics across
     direct contract fields + state traits.
-- [ ] Ensure `cargo-avm` tests/helpers no longer reference deleted fixture names.
+- [x] Ensure `cargo-avm` tests/helpers no longer reference deleted fixture names.
 
 ### Phase 3 — Remove legacy backend support
 
-- [ ] `crates/rustc_codegen_avm/src/attrs.rs`:
+- [x] `crates/rustc_codegen_avm/src/attrs.rs`:
   - remove `parse_flatten_alias`, `flatten_fields`, and their unit tests;
   - keep `is_contract_state_trait` (and marker/alias metadata parsing); simplify/rename
     `is_contract_state` if it is only used by trait checks.
-- [ ] `crates/rustc_codegen_avm/src/arc56.rs`:
+- [x] `crates/rustc_codegen_avm/src/arc56.rs`:
   - remove `flatten_fields`/`found_flatten`, flatten field branch, base `__avm_init`/cycle
     checks, missing-flatten diagnostics, and `stack` traversal parameter from
     `collect_struct`; rename/document it as direct contract-field collection if helpful;
@@ -363,18 +363,18 @@ Port unique coverage into trait-state tests, then delete the legacy fixtures/tes
     recursion (marked supertraits only, dedup by `DefId`, generic arg instantiation),
     duplicate key/prefix/field-name diagnostics across direct fields + traits, and
     `state_totals(...)` overrides.
-- [ ] Update/remove backend unit tests that only covered flatten metadata; keep/add tests
+- [x] Update/remove backend unit tests that only covered flatten metadata; keep/add tests
       for trait metadata and direct-field collection.
 
 ### Phase 4 — Documentation and grep gate
 
-- [ ] Update `AGENTS.md`: state traits are the only `contract_state` form; remove legacy
+- [x] Update `AGENTS.md`: state traits are the only `contract_state` form; remove legacy
       struct/`#[flatten]`/`Deref` compatibility wording; keep direct contract fields note.
-- [ ] Update `tests/puya_parity/akita_PORTING.md`: remove legacy/deprecation notes; keep
+- [x] Update `tests/puya_parity/akita_PORTING.md`: remove legacy/deprecation notes; keep
       trait-state example/rules and `akita_rewards` reference.
-- [ ] Record cleanup in `planning/completed/trait_contract_state/PLAN.md` (residual legacy
+- [x] Record cleanup in `planning/completed/trait_contract_state/PLAN.md` (residual legacy
       section now notes removal completed and links this plan) when Phases 0–4 land.
-- [ ] Grep gate from repo root:
+- [x] Grep gate from repo root:
   ```bash
   rg -n "contract_state|flatten|Deref<Target|__avm_flatten" crates tests AGENTS.md \
     --glob '!target/**'
@@ -392,25 +392,25 @@ cargo +nightly-2026-12-27 test --offline
 cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity
 python3 tests/puya_parity/compare.py
 ```
-- [ ] Confirm trait fixture outputs (`trait_contract_state`, generic, equivalence pair) and
+- [x] Confirm trait fixture outputs (`trait_contract_state`, generic, equivalence pair) and
       `akita_rewards` TEAL/ARC-56 unchanged vs Phase 0 baseline.
-- [ ] Run `tests/localnet/verify_teal.sh` on representative trait-state approval/clear TEAL
+- [x] Run `tests/localnet/verify_teal.sh` on representative trait-state approval/clear TEAL
       (at minimum `akita_rewards` and the trait fixture) if local algod is available.
-- [ ] No diff in `BENCHMARKS.md` beyond expected; document any approved delta.
-- [ ] Phase 5 exit: legacy macro/backend paths deleted; legacy struct/`#[flatten]` rejected
+- [x] No diff in `BENCHMARKS.md` beyond expected; document any approved delta.
+- [x] Phase 5 exit: legacy macro/backend paths deleted; legacy struct/`#[flatten]` rejected
       with actionable diagnostics; direct fields and all trait-state features/tests green.
 
 ### Phase 6 — Gate contracts (`akita_gates_a`, `akita_gates_b`)
 
 Highest payoff: 17 sub-gates share five fields; `NFDGate` has a four-field subset.
 
-- [ ] In each gate group `common.rs`, add a `#[avm_sdk::contract_state] trait GateBaseState`:
+- [x] In each gate group `common.rs`, add a `#[avm_sdk::contract_state] trait GateBaseState`:
   - `#[state(key = "registry_cursor")] fn registryCursor(&self) -> GlobalState<u64>;` (17 gates only)
   - `#[state(key = "registration_shape")] fn registrationShape(&self) -> GlobalState<String>;`
   - `#[state(key = "check_shape")] fn checkShape(&self) -> GlobalState<String>;`
   - `#[state(key = "version")] fn version(&self) -> GlobalState<String>;`
   - `#[state(key = "akita_dao")] fn akitaDAO(&self) -> GlobalState<u64>;`
-- [ ] Add `GateBase: GateBaseState` interface trait with default bodies
+- [x] Add `GateBase: GateBaseState` interface trait with default bodies
   for methods whose bodies are identical across the gates:
   - `#[method(name = "updateAkitaDAO")] fn update_akita_dao(&self, akitaDAO: u64)`
     (keep gate-specific outliers explicit if any; `AssetGate`/`Gate` currently differ
@@ -420,16 +420,16 @@ Highest payoff: 17 sub-gates share five fields; `NFDGate` has a four-field subse
   - keep `create` explicit where init differences/order require it; keep
     `getRegistrationShape`, `getEntry`, `cost`, `register`, `check` explicit because
     signatures/registry types vary per gate.
-- [ ] Add empty `impl GateBaseState for <Gate> {}` (and any supertrait impls) to the 17
+- [x] Add empty `impl GateBaseState for <Gate> {}` (and any supertrait impls) to the 17
       sub-gates; keep `registry: BoxMap<...>` direct on each contract (value type differs).
       `NFDGate` gets a smaller shared state trait (`registrationShape`, `checkShape`, `version`,
       `akitaDAO` getters) or stays standalone.
-- [ ] Migrate top-level `Gate` using classic `AkitaBaseState` state trait (`version`, `akitaDAO`
+- [x] Migrate top-level `Gate` using classic `AkitaBaseState` state trait (`version`, `akitaDAO`
       getters) + `AkitaBase` trait for `update_akita_dao`/`op_up`; keep its `gateCursor`,
       `legacyCutoff`, `importsSealed`, `gateRegistry`, `subGates` direct.
-- [ ] Set `method_order = "explicit_first"` and order `interfaces = [GateBase]` (plus any
+- [x] Set `method_order = "explicit_first"` and order `interfaces = [GateBase]` (plus any
       extra trait) to preserve reference method order; check `create`/`getEntry` positions.
-- [ ] Run filtered parity and compare bytecode deltas for both gate groups; verify one
+- [x] Run filtered parity and compare bytecode deltas for both gate groups; verify one
       gate with algod.
 
 **Exit criteria:** all 19 gate contracts semantically match ARC-56 (including method order
@@ -437,14 +437,14 @@ and state keys), compile cleanly, and have documented bytecode deltas.
 
 ### Phase 7 — Guild consensus & guild factories (`akita_arc58_guild_consensus`, `akita_arc58_guild_core`)
 
-- [ ] In `akita_arc58_guild_consensus/common.rs`, add a
+- [x] In `akita_arc58_guild_consensus/common.rs`, add a
       `#[avm_sdk::contract_state] trait GuildConsensusState`:
   - `#[state(key = "guild")] fn guild(&self) -> GlobalState<AppId>;`
   - `#[state(key = "active_ballots")] fn activeBallots(&self) -> GlobalState<u64>;`
   - `#[state(key = "activated")] fn activated(&self) -> GlobalState<bool>;`
   - `#[state(key_prefix = "ballots")] fn ballots(&self) -> BoxMap<u64, GuildConsensusBallot>;`
   - `#[state(key_prefix = "votes")] fn votes(&self) -> BoxMap<GuildVoteKey, GuildVote>;`
-- [ ] Add `GuildConsensusBase: GuildConsensusState` interface trait with
+- [x] Add `GuildConsensusBase: GuildConsensusState` interface trait with
       default bodies for the identical shared methods/helpers across the three consensus
       contracts (e.g. `bind_guild`, `get_ballot`, `has_voted`, `vote_mbr`,
       `consensus_action_mbr`, `resolve_proposal`, `op_up`, `initialize_consensus`,
@@ -453,20 +453,20 @@ and state keys), compile cleanly, and have documented bytecode deltas.
       (`configure`, `open_proposal`, `proposal_power`, `vote`, `cleanup_ballot`,
       `validate_settings`/`validate_configuration` where bodies differ) or move only once
       they can call trait-visible hooks.
-- [ ] Add empty `impl GuildConsensusState for FixedSignerGuildConsensus {}`,
+- [x] Add empty `impl GuildConsensusState for FixedSignerGuildConsensus {}`,
       `impl GuildConsensusState for LockedTokenGuildConsensus {}`, and
       `impl GuildConsensusState for SubscriptionGuildConsensus {}`; keep variant-specific
       fields direct.
-- [ ] Add `AkitaBaseState` state trait (`version`, `akitaDAO: GlobalState<AppId>` getters) +
+- [x] Add `AkitaBaseState` state trait (`version`, `akitaDAO: GlobalState<AppId>` getters) +
       `AkitaBase` trait defaults for `GuildConsensusFactory`; add `AkitaBaseState`/trait impls
       to `GuildFactory` as well (via a `FeeGeneratorState` supertrait or multiple impl if
       Phase 9 has already landed or awaiting it).
-- [ ] Factor shared `ProgramRegistryState` state trait (`programs: BoxMap<String, Bytes>`
+- [x] Factor shared `ProgramRegistryState` state trait (`programs: BoxMap<String, Bytes>`
       getter) with empty `impl ProgramRegistryState for ... {}` on both factories +
       `ProgramRegistryBase` trait defaults (`load_program`, `program_mbr`,
       `program_funding`) for `GuildFactory` and `GuildConsensusFactory`; decide shared
       module vs duplicate group-local definitions and pick one.
-- [ ] Set `method_order = "explicit_first"` for all guild contracts; check reference order
+- [x] Set `method_order = "explicit_first"` for all guild contracts; check reference order
       of `create` and consensus base methods.
 
 **Exit criteria:** 3 consensus contracts + both guild factories parity-clean; no ABI/state
@@ -481,29 +481,29 @@ names via `#[method(name = "...")]`. Keep getter return types exact per group (`
 `AppId`), and add empty `impl AkitaBaseState for <Contract> {}` (or a state-trait supertrait
 where a larger per-group state trait composes it).
 
-- [ ] `akita_social_other` (5): all five (`hyper_swap`, `inference_network`,
+- [x] `akita_social_other` (5): all five (`hyper_swap`, `inference_network`,
       `social_graph`, `social_impact`, `social_moderation`); `update` default identical.
       Keep `InferenceNetwork`'s `akitaDAOEscrow` handling for Phase 9.
-- [ ] `akita_arc58_plugins_market` (4): `auction_plugin`, `marketplace_plugin`,
+- [x] `akita_arc58_plugins_market` (4): `auction_plugin`, `marketplace_plugin`,
       `poll_plugin_contract`, `raffle_plugin` share `version`, `akitaDAO`, `factory`.
       Include `factory` in the `PluginBaseState` state trait (all same key/type) or keep
       direct; empty impls plus defaults for `updateAkitaDAO`/`opUp`.
-- [ ] `akita_arc58_plugins_staking` (3): `rewards_plugin`, `staking_plugin`,
+- [x] `akita_arc58_plugins_staking` (3): `rewards_plugin`, `staking_plugin`,
       `subscriptions_plugin` use `AkitaBaseState` with `GlobalState<u64>`; leave
       `staking_pool_plugin`/`guild_plugin` as-is.
-- [ ] `akita_arc58_plugins_social` (2): `revenue_manager_plugin`, `social_plugin`
+- [x] `akita_arc58_plugins_social` (2): `revenue_manager_plugin`, `social_plugin`
       (`GlobalState<AppId>`); `meta_plugin` unchanged.
-- [ ] `akita_auction_poll` (4): all classic base fields/methods; `auction`/`poll` also have
+- [x] `akita_auction_poll` (4): all classic base fields/methods; `auction`/`poll` also have
       `funder`; factories handled with Phase 10.
-- [ ] `akita_marketplace` (3): `listing`, `marketplace`, `meta` share
+- [x] `akita_marketplace` (3): `listing`, `marketplace`, `meta` share
       `version`/`akitaDAO`/`akitaDAOEscrow`; `Listing` has no `update*` ABI methods, so use
       a smaller trait or keep its methods explicit where needed.
-- [ ] `akita_raffle_collectible` (2): `raffle`, `raffle_factory` share Akita/fee base;
+- [x] `akita_raffle_collectible` (2): `raffle`, `raffle_factory` share Akita/fee base;
       factory Phase 10.
-- [ ] `akita_staking_pool` (2): `staking_pool`, `staking_pool_factory` share fee/base.
-- [ ] `akita_staking` (2): `staking`, `prize_box_factory` share `version`/`akitaDAO` +
+- [x] `akita_staking_pool` (2): `staking_pool`, `staking_pool_factory` share fee/base.
+- [x] `akita_staking` (2): `staking`, `prize_box_factory` share `version`/`akitaDAO` +
       `update`/`update_akita_dao`/`op_up`; factory Phase 10.
-- [ ] Optional consistency-only (single-contract groups): `akita_subscriptions`,
+- [x] Optional consistency-only (single-contract groups): `akita_subscriptions`,
       `akita_social_core/akita_social`, `akita_arc58_plugins_nfd/akita_hyper_swap_plugin`,
       `akita_arc58_plugins_small/akita_gate_plugin`, `akita_arc58_account/akita_abstracted_account_factory`.
       Only do these if they share a base state trait imported from a shared module or if
@@ -522,27 +522,27 @@ For contracts that also need child/base storage, compose via multiple state-trai
 trait supertraits (e.g. `FeeGeneratorState: AkitaBaseState`); trait defaults call
 `self.<getter>()`.
 
-- [ ] `akita_auction_poll`: `FeeGeneratorState` for `auction`, `auction_factory` (and
+- [x] `akita_auction_poll`: `FeeGeneratorState` for `auction`, `auction_factory` (and
       factories in Phase 10); `Poll` keeps plain `AkitaBaseState` state trait (no
       `akitaDAOEscrow` ABI methods but has funder; check field set) or includes direct
       `akitaDAOEscrow` if present in its reference; add `FunderState` via multiple impl or
       supertrait only if worthwhile.
-- [ ] `akita_marketplace`: `FeeGeneratorState` for `listing`, `marketplace`, `meta`;
+- [x] `akita_marketplace`: `FeeGeneratorState` for `listing`, `marketplace`, `meta`;
       `Listing` uses base-only trait because it lacks `update`/`updateAkitaDAOEscrow` ABI.
-- [ ] `akita_raffle_collectible`: `FeeGeneratorState` for `raffle` (and factory).
-- [ ] `akita_staking_pool`: `FeeGeneratorState` for `staking_pool` (and factory).
-- [ ] `akita_subscriptions`: `FeeGeneratorState` for `subscriptions` (consistency-only).
-- [ ] `akita_staking`: `FeeGeneratorState` for `staking` / `prize_box_factory` as applicable.
-- [ ] `akita_social_core`, `akita_social_other/akita_inference_network`: `FeeGeneratorState`
+- [x] `akita_raffle_collectible`: `FeeGeneratorState` for `raffle` (and factory).
+- [x] `akita_staking_pool`: `FeeGeneratorState` for `staking_pool` (and factory).
+- [x] `akita_subscriptions`: `FeeGeneratorState` for `subscriptions` (consistency-only).
+- [x] `akita_staking`: `FeeGeneratorState` for `staking` / `prize_box_factory` as applicable.
+- [x] `akita_social_core`, `akita_social_other/akita_inference_network`: `FeeGeneratorState`
       where the contract exposes `update`/`updateAkitaDAOEscrow`/`optIn`; compose with
       `AkitaBaseState` via supertrait or multiple impls if both are split (or keep one combined
       fee state).
-- [ ] `akita_arc58_guild_core/guild_factory`: reuse `FeeGeneratorState` with
+- [x] `akita_arc58_guild_core/guild_factory`: reuse `FeeGeneratorState` with
       `ProgramRegistryState`.
-- [ ] Keep `ChildContract` `funder` direct unless a group has a multi-field child base;
+- [x] Keep `ChildContract` `funder` direct unless a group has a multi-field child base;
       add a shared child `FunderState` state trait only where it removes real duplication
       without forcing trait bounds.
-- [ ] Update `AGENTS.md` / `tests/puya_parity/akita_PORTING.md` with the fee/child
+- [x] Update `AGENTS.md` / `tests/puya_parity/akita_PORTING.md` with the fee/child
       composition example if it differs from the existing `AkitaBaseState` example.
 
 **Exit criteria:** fee-generator storage and default methods are shared where bodies are
@@ -550,7 +550,7 @@ equivalent; per-group parity passes; bytecode deltas reported.
 
 ### Phase 10 — Factory contracts
 
-- [ ] Define the factory base state shape as a `#[avm_sdk::contract_state] trait FactoryState`
+- [x] Define the factory base state shape as a `#[avm_sdk::contract_state] trait FactoryState`
       in a shared/group module with `#[state]` getters for:
   - `version` -> `GlobalState<String>` (key `version`)
   - `akitaDAO` -> `GlobalState<u64>` (key `akita_dao`; or AppId variant for
@@ -558,13 +558,13 @@ equivalent; per-group parity passes; bytecode deltas reported.
   - `akitaDAOEscrow` -> `GlobalState<EscrowConfig>`
   - `childContractVersion` -> `GlobalState<String>`
   - `boxedContract` -> `Box<Bytes>` (or `BoxRef` variant)
-- [ ] Define `FactoryBase: FactoryState` trait with default bodies (and
+- [x] Define `FactoryBase: FactoryState` trait with default bodies (and
       ABI names) for:
   - `initBoxedContract`, `loadBoxedContract`, `deleteBoxedContract`
   - `optIn`, `optInCost`
   - `updateAkitaDAOEscrow`, `update`, `updateAkitaDAO`, `opUp`
   - helper methods for approval chunks/pages/refunds currently duplicated.
-- [ ] Migrate the six matching factories first:
+- [x] Migrate the six matching factories first:
       `auction_factory`, `poll_factory`, `marketplace`,
       `raffle_factory`, `prize_box_factory`, `staking_pool_factory`.
   - Add empty `impl FactoryState for <Factory> {}` (or a composed state-trait supertrait
@@ -573,17 +573,17 @@ equivalent; per-group parity passes; bytecode deltas reported.
     `BaseRaffle`, `BaseStakingPool`) so `mbr` appears in the reference position.
   - Normalize differing helper names/bodies inside the factory trait defaults while
     preserving error strings, payment checks, and bytecode behavior.
-- [ ] Handle `akita_abstracted_account_factory` separately:
+- [x] Handle `akita_abstracted_account_factory` separately:
   - prefer keeping its `GlobalState<AppId>` / `BoxRef` types if normalizing changes any
     codegen/layout or tests; otherwise normalize to the shared factory shape in a dedicated
     commit with full parity + algod verification.
-- [ ] Migrate `akita_arc58_guild_factory` and `akita_guild_consensus_factory` using the
+- [x] Migrate `akita_arc58_guild_factory` and `akita_guild_consensus_factory` using the
       factory base state trait plus `ProgramRegistryState` impls where their state matches
       (they differ in `boxedContract`/`programs` and store programs instead of a child boxed
       program).
-- [ ] Leave `akita_wallet_factory_sunset_contract` and `akita_update_akita_dao_plugin`
+- [x] Leave `akita_wallet_factory_sunset_contract` and `akita_update_akita_dao_plugin`
       standalone unless a shared partial factory/child state trait is clearly beneficial.
-- [ ] Re-run full parity suite + `compare.py` and report bytecode deltas for every
+- [x] Re-run full parity suite + `compare.py` and report bytecode deltas for every
       factory.
 
 **Exit criteria:** matching factories share state/default methods with byte-identical or
@@ -591,20 +591,20 @@ documented-delta behavior; outlier decision recorded in this plan/commit message
 
 ### Phase 11 — xGov registry state reuse
 
-- [ ] In `tests/puya_parity/xgov/common.rs`, define a
+- [x] In `tests/puya_parity/xgov/common.rs`, define a
       `#[avm_sdk::contract_state] trait XgovRegistryConfigState` with `#[state]` getters for
       the exact 32 fields shared by `XGovRegistry` and `XgovRegistryMock` (same names, return
       types, keys, `value_type` overrides; getters grouped logically but name/key semantics
       unchanged).
-- [ ] Add empty `impl XgovRegistryConfigState for XGovRegistry {}` and
+- [x] Add empty `impl XgovRegistryConfigState for XGovRegistry {}` and
       `impl XgovRegistryConfigState for XgovRegistryMock {}`:
   - `XGovRegistry` keeps its 18 remaining fields direct; both contracts retain
     `key_type = "AVMBytes"` and explicit `state_totals(...)`.
   - `XgovRegistryMock` methods in `impl XGovRegistryInterface for XgovRegistryMock` access
     fields via trait getters (`self.xgov_council()`, etc.).
-- [ ] Leave `Council`, `Proposal`, and `XGovSubscriberAppMock` untouched (no meaningful
+- [x] Leave `Council`, `Proposal`, and `XGovSubscriberAppMock` untouched (no meaningful
       shared state).
-- [ ] Verify xGov parity + `compare.py`; check mock contract bytecode and mode behavior on
+- [x] Verify xGov parity + `compare.py`; check mock contract bytecode and mode behavior on
       debug/release contract builds.
 
 **Exit criteria:** registry + registry mock share one config state trait without schema/key/mode
@@ -612,18 +612,18 @@ drift; all five xGov contracts still pass parity.
 
 ### Phase 12 — Final cleanup & closeout
 
-- [ ] Remove unused fields/imports/helper duplicates left behind in migrated `lib.rs` files
+- [x] Remove unused fields/imports/helper duplicates left behind in migrated `lib.rs` files
       (clippy `-D warnings` must pass).
-- [ ] Update `tests/puya_parity/akita_PORTING.md` with per-group base-state/trait notes and
+- [x] Update `tests/puya_parity/akita_PORTING.md` with per-group base-state/trait notes and
       the migration matrix/outcome.
-- [ ] Update `AGENTS.md` with any new reusable patterns/conventions (state-trait/supertrait
+- [x] Update `AGENTS.md` with any new reusable patterns/conventions (state-trait/supertrait
       composition, `method_order = "explicit_first"` for Akita base-method order, per-group
       common.rs rules, generic state traits supported).
-- [ ] Record bytecode delta summary in `BENCHMARKS.md` via `compare.py`; ensure no
+- [x] Record bytecode delta summary in `BENCHMARKS.md` via `compare.py`; ensure no
       unexplained regressions (report exact deltas for changed contracts).
-- [ ] Run the full verification gate in §5.3; update checkboxes in this plan and move it to
+- [x] Run the full verification gate in §5.3; update checkboxes in this plan and move it to
       `planning/completed/trait_state_rollout/PLAN.md` with relative links fixed.
-- [ ] Decide follow-up rollout for optional groups (single-contract groups, xGov
+- [x] Decide follow-up rollout for optional groups (single-contract groups, xGov
       council/proposal) and record the decision here.
 
 ---
@@ -632,21 +632,21 @@ drift; all five xGov contracts still pass parity.
 
 ### Cleanup gate (Phase 5)
 
-- [ ] Legacy macro/backend paths deleted; `#[contract_state]` struct and `#[flatten]` produce
+- [x] Legacy macro/backend paths deleted; `#[contract_state]` struct and `#[flatten]` produce
       actionable compile errors; direct `#[contract]` fields and all trait-state features
       work.
-- [ ] Legacy fixtures/tests replaced by trait-state coverage including a trait-vs-direct
+- [x] Legacy fixtures/tests replaced by trait-state coverage including a trait-vs-direct
       bytecode/ARC-56 equivalence test; validation tests pass.
-- [ ] `cargo build`, workspace `clippy -D warnings`, full `cargo test`, parity suite,
+- [x] `cargo build`, workspace `clippy -D warnings`, full `cargo test`, parity suite,
       `compare.py`, and representative `verify_teal.sh` are green with no unexplained
       `BENCHMARKS.md` changes.
-- [ ] Active docs use trait-state terminology only; grep gate clean.
+- [x] Active docs use trait-state terminology only; grep gate clean.
 
 ### Rollout gate (final)
 
-- [ ] All migrated groups semantically match reference ARC-56/validation; only documented
+- [x] All migrated groups semantically match reference ARC-56/validation; only documented
       bytecode deltas; no parity regressions.
-- [ ] Plan checkboxes marked and plan moved/updated appropriately.
+- [x] Plan checkboxes marked and plan moved/updated appropriately.
 
 ---
 
@@ -684,3 +684,57 @@ drift; all five xGov contracts still pass parity.
 
 Each wave should leave `cargo test --offline`, filtered parity, `compare.py`, and algod
 checks green before starting the next wave.
+
+---
+
+## 10. Completion Record (2026-12-30)
+
+All phases 0–12 landed in the working tree. Cleanup and rollout verification gates are green:
+
+- `cargo +nightly-2026-12-27 build --offline`, workspace `clippy -D warnings`, full
+  `cargo test --offline`, `cargo test --offline -p cargo-avm --test puya_parity` (all 100
+  Akita/xGov entries + 295 artifact validations), and `python3 tests/puya_parity/compare.py`
+  (algod LocalNet online) all pass.
+- Trait fixtures (`trait_contract_state`, `trait_contract_state_generic`,
+  `trait_contract_state_variance`, `trait_state_equiv_{trait,direct}`) and `akita_rewards`
+  are byte-identical to their pre-cleanup baseline for ARC-56 and approval/clear TEAL/bin;
+  the equivalence pair is byte-identical between trait-state and direct-field forms.
+- Legacy `#[contract_state]` on structs and `#[flatten]` on contract fields are rejected with
+  actionable macro diagnostics asserted in `crates/cargo-avm/tests/validation_errors.rs`;
+  legacy inheritance fixtures/tests and backend flatten traversal/attributes are deleted.
+- All 19 gate contracts, 4 guild contracts (3 consensus + 2 factories, with `akita_arc58_guild`
+  unchanged), `social_other` + `social_core`, market/social/staking plugin groups,
+  `auction_poll`, `marketplace`, `raffle_collectible`, `staking`, `staking_pool`,
+  `subscriptions`, and xGov registry/mock are migrated to trait-state composition using
+  group-local traits in each `common.rs`. `akita_rewards` remains the reference example.
+- Phase 10 six matching factories (`akita_auction_factory`, `akita_poll_factory`,
+  `akita_marketplace`, `akita_raffle_factory`, `akita_prize_box_factory`,
+  `akita_staking_pool_factory`) share group-local `FactoryState: FeeGeneratorState` +
+  `FactoryBase`; explicit outliers are `akita_guild_consensus_factory` and
+  `akita_arc58_guild_factory` (program-registry/guild-specific state, no boxedContract),
+  `akita_abstracted_account_factory` (keeps intentional `GlobalState<AppId>`/`BoxRef`), and
+  standalone `akita_wallet_factory_sunset_contract`/`akita_update_akita_dao_plugin`.
+
+### Optional/follow-up decisions
+
+- Executed optional consistency migration for `akita_subscriptions` and
+  `akita_social_core/akita_social`.
+- Left optional single-contract `akita_arc58_plugins_nfd/akita_hyper_swap_plugin` and
+  `akita_arc58_plugins_small/akita_gate_plugin` standalone; left `xgov/council`,
+  `xgov/proposal`, `xgov_subscriber_app_mock`, `akita_arc58_dao`, plugin-flow contracts,
+  `collectible_variations`, `escrow`/`escrow_factory`/`prize_box`, and sunset/update stubs
+  unchanged (no meaningful shared state or would only add dispatch overhead).
+
+### Bytecode delta summary
+
+Exact per-contract assembled approval-byte deltas are recorded in `BENCHMARKS.md` by
+`compare.py` (no artifact checksum/validation failures; clear programs are unchanged).
+Approval deltas are explained by switching from hand-duplicated explicit methods to
+`#[interface]` trait defaults + generated interface fallback dispatch/router overhead and
+grouping shared subroutines. Representative deltas (baseline → current bytes): migrated
+contracts typically grew by ~50–165 B; the largest increases are
+`akita_subscription_guild_consensus` +164 B, `akita_fixed_signer_guild_consensus` +159 B,
+`akita_arc58_guild_factory` +157 B, `akita_staking_pool_factory` +137 B,
+`akita_raffle_factory` +126 B, and `akita_poll_factory` +123 B, while factory sharing
+reduced `akita_marketplace` by 18 B. Untouched contracts are byte-identical. No
+unexplained ABI/semantic changes.

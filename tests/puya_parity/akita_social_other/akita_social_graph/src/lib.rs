@@ -3,11 +3,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
+use avm_sdk::arc4::{AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
 use avm_sdk::{
-    Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, global,
-    intrinsics, tx,
+    Address, AppId, BoxMap, Bytes, FixedBytes, String, global, interface_stub_impl, intrinsics,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -24,17 +24,21 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 1, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct AkitaSocialGraph {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared Akita base state (`version`, `akitaDAO`) comes from the
+    // `AkitaBaseState` trait implemented below.
     #[state(key_prefix = "f")]
     follows: BoxMap<FollowsKey, u64>,
     #[state(key_prefix = "b")]
     blocks: BoxMap<BlockListKey, Bytes>,
 }
 
-#[avm_sdk::contract(name = "AkitaSocialGraph")]
+impl AkitaBaseState for AkitaSocialGraph {}
+
+#[avm_sdk::contract(
+    name = "AkitaSocialGraph",
+    interfaces = [AkitaBase, SocialGraphMbr],
+    method_order = "explicit_first"
+)]
 impl AkitaSocialGraph {
     fn mbr_data(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
         AkitaSocialMBRData {
@@ -55,7 +59,7 @@ impl AkitaSocialGraph {
     }
 
     fn is_banned(&self, account: Address) -> bool {
-        let moderation = get_akita_social_app_list(self.akitaDAO.value()).moderation;
+        let moderation = get_akita_social_app_list(self.akitaDAO().value()).moderation;
         AbiCall::new(AppId(moderation), SEL_MODERATION_IS_BANNED)
             .args((account,))
             .submit_ret::<bool>()
@@ -78,7 +82,7 @@ impl AkitaSocialGraph {
     }
 
     fn get_meta(&self, address: Address) -> MetaValue {
-        let social = get_akita_social_app_list(self.akitaDAO.value()).social;
+        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
         AbiCall::new(AppId(social), SEL_SOCIAL_GET_META)
             .args((address,))
             .submit_ret::<MetaValue>()
@@ -90,7 +94,7 @@ impl AkitaSocialGraph {
         newFollowerIndex: u64,
         newFollowerCount: u64,
     ) {
-        let social = get_akita_social_app_list(self.akitaDAO.value()).social;
+        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
         AbiCall::new(AppId(social), SEL_SOCIAL_UPDATE_FOLLOWER_META)
             .args((account, newFollowerIndex, newFollowerCount))
             .submit();
@@ -135,8 +139,8 @@ impl AkitaSocialGraph {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, akitaDao: u64, version: String) {
-        self.akitaDAO.set(akitaDao);
-        self.version.set(version);
+        self.akitaDAO().set(akitaDao);
+        self.version().set(version);
     }
 
     #[avm_sdk::method]
@@ -185,12 +189,12 @@ impl AkitaSocialGraph {
         address: Address,
         wallet: u64,
     ) {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         let followGateID = self.get_meta(address).followGateID;
         avm_sdk::logged_assert!(
             gate_check_ctx(
                 gateTxn,
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 (p.principal, p.wallet, p.spender),
                 followGateID
             ),
@@ -208,7 +212,7 @@ impl AkitaSocialGraph {
     ) {
         let followGateID = self.get_meta(address).followGateID;
         avm_sdk::logged_assert!(
-            gate_check(gateTxn, self.akitaDAO.value(), tx::sender(), followGateID),
+            gate_check(gateTxn, self.akitaDAO().value(), tx::sender(), followGateID),
             "errFgte"
         );
         self.follow_impl(mbrPayment, address);
@@ -260,70 +264,7 @@ impl AkitaSocialGraph {
         self.follows.get(followsKey)
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(dao),
-            "errNdao"
-        );
-        let update_plugin = get_plugin_app_list(dao).update;
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == update_plugin,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
-
-    #[avm_sdk::method]
-    pub fn mbr(
-        &self,
-        r#ref: Bytes,
-        refTypeName: String,
-        refTypeSchema: Bytes,
-    ) -> AkitaSocialMBRData {
-        self.mbr_data(r#ref, refTypeName, refTypeSchema)
-    }
-
-    #[avm_sdk::method]
-    pub fn payWallMbr(&self, paywall: ViewPayWallValue) -> u64 {
-        MIN_PAY_WALL_MBR
-            + (BOX_COST_PER_BYTE
-                * (PAY_WALL_PAY_OPTION_SIZE
-                    * (paywall.agentPayInfo.len() + paywall.userPayInfo.len())))
-    }
-
-    #[avm_sdk::method]
-    pub fn checkTipMbrRequirements(
-        &self,
-        akitaDAO: u64,
-        creator: Address,
-        wallet: u64,
-    ) -> tipMBRInfo {
-        let akta = get_akita_assets(akitaDAO).akta;
-        if wallet != 0 && !creator.is_opted_in_asset(AssetId(akta)) {
-            if can_call_arc58_opt_in(akitaDAO, wallet) {
-                return tipMBRInfo {
-                    r#type: arc4::UInt8::from_u64(20),
-                    arc58: global::asset_opt_in_min_balance(),
-                };
-            }
-        }
-        tipMBRInfo {
-            r#type: arc4::UInt8::from_u64(10),
-            arc58: 0,
-        }
-    }
 }
+
+interface_stub_impl!(AkitaBase for AkitaSocialGraph);
+interface_stub_impl!(SocialGraphMbr for AkitaSocialGraph);

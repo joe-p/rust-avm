@@ -32,20 +32,10 @@ pub struct XGovRegistry {
     xgov_subscriber: GlobalState<Address>,
     #[state(key = "xgov_payor")]
     xgov_payor: GlobalState<Address>,
-    #[state(key = "xgov_council")]
-    xgov_council: GlobalState<Address>,
     #[state(key = "kyc_provider")]
     kyc_provider: GlobalState<Address>,
     #[state(key = "committee_manager")]
     committee_manager: GlobalState<Address>,
-    #[state(key = "xgov_daemon")]
-    xgov_daemon: GlobalState<Address>,
-
-    // Registry Control States
-    #[state(key = "paused_registry")]
-    paused_registry: GlobalState<bool>,
-    #[state(key = "paused_proposals")]
-    paused_proposals: GlobalState<bool>,
 
     // xGov Treasury
     #[state(key = "outstanding_funds")]
@@ -56,64 +46,8 @@ pub struct XGovRegistry {
     xgov_fee: GlobalState<u64>,
     #[state(key = "proposer_fee")]
     proposer_fee: GlobalState<u64>,
-    #[state(key = "open_proposal_fee")]
-    open_proposal_fee: GlobalState<u64>,
-    #[state(key = "daemon_operation_funding_bps")]
-    daemon_ops_funding_bps: GlobalState<u64>,
-    #[state(key = "proposal_commitment_bps")]
-    proposal_commitment_bps: GlobalState<u64>,
-
-    // Requested Amount Limits
-    #[state(key = "min_requested_amount")]
-    min_requested_amount: GlobalState<u64>,
-    #[state(key = "max_requested_amount_small")]
-    max_requested_amount_small: GlobalState<u64>,
-    #[state(key = "max_requested_amount_medium")]
-    max_requested_amount_medium: GlobalState<u64>,
-    #[state(key = "max_requested_amount_large")]
-    max_requested_amount_large: GlobalState<u64>,
-
-    // Time Limits
-    #[state(key = "discussion_duration_small")]
-    discussion_duration_small: GlobalState<u64>,
-    #[state(key = "discussion_duration_medium")]
-    discussion_duration_medium: GlobalState<u64>,
-    #[state(key = "discussion_duration_large")]
-    discussion_duration_large: GlobalState<u64>,
-    #[state(key = "discussion_duration_xlarge")]
-    discussion_duration_xlarge: GlobalState<u64>,
-    #[state(key = "voting_duration_small")]
-    voting_duration_small: GlobalState<u64>,
-    #[state(key = "voting_duration_medium")]
-    voting_duration_medium: GlobalState<u64>,
-    #[state(key = "voting_duration_large")]
-    voting_duration_large: GlobalState<u64>,
-    #[state(key = "voting_duration_xlarge")]
-    voting_duration_xlarge: GlobalState<u64>,
-
-    // Quorums
-    #[state(key = "quorum_small")]
-    quorum_small: GlobalState<u64>,
-    #[state(key = "quorum_medium")]
-    quorum_medium: GlobalState<u64>,
-    #[state(key = "quorum_large")]
-    quorum_large: GlobalState<u64>,
-
-    // Weighted Quorums
-    #[state(key = "weighted_quorum_small")]
-    weighted_quorum_small: GlobalState<u64>,
-    #[state(key = "weighted_quorum_medium")]
-    weighted_quorum_medium: GlobalState<u64>,
-    #[state(key = "weighted_quorum_large")]
-    weighted_quorum_large: GlobalState<u64>,
 
     // xGov Committee
-    #[state(key = "committee_id", value_type = "byte[32]")]
-    committee_id: GlobalState<Bytes32>,
-    #[state(key = "committee_members")]
-    committee_members: GlobalState<u64>,
-    #[state(key = "committee_votes")]
-    committee_votes: GlobalState<u64>,
     #[state(key = "max_committee_size")]
     max_committee_size: GlobalState<u64>,
 
@@ -139,17 +73,9 @@ pub struct XGovRegistry {
     // Declared here just for MBR calculation purposes, not to be used
     #[state(key_prefix = "V")]
     voters: BoxMap<Address, u64>,
-
-    // New Variables (introduced after MainNet deployment)
-    #[state(key = "absence_tolerance")]
-    absence_tolerance: GlobalState<u64>,
-    #[state(key = "governance_period")]
-    governance_period: GlobalState<u64>,
-    #[state(key = "committee_grace_period")]
-    committee_grace_period: GlobalState<u64>,
-    #[state(key = "committee_last_anchor")]
-    committee_last_anchor: GlobalState<u64>,
 }
+
+impl XgovRegistryConfigState for XGovRegistry {}
 
 #[avm_sdk::contract(name = "XGovRegistry")]
 impl XGovRegistry {
@@ -164,57 +90,57 @@ impl XGovRegistry {
         self.xgov_manager.set(Address::zero());
         self.xgov_subscriber.set(Address::zero());
         self.xgov_payor.set(Address::zero());
-        self.xgov_council.set(Address::zero());
+        self.xgov_council().set(Address::zero());
         self.kyc_provider.set(Address::zero());
         self.committee_manager.set(Address::zero());
-        self.xgov_daemon.set(Address::zero());
+        self.xgov_daemon().set(Address::zero());
 
-        self.paused_registry.set(false);
-        self.paused_proposals.set(false);
+        self.paused_registry().set(false);
+        self.paused_proposals().set(false);
 
         self.outstanding_funds.set(0);
 
         self.xgov_fee.set(0);
         self.proposer_fee.set(0);
-        self.open_proposal_fee.set(0);
-        self.daemon_ops_funding_bps.set(0);
-        self.proposal_commitment_bps.set(0);
+        self.open_proposal_fee().set(0);
+        self.daemon_ops_funding_bps().set(0);
+        self.proposal_commitment_bps().set(0);
 
-        self.min_requested_amount.set(0);
-        self.max_requested_amount_small.set(0);
-        self.max_requested_amount_medium.set(0);
-        self.max_requested_amount_large.set(0);
+        self.min_requested_amount().set(0);
+        self.max_requested_amount_small().set(0);
+        self.max_requested_amount_medium().set(0);
+        self.max_requested_amount_large().set(0);
 
-        self.discussion_duration_small.set(0);
-        self.discussion_duration_medium.set(0);
-        self.discussion_duration_large.set(0);
-        self.discussion_duration_xlarge.set(0);
-        self.voting_duration_small.set(0);
-        self.voting_duration_medium.set(0);
-        self.voting_duration_large.set(0);
-        self.voting_duration_xlarge.set(0);
+        self.discussion_duration_small().set(0);
+        self.discussion_duration_medium().set(0);
+        self.discussion_duration_large().set(0);
+        self.discussion_duration_xlarge().set(0);
+        self.voting_duration_small().set(0);
+        self.voting_duration_medium().set(0);
+        self.voting_duration_large().set(0);
+        self.voting_duration_xlarge().set(0);
 
-        self.quorum_small.set(0);
-        self.quorum_medium.set(0);
-        self.quorum_large.set(0);
+        self.quorum_small().set(0);
+        self.quorum_medium().set(0);
+        self.quorum_large().set(0);
 
-        self.weighted_quorum_small.set(0);
-        self.weighted_quorum_medium.set(0);
-        self.weighted_quorum_large.set(0);
+        self.weighted_quorum_small().set(0);
+        self.weighted_quorum_medium().set(0);
+        self.weighted_quorum_large().set(0);
 
-        self.committee_id.set(Bytes32::zero());
-        self.committee_members.set(0);
-        self.committee_votes.set(0);
+        self.committee_id().set(Bytes32::zero());
+        self.committee_members().set(0);
+        self.committee_votes().set(0);
         self.max_committee_size.set(0);
 
         self.xgovs.set(0);
         self.pending_proposals.set(0);
         self.request_id.set(0);
 
-        self.absence_tolerance.set(0);
-        self.governance_period.set(0);
-        self.committee_grace_period.set(0);
-        self.committee_last_anchor.set(0);
+        self.absence_tolerance().set(0);
+        self.governance_period().set(0);
+        self.committee_grace_period().set(0);
+        self.committee_last_anchor().set(0);
     }
 
     // ============================================================================
@@ -315,7 +241,7 @@ impl XGovRegistry {
 
     fn get_committee_anchor(&self) -> u64 {
         let r = global::round();
-        r - (r % self.governance_period.value())
+        r - (r % self.governance_period().value())
     }
 
     fn set_max_committee_size(
@@ -359,7 +285,7 @@ impl XGovRegistry {
     fn make_xgov_box(&self, voting_address: Address) -> XGovBoxValue {
         XGovBoxValue {
             voting_address,
-            tolerated_absences: self.absence_tolerance.value(),
+            tolerated_absences: self.absence_tolerance().value(),
             last_vote_timestamp: 0,
             subscription_round: global::round(),
         }
@@ -435,25 +361,25 @@ impl XGovRegistry {
     #[avm_sdk::method]
     pub fn pause_registry(&self) {
         assert(self.is_xgov_manager());
-        self.paused_registry.set(true);
+        self.paused_registry().set(true);
     }
 
     #[avm_sdk::method]
     pub fn pause_proposals(&self) {
         assert(self.is_xgov_manager());
-        self.paused_proposals.set(true);
+        self.paused_proposals().set(true);
     }
 
     #[avm_sdk::method]
     pub fn resume_registry(&self) {
         assert(self.is_xgov_manager());
-        self.paused_registry.set(false);
+        self.paused_registry().set(false);
     }
 
     #[avm_sdk::method]
     pub fn resume_proposals(&self) {
         assert(self.is_xgov_manager());
-        self.paused_proposals.set(false);
+        self.paused_proposals().set(false);
     }
 
     #[avm_sdk::method]
@@ -471,7 +397,7 @@ impl XGovRegistry {
     #[avm_sdk::method]
     pub fn set_xgov_council(&self, council: Address) {
         assert(self.is_xgov_manager());
-        self.xgov_council.set(council);
+        self.xgov_council().set(council);
     }
 
     #[avm_sdk::method]
@@ -495,7 +421,7 @@ impl XGovRegistry {
     #[avm_sdk::method]
     pub fn set_xgov_daemon(&self, xgov_daemon: Address) {
         assert(self.is_xgov_manager());
-        self.xgov_daemon.set(xgov_daemon);
+        self.xgov_daemon().set(xgov_daemon);
     }
 
     #[avm_sdk::method]
@@ -576,38 +502,38 @@ impl XGovRegistry {
 
         self.xgov_fee.set(config.xgov_fee);
         self.proposer_fee.set(config.proposer_fee);
-        self.open_proposal_fee.set(config.open_proposal_fee);
-        self.daemon_ops_funding_bps
+        self.open_proposal_fee().set(config.open_proposal_fee);
+        self.daemon_ops_funding_bps()
             .set(config.daemon_ops_funding_bps);
-        self.proposal_commitment_bps
+        self.proposal_commitment_bps()
             .set(config.proposal_commitment_bps);
 
-        self.min_requested_amount.set(config.min_requested_amount);
-        self.max_requested_amount_small.set(max_amount_0);
-        self.max_requested_amount_medium.set(max_amount_1);
-        self.max_requested_amount_large.set(max_amount_2);
+        self.min_requested_amount().set(config.min_requested_amount);
+        self.max_requested_amount_small().set(max_amount_0);
+        self.max_requested_amount_medium().set(max_amount_1);
+        self.max_requested_amount_large().set(max_amount_2);
 
-        self.discussion_duration_small.set(discussion_0);
-        self.discussion_duration_medium.set(discussion_1);
-        self.discussion_duration_large.set(discussion_2);
-        self.discussion_duration_xlarge.set(discussion_3);
+        self.discussion_duration_small().set(discussion_0);
+        self.discussion_duration_medium().set(discussion_1);
+        self.discussion_duration_large().set(discussion_2);
+        self.discussion_duration_xlarge().set(discussion_3);
 
-        self.voting_duration_small.set(voting_0);
-        self.voting_duration_medium.set(voting_1);
-        self.voting_duration_large.set(voting_2);
-        self.voting_duration_xlarge.set(voting_3);
+        self.voting_duration_small().set(voting_0);
+        self.voting_duration_medium().set(voting_1);
+        self.voting_duration_large().set(voting_2);
+        self.voting_duration_xlarge().set(voting_3);
 
-        self.quorum_small.set(quorum_0);
-        self.quorum_medium.set(0);
-        self.quorum_large.set(quorum_2);
+        self.quorum_small().set(quorum_0);
+        self.quorum_medium().set(0);
+        self.quorum_large().set(quorum_2);
 
-        self.weighted_quorum_small.set(weighted_quorum_0);
-        self.weighted_quorum_medium.set(0);
-        self.weighted_quorum_large.set(weighted_quorum_2);
+        self.weighted_quorum_small().set(weighted_quorum_0);
+        self.weighted_quorum_medium().set(0);
+        self.weighted_quorum_large().set(weighted_quorum_2);
 
-        self.absence_tolerance.set(config.absence_tolerance);
-        self.governance_period.set(config.governance_period);
-        self.committee_grace_period
+        self.absence_tolerance().set(config.absence_tolerance);
+        self.governance_period().set(config.governance_period);
+        self.committee_grace_period()
             .set(config.committee_grace_period);
     }
 
@@ -618,7 +544,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn subscribe_xgov(&self, voting_address: Address, payment: PaymentTransaction) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
         assert(!self.has_xgov_status(tx::sender()));
         assert(self.valid_xgov_payment(payment));
 
@@ -627,7 +553,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn unsubscribe_xgov(&self) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
         assert(self.has_xgov_status(tx::sender()));
 
         self.unsubscribe_xgov_and_emit(tx::sender());
@@ -635,7 +561,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn unsubscribe_absentee(&self, xgov_address: Address) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
         assert(self.has_xgov_status(xgov_address));
         assert(self.xgov_box.get(xgov_address).tolerated_absences == 0);
 
@@ -651,7 +577,7 @@ impl XGovRegistry {
         payment: PaymentTransaction,
     ) {
         assert(tx::sender() == owner_address);
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
         assert(!self.has_xgov_status(xgov_address));
         assert(self.valid_xgov_payment(payment));
 
@@ -698,7 +624,7 @@ impl XGovRegistry {
         payment: PaymentTransaction,
     ) {
         assert(tx::sender() == owner_address);
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
         assert(self.has_xgov_status(xgov_address));
         assert(self.valid_xgov_payment(payment));
 
@@ -736,7 +662,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn set_voting_account(&self, xgov_address: Address, voting_address: Address) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
         assert(self.has_xgov_status(xgov_address));
         assert(self.caller_is_xgov_or_voting_address(xgov_address));
 
@@ -748,7 +674,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn subscribe_proposer(&self, payment: PaymentTransaction) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
 
         assert(!self.proposer_box.exists(tx::sender()));
         assert(payment.receiver() == global::current_application_address());
@@ -789,10 +715,10 @@ impl XGovRegistry {
         assert(votes > 0);
         assert(size <= self.max_committee_size.value());
 
-        self.committee_id.set(committee_id);
-        self.committee_members.set(size);
-        self.committee_votes.set(votes);
-        self.committee_last_anchor.set(self.get_committee_anchor());
+        self.committee_id().set(committee_id);
+        self.committee_members().set(size);
+        self.committee_votes().set(votes);
+        self.committee_last_anchor().set(self.get_committee_anchor());
 
         arc4::emit(NewCommittee {
             committee_id,
@@ -804,14 +730,14 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn open_proposal(&self, payment: PaymentTransaction) -> u64 {
-        assert(!self.paused_registry.value());
-        assert(!self.paused_proposals.value());
+        assert(!self.paused_registry().value());
+        assert(!self.paused_proposals().value());
 
         let committee_anchor = self.get_committee_anchor();
         let committee_delay = global::round() - committee_anchor;
         assert(
-            committee_anchor == self.committee_last_anchor.value()
-                || committee_delay <= self.committee_grace_period.value(),
+            committee_anchor == self.committee_last_anchor().value()
+                || committee_delay <= self.committee_grace_period().value(),
         );
 
         assert(self.proposer_box.exists(tx::sender()));
@@ -821,7 +747,7 @@ impl XGovRegistry {
         assert(tx::fee() >= (global::min_txn_fee() * 3));
 
         assert(payment.receiver() == global::current_application_address());
-        assert(payment.amount() == self.open_proposal_fee.value());
+        assert(payment.amount() == self.open_proposal_fee().value());
 
         let mbr_before = global::current_application_address().balance();
 
@@ -861,7 +787,7 @@ impl XGovRegistry {
 
         AbiPayment::new(
             AppId(proposal_id.0).address(),
-            self.open_proposal_fee.value() - (mbr_after - mbr_before),
+            self.open_proposal_fee().value() - (mbr_after - mbr_before),
         )
         .submit();
 
@@ -884,7 +810,7 @@ impl XGovRegistry {
         approval_votes: u64,
         rejection_votes: u64,
     ) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
 
         assert(self._is_proposal(AppId(proposal_id)));
         assert(self.has_xgov_status(xgov_address));
@@ -892,7 +818,7 @@ impl XGovRegistry {
 
         let xgov = self.xgov_box.box_at(xgov_address);
         xgov.field_tolerated_absences()
-            .set(self.absence_tolerance.value());
+            .set(self.absence_tolerance().value());
         xgov.field_last_vote_timestamp()
             .set(global::latest_timestamp());
 
@@ -913,7 +839,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: Array<Address>) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
 
         assert(self._is_proposal(AppId(proposal_id)));
 
@@ -982,7 +908,7 @@ impl XGovRegistry {
     pub fn finalize_proposal(&self, proposal_id: u64) {
         let proposal_status = self.get_proposal_status(AppId(proposal_id));
         if proposal_status == STATUS_EMPTY || proposal_status == STATUS_DRAFT {
-            assert(tx::sender() == self.xgov_daemon.value());
+            assert(tx::sender() == self.xgov_daemon().value());
         }
 
         assert(self._is_proposal(AppId(proposal_id)));
@@ -1002,7 +928,7 @@ impl XGovRegistry {
 
     #[avm_sdk::method]
     pub fn drop_proposal(&self, proposal_id: u64) {
-        assert(!self.paused_registry.value());
+        assert(!self.paused_registry().value());
 
         assert(self._is_proposal(AppId(proposal_id)));
 
@@ -1055,57 +981,57 @@ impl XGovRegistry {
     #[avm_sdk::method(readonly)]
     pub fn get_state(&self) -> TypedGlobalState {
         TypedGlobalState {
-            paused_registry: self.paused_registry.value(),
-            paused_proposals: self.paused_proposals.value(),
+            paused_registry: self.paused_registry().value(),
+            paused_proposals: self.paused_proposals().value(),
             xgov_manager: self.xgov_manager.value(),
             xgov_payor: self.xgov_payor.value(),
-            xgov_council: self.xgov_council.value(),
+            xgov_council: self.xgov_council().value(),
             xgov_subscriber: self.xgov_subscriber.value(),
             kyc_provider: self.kyc_provider.value(),
             committee_manager: self.committee_manager.value(),
-            xgov_daemon: self.xgov_daemon.value(),
+            xgov_daemon: self.xgov_daemon().value(),
             xgov_fee: self.xgov_fee.value(),
             proposer_fee: self.proposer_fee.value(),
-            open_proposal_fee: self.open_proposal_fee.value(),
-            daemon_ops_funding_bps: self.daemon_ops_funding_bps.value(),
-            proposal_commitment_bps: self.proposal_commitment_bps.value(),
-            min_requested_amount: self.min_requested_amount.value(),
+            open_proposal_fee: self.open_proposal_fee().value(),
+            daemon_ops_funding_bps: self.daemon_ops_funding_bps().value(),
+            proposal_commitment_bps: self.proposal_commitment_bps().value(),
+            min_requested_amount: self.min_requested_amount().value(),
             max_requested_amount: FixedArray::from((
-                self.max_requested_amount_small.value(),
-                self.max_requested_amount_medium.value(),
-                self.max_requested_amount_large.value(),
+                self.max_requested_amount_small().value(),
+                self.max_requested_amount_medium().value(),
+                self.max_requested_amount_large().value(),
             )),
             discussion_duration: FixedArray::from((
-                self.discussion_duration_small.value(),
-                self.discussion_duration_medium.value(),
-                self.discussion_duration_large.value(),
-                self.discussion_duration_xlarge.value(),
+                self.discussion_duration_small().value(),
+                self.discussion_duration_medium().value(),
+                self.discussion_duration_large().value(),
+                self.discussion_duration_xlarge().value(),
             )),
             voting_duration: FixedArray::from((
-                self.voting_duration_small.value(),
-                self.voting_duration_medium.value(),
-                self.voting_duration_large.value(),
-                self.voting_duration_xlarge.value(),
+                self.voting_duration_small().value(),
+                self.voting_duration_medium().value(),
+                self.voting_duration_large().value(),
+                self.voting_duration_xlarge().value(),
             )),
             quorum: FixedArray::from((
-                self.quorum_small.value(),
-                self.quorum_medium.value(),
-                self.quorum_large.value(),
+                self.quorum_small().value(),
+                self.quorum_medium().value(),
+                self.quorum_large().value(),
             )),
             weighted_quorum: FixedArray::from((
-                self.weighted_quorum_small.value(),
-                self.weighted_quorum_medium.value(),
-                self.weighted_quorum_large.value(),
+                self.weighted_quorum_small().value(),
+                self.weighted_quorum_medium().value(),
+                self.weighted_quorum_large().value(),
             )),
             outstanding_funds: self.outstanding_funds.value(),
             pending_proposals: self.pending_proposals.value(),
-            committee_id: self.committee_id.value(),
-            committee_members: self.committee_members.value(),
-            committee_votes: self.committee_votes.value(),
-            absence_tolerance: self.absence_tolerance.value(),
-            governance_period: self.governance_period.value(),
-            committee_grace_period: self.committee_grace_period.value(),
-            committee_last_anchor: self.committee_last_anchor.value(),
+            committee_id: self.committee_id().value(),
+            committee_members: self.committee_members().value(),
+            committee_votes: self.committee_votes().value(),
+            absence_tolerance: self.absence_tolerance().value(),
+            governance_period: self.governance_period().value(),
+            committee_grace_period: self.committee_grace_period().value(),
+            committee_last_anchor: self.committee_last_anchor().value(),
         }
     }
 

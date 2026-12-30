@@ -7,8 +7,8 @@
 use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, BoxMap, Bytes, GlobalState, global, intrinsics,
-    ops,
+    Address, AppId, Arc4Codec, Array, AssetId, BoxMap, Bytes, GlobalState, global,
+    interface_stub_impl, intrinsics, ops,
 };
 
 #[path = "../../common.rs"]
@@ -34,12 +34,6 @@ const STAKING_GET_SETTINGS: &[u8; 4] =
 )]
 pub struct LockedTokenGuildConsensus {
     // GLOBAL STATE
-    #[state(key = "guild")]
-    guild: GlobalState<AppId>,
-    #[state(key = "active_ballots")]
-    activeBallots: GlobalState<u64>,
-    #[state(key = "activated")]
-    activated: GlobalState<bool>,
     #[state(key = "staking_app")]
     staking: GlobalState<AppId>,
     #[state(key = "voting_asset")]
@@ -49,42 +43,23 @@ pub struct LockedTokenGuildConsensus {
     #[state(key = "voting_unit")]
     votingUnit: GlobalState<u64>,
 
-    // BOXES
-    #[state(key_prefix = "b")]
-    ballots: BoxMap<u64, GuildConsensusBallot>,
-    #[state(key_prefix = "v")]
-    votes: BoxMap<GuildVoteKey, GuildVote>,
 }
 
-#[avm_sdk::contract(name = "LockedTokenGuildConsensus")]
+impl GuildConsensusState for LockedTokenGuildConsensus {}
+
+#[avm_sdk::contract(
+    name = "LockedTokenGuildConsensus",
+    interfaces = [GuildConsensusBase],
+    method_order = "explicit_first"
+)]
 impl LockedTokenGuildConsensus {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.activeBallots.set(0);
-        self.activated.set(false);
+        self.activeBallots().set(0);
+        self.activated().set(false);
     }
 
     // PRIVATE METHODS ------------------------------------------------------------------------------
-
-    fn initialize_consensus(&self) {
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 != 0
-                && global::caller_application_address() == global::creator_address(),
-            "errGfac"
-        );
-    }
-
-    fn require_guild(&self) {
-        let (guild, has_guild) = self.guild.maybe();
-        avm_sdk::logged_assert!(
-            has_guild && global::caller_application_id() == guild,
-            "errGprp"
-        );
-    }
-
-    fn guild_settings(&self) -> Array<GuildProposalSettings> {
-        read_guild_settings(self.guild.value())
-    }
 
     fn validate_guild_settings(&self) {
         let settings = self.guild_settings();
@@ -207,58 +182,13 @@ impl LockedTokenGuildConsensus {
         avm_sdk::logged_err!("errGcac");
     }
 
-    fn demonstrated_approvals(&self, proposalID: u64) -> u64 {
-        demonstrated_approvals_impl(self.activated.value(), self.ballots, proposalID)
-    }
-
     fn proposal_voting_end(&self, proposalID: u64) -> u64 {
         self.require_guild();
         avm_sdk::logged_assert!(
-            self.ballots.exists(proposalID),
+            self.ballots().exists(proposalID),
             "errGprp"
         );
-        self.ballots.get(proposalID).votingEnd
-    }
-
-    fn vote_with_power(
-        &self,
-        mbrPayment: PaymentTransaction,
-        voter: Address,
-        proposalID: u64,
-        vote: arc4::UInt8,
-        power: u64,
-    ) {
-        self.require_guild();
-        record_vote_impl(
-            self.guild.value(),
-            self.ballots,
-            self.votes,
-            mbrPayment,
-            voter,
-            proposalID,
-            vote,
-            power,
-        );
-    }
-
-    fn bind_guild_impl(&self, guild: AppId) {
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 != 0
-                && (global::caller_application_address() == global::creator_address()
-                    || guild.creator() == global::caller_application_address()),
-            "errGfac"
-        );
-        avm_sdk::logged_assert!(
-            !self.guild.exists() && guild.0 > 0,
-            "errGwst"
-        );
-        let (consensusID, exists) =
-            intrinsics::app_global_get_ex_u64(guild.0, Bytes::from_slice(GS_KEY_GUILD_CONSENSUS));
-        avm_sdk::logged_assert!(
-            exists && consensusID == global::current_application_id().0,
-            "errGprp"
-        );
-        self.guild.set(guild);
+        self.ballots().get(proposalID).votingEnd
     }
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
@@ -278,7 +208,7 @@ impl LockedTokenGuildConsensus {
     pub fn validate_activation(&self) {
         self.require_guild();
         self.validate_configuration();
-        self.activated.set(true);
+        self.activated().set(true);
     }
 
     #[avm_sdk::method(name = "openProposal")]
@@ -292,8 +222,8 @@ impl LockedTokenGuildConsensus {
         let proposalRequirements = self.requirements_for_proposal(requirements);
         self.require_guild();
         open_ballot_impl(
-            self.guild.value(),
-            self.ballots,
+            self.guild().value(),
+            self.ballots(),
             mbrPayment,
             proposalID,
             votingEnd,
@@ -301,14 +231,14 @@ impl LockedTokenGuildConsensus {
             0,
             self.ballot_mbr(),
         );
-        self.activeBallots.set(self.activeBallots.value() + 1);
+        self.activeBallots().set(self.activeBallots().value() + 1);
     }
 
     #[avm_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
-        let result = resolve_ballot_impl(self.ballots, proposalID);
-        self.activeBallots.set(self.activeBallots.value() - 1);
+        let result = resolve_ballot_impl(self.ballots(), proposalID);
+        self.activeBallots().set(self.activeBallots().value() - 1);
         result
     }
 
@@ -364,7 +294,7 @@ impl LockedTokenGuildConsensus {
         avm_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
-                self.guild.value().address(),
+                self.guild().value().address(),
                 global::current_application_address(),
                 0,
             ),
@@ -393,7 +323,7 @@ impl LockedTokenGuildConsensus {
         avm_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
-                self.guild.value().address(),
+                self.guild().value().address(),
                 global::current_application_address(),
                 amount,
             ),
@@ -410,49 +340,6 @@ impl LockedTokenGuildConsensus {
         self.minimumApprovals.set(minimumApprovals);
     }
 
-    // BASE ABI METHODS -----------------------------------------------------------------------------
-
-    #[avm_sdk::method(name = "bindGuild")]
-    pub fn bind_guild(&self, guild: AppId) {
-        self.bind_guild_impl(guild);
-    }
-
-    #[avm_sdk::method(name = "cleanupBallot")]
-    pub fn cleanup_ballot(&self, proposalID: u64, voters: Array<Address>) -> u64 {
-        self.require_guild();
-        cleanup_ballot_impl(
-            self.guild.value(),
-            self.ballots,
-            self.votes,
-            proposalID,
-            voters,
-        )
-    }
-
-    #[avm_sdk::method(name = "getBallot", readonly)]
-    pub fn get_ballot(&self, proposalID: u64) -> GuildConsensusBallot {
-        avm_sdk::logged_assert!(
-            self.ballots.exists(proposalID),
-            "errGprp"
-        );
-        self.ballots.get(proposalID)
-    }
-
-    #[avm_sdk::method(name = "voteMbr", readonly)]
-    pub fn vote_mbr(&self) -> u64 {
-        GUILD_VOTE_MBR
-    }
-
-    #[avm_sdk::method(name = "hasVoted", readonly)]
-    pub fn has_voted(&self, proposalID: u64, voter: Address) -> bool {
-        self.votes.exists(GuildVoteKey { proposalID, voter })
-    }
-
-    #[avm_sdk::method(name = "ballotMbr", readonly)]
-    pub fn ballot_mbr(&self) -> u64 {
-        GUILD_CONSENSUS_BALLOT_MBR
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GuildConsensusBase for LockedTokenGuildConsensus);

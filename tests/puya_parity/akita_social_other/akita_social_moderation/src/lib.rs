@@ -4,7 +4,9 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::AbiCall;
-use avm_sdk::{Address, AppId, BoxMap, FixedBytes, GlobalState, String, global, tx};
+use avm_sdk::{
+    Address, AppId, BoxMap, FixedBytes, String, global, interface_stub_impl, tx,
+};
 
 #[path = "../../common.rs"]
 mod common;
@@ -20,11 +22,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 1, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct AkitaSocialModeration {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
-
+    // The shared Akita base state (`version`, `akitaDAO`) comes from the
+    // `AkitaBaseState` trait implemented below.
     #[state(key_prefix = "d")]
     moderators: BoxMap<Address, u64>,
     #[state(key_prefix = "n")]
@@ -35,7 +34,13 @@ pub struct AkitaSocialModeration {
     activity: BoxMap<Address, ModeratorActivity>,
 }
 
-#[avm_sdk::contract(name = "AkitaSocialModeration")]
+impl AkitaBaseState for AkitaSocialModeration {}
+
+#[avm_sdk::contract(
+    name = "AkitaSocialModeration",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl AkitaSocialModeration {
     fn recordAction(&self, effect: u64) {
         let now = global::latest_timestamp();
@@ -79,7 +84,7 @@ impl AkitaSocialModeration {
         flagsValue: u64,
         updateFlags: bool,
     ) -> u64 {
-        let social = get_akita_social_app_list(self.akitaDAO.value()).social;
+        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
         let post = AbiCall::new(AppId(social), SEL_SOCIAL_GET_POST)
             .args((r#ref,))
             .submit_ret::<PostValue>();
@@ -118,14 +123,14 @@ impl AkitaSocialModeration {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method]
     pub fn addModerator(&self, address: Address) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(!self.moderators.exists(address), "errEmod");
@@ -136,7 +141,7 @@ impl AkitaSocialModeration {
     #[avm_sdk::method]
     pub fn removeModerator(&self, address: Address) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(self.moderators.exists(address), "errNmod");
@@ -189,7 +194,7 @@ impl AkitaSocialModeration {
     #[avm_sdk::method]
     pub fn addAction(&self, actionAppID: u64, content: FixedBytes<36>) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(!self.actions.exists(actionAppID), "errEact");
@@ -199,7 +204,7 @@ impl AkitaSocialModeration {
     #[avm_sdk::method]
     pub fn removeAction(&self, actionAppID: u64) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(self.actions.exists(actionAppID), "errEact");
@@ -264,30 +269,6 @@ impl AkitaSocialModeration {
         }
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(dao),
-            "errNdao"
-        );
-        let update_plugin = get_plugin_app_list(dao).update;
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == update_plugin,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(AkitaBase for AkitaSocialModeration);

@@ -4,7 +4,9 @@
 //! - interfaces with state-trait supertraits and default ABI bodies calling `self.<getter>()`
 //! - combined direct contract fields + trait storage ARC-56 metadata/schema and explicit-first
 //!   ABI method ordering
-//! - generic state-trait impl instantiation (`GenericState<u64>`)
+//! - generic state-trait impl instantiation (`GenericState<u64>`, `GenericAppState<AppId>` +
+//!   `BoxRef`)
+//! - trait-state vs direct-field byte-identical ARC-56, TEAL, and assembled bytecode
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -64,6 +66,9 @@ fn invalidate_crate_cache(target_dir: &Path, crate_name: &str) {
 struct FixtureOutputs {
     arc56: String,
     approval: String,
+    clear: String,
+    approval_bin: Vec<u8>,
+    clear_bin: Vec<u8>,
 }
 
 /// Stages `tests/fixtures/<fixture_file>.rs` as its own crate, builds it via `cargo-avm`,
@@ -129,10 +134,17 @@ avm-sdk = {{ path = "{}" }}
         fs::read_to_string(out_dir.join(format!("{crate_name}.{ext}")))
             .unwrap_or_else(|e| panic!("read {crate_name}.{ext}: {e}"))
     };
+    let read_bytes = |ext: &str| {
+        fs::read(out_dir.join(format!("{crate_name}.{ext}")))
+            .unwrap_or_else(|e| panic!("read {crate_name}.{ext}: {e}"))
+    };
 
     FixtureOutputs {
         arc56: read_text("arc56.json"),
         approval: read_text("approval.teal"),
+        clear: read_text("clear.teal"),
+        approval_bin: read_bytes("approval.bin"),
+        clear_bin: read_bytes("clear.bin"),
     }
 }
 
@@ -399,4 +411,126 @@ fn generic_trait_contract_state_instantiates_value_type() {
             out.approval
         );
     }
+}
+
+
+#[test]
+fn generic_app_state_variance_instantiates_appid_and_box_ref() {
+    let out = build_fixture("trait_contract_state_variance", "trait_contract_state_variance");
+
+    assert!(
+        out.arc56.contains("\"name\": \"TraitStateVariance\""),
+        "arc56:\n{}",
+        out.arc56
+    );
+    assert!(
+        out.arc56
+            .contains("\"global\": { \"ints\": 2, \"bytes\": 0 }"),
+        "variance fixture global schema totals missing:\n{}",
+        out.arc56
+    );
+    assert!(
+        out.arc56.contains(
+            "\"app\": { \"key\": \"YXBw\", \"keyType\": \"AVMString\", \"valueType\": \"AVMUint64\" }"
+        ),
+        "generic AppId getter key missing or wrong instantiated value type:\n{}",
+        out.arc56
+    );
+    assert!(
+        out.arc56.contains(
+            "\"raw_ref\": { \"key\": \"cmF3X3JlZg==\", \"keyType\": \"AVMString\", \"valueType\": \"AVMBytes\" }"
+        ),
+        "BoxRef getter key missing:\n{}",
+        out.arc56
+    );
+    assert!(
+        out.arc56.contains(
+            "\"own\": { \"key\": \"b3du\", \"keyType\": \"AVMString\", \"valueType\": \"AVMUint64\" }"
+        ),
+        "direct contract key missing:\n{}",
+        out.arc56
+    );
+    assert_in_order(
+        &out.arc56,
+        &[
+            "\"name\": \"set_app\"",
+            "\"name\": \"get_app\"",
+            "\"name\": \"raw_put\"",
+            "\"name\": \"own_get\"",
+        ],
+        "variance fixture ARC-56 method order",
+    );
+    for op in ["app_global_get", "app_global_put", "box_put"] {
+        assert!(
+            out.approval.contains(op),
+            "approval TEAL missing expected storage op `{op}`:\n{}",
+            out.approval
+        );
+    }
+}
+
+#[test]
+fn trait_state_contract_matches_direct_field_contract_arc56_and_teal() {
+    let trait_state = build_fixture("trait_state_equiv_trait", "trait_state_equiv_trait");
+    let direct = build_fixture("trait_state_equiv_direct", "trait_state_equiv_direct");
+
+    for out in [&trait_state, &direct] {
+        assert!(
+            out.arc56.contains("\"name\": \"InheritanceEquiv\""),
+            "arc56:\n{}",
+            out.arc56
+        );
+        assert!(
+            out.arc56
+                .contains("\"global\": { \"ints\": 3, \"bytes\": 1 }"),
+            "global schema totals missing:\n{}",
+            out.arc56
+        );
+        assert!(
+            out.arc56
+                .contains("\"local\": { \"ints\": 1, \"bytes\": 1 }"),
+            "local schema totals missing:\n{}",
+            out.arc56
+        );
+        assert_in_order(
+            &out.arc56,
+            &[
+                "\"name\": \"bump\"",
+                "\"name\": \"get\"",
+                "\"name\": \"set_admin\"",
+                "\"name\": \"touch_storage\"",
+            ],
+            "equivalence method order",
+        );
+        assert_selectors_present(
+            &out.approval,
+            &[
+                ("bump(uint64)uint64", "e8b12c26"),
+                ("get()uint64", "50ea81cb"),
+                ("set_admin(address)void", "44f2c1be"),
+                ("touch_storage(uint64,byte[])void", "1086d9b2"),
+            ],
+        );
+    }
+
+    assert_eq!(
+        trait_state.arc56, direct.arc56,
+        "ARC-56 output differs between trait-state and direct-field contracts"
+    );
+    assert_eq!(
+        trait_state.approval, direct.approval,
+        "approval TEAL differs between trait-state and direct-field contracts"
+    );
+    assert_eq!(
+        trait_state.clear, direct.clear,
+        "clear TEAL differs between trait-state and direct-field contracts"
+    );
+    assert_eq!(
+        trait_state.approval_bin, direct.approval_bin,
+        "assembled approval bytecode differs between trait-state and direct-field contracts"
+    );
+    assert_eq!(
+        trait_state.clear_bin, direct.clear_bin,
+        "assembled clear bytecode differs between trait-state and direct-field contracts"
+    );
 }

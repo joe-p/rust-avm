@@ -7,8 +7,8 @@
 use avm_sdk::arc4;
 use avm_sdk::gtxn::{PaymentTxn, Transaction};
 use avm_sdk::{
-    Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String,
-    TxnType, global, intrinsics, itxn, tx,
+    Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, String, TxnType, global,
+    intrinsics, itxn,
 };
 
 #[path = "../../common.rs"]
@@ -25,10 +25,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 1, global_uints = 1, local_bytes = 0, local_uints = 0)
 )]
 pub struct RevenueManagerPlugin {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
     #[state(key_prefix = "e")]
     escrows: BoxMap<WalletEscrowKey, ReceiveEscrow>,
     #[state(key_prefix = "a")]
@@ -41,7 +37,13 @@ pub struct RevenueManagerPlugin {
     splitRefs: BoxMap<WalletEscrowKey, SplitRef>,
 }
 
-#[avm_sdk::contract(name = "RevenueManagerPlugin")]
+impl AkitaBaseState for RevenueManagerPlugin {}
+
+#[avm_sdk::contract(
+    name = "RevenueManagerPlugin",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl RevenueManagerPlugin {
     fn controls(&self, sender: Address) -> bool {
         sender.auth_address() == global::current_application_address()
@@ -53,13 +55,13 @@ impl RevenueManagerPlugin {
     }
 
     fn validateWallet(&self, wallet: AppId) {
-        let factory = AppId(akita_app_list_u64(self.akitaDAO.get().0, 11));
+        let factory = AppId(akita_app_list_u64(self.akitaDAO().get().0, 11));
         let (akita_dao, has_dao) =
             intrinsics::app_global_get_ex_u64(wallet.0, Bytes::from_slice(KEY_AKITA_DAO));
         let (factory_app, has_factory) =
             intrinsics::app_global_get_ex_u64(wallet.0, Bytes::from_slice(KEY_FACTORY_APP));
         let ok = has_dao
-            && akita_dao == self.akitaDAO.get().0
+            && akita_dao == self.akitaDAO().get().0
             && has_factory
             && factory_app == factory.0
             && wallet.creator() == factory.address();
@@ -68,7 +70,7 @@ impl RevenueManagerPlugin {
 
     fn requireDaoWallet(&self, wallet: AppId) {
         avm_sdk::logged_assert!(
-            wallet.0 == app_global_u64(self.akitaDAO.get().0, KEY_WALLET),
+            wallet.0 == app_global_u64(self.akitaDAO().get().0, KEY_WALLET),
             "errForb"
         );
     }
@@ -157,8 +159,8 @@ impl RevenueManagerPlugin {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -723,15 +725,6 @@ impl RevenueManagerPlugin {
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: AppId) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO.get()).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+avm_sdk::interface_stub_impl!(AkitaBase for RevenueManagerPlugin);

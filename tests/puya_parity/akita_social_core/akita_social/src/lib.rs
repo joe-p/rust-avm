@@ -8,8 +8,8 @@
 use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::{AssetTransferTransaction, ApplicationCallTransaction, PaymentTransaction};
 use avm_sdk::{
-    Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String,
-    arc4_struct, assert, global, intrinsics, tx,
+    Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String, global,
+    interface_stub_impl, intrinsics, tx,
 };
 
 #[path = "../../common.rs"]
@@ -35,10 +35,8 @@ pub struct AkitaSocial {
     legacyListCutoff: GlobalState<u64>,
     #[state(key = "akita_escrow")]
     akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared Akita base state (`version`, `akitaDAO`) comes from the
+    // `AkitaBaseState` trait implemented below.
 
     // BOXES
     #[state(key_prefix = "p")]
@@ -66,7 +64,7 @@ pub struct AkitaSocial {
 impl AkitaSocial {
     #[inline(always)]
     fn dao(&self) -> u64 {
-        self.akitaDAO.value()
+        self.akitaDAO().value()
     }
 
     #[inline(always)]
@@ -1137,7 +1135,13 @@ impl AkitaSocial {
     }
 }
 
-#[avm_sdk::contract(name = "AkitaSocial")]
+impl AkitaBaseState for AkitaSocial {}
+
+#[avm_sdk::contract(
+    name = "AkitaSocial",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl AkitaSocial {
     #[avm_sdk::init]
     pub fn init_state(&mut self) {
@@ -1147,8 +1151,8 @@ impl AkitaSocial {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, akitaDAOEscrow: EscrowConfig) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
         self.akitaDAOEscrow.set(akitaDAOEscrow);
     }
 
@@ -2025,29 +2029,6 @@ impl AkitaSocial {
         self.akitaDAOEscrow.set(config);
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        avm_sdk::logged_assert!(
-            tx::sender() == self.get_akita_dao_wallet().address(),
-            "errNdao"
-        );
-        let update_plugin = get_plugin_app_list(self.dao()).2;
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == update_plugin,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == self.get_akita_dao_wallet().address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(AkitaBase for AkitaSocial);

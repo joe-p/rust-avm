@@ -6,7 +6,7 @@
 
 use avm_sdk::arc4::Arc4Codec;
 use avm_sdk::{
-    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, intrinsics, tx,
+    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, intrinsics,
 };
 
 #[path = "../../common.rs"]
@@ -23,21 +23,36 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 1, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct AuctionPlugin {
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
     #[state(key = "auction_factory")]
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "AuctionPlugin")]
+#[avm_sdk::interface]
+pub trait AuctionPluginTail {
+    #[avm_sdk::method(readonly)]
+    fn mbr(&self) -> AuctionMBRData {
+        AuctionMBRData {
+            bids: AUCTION_MBR_BIDS,
+            weights: AUCTION_MBR_WEIGHTS,
+            bidsByAddress: AUCTION_MBR_BIDS_BY_ADDRESS,
+            locations: AUCTION_MBR_LOCATIONS,
+        }
+    }
+}
+
+impl AkitaBaseState for AuctionPlugin {}
+
+#[avm_sdk::contract(
+    name = "AuctionPlugin",
+    interfaces = [AkitaBase, AuctionPluginTail],
+    method_order = "explicit_first"
+)]
 impl AuctionPlugin {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
-        self.version.set(version);
+        self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     fn assertAuction(&self, appId: AppId) {
@@ -146,7 +161,7 @@ impl AuctionPlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         avm_sdk::logged_assert!(
-            get_prize_box_owner(self.akitaDAO.value(), AppId(prizeBox)) == sender,
+            get_prize_box_owner(self.akitaDAO().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
 
@@ -279,11 +294,11 @@ impl AuctionPlugin {
         if bidAsset == 0 {
             if args.len() > 0 {
                 let principalAbi = has_seller_referrer(appId);
-                let gate = akita_app_gate(self.akitaDAO.value());
+                let gate = akita_app_gate(self.akitaDAO().value());
                 let gateID =
                     app_global_u64_ignoring_existence(AppId(appId), KEY_AUCTION_GATE_ID);
                 let subject = auction_gate_subject(
-                    self.akitaDAO.value(),
+                    self.akitaDAO().value(),
                     AppId(wallet),
                     sender,
                     principalAbi,
@@ -339,10 +354,10 @@ impl AuctionPlugin {
             }
         } else if args.len() > 0 {
             let principalAbi = has_seller_referrer(appId);
-            let gate = akita_app_gate(self.akitaDAO.value());
+            let gate = akita_app_gate(self.akitaDAO().value());
             let gateID = app_global_u64_ignoring_existence(AppId(appId), KEY_AUCTION_GATE_ID);
             let subject = auction_gate_subject(
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 AppId(wallet),
                 sender,
                 principalAbi,
@@ -530,25 +545,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO.value()).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(AppId(akitaDAO));
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
-
-    #[avm_sdk::method(readonly)]
-    pub fn mbr(&self) -> AuctionMBRData {
-        AuctionMBRData {
-            bids: AUCTION_MBR_BIDS,
-            weights: AUCTION_MBR_WEIGHTS,
-            bidsByAddress: AUCTION_MBR_BIDS_BY_ADDRESS,
-            locations: AUCTION_MBR_LOCATIONS,
-        }
-    }
 }
+
+avm_sdk::interface_stub_impl!(AkitaBase for AuctionPlugin);
+avm_sdk::interface_stub_impl!(AuctionPluginTail for AuctionPlugin);

@@ -2,11 +2,12 @@
 //! (`gates/base.ts`, `gates/constants.ts`, `gates/errors.ts`, `gates/types.ts`,
 //! `utils/principal.ts`, `utils/functions.ts`, `utils/operators.ts`).
 
-#![allow(dead_code, non_upper_case_globals)]
+#![allow(dead_code, non_upper_case_globals, non_snake_case)]
 
 use avm_sdk::arc4::{self, UInt8};
 use avm_sdk::{
-    Address, AppId, Array, Bytes, FixedBytes, String, crypto, global, intrinsics, ops, tx,
+    Address, AppId, Array, Bytes, FixedBytes, GlobalState, String, crypto, global, intrinsics,
+    ops, tx,
 };
 
 // ============================================================================
@@ -328,4 +329,87 @@ pub fn current_app_id() -> u64 {
 #[inline(always)]
 pub fn sender() -> Address {
     tx::sender()
+}
+
+// ============================================================================
+// Shared gate state and interface defaults
+// ============================================================================
+
+/// Classic `AkitaBaseContract` storage (`version`, `akitaDAO`) shared by the gate contracts.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// Shared storage for the 17 full gate sub-gates.
+#[avm_sdk::contract_state]
+pub trait GateBaseState: AkitaBaseState {
+    /// the registry id cursor
+    #[state(key = "registry_cursor")]
+    fn registryCursor(&self) -> GlobalState<u64>;
+
+    /// the registration input shape
+    #[state(key = "registration_shape")]
+    fn registrationShape(&self) -> GlobalState<String>;
+
+    /// the check input shape
+    #[state(key = "check_shape")]
+    fn checkShape(&self) -> GlobalState<String>;
+}
+
+/// Shared storage for `NFDGate` (no registry cursor).
+#[avm_sdk::contract_state]
+pub trait NFDGateState: AkitaBaseState {
+    /// the registration input shape
+    #[state(key = "registration_shape")]
+    fn registrationShape(&self) -> GlobalState<String>;
+
+    /// the check input shape
+    #[state(key = "check_shape")]
+    fn checkShape(&self) -> GlobalState<String>;
+}
+
+/// Classic Akita base methods used by `Gate` and `NFDGate`.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+}
+
+/// Shared default methods for the 17 full gate sub-gates.
+#[avm_sdk::interface]
+pub trait GateBase: GateBaseState {
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+
+    /// Allocates the next registry id from the shared cursor.
+    fn new_registry_id(&self) -> u64 {
+        let id = self.registryCursor().value();
+        self.registryCursor().set(id + 1);
+        id
+    }
 }

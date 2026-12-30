@@ -6,8 +6,10 @@
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Bytes, GlobalState, String, global, intrinsics, logged_assert, tx,
+    Address, AppId, Bytes, String, global, intrinsics, logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -24,23 +26,22 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 #[allow(non_snake_case)]
 pub struct NFDGate {
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
 }
 
-#[avm_sdk::contract(name = "NFDGate")]
+impl AkitaBaseState for NFDGate {}
+impl NFDGateState for NFDGate {}
+
+#[avm_sdk::contract(
+    name = "NFDGate",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl NFDGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registrationShape.set(String::from_str(""));
-        self.checkShape.set(String::from_str("uint64"));
+        self.registrationShape().set(String::from_str(""));
+        self.checkShape().set(String::from_str("uint64"));
     }
 
     fn nfd_gate(&self, user: Address, appID: u64) -> bool {
@@ -52,7 +53,7 @@ impl NFDGate {
 
         let verified: bool =
             AbiCall::new(
-                AppId(other_app_list_nfd_registry_id(self.akitaDAO.value())),
+                AppId(other_app_list_nfd_registry_id(self.akitaDAO().value())),
                 NFD_REGISTRY_IS_VALID_SELECTOR,
             )
             .args((String::from_bytes_unchecked(nfd_name), appID))
@@ -78,8 +79,8 @@ impl NFDGate {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -114,16 +115,6 @@ impl NFDGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         Bytes::bzero(0)
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(AkitaBase for NFDGate);

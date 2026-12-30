@@ -5,7 +5,9 @@
 
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, global, logged_assert, tx};
+use avm_sdk::{Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert};
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -22,38 +24,29 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 #[allow(non_snake_case)]
 pub struct ModeratorActivityGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, ModeratorActivityGateRegistryInfo>,
 }
 
-#[avm_sdk::contract(name = "ModeratorActivityGate")]
+impl AkitaBaseState for ModeratorActivityGate {}
+impl GateBaseState for ModeratorActivityGate {}
+
+#[avm_sdk::contract(
+    name = "ModeratorActivityGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl ModeratorActivityGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape.set(String::from_str("(uint64,uint64)"));
-        self.checkShape.set(String::from_str(""));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.registryCursor().set(1);
+        self.registrationShape().set(String::from_str("(uint64,uint64)"));
+        self.checkShape().set(String::from_str(""));
     }
 
     fn activity_gate(&self, user: Address, min_actions: u64, epochs_back: u64) -> bool {
-        let moderation = social_app_list_moderation_id(self.akitaDAO.value());
+        let moderation = social_app_list_moderation_id(self.akitaDAO().value());
         let (exists, _last_active, _epoch, actions, previous_actions): (
             bool,
             u64,
@@ -78,8 +71,8 @@ impl ModeratorActivityGate {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -142,16 +135,6 @@ impl ModeratorActivityGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for ModeratorActivityGate);

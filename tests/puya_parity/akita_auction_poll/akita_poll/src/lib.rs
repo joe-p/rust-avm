@@ -4,6 +4,7 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4;
+use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{AppCallTxn, PaymentTransaction};
 use avm_sdk::{
     Address, Array, BoxMap, Bytes, GlobalState, String, TxnType, global, intrinsics, itxn, tx,
@@ -59,15 +60,19 @@ pub struct Poll {
     votesFour: GlobalState<u64>,
     #[state(key = "votes_five")]
     votesFive: GlobalState<u64>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared Akita base state (`version`, `akitaDAO`) comes from the
+    // `AkitaBaseState` trait implemented below.
     #[state(key_prefix = "")]
     votes: BoxMap<Address, Bytes>,
 }
 
-#[avm_sdk::contract(name = "Poll")]
+impl AkitaBaseState for Poll {}
+
+#[avm_sdk::contract(
+    name = "Poll",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl Poll {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -98,7 +103,7 @@ impl Poll {
         if poll_type == POLL_TYPE_SINGLE_CHOICE_IMPACT as u64
             || poll_type == POLL_TYPE_MULTIPLE_CHOICE_IMPACT as u64
         {
-            impact = get_user_impact(self.akitaDAO.value(), tx::sender());
+            impact = get_user_impact(self.akitaDAO().value(), tx::sender());
         }
 
         if poll_type == POLL_TYPE_SINGLE_CHOICE as u64
@@ -155,7 +160,7 @@ impl Poll {
             "errIpty"
         );
 
-        self.akitaDAO.set(akitaDAO);
+        self.akitaDAO().set(akitaDAO);
         self.r#type.set(r#type);
         self.gateID.set(gateID);
         self.endTime.set(endTime);
@@ -269,7 +274,7 @@ impl Poll {
         avm_sdk::logged_assert!(
             gate_check(
                 gateTxn.group_index(),
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 tx::sender(),
                 self.gateID.value()
             ),
@@ -333,15 +338,6 @@ impl Poll {
         self.votes.exists(user)
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(AkitaBase for Poll);

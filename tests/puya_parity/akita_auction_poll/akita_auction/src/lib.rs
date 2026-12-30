@@ -5,6 +5,7 @@
 
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
+use avm_sdk::interface_stub_impl;
 use avm_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, GlobalState, String, TxnType, assert, global,
     intrinsics, itxn, tx,
@@ -86,12 +87,8 @@ pub struct Auction {
     raffleRound: GlobalState<u64>,
     #[state(key = "seller_referrer")]
     sellerReferrer: GlobalState<Address>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`)
+    // comes from the `FeeGeneratorState` trait implemented below.
     #[state(key = "funder")]
     funder: GlobalState<FunderInfo>,
     #[state(key = "t")]
@@ -105,6 +102,9 @@ pub struct Auction {
     #[state(key_prefix = "l")]
     locations: BoxMap<u64, Address>,
 }
+
+impl AkitaBaseState for Auction {}
+impl FeeGeneratorState for Auction {}
 
 const PCG_MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 const PCG_FIRST_INCREMENT: u64 = 1_442_695_040_888_963_407;
@@ -169,7 +169,11 @@ fn pcg64_random_one(state0: u64, state1: u64, lower_bound: u64, upper_bound: u64
     }
 }
 
-#[avm_sdk::contract(name = "Auction")]
+#[avm_sdk::contract(
+    name = "Auction",
+    interfaces = [FeeGeneratorBase, ContractWithOptIn],
+    method_order = "explicit_first"
+)]
 impl Auction {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -274,8 +278,8 @@ impl Auction {
 
     fn settle_without_raffle(&self) {
         let _ = send_to_akita_escrow(
-            self.akitaDAO.value(),
-            self.akitaDAOEscrow.value(),
+            self.akitaDAO().value(),
+            self.akitaDAOEscrow().value(),
             self.bidAsset.value(),
             self.raffle_pool(),
         );
@@ -311,20 +315,20 @@ impl Auction {
         avm_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
         let passed = if legacy {
             let origin = legacy_origin_or_txn_sender(legacy_wallet_of(
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 tx::sender(),
             ));
             gate_check(
                 gate_idx,
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 origin,
                 self.gateID.value(),
             )
         } else {
-            let p = principal_of(self.akitaDAO.value(), wallet);
+            let p = principal_of(self.akitaDAO().value(), wallet);
             gate_check_ctx(
                 gate_idx,
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 gate_ctx(p),
                 self.gateID.value(),
             )
@@ -366,13 +370,13 @@ impl Auction {
             }
         }
 
-        let fees = get_nft_fees(self.akitaDAO.value());
+        let fees = get_nft_fees(self.akitaDAO().value());
         let min = fees.auctionSaleImpactTaxMin;
         let max = fees.auctionSaleImpactTaxMax;
         let mut akita_amount: u64 = 0;
         let mut akita_tax_rate: u64 = 0;
         if max > 0 {
-            let impact = get_user_impact(self.akitaDAO.value(), self.seller.value());
+            let impact = get_user_impact(self.akitaDAO().value(), self.seller.value());
             akita_tax_rate = impact_range(impact, min, max);
             akita_amount = calc_percent(amount, akita_tax_rate);
             if akita_amount == 0 && amount > 0 {
@@ -426,7 +430,7 @@ impl Auction {
             let mut allocations = avm_sdk::Array::<(Address, u64)>::new();
             allocations.push((buyer, prize_amount));
             let _ = create_instant_disbursement(
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 self.prize.value(),
                 0,
                 MAX_UINT64,
@@ -457,7 +461,7 @@ impl Auction {
         let mut allocations = avm_sdk::Array::<(Address, u64)>::new();
         allocations.push((receiver, amount));
         let (_id, cost) = create_instant_disbursement(
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             bid_asset,
             0,
             MAX_UINT64,
@@ -478,9 +482,9 @@ impl Auction {
         };
         let mut leftover = akita_amount;
         if akita_amount > 0 {
-            let escrow_app = self.akitaDAOEscrow.value().app;
+            let escrow_app = self.akitaDAOEscrow().value().app;
             let info = send_referral_payment_to(
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 self.sellerReferrer.value(),
                 0,
                 akita_amount,
@@ -489,8 +493,8 @@ impl Auction {
             leftover = info.leftover;
         }
         let _ = send_to_akita_escrow(
-            self.akitaDAO.value(),
-            self.akitaDAOEscrow.value(),
+            self.akitaDAO().value(),
+            self.akitaDAOEscrow().value(),
             self.bidAsset.value(),
             leftover,
         );
@@ -511,9 +515,9 @@ impl Auction {
         };
         let mut leftover = akita_amount;
         if akita_amount > 0 {
-            let escrow_app = self.akitaDAOEscrow.value().app;
+            let escrow_app = self.akitaDAOEscrow().value().app;
             let info = send_referral_payment_to(
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 self.sellerReferrer.value(),
                 self.bidAsset.value(),
                 akita_amount,
@@ -522,8 +526,8 @@ impl Auction {
             leftover = info.leftover;
         }
         let _ = send_to_akita_escrow(
-            self.akitaDAO.value(),
-            self.akitaDAOEscrow.value(),
+            self.akitaDAO().value(),
+            self.akitaDAOEscrow().value(),
             self.bidAsset.value(),
             leftover,
         );
@@ -727,10 +731,10 @@ impl Auction {
             AppId(akitaConfig.akitaDAO).address() != global::zero_address(),
             "errIapp"
         );
-        self.akitaDAO.set(akitaConfig.akitaDAO);
-        self.akitaDAOEscrow.set(akitaConfig.akitaDAOEscrow);
+        self.akitaDAO().set(akitaConfig.akitaDAO);
+        self.akitaDAOEscrow().set(akitaConfig.akitaDAOEscrow);
 
-        self.version.set(version);
+        self.version().set(version);
 
         self.findWinnerCursors.set(FindWinnerCursors {
             startingIndex: 0,
@@ -738,7 +742,7 @@ impl Auction {
         });
         self.raffleWinner.set(global::zero_address());
         self.salt.set(tx::tx_id());
-        let fees = get_nft_fees(self.akitaDAO.value());
+        let fees = get_nft_fees(self.akitaDAO().value());
         self.marketplaceRoyalties
             .set(fees.auctionComposablePercentage);
     }
@@ -977,7 +981,7 @@ impl Auction {
             "errNetm"
         );
 
-        let vrf_beacon = get_other_app_list(self.akitaDAO.value()).vrfBeacon;
+        let vrf_beacon = get_other_app_list(self.akitaDAO().value()).vrfBeacon;
         let seed: Bytes = AbiCall::new(AppId(vrf_beacon), SEL_VRF_BEACON_GET).args((self.raffleRound.value(), self.salt.value())).submit_ret::<Bytes>();
 
         if seed.len() == 0 {
@@ -1165,13 +1169,13 @@ impl Auction {
         avm_sdk::logged_assert!(!self.rafflePrizeClaimed.value(), "errRapc");
 
         let pool = self.raffle_pool();
-        let fees = get_nft_fees(self.akitaDAO.value());
+        let fees = get_nft_fees(self.akitaDAO().value());
         let akita_fee = calc_percent(pool, fees.auctionRafflePercentage);
         let leftover = pool - akita_fee;
 
         let _ = send_to_akita_escrow(
-            self.akitaDAO.value(),
-            self.akitaDAOEscrow.value(),
+            self.akitaDAO().value(),
+            self.akitaDAOEscrow().value(),
             self.bidAsset.value(),
             akita_fee,
         );
@@ -1241,61 +1245,7 @@ impl Auction {
         self.get_minimum_bid_amount_impl()
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
-    pub fn update_akita_dao_escrow(&self, config: EscrowConfig) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAOEscrow.set(config);
-    }
-
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        let plugins = get_plugin_app_list(self.akitaDAO.value());
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == plugins.update,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
-
-    #[avm_sdk::method(name = "optin")]
-    pub fn optin(&self, payment: PaymentTransaction, asset: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == global::creator_address(),
-            "errForb"
-        );
-        avm_sdk::logged_assert!(
-            payment.receiver() == global::current_application_address(),
-            "errIpmr"
-        );
-        avm_sdk::logged_assert!(
-            payment.amount() == global::asset_opt_in_min_balance(),
-            "errIpma"
-        );
-        itxn::begin();
-        itxn::field_type_enum(TxnType::AssetTransfer);
-        itxn::field_xfer_asset(AssetId(asset));
-        itxn::field_asset_receiver(global::current_application_address());
-        itxn::field_asset_amount(0);
-        itxn::field_fee(0);
-        itxn::submit();
-    }
 }
+
+interface_stub_impl!(FeeGeneratorBase for Auction);
+interface_stub_impl!(ContractWithOptIn for Auction);

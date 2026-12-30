@@ -5,8 +5,8 @@
 
 use avm_sdk::arc4;
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Bytes, FixedBytes, String, TxnType, assert, global, intrinsics,
-    itxn, tx,
+    Address, AppId, Arc4Codec, Bytes, FixedBytes, GlobalState, String, TxnType, assert, global,
+    intrinsics, itxn, tx,
 };
 
 // ============================================================================
@@ -627,3 +627,40 @@ pub fn rewards_mbr(title: String, note: String) -> RewardsMBRData {
 }
 
 pub type Proof = avm_sdk::Array<FixedBytes<32>>;
+
+// ============================================================================
+// Shared Akita base state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by the
+/// classic Akita plugins in this group through `#[avm_sdk::contract_state]` state traits.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        require_akita_dao_wallet(self.akitaDAO().get());
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method]
+    fn opUp(&self) {}
+}
+
+/// Shared `RewardsPlugin` MBR calculation.
+#[avm_sdk::interface]
+pub trait BaseRewards {
+    #[avm_sdk::method(readonly)]
+    fn mbr(&self, title: String, note: String) -> RewardsMBRData {
+        rewards_mbr(title, note)
+    }
+}

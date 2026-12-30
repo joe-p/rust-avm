@@ -6,9 +6,10 @@
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, BoxMap, Bytes, GlobalState, String, global, intrinsics, logged_assert,
-    tx,
+    Address, AppId, BoxMap, Bytes, String, global, intrinsics, logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -25,34 +26,25 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 #[allow(non_snake_case)]
 pub struct NFDRootGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, String>,
 }
 
-#[avm_sdk::contract(name = "NFDRootGate")]
+impl AkitaBaseState for NFDRootGate {}
+impl GateBaseState for NFDRootGate {}
+
+#[avm_sdk::contract(
+    name = "NFDRootGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl NFDRootGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape.set(String::from_str("string"));
-        self.checkShape.set(String::from_str("uint64"));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.registryCursor().set(1);
+        self.registrationShape().set(String::from_str("string"));
+        self.checkShape().set(String::from_str("uint64"));
     }
 
     fn nfd_gate(&self, user: Address, appID: u64, root: String) -> bool {
@@ -73,7 +65,7 @@ impl NFDRootGate {
 
         let verified: bool =
             AbiCall::new(
-                AppId(other_app_list_nfd_registry_id(self.akitaDAO.value())),
+                AppId(other_app_list_nfd_registry_id(self.akitaDAO().value())),
                 NFD_REGISTRY_IS_VALID_SELECTOR,
             )
             .args((String::from_bytes_unchecked(nfd_name), appID))
@@ -99,8 +91,8 @@ impl NFDRootGate {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -142,16 +134,6 @@ impl NFDRootGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         self.registry.get(registryID).as_bytes()
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for NFDRootGate);

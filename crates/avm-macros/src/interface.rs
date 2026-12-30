@@ -214,7 +214,7 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
         match tt {
             TokenTree::Punct(p) if p.as_char() == '<' => {
                 // Generic parameters on the trait itself (`trait Foo<T>`) are unsupported, but
-                // angle brackets inside a supertrait bound (`trait Foo: Deref<Target = S>`) are
+                // angle brackets inside a supertrait bound (`trait Foo: State<T>`) are
                 // allowed.
                 if !seen_supertrait_colon && angle_depth == 0 {
                     return compile_err(&format!(
@@ -227,8 +227,8 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
                 angle_depth = angle_depth.saturating_sub(1);
             }
             TokenTree::Punct(p) if p.as_char() == ':' && angle_depth == 0 => {
-                // Preserve supertraits such as `Deref<Target = State>`; default method bodies
-                // rely on the `Self: supertrait` bound for auto-deref field access.
+                // Preserve supertraits such as `BaseState`; default method bodies rely on the
+                // `Self: supertrait` bound to call state getters.
                 if !seen_supertrait_colon {
                     seen_supertrait_colon = true;
                     has_supertraits = true;
@@ -482,7 +482,7 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
     out.extend(tokens[body_pos + 1..].iter().cloned());
 
     // The stateless generated client marker `__AvmClientMarker` cannot satisfy arbitrary
-    // supertraits (e.g. `Deref<Target = State>`), so only emit the companion typed call client
+    // supertraits (e.g. `AkitaBaseState`), so only emit the companion typed call client
     // for plain traits without supertraits.
     if !has_supertraits {
         match crate::abi_client::generate_interface_client(&trait_name, &vis_prefix, &specs) {

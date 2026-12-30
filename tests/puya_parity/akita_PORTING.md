@@ -149,9 +149,10 @@ Rules of thumb for ports:
   compilation.
 - Implement each state trait with an empty impl (`impl AkitaBaseState for Rewards {}`). Compose
   multiple state traits directly via multiple impls and/or via trait supertraits
-  (`trait FactoryState: AkitaBaseState + FeeState`). There is no one-`#[flatten]` limit and no
-  `Deref`/`DerefMut` target required; interface default bodies and contract methods call getters
-  directly as `self.version()` / `self.akitaDAO()`.
+  (`trait FactoryState: AkitaBaseState + FeeState`). State traits are the only
+  `#[contract_state]` form; legacy struct `#[contract_state]`, `#[flatten]`, and generated
+  `Deref`/`DerefMut` are rejected with migration diagnostics. Interface default bodies and
+  contract methods call getters directly as `self.version()` / `self.akitaDAO()`.
 - State traits are plain `#[contract_state]` traits; ABI traits remain `#[interface]` with
   state-trait supertraits (`trait AkitaBase: AkitaBaseState`) and call `self.<getter>()` in default
   bodies. As with other supertrait interfaces, `#[interface]` skips the generated typed C2C client.
@@ -165,17 +166,73 @@ Rules of thumb for ports:
   Duplicate state keys/prefixes or storage field names across direct fields and state traits fail
   compilation with backend diagnostics. Constant-key validation still applies to trait getters.
 - Raw-identifier getters (e.g. `r#type`) canonicalize to `type` for key/field names.
-- Legacy struct `#[contract_state]` + `#[flatten]` + generated `Deref` remains supported
-  temporarily for backward compatibility but is deprecated; prefer state traits for new
-  migrations.
+- Shared base-state / interface naming convention for new per-group migrations:
+  `AkitaBaseState` / `AkitaBase`, `FeeGeneratorState` / `FeeGeneratorBase`,
+  `FactoryState` / `FactoryBase`, `GateBaseState` / `GateBase`, and
+  `GuildConsensusState` / `GuildConsensusBase` (state trait plus `#[interface]` trait with
+  defaults, both defined group-local in `common.rs`).
 - `akita_rewards` is the migrated reference example: `common.rs` defines trait `AkitaBaseState`
   (`version()`, `akitaDAO()`), `AkitaBase: AkitaBaseState`, `BaseRewards`, and
   `ContractWithOptIn`; `Rewards` implements `AkitaBaseState` with an empty impl and keeps its
   direct contract fields unchanged (`disbursementID`, `disbursements`, `userAllocations`), using
   `interface_stub_impl!` for the default-only traits. Its migration produced byte-identical
-  approval/clear TEAL and byte-identical ARC-56 JSON vs the previous struct/flatten baseline.
+  approval/clear TEAL and byte-identical ARC-56 JSON across the migration.
   Migrate other groups incrementally with this pattern while preserving each reference artifact's
   state-key and method declaration order.
+
+## Trait-state rollout outcome
+
+All shared storage/base-method rollouts use group-local `#[avm_sdk::contract_state]`
+state traits plus `#[interface]` defaults with `method_order = "explicit_first"`. No
+contract uses the removed struct `#[contract_state]`, `#[flatten]`, or generated `Deref`
+form.
+
+| Group(s) | Shared state/method traits |
+|---|---|
+| `akita_gates_a`, `akita_gates_b` | `AkitaBaseState`/`AkitaBase`, `GateBaseState`/`GateBase` (17 sub-gates; `NFDGateState` for the 4-field NFD subset), `Gate` uses `AkitaBaseState`/`AkitaBase` |
+| `akita_arc58_guild_consensus` | `GuildConsensusState`/`GuildConsensusBase`, `AkitaBaseState`/`AkitaBase`, `ProgramRegistryState`/`ProgramRegistryBase` |
+| `akita_arc58_guild_core` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `ProgramRegistryState`/`ProgramRegistryBase` |
+| `akita_social_other` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase` (InferenceNetwork) |
+| `akita_social_core` | `AkitaBaseState`/`AkitaBase` (consistency migration for `akita_social`) |
+| `akita_arc58_plugins_market` | `AkitaBaseState`/`AkitaBase` (four plugins; `factory` keys differ per plugin and stay direct) |
+| `akita_arc58_plugins_social` | `AkitaBaseState`/`AkitaBase` (two plugins; `meta_plugin` untouched) |
+| `akita_arc58_plugins_staking` | `AkitaBaseState`/`AkitaBase` (rewards/staking/subscriptions plugins) |
+| `akita_subscriptions` | `FeeGeneratorState`/`FeeGeneratorBase` |
+| `akita_auction_poll` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
+| `akita_marketplace` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
+| `akita_raffle_collectible` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
+| `akita_staking` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
+| `akita_staking_pool` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
+| `xgov` | `XgovRegistryConfigState` (32 shared getters for `XGovRegistry` + `XgovRegistryMock`; no supertrait on `XGovRegistryInterface`) |
+
+Factory traits are defined group-locally in each group's `common.rs` (`FactoryState:
+FeeGeneratorState` with `childContractVersion` + `boxedContract` getters and `FactoryBase`
+defaults for `initBoxedContract`/`loadBoxedContract`/`deleteBoxedContract`/`optIn`/
+`optInCost`/base update methods), composed with existing fee/base state traits. The six
+matching factories use them: `akita_auction_factory`, `akita_poll_factory`,
+`akita_marketplace`, `akita_raffle_factory`, `akita_prize_box_factory`, and
+`akita_staking_pool_factory`.
+
+Explicit outliers/standalone contracts (no shared factory trait):
+- `akita_abstracted_account_factory` keeps its intentional `GlobalState<AppId>` /
+  `BoxRef` types instead of normalizing to the factory shape.
+- `akita_guild_consensus_factory` has only `AkitaBaseState` + `ProgramRegistryState`
+  (no boxed-contract/fee fields); `akita_arc58_guild_factory` stores programs in
+  `programs: BoxMap` with guild-specific boxed-contract handlers, so neither adopts the
+  generic `FactoryState`.
+- `akita_wallet_factory_sunset_contract`, `akita_update_akita_dao_plugin`, and
+  `akita_arc58_guild` stay standalone.
+- Optional consistency-only groups `akita_arc58_plugins_nfd/akita_hyper_swap_plugin` and
+  `akita_arc58_plugins_small/akita_gate_plugin` were left as-is; `xgov/{council,proposal,
+  xgov_subscriber_app_mock}`, `akita_arc58_dao`, `akita_arc58_plugins_small` flows,
+  `akita_collectible_variations`, `escrow`/`escrow_factory`/`prize_box`, and sunset/update
+  stubs have no shared state trait (only trivial or no shared storage).
+
+ARC-56 comparison and validation pass for all 100 Akita/xGov entries. Bytecode deltas are
+recorded per contract in `BENCHMARKS.md`; approval deltas are dominated by interface
+fallback dispatch overhead (shared method bodies are emitted once as trait defaults, while
+the generated interface router adds selector routing), and clear programs are unchanged on migrated contracts (preserved 119/96-byte programs).
+No semantic/ABI drift was accepted.
 
 ## `manifest.tsv` snippet format
 

@@ -2,6 +2,7 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::AbiPayment;
+use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, BigUInt, BoxMap, Bytes, FixedBytes, GlobalState, String,
@@ -25,12 +26,8 @@ pub struct Meta {
     typeFees: GlobalState<u64>,
     #[state(key = "policy_writer")]
     policyWriter: GlobalState<u64>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`)
+    // comes from the `FeeGeneratorState` trait implemented below.
     #[state(key_prefix = "t")]
     types: BoxMap<u64, TypesValue>,
     #[state(key_prefix = "r")]
@@ -39,8 +36,15 @@ pub struct Meta {
     records: BoxMap<Bytes, MetaRecordValue>,
 }
 
+impl AkitaBaseState for Meta {}
+impl FeeGeneratorState for Meta {}
 
-#[avm_sdk::contract(name = "Meta")]
+
+#[avm_sdk::contract(
+    name = "Meta",
+    interfaces = [FeeGeneratorBase],
+    method_order = "explicit_first"
+)]
 impl Meta {
     fn newTypesID(&self) -> u64 {
         let id = self.typesID.value();
@@ -297,8 +301,8 @@ impl Meta {
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.typesID.set(0);
         self.typeFees.set(0);
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
         self.policyWriter.set(0);
         avm_sdk::app_params::set_foreign_box_reads(true);
     }
@@ -604,8 +608,8 @@ impl Meta {
 
     #[avm_sdk::method(name = "collectTypeFees")]
     pub fn collectTypeFees(&self) -> u64 {
-        let has = self.akitaDAOEscrow.exists();
-        let escrowApp = if has { self.akitaDAOEscrow.value().app } else { 0 };
+        let has = self.akitaDAOEscrow().exists();
+        let escrowApp = if has { self.akitaDAOEscrow().value().app } else { 0 };
         if !(has && escrowApp != 0) {
             avm_sdk::logged_err!("errNesc");
         }
@@ -718,7 +722,7 @@ impl Meta {
 
     #[avm_sdk::method(name = "setPolicyWriter")]
     pub fn setPolicyWriter(&self, writer: u64) {
-        let dao = get_dao_wallet_id(self.akitaDAO.value());
+        let dao = get_dao_wallet_id(self.akitaDAO().value());
         let authorized = (self.policyWriter.value() == 0
             && tx::sender() == global::creator_address())
             || (dao != 0 && tx::sender() == AppId(dao).address());
@@ -759,32 +763,6 @@ impl Meta {
         0
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
-    pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        if tx::sender() != dao_wallet_address(self.akitaDAO.value()) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        self.akitaDAOEscrow.set(config);
-    }
-
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        if tx::sender() != dao_wallet_address(dao) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        let updatePlugin = get_plugin_app_list(dao).update;
-        if global::caller_application_id().0 != updatePlugin {
-            avm_sdk::logged_err!("errIupg");
-        }
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        if tx::sender() != dao_wallet_address(self.akitaDAO.value()) {
-            avm_sdk::logged_err!("errNdao");
-        }
-        self.akitaDAO.set(akitaDAO);
-    }
 }
+
+interface_stub_impl!(FeeGeneratorBase for Meta);

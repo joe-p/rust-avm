@@ -5,8 +5,8 @@
 
 use avm_sdk::arc4::{self, AbiCallArgs, Arc4Codec};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, OnCompletion, TxnType, global,
-    intrinsics, itxn, tx,
+    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, OnCompletion, String,
+    TxnType, global, intrinsics, itxn, tx,
 };
 
 // ============================================================================
@@ -784,4 +784,39 @@ pub fn gate_selector(principal_abi: bool) -> &'static [u8; 4] {
     } else {
         SEL_GATE_MUST_CHECK
     }
+}
+
+// ============================================================================
+// Shared Akita base state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by the
+/// auction, marketplace, poll and raffle plugins in this group. Each plugin keeps its own
+/// `factory` field directly because the storage key differs (`auction_factory`,
+/// `factory`, `poll_factory`, `raffle_factory`).
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<AppId>;
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method]
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet(self.akitaDAO().value()).address(),
+            "errNdao"
+        );
+        self.akitaDAO().set(AppId(akitaDAO));
+    }
+
+    #[avm_sdk::method]
+    fn opUp(&self) {}
 }

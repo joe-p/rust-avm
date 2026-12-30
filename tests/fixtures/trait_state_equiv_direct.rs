@@ -1,7 +1,8 @@
 #![no_std]
 
-//! Hand-flattened side of the flatten-vs-hand-flattened equivalence pair. Storage fields are
-//! declared directly in the same order that recursive flattened traversal visits them.
+//! Direct-field side of the trait-vs-direct-field equivalence pair. Field declaration order
+//! matches trait-state collection order (contract direct fields first, then trait getter order)
+//! so ARC-56 metadata and TEAL are byte-identical to `trait_state_equiv_trait.rs`.
 
 use avm_sdk::{
     Address, Box, BoxMap, BoxRef, BoxVec, Bytes, GlobalMap, GlobalState, LocalState, contract, tx,
@@ -9,6 +10,8 @@ use avm_sdk::{
 
 #[contract(name = "InheritanceEquiv")]
 pub struct InheritanceEquiv {
+    #[state(key = "derived_counter")]
+    pub derived_counter: GlobalState<u64>,
     #[state(key = "version")]
     pub version: GlobalState<u64>,
     #[state(key = "admin")]
@@ -29,8 +32,6 @@ pub struct InheritanceEquiv {
     pub vec: BoxVec<u64>,
     #[state(key = "mid_counter")]
     pub mid_counter: GlobalState<u64>,
-    #[state(key = "derived_counter")]
-    pub derived_counter: GlobalState<u64>,
 }
 
 #[contract(name = "InheritanceEquiv")]

@@ -7,7 +7,7 @@ use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, crypto,
-    global, intrinsics, tx,
+    global, interface_stub_impl, intrinsics, tx,
 };
 
 #[path = "../../common.rs"]
@@ -26,10 +26,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 pub struct HyperSwap {
     #[state(key = "offer_cursor")]
     offerCursor: GlobalState<u64>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared Akita base state (`version`, `akitaDAO`) comes from the
+    // `AkitaBaseState` trait implemented below.
 
     #[state(key_prefix = "o")]
     offers: BoxMap<u64, OfferValue>,
@@ -43,7 +41,13 @@ pub struct HyperSwap {
     offerRegistry: BoxMap<u64, u64>,
 }
 
-#[avm_sdk::contract(name = "HyperSwap")]
+impl AkitaBaseState for HyperSwap {}
+
+#[avm_sdk::contract(
+    name = "HyperSwap",
+    interfaces = [AkitaBase, HyperSwapMbr],
+    method_order = "explicit_first"
+)]
 impl HyperSwap {
     fn mbr_data(&self) -> HyperSwapMBRData {
         HyperSwapMBRData {
@@ -160,7 +164,7 @@ impl HyperSwap {
                     "errRnoi"
                 );
 
-                let optin_plugin = get_plugin_app_list(self.akitaDAO.value()).optin;
+                let optin_plugin = get_plugin_app_list(self.akitaDAO().value()).optin;
                 let can_opt_in = AbiCall::new(AppId(receiverWallet), SEL_ARC58_CAN_CALL)
                     .args((
                         optin_plugin,
@@ -173,7 +177,7 @@ impl HyperSwap {
                 avm_sdk::logged_assert!(can_opt_in, "errRnoi");
 
                 arc58_opt_in_and_send(
-                    self.akitaDAO.value(),
+                    self.akitaDAO().value(),
                     AppId(receiverWallet),
                     String::empty(),
                     Array::from((asset,)),
@@ -202,8 +206,8 @@ impl HyperSwap {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
         self.offerCursor.set(0);
     }
 
@@ -240,7 +244,7 @@ impl HyperSwap {
         );
 
         let id = self.new_offer_id();
-        let metaMerklesAppID = get_akita_app_list(self.akitaDAO.value()).metaMerkles;
+        let metaMerklesAppID = get_akita_app_list(self.akitaDAO().value()).metaMerkles;
         self.offerRegistry.set(id, metaMerklesAppID);
 
         AbiCall::new(AppId(metaMerklesAppID), SEL_META_ADD_ROOT)
@@ -758,35 +762,7 @@ impl HyperSwap {
         .submit();
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(dao),
-            "errNdao"
-        );
-        let update_plugin = get_plugin_app_list(dao).update;
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == update_plugin,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
-
-    #[avm_sdk::method(readonly)]
-    pub fn mbr(&self) -> HyperSwapMBRData {
-        self.mbr_data()
-    }
 }
+
+interface_stub_impl!(AkitaBase for HyperSwap);
+interface_stub_impl!(HyperSwapMbr for HyperSwap);

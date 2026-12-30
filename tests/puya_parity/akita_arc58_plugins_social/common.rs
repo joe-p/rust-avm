@@ -6,8 +6,8 @@
 use avm_sdk::arc4::{self, AbiCall, Arc4Codec};
 use avm_sdk::crypto;
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, assert, global,
-    intrinsics, itxn, selector, tx,
+    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, String, TxnType,
+    assert, global, intrinsics, itxn, selector, tx,
 };
 
 // ============================================================================
@@ -961,3 +961,35 @@ pub fn get_escrow_info(wallet: AppId, escrow: String) -> EscrowInfo {
     infos.get(0)
 }
 
+// ============================================================================
+// Shared Akita base state and interfaces
+// ============================================================================
+
+/// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by
+/// `RevenueManagerPlugin` and `AkitaSocialPlugin` through the state trait.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<AppId>;
+}
+
+/// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    #[avm_sdk::method]
+    fn updateAkitaDAO(&self, akitaDAO: AppId) {
+        avm_sdk::logged_assert!(
+            tx::sender() == get_akita_dao_wallet(self.akitaDAO().get()).address(),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method]
+    fn opUp(&self) {}
+}

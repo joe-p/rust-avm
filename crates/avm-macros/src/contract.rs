@@ -909,10 +909,6 @@ struct StorageFieldSpec {
     key: String,
     key_type: Option<String>,
     value_type: Option<String>,
-    /// `#[flatten]` embedded `contract_state` struct field.
-    flatten: bool,
-    /// Original field type tokens (string form) for `#[flatten]` fields.
-    flatten_ty: Option<String>,
 }
 
 /// Parsed `#[state(...)]` options shared by struct fields and state-trait methods.
@@ -926,7 +922,7 @@ struct StateAttrOptions {
 /// Parses `#[state(...)]` key/key_type/value_type options.
 ///
 /// `strict` is used for `#[contract_state]` trait methods: unknown options or options missing a
-/// string value are rejected. Struct fields keep the legacy lenient behavior (ignoring
+/// string value are rejected. Direct contract struct fields keep the lenient behavior (ignoring
 /// unknown/malformed options so existing fixtures with extra metadata keys still compile).
 fn parse_state_attr_options(
     args: &[TokenTree],
@@ -985,62 +981,6 @@ fn storage_type_head(ty_tokens: &[TokenTree]) -> Option<String> {
         }
     }
     last_ident
-}
-
-fn validate_flatten_field_type(ty_tokens: &[TokenTree]) -> Result<(), String> {
-    if ty_tokens.is_empty() {
-        return Err("missing field type".to_string());
-    }
-    let mut has_ident = false;
-    for tt in ty_tokens {
-        match tt {
-            TokenTree::Group(g) => match g.delimiter() {
-                Delimiter::Parenthesis => {
-                    return Err("tuple or parenthesized types are not supported".to_string());
-                }
-                Delimiter::Bracket => {
-                    return Err("array and slice types are not supported".to_string());
-                }
-                Delimiter::Brace => {
-                    return Err("brace-delimited types are not supported".to_string());
-                }
-                Delimiter::None => {
-                    let inner: Vec<TokenTree> = g.stream().into_iter().collect();
-                    validate_flatten_field_type(&inner)?;
-                }
-            },
-            TokenTree::Punct(p) => match p.as_char() {
-                '&' => return Err("reference types (`&T`) are not supported".to_string()),
-                '*' => return Err("raw pointer types are not supported".to_string()),
-                _ => {}
-            },
-            TokenTree::Literal(_) => {
-                return Err("literal types are not supported".to_string());
-            }
-            TokenTree::Ident(id) => {
-                let name = id.to_string();
-                if matches!(
-                    name.as_str(),
-                    "impl" | "dyn" | "fn" | "unsafe" | "extern" | "for" | "where" | "mut"
-                        | "const" | "static" | "ref"
-                ) {
-                    return Err(format!("`{name}` types are not supported"));
-                }
-                if matches!(
-                    name.as_str(),
-                    "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "i8" | "i16" | "i32"
-                        | "i64" | "i128" | "isize" | "f32" | "f64" | "bool" | "char" | "str"
-                ) {
-                    return Err(format!("primitive type `{name}` is not supported"));
-                }
-                has_ident = true;
-            }
-        }
-    }
-    if !has_ident {
-        return Err("expected a `contract_state` struct type path".to_string());
-    }
-    Ok(())
 }
 
 fn classify_storage_type(ty_tokens: &[TokenTree]) -> Option<&'static str> {
@@ -1413,8 +1353,9 @@ fn expand_contract_struct(
     )
 }
 
-/// Expands a `#[avm_sdk::contract_state]` struct (legacy embeddable storage container) or
-/// trait (state getters) with no deployable contract entrypoints.
+/// Expands `#[avm_sdk::contract_state]` on a trait declaration into storage-handle getter
+/// default methods plus ZST key markers and storage metadata aliases. Structs are rejected
+/// with a migration diagnostic pointing at state traits.
 pub fn expand_contract_state(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
     if !attr_tokens.is_empty() {
@@ -1443,27 +1384,13 @@ pub fn expand_contract_state(attr: TokenStream, item: TokenStream) -> TokenStrea
 
     let Some(TokenTree::Ident(kw)) = tokens.get(i) else {
         return compile_err(
-            "#[avm_sdk::contract_state] can only be applied to a `struct` or `trait`",
+            "#[avm_sdk::contract_state] can only be applied to a trait; declare a state trait with `#[state]` getters and implement it for the contract",
         );
     };
     match kw.to_string().as_str() {
-        "struct" => {
-            let Some(TokenTree::Ident(struct_name)) = tokens.get(i + 1) else {
-                return compile_err("#[avm_sdk::contract_state] expected a struct name");
-            };
-            let name_str = struct_name.to_string();
-            let meta_attrs = "#[doc(alias = \"__avm_contract_state\")]\n".to_string();
-            expand_state_struct(
-                &tokens,
-                i,
-                &name_str,
-                meta_attrs,
-                "#[avm_sdk::contract_state]",
-            )
-        }
         "trait" => expand_contract_state_trait(&tokens, i),
         _ => compile_err(
-            "#[avm_sdk::contract_state] can only be applied to a `struct` or `trait`",
+            "#[avm_sdk::contract_state] can only be applied to a trait; declare a state trait with `#[state]` getters and implement it for the contract",
         ),
     }
 }
@@ -1767,13 +1694,11 @@ fn expand_contract_state_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenS
     out
 }
 
-/// Shared struct expansion for `#[contract]` and `#[contract_state]`.
+/// Shared struct expansion for `#[contract]`.
 ///
-/// Processes `#[state(...)]` storage handles, `#[flatten]` embedded state structs, generates
-/// ZST storage key markers and metadata doc aliases, and emits `__avm_init()`. When the struct
-/// has exactly one `#[flatten]` field, also emits `Deref`/`DerefMut` to it; with multiple
-/// flattened fields no `Deref` is generated because the target would be ambiguous (access them
-/// by field name instead, or nest state structs into a single chain).
+/// Processes direct `#[state(...)]` storage handles, generates ZST storage key markers and
+/// metadata doc aliases, and emits `__avm_init()`. Shared storage composition uses
+/// `#[contract_state]` state traits implemented for the contract instead of nested fields.
 fn expand_state_struct(
     tokens: &[TokenTree],
     struct_pos: usize,
@@ -1811,15 +1736,13 @@ fn expand_state_struct(
         let mut custom_key: Option<String> = None;
         let mut custom_key_type: Option<String> = None;
         let mut custom_value_type: Option<String> = None;
-        let mut has_state_attr = false;
-        let mut is_flatten = false;
+        let mut has_flatten_attr = false;
         let mut kept_tokens: Vec<TokenTree> = Vec::new();
         let mut i = 0;
 
         while i < chunk.len() {
             if let Some((attr_name, args, next)) = parse_outer_attr(&chunk, i) {
                 if attr_name == "state" {
-                    has_state_attr = true;
                     if let Some(arg_toks) = args {
                         match parse_state_attr_options(&arg_toks, "struct field", false) {
                             Ok(opts) => {
@@ -1840,10 +1763,7 @@ fn expand_state_struct(
                     continue;
                 }
                 if attr_name == "flatten" {
-                    if args.is_some() {
-                        return compile_err("#[flatten] does not accept arguments");
-                    }
-                    is_flatten = true;
+                    has_flatten_attr = true;
                     i = next;
                     continue;
                 }
@@ -1888,37 +1808,15 @@ fn expand_state_struct(
         let escaped_key = escape_attr_string(&key);
         let kind_opt = classify_storage_type(ty_tokens);
 
-        if is_flatten {
-            if has_state_attr {
-                return compile_err(&format!(
-                    "`#[flatten]` field `{field_name}` cannot also have `#[state(...)]` (flatten embeds a `#[avm_sdk::contract_state]` struct, not a storage handle)"
-                ));
-            }
-            if kind_opt.is_some() {
-                return compile_err(&format!(
-                    "`#[flatten]` field `{field_name}` cannot be a storage handle type; flatten only embeds a `#[avm_sdk::contract_state]` struct"
-                ));
-            }
-            if let Err(reason) = validate_flatten_field_type(ty_tokens) {
-                return compile_err(&format!(
-                    "`#[flatten]` field `{field_name}` has an unsupported field type: {reason}; flatten requires a plain `#[avm_sdk::contract_state]` struct path"
-                ));
-            }
+        if has_flatten_attr {
+            return compile_err(&format!(
+                "`#[flatten]` is no longer supported on contract field `{field_name}`; declare shared storage as an `#[avm_sdk::contract_state]` trait with `#[state]` getters and implement it for the contract"
+            ));
         }
 
         let zst_key_ident = format!("__AvmKey_{name_str}_{field_name}");
-        let (ctor_expr, rewritten_ty, flatten_ty) = if is_flatten {
-            let ty_str = tokens_to_string(ty_tokens);
-            (
-                format!("<{ty_str}>::__avm_init()"),
-                None,
-                Some(ty_str),
-            )
-        } else {
-            let (ctor_expr, rewritten_ty) =
-                rewrite_storage_handle_type(kind_opt, ty_tokens, &zst_key_ident, &escaped_key);
-            (ctor_expr, rewritten_ty, None)
-        };
+        let (ctor_expr, rewritten_ty) =
+            rewrite_storage_handle_type(kind_opt, ty_tokens, &zst_key_ident, &escaped_key);
 
         if let Some(new_ty) = rewritten_ty {
             kept_tokens.truncate(j + 2);
@@ -1934,8 +1832,6 @@ fn expand_state_struct(
             key,
             key_type: custom_key_type,
             value_type: custom_value_type,
-            flatten: is_flatten,
-            flatten_ty,
         };
 
         specs.push(spec);
@@ -1946,12 +1842,7 @@ fn expand_state_struct(
     // order).
     let mut alias_attrs = meta_attrs;
     for spec in &specs {
-        if spec.flatten {
-            alias_attrs.push_str(&format!(
-                "#[doc(alias = \"__avm_flatten:{}\")]\n",
-                spec.field_name
-            ));
-        } else if spec.kind != "other" {
+        if spec.kind != "other" {
             alias_attrs.push_str(&storage_metadata_aliases(
                 &spec.field_name,
                 spec.kind,
@@ -2002,40 +1893,6 @@ impl {name_str} {{
     );
     let init_ts: TokenStream = init_impl.parse().expect("valid __avm_init impl");
     reconstructed.extend(init_ts);
-
-    // With multiple `#[flatten]` fields auto-`Deref` would be ambiguous: do not silently pick
-    // one; leave all flattened bases accessible by field name (or nest state structs into a
-    // single chain). With exactly one flatten field, deref to it so inherited storage fields
-    // and stateful interface default methods work through `self`.
-    let flatten_specs: Vec<&StorageFieldSpec> = specs.iter().filter(|s| s.flatten).collect();
-    if flatten_specs.len() == 1 {
-        let spec = flatten_specs[0];
-        let ty_str = spec
-            .flatten_ty
-            .as_deref()
-            .expect("flatten field must record its type");
-        let deref_impl = format!(
-            r#"
-impl core::ops::Deref for {name_str} {{
-    type Target = {ty_str};
-    #[inline(always)]
-    fn deref(&self) -> &{ty_str} {{
-        &self.{}
-    }}
-}}
-
-impl core::ops::DerefMut for {name_str} {{
-    #[inline(always)]
-    fn deref_mut(&mut self) -> &mut {ty_str} {{
-        &mut self.{}
-    }}
-}}
-"#,
-            spec.rust_field_name, spec.rust_field_name
-        );
-        let deref_ts: TokenStream = deref_impl.parse().expect("valid Deref impls");
-        reconstructed.extend(deref_ts);
-    }
     reconstructed
 }
 

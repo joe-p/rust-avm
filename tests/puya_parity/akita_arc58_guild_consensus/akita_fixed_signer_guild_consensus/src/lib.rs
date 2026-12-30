@@ -8,7 +8,7 @@ use avm_sdk::arc4::{self, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, GlobalState, String, TxnType, global,
-    intrinsics, itxn, tx,
+    interface_stub_impl, intrinsics, itxn, tx,
 };
 
 #[path = "../../common.rs"]
@@ -60,12 +60,6 @@ const ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] = avm_sdk::selector!("arc58_verifyAuth
 )]
 pub struct FixedSignerGuildConsensus {
     // GLOBAL STATE
-    #[state(key = "guild")]
-    guild: GlobalState<AppId>,
-    #[state(key = "active_ballots")]
-    activeBallots: GlobalState<u64>,
-    #[state(key = "activated")]
-    activated: GlobalState<bool>,
     #[state(key = "signer_threshold")]
     threshold: GlobalState<u64>,
     #[state(key = "member_count")]
@@ -82,10 +76,6 @@ pub struct FixedSignerGuildConsensus {
     maximumMemberWeight: GlobalState<u64>,
 
     // BOXES
-    #[state(key_prefix = "b")]
-    ballots: BoxMap<u64, GuildConsensusBallot>,
-    #[state(key_prefix = "v")]
-    votes: BoxMap<GuildVoteKey, GuildVote>,
     #[state(key_prefix = "m")]
     members: BoxMap<Address, Object75E64AB9>,
     #[state(key_prefix = "h")]
@@ -96,12 +86,18 @@ pub struct FixedSignerGuildConsensus {
     memberWeights: Box<Bytes>,
 }
 
-#[avm_sdk::contract(name = "FixedSignerGuildConsensus")]
+impl GuildConsensusState for FixedSignerGuildConsensus {}
+
+#[avm_sdk::contract(
+    name = "FixedSignerGuildConsensus",
+    interfaces = [GuildConsensusBase],
+    method_order = "explicit_first"
+)]
 impl FixedSignerGuildConsensus {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.activeBallots.set(0);
-        self.activated.set(false);
+        self.activeBallots().set(0);
+        self.activated().set(false);
         self.memberCount.set(0);
         self.eligiblePower.set(0);
         self.membershipLocked.set(false);
@@ -110,26 +106,6 @@ impl FixedSignerGuildConsensus {
     }
 
     // PRIVATE METHODS ------------------------------------------------------------------------------
-
-    fn initialize_consensus(&self) {
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 != 0
-                && global::caller_application_address() == global::creator_address(),
-            "errGfac"
-        );
-    }
-
-    fn require_guild(&self) {
-        let (guild, has_guild) = self.guild.maybe();
-        avm_sdk::logged_assert!(
-            has_guild && global::caller_application_id() == guild,
-            "errGprp"
-        );
-    }
-
-    fn guild_settings(&self) -> Array<GuildProposalSettings> {
-        read_guild_settings(self.guild.value())
-    }
 
     fn validate_guild_settings(&self) {
         let settings = self.guild_settings();
@@ -467,7 +443,7 @@ impl FixedSignerGuildConsensus {
         avm_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
-                self.guild.value().address(),
+                self.guild().value().address(),
                 global::current_application_address(),
                 self.member_addition_mbr(members.len()),
             ),
@@ -483,7 +459,7 @@ impl FixedSignerGuildConsensus {
         let refund =
             mbrPayment.amount() - (global::current_application_address().min_balance() - previousMbr);
         if refund > 0 {
-            AbiPayment::new(self.guild.value().address(), refund).submit();
+            AbiPayment::new(self.guild().value().address(), refund).submit();
         }
     }
 
@@ -500,7 +476,7 @@ impl FixedSignerGuildConsensus {
         let _ = self.members.delete(member);
         self.memberCount.set(remainingCount);
         self.recalculate_maximum_weight();
-        if self.activated.value() {
+        if self.activated().value() {
             self.validate_guild_settings();
         }
     }
@@ -523,7 +499,7 @@ impl FixedSignerGuildConsensus {
         self.memberWeights
             .replace(old.slot * 8, intrinsics::itob(weight));
         self.recalculate_maximum_weight();
-        if self.activated.value() {
+        if self.activated().value() {
             self.validate_guild_settings();
         }
     }
@@ -541,7 +517,7 @@ impl FixedSignerGuildConsensus {
     fn set_weight_mode(&self, mode: arc4::UInt8) {
         self.validate_weight_mode(mode);
         self.weightMode.set(mode);
-        if self.activated.value() {
+        if self.activated().value() {
             self.validate_guild_settings();
         }
     }
@@ -549,51 +525,6 @@ impl FixedSignerGuildConsensus {
     fn lock_membership(&self) {
         self.validate_configuration();
         self.membershipLocked.set(true);
-    }
-
-    fn demonstrated_approvals(&self, proposalID: u64) -> u64 {
-        demonstrated_approvals_impl(self.activated.value(), self.ballots, proposalID)
-    }
-
-    fn vote_with_power(
-        &self,
-        mbrPayment: PaymentTransaction,
-        voter: Address,
-        proposalID: u64,
-        vote: arc4::UInt8,
-        power: u64,
-    ) {
-        self.require_guild();
-        record_vote_impl(
-            self.guild.value(),
-            self.ballots,
-            self.votes,
-            mbrPayment,
-            voter,
-            proposalID,
-            vote,
-            power,
-        );
-    }
-
-    fn bind_guild_impl(&self, guild: AppId) {
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 != 0
-                && (global::caller_application_address() == global::creator_address()
-                    || guild.creator() == global::caller_application_address()),
-            "errGfac"
-        );
-        avm_sdk::logged_assert!(
-            !self.guild.exists() && guild.0 > 0,
-            "errGwst"
-        );
-        let (consensusID, exists) =
-            intrinsics::app_global_get_ex_u64(guild.0, Bytes::from_slice(GS_KEY_GUILD_CONSENSUS));
-        avm_sdk::logged_assert!(
-            exists && consensusID == global::current_application_id().0,
-            "errGprp"
-        );
-        self.guild.set(guild);
     }
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
@@ -644,15 +575,15 @@ impl FixedSignerGuildConsensus {
     pub fn cleanup_ballot(&self, proposalID: u64, voters: Array<Address>) -> u64 {
         self.require_guild();
         let remaining = cleanup_ballot_impl(
-            self.guild.value(),
-            self.ballots,
-            self.votes,
+            self.guild().value(),
+            self.ballots(),
+            self.votes(),
             proposalID,
             voters,
         );
         if remaining == 0 {
             let _ = self.memberSnapshots.delete(proposalID);
-            AbiPayment::new(self.guild.value().address(), FIXED_SIGNER_SNAPSHOT_MBR).submit();
+            AbiPayment::new(self.guild().value().address(), FIXED_SIGNER_SNAPSHOT_MBR).submit();
         }
         remaining
     }
@@ -664,7 +595,7 @@ impl FixedSignerGuildConsensus {
         self.require_guild();
         self.validate_configuration();
         self.validate_guild_settings();
-        self.activated.set(true);
+        self.activated().set(true);
     }
 
     #[avm_sdk::method(name = "openProposal")]
@@ -678,8 +609,8 @@ impl FixedSignerGuildConsensus {
         let proposalRequirements = self.requirements_for_proposal(requirements);
         self.require_guild();
         open_ballot_impl(
-            self.guild.value(),
-            self.ballots,
+            self.guild().value(),
+            self.ballots(),
             mbrPayment,
             proposalID,
             votingEnd,
@@ -694,14 +625,14 @@ impl FixedSignerGuildConsensus {
                 mode: self.weightMode.value(),
             },
         );
-        self.activeBallots.set(self.activeBallots.value() + 1);
+        self.activeBallots().set(self.activeBallots().value() + 1);
     }
 
     #[avm_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
-        let result = resolve_ballot_impl(self.ballots, proposalID);
-        self.activeBallots.set(self.activeBallots.value() - 1);
+        let result = resolve_ballot_impl(self.ballots(), proposalID);
+        self.activeBallots().set(self.activeBallots().value() - 1);
         result
     }
 
@@ -739,13 +670,13 @@ impl FixedSignerGuildConsensus {
         fundsRequest: Array<(u64, u64)>,
         calls: Array<Array<Bytes>>,
     ) {
-        avm_sdk::logged_assert!(self.activated.value(), "errGact");
+        avm_sdk::logged_assert!(self.activated().value(), "errGact");
         avm_sdk::logged_assert!(
             self.member_power(tx::sender()) >= self.threshold.value(),
             "errGpwr"
         );
         let (walletID, hasWallet) = intrinsics::app_global_get_ex_u64(
-            self.guild.value().0,
+            self.guild().value().0,
             Bytes::from_slice(GS_KEY_GUILD_WALLET),
         );
         avm_sdk::logged_assert!(hasWallet, "errGwlr");
@@ -789,7 +720,7 @@ impl FixedSignerGuildConsensus {
 
         let balanceAfter = global::current_application_address().balance();
         if balanceAfter > balanceBefore {
-            AbiPayment::new(self.guild.value().address(), balanceAfter - balanceBefore).submit();
+            AbiPayment::new(self.guild().value().address(), balanceAfter - balanceBefore).submit();
         }
     }
 
@@ -841,7 +772,7 @@ impl FixedSignerGuildConsensus {
         avm_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
-                self.guild.value().address(),
+                self.guild().value().address(),
                 global::current_application_address(),
                 amount,
             ),
@@ -878,30 +809,6 @@ impl FixedSignerGuildConsensus {
 
     // BASE ABI METHODS -----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "bindGuild")]
-    pub fn bind_guild(&self, guild: AppId) {
-        self.bind_guild_impl(guild);
-    }
-
-    #[avm_sdk::method(name = "getBallot", readonly)]
-    pub fn get_ballot(&self, proposalID: u64) -> GuildConsensusBallot {
-        avm_sdk::logged_assert!(
-            self.ballots.exists(proposalID),
-            "errGprp"
-        );
-        self.ballots.get(proposalID)
-    }
-
-    #[avm_sdk::method(name = "voteMbr", readonly)]
-    pub fn vote_mbr(&self) -> u64 {
-        GUILD_VOTE_MBR
-    }
-
-    #[avm_sdk::method(name = "hasVoted", readonly)]
-    pub fn has_voted(&self, proposalID: u64, voter: Address) -> bool {
-        self.votes.exists(GuildVoteKey { proposalID, voter })
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GuildConsensusBase for FixedSignerGuildConsensus);

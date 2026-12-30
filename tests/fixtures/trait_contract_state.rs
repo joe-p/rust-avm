@@ -85,6 +85,10 @@ pub trait FactoryState: BaseState + FeeState {
     fn diamond_note(&self) -> GlobalState<u64>;
 }
 
+/// Empty state trait: no storage getters, still valid to implement and collect.
+#[contract_state]
+pub trait EmptyState {}
+
 #[interface]
 pub trait BaseOps: FactoryState {
     #[method]
@@ -192,6 +196,7 @@ pub struct TraitStateContract {
 impl BaseState for TraitStateContract {}
 impl FeeState for TraitStateContract {}
 impl FactoryState for TraitStateContract {}
+impl EmptyState for TraitStateContract {}
 
 #[contract(
     name = "TraitStateContract",

@@ -5,10 +5,10 @@
 #![allow(dead_code, non_snake_case)]
 
 use avm_sdk::arc4::{self, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
+use avm_sdk::gtxn::{PaymentTransaction, Transaction};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, BoxMap, Bytes, FixedBytes, StorageKey, String, global,
-    intrinsics, ops,
+    Address, AppId, Arc4Codec, Array, BoxMap, Bytes, FixedBytes, GlobalState, OnCompletion,
+    StorageKey, String, TxnType, global, intrinsics, ops, tx,
 };
 
 // ============================================================================
@@ -849,4 +849,346 @@ pub fn cleanup_ballot_impl<P: StorageKey, Q: StorageKey>(
         AbiPayment::new(guild.address(), reclaimed).submit();
     }
     ballot.voteCount
+}
+
+
+// ============================================================================
+// Shared guild consensus state and interface defaults
+// ============================================================================
+
+/// `GuildConsensusBase` storage: shared by the consensus policy contracts through a
+/// `#[avm_sdk::contract_state]` state trait.
+#[avm_sdk::contract_state]
+pub trait GuildConsensusState {
+    /// Guild permanently paired with this consensus application.
+    #[state(key = "guild")]
+    fn guild(&self) -> GlobalState<AppId>;
+
+    /// number of proposals with an open ballot.
+    #[state(key = "active_ballots")]
+    fn activeBallots(&self) -> GlobalState<u64>;
+
+    /// whether the paired Guild has left draft.
+    #[state(key = "activated")]
+    fn activated(&self) -> GlobalState<bool>;
+
+    /// ballot state keyed by Guild proposal ID.
+    #[state(key_prefix = "b")]
+    fn ballots(&self) -> BoxMap<u64, GuildConsensusBallot>;
+
+    /// individual vote receipts keyed by proposal ID and voter.
+    #[state(key_prefix = "v")]
+    fn votes(&self) -> BoxMap<GuildVoteKey, GuildVote>;
+
+}
+
+/// Shared consensus ABI methods and internal helpers; variant-specific methods stay explicit
+/// on each contract (or override these defaults where needed).
+#[avm_sdk::interface]
+pub trait GuildConsensusBase: GuildConsensusState {
+    fn initialize_consensus(&self) {
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 != 0
+                && global::caller_application_address() == global::creator_address(),
+            "errGfac"
+        );
+    }
+
+    fn require_guild(&self) {
+        let (guild, has_guild) = self.guild().maybe();
+        avm_sdk::logged_assert!(
+            has_guild && global::caller_application_id() == guild,
+            "errGprp"
+        );
+    }
+
+    fn guild_settings(&self) -> Array<GuildProposalSettings> {
+        read_guild_settings(self.guild().value())
+    }
+
+    fn demonstrated_approvals(&self, proposalID: u64) -> u64 {
+        demonstrated_approvals_impl(self.activated().value(), self.ballots(), proposalID)
+    }
+
+    fn vote_with_power(
+        &self,
+        mbrPayment: PaymentTransaction,
+        voter: Address,
+        proposalID: u64,
+        vote: arc4::UInt8,
+        power: u64,
+    ) {
+        self.require_guild();
+        record_vote_impl(
+            self.guild().value(),
+            self.ballots(),
+            self.votes(),
+            mbrPayment,
+            voter,
+            proposalID,
+            vote,
+            power,
+        );
+    }
+
+    #[avm_sdk::method(name = "bindGuild")]
+    fn bind_guild(&self, guild: AppId) {
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 != 0
+                && (global::caller_application_address() == global::creator_address()
+                    || guild.creator() == global::caller_application_address()),
+            "errGfac"
+        );
+        avm_sdk::logged_assert!(
+            !self.guild().exists() && guild.0 > 0,
+            "errGwst"
+        );
+        let (consensusID, exists) = intrinsics::app_global_get_ex_u64(
+            guild.0,
+            Bytes::from_slice(GS_KEY_GUILD_CONSENSUS),
+        );
+        avm_sdk::logged_assert!(
+            exists && consensusID == global::current_application_id().0,
+            "errGprp"
+        );
+        self.guild().set(guild);
+    }
+
+    #[avm_sdk::method(name = "cleanupBallot")]
+    fn cleanup_ballot(&self, proposalID: u64, voters: Array<Address>) -> u64 {
+        self.require_guild();
+        cleanup_ballot_impl(
+            self.guild().value(),
+            self.ballots(),
+            self.votes(),
+            proposalID,
+            voters,
+        )
+    }
+
+    #[avm_sdk::method(name = "getBallot", readonly)]
+    fn get_ballot(&self, proposalID: u64) -> GuildConsensusBallot {
+        avm_sdk::logged_assert!(self.ballots().exists(proposalID), "errGprp");
+        self.ballots().get(proposalID)
+    }
+
+    #[avm_sdk::method(name = "voteMbr", readonly)]
+    fn vote_mbr(&self) -> u64 {
+        GUILD_VOTE_MBR
+    }
+
+    #[avm_sdk::method(name = "hasVoted", readonly)]
+    fn has_voted(&self, proposalID: u64, voter: Address) -> bool {
+        self.votes().exists(GuildVoteKey { proposalID, voter })
+    }
+
+    #[avm_sdk::method(name = "ballotMbr", readonly)]
+    fn ballot_mbr(&self) -> u64 {
+        GUILD_CONSENSUS_BALLOT_MBR
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+}
+
+// ============================================================================
+// Shared factory state and interface defaults
+// ============================================================================
+
+pub const SEL_INIT_PROGRAM: &[u8; 4] = avm_sdk::selector!("initProgram(pay,string,uint64)void");
+pub const SEL_LOAD_PROGRAM: &[u8; 4] = avm_sdk::selector!("loadProgram(uint64,byte[])void");
+
+/// `GuildProgramRegistry` storage: shared by guild factory contracts.
+#[avm_sdk::contract_state]
+pub trait ProgramRegistryState {
+    #[state(key_prefix = "p")]
+    fn programs(&self) -> BoxMap<String, Bytes>;
+}
+
+/// Shared program-registry helpers and ABI methods.
+#[avm_sdk::interface]
+pub trait ProgramRegistryBase: ProgramRegistryState {
+    fn validate_program_name(&self, name: String) {
+        avm_sdk::logged_assert!(
+            !name.is_empty() && name.len() <= MAX_GUILD_PROGRAM_NAME_BYTES,
+            "errGfty"
+        );
+    }
+
+    fn require_program(&self, name: String) {
+        self.validate_program_name(name);
+        avm_sdk::logged_assert!(self.programs().exists(name), "errCnst");
+    }
+
+    fn program_chunk(&self, name: String, offset: u64) -> Bytes {
+        self.require_program(name);
+        let len = self.programs().length(name);
+        if offset >= len {
+            return Bytes::empty();
+        }
+        let remaining = len - offset;
+        let chunk_len = if remaining > MAX_AVM_BYTE_ARRAY_LENGTH {
+            MAX_AVM_BYTE_ARRAY_LENGTH
+        } else {
+            remaining
+        };
+        self.programs().box_at(name).extract(offset, chunk_len)
+    }
+
+    fn pages_count(&self, approval_size: u64, clear_size: u64) -> u64 {
+        (approval_size + clear_size + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE
+    }
+
+    fn initialize_program(
+        &self,
+        mbrPayment: PaymentTransaction,
+        programName: String,
+        size: u64,
+    ) {
+        self.validate_program_name(programName);
+        avm_sdk::logged_assert!(
+            size > 0 && size <= MAX_GUILD_APPROVAL_PROGRAM_SIZE,
+            "errGfcf"
+        );
+        avm_sdk::logged_assert!(
+            mbrPayment.receiver() == global::current_application_address()
+                && mbrPayment.amount() == self.program_funding(programName, size),
+            "errGfpy"
+        );
+
+        let chunks = (size + PROGRAM_UPLOAD_CHUNK_SIZE - 1) / PROGRAM_UPLOAD_CHUNK_SIZE;
+        avm_sdk::logged_assert!(
+            tx::group_index() + chunks < global::group_size(),
+            "errIcor"
+        );
+        let mut i = 0u64;
+        while i < chunks {
+            let txn = Transaction::from_group_index(tx::group_index() + i + 1);
+            let remaining = size - i * PROGRAM_UPLOAD_CHUNK_SIZE;
+            let chunkSize = if remaining > PROGRAM_UPLOAD_CHUNK_SIZE {
+                PROGRAM_UPLOAD_CHUNK_SIZE
+            } else {
+                remaining
+            };
+            avm_sdk::logged_assert!(
+                txn.type_enum() == TxnType::ApplicationCall as u64
+                    && txn.application_id() == global::current_application_id()
+                    && txn.on_completion() == OnCompletion::NoOp as u64
+                    && txn.sender() == tx::sender()
+                    && txn.num_app_args() == 3
+                    && txn.app_args(0) == Bytes::from_slice(SEL_LOAD_PROGRAM)
+                    && intrinsics::btoi(txn.app_args(1)) == i * PROGRAM_UPLOAD_CHUNK_SIZE
+                    && txn.app_args(2).len() == chunkSize + 2,
+                "errIcor"
+            );
+            i += 1;
+        }
+        if self.programs().exists(programName) {
+            self.programs().box_at(programName).resize(size);
+        } else {
+            let _ = self.programs().box_at(programName).create_with_size(size);
+        }
+    }
+
+    #[avm_sdk::method(name = "loadProgram")]
+    fn load_program(&self, offset: u64, data: Bytes) {
+        avm_sdk::logged_assert!(
+            offset % PROGRAM_UPLOAD_CHUNK_SIZE == 0,
+            "errIcor"
+        );
+        let previousCalls = offset / PROGRAM_UPLOAD_CHUNK_SIZE + 1;
+        avm_sdk::logged_assert!(
+            tx::group_index() >= previousCalls,
+            "errIcor"
+        );
+        let txn = Transaction::from_group_index(tx::group_index() - previousCalls);
+        avm_sdk::logged_assert!(
+            txn.type_enum() == TxnType::ApplicationCall as u64
+                && txn.application_id() == global::current_application_id()
+                && txn.on_completion() == OnCompletion::NoOp as u64
+                && txn.sender() == tx::sender()
+                && txn.num_app_args() == 3
+                && txn.app_args(0) == Bytes::from_slice(SEL_INIT_PROGRAM),
+            "errIcor"
+        );
+        let name = String::from_bytes_unchecked(txn.app_args(1).extract_from(2));
+        self.require_program(name);
+        avm_sdk::logged_assert!(
+            self.programs().length(name) == intrinsics::btoi(txn.app_args(2)),
+            "errGfcf"
+        );
+        self.programs().box_at(name).replace(offset, data);
+    }
+
+    #[avm_sdk::method(name = "programMbr", readonly)]
+    fn program_mbr(&self, programName: String, size: u64) -> u64 {
+        self.validate_program_name(programName);
+        2_500 + 400 * (1 + programName.len() + size)
+    }
+
+    #[avm_sdk::method(name = "programFunding", readonly)]
+    fn program_funding(&self, programName: String, size: u64) -> u64 {
+        let requested = self.program_mbr(programName, size);
+        if !self.programs().exists(programName) {
+            return requested;
+        }
+        let current = self.program_mbr(programName, self.programs().length(programName));
+        if requested > current { requested - current } else { 0 }
+    }
+}
+
+/// `AkitaBaseContract` storage: shared by Akita contracts through a state trait.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<AppId>;
+}
+
+/// `AkitaBaseContract` / `UpgradeableAkitaBaseContract` methods.
+#[avm_sdk::interface]
+pub trait AkitaBase: AkitaBaseState {
+    fn get_akita_dao_wallet(&self) -> AppId {
+        let dao = self.akitaDAO().value();
+        let (wallet_id, _) = intrinsics::app_global_get_ex_u64(
+            dao.0,
+            Bytes::from_slice(AKITA_DAO_WALLET_KEY),
+        );
+        AppId(wallet_id)
+    }
+
+    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    fn update(&self, newVersion: String) {
+        avm_sdk::logged_assert!(
+            tx::sender() == self.get_akita_dao_wallet().address(),
+            "errNdao"
+        );
+        let dao = self.akitaDAO().value();
+        let (plugins, _) = intrinsics::app_global_get_ex_bytes(
+            dao.0,
+            Bytes::from_slice(AKITA_DAO_PLUGIN_APP_LIST_KEY),
+        );
+        let update_plugin = plugins.extract_u64(16);
+        avm_sdk::logged_assert!(
+            global::caller_application_id().0 == update_plugin,
+            "errIupg"
+        );
+        self.version().set(newVersion);
+    }
+
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: AppId) {
+        avm_sdk::logged_assert!(
+            tx::sender() == self.get_akita_dao_wallet().address(),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
 }

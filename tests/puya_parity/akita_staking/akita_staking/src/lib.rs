@@ -7,7 +7,7 @@ use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BigUInt, BoxMap, Bytes, GlobalState, String, assert, global,
-    intrinsics, logged_assert, tx,
+    interface_stub_impl, intrinsics, logged_assert, tx,
 };
 
 #[path = "../../common.rs"]
@@ -36,10 +36,6 @@ fn stake_as_tuple(s: Stake) -> (u64, u64, u64, u64) {
 pub struct Staking {
     #[state(key = "heartbeat_manager_address")]
     heartbeatManagerAddress: GlobalState<Address>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "s")]
     stakes: BoxMap<StakeKey, Stake>,
     #[state(key_prefix = "a")]
@@ -52,14 +48,20 @@ pub struct Staking {
     settings: BoxMap<u64, u64>,
 }
 
-#[avm_sdk::contract(name = "Staking")]
+impl AkitaBaseState for Staking {}
+
+#[avm_sdk::contract(
+    name = "Staking",
+    interfaces = [AkitaBase],
+    method_order = "explicit_first"
+)]
 impl Staking {
     // LIFE CYCLE METHODS -------------------------------------------------------------------
 
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -206,7 +208,7 @@ impl Staking {
     }
 
     fn governanceAssets(&self) -> (u64, u64) {
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let (bytes, exists) = intrinsics::app_global_get_ex_bytes(
             dao,
             Bytes::from_slice(AKITA_DAO_GLOBAL_STATE_KEY_AKITA_ASSETS),
@@ -218,7 +220,7 @@ impl Staking {
     }
 
     fn get_akita_dao_wallet(&self) -> AppId {
-        get_akita_dao_wallet(self.akitaDAO.value())
+        get_akita_dao_wallet(self.akitaDAO().value())
     }
 
     fn getWeightedStakeForApp(
@@ -1393,29 +1395,6 @@ impl Staking {
         }
         results
     }
-
-    // INHERITED BASE CONTRACT METHODS ------------------------------------------------------
-
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        logged_assert!(
-            tx::sender() == self.get_akita_dao_wallet().address(),
-            "errNdao"
-        );
-        let updatePlugin = get_plugin_app_list_update(self.akitaDAO.value());
-        logged_assert!(global::caller_application_id().0 == updatePlugin, "errIupg");
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == self.get_akita_dao_wallet().address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(AkitaBase for Staking);

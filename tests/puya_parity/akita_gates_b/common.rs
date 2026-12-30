@@ -7,8 +7,8 @@
 
 use avm_sdk::arc4::{self, AbiCall, UInt8};
 use avm_sdk::{
-    Address, AppId, Bytes, FixedBytes, Packable, String, assert, crypto, global, intrinsics, ops,
-    tx,
+    Address, AppId, Bytes, FixedBytes, GlobalState, Packable, String, assert, crypto, global,
+    intrinsics, ops, tx,
 };
 
 // ============================================================================
@@ -584,4 +584,59 @@ pub fn compare_op(lhs: u64, op: UInt8, rhs: u64) -> bool {
 #[inline(always)]
 pub fn sender() -> Address {
     tx::sender()
+}
+
+// ============================================================================
+// Shared gate state and interface defaults
+// ============================================================================
+
+/// Classic `AkitaBaseContract` storage (`version`, `akitaDAO`) shared by the gate contracts.
+#[avm_sdk::contract_state]
+pub trait AkitaBaseState {
+    /// the current version of the contract
+    #[state(key = "version")]
+    fn version(&self) -> GlobalState<String>;
+
+    /// the app ID of the Akita DAO
+    #[state(key = "akita_dao")]
+    fn akitaDAO(&self) -> GlobalState<u64>;
+}
+
+/// Shared storage for the gate sub-gates in this group.
+#[avm_sdk::contract_state]
+pub trait GateBaseState: AkitaBaseState {
+    /// the registry id cursor
+    #[state(key = "registry_cursor")]
+    fn registryCursor(&self) -> GlobalState<u64>;
+
+    /// the registration input shape
+    #[state(key = "registration_shape")]
+    fn registrationShape(&self) -> GlobalState<String>;
+
+    /// the check input shape
+    #[state(key = "check_shape")]
+    fn checkShape(&self) -> GlobalState<String>;
+}
+
+/// Shared default methods for the gate sub-gates in this group.
+#[avm_sdk::interface]
+pub trait GateBase: GateBaseState {
+    #[avm_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, akitaDAO: u64) {
+        avm_sdk::logged_assert!(
+            tx::sender() == dao_wallet_address(self.akitaDAO().value()),
+            "errNdao"
+        );
+        self.akitaDAO().set(akitaDAO);
+    }
+
+    #[avm_sdk::method(name = "opUp")]
+    fn op_up(&self) {}
+
+    /// Allocates the next registry id from the shared cursor.
+    fn new_registry_id(&self) -> u64 {
+        let id = self.registryCursor().value();
+        self.registryCursor().set(id + 1);
+        id
+    }
 }

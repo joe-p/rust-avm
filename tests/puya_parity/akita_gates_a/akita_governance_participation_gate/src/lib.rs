@@ -6,8 +6,10 @@
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, BoxMap, Bytes, GlobalState, String, arc4, global, logged_assert, tx,
+    Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert,
 };
+
+use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -24,40 +26,31 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 #[allow(non_snake_case)]
 pub struct GovernanceParticipationGate {
-    #[state(key = "registry_cursor")]
-    registryCursor: GlobalState<u64>,
-    #[state(key = "registration_shape")]
-    registrationShape: GlobalState<String>,
-    #[state(key = "check_shape")]
-    checkShape: GlobalState<String>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
     #[state(key_prefix = "")]
     registry: BoxMap<u64, GovernanceParticipationGateRegistryInfo>,
 }
 
-#[avm_sdk::contract(name = "GovernanceParticipationGate")]
+impl AkitaBaseState for GovernanceParticipationGate {}
+impl GateBaseState for GovernanceParticipationGate {}
+
+#[avm_sdk::contract(
+    name = "GovernanceParticipationGate",
+    interfaces = [GateBase],
+    method_order = "explicit_first"
+)]
 #[allow(non_snake_case)]
 impl GovernanceParticipationGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor.set(1);
-        self.registrationShape.set(String::from_str("(uint64,uint64)"));
-        self.checkShape.set(String::from_str(""));
-    }
-
-    fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor.value();
-        self.registryCursor.set(id + 1);
-        id
+        self.registryCursor().set(1);
+        self.registrationShape().set(String::from_str("(uint64,uint64)"));
+        self.checkShape().set(String::from_str(""));
     }
 
     fn participation_gate(&self, user: Address, within_seconds: u64, min_votes: u64) -> bool {
         let (last_voted_ts, _last_proposal_id, votes): (u64, u64, u64) =
             AbiCall::new(
-                AppId(self.akitaDAO.value()),
+                AppId(self.akitaDAO().value()),
                 DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR,
             )
             .args((user,))
@@ -71,8 +64,8 @@ impl GovernanceParticipationGate {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -135,16 +128,6 @@ impl GovernanceParticipationGate {
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }
-
-    #[avm_sdk::method(name = "updateAkitaDAO")]
-    pub fn update_akita_dao(&self, akitaDAO: u64) {
-        logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method(name = "opUp")]
-    pub fn op_up(&self) {}
 }
+
+interface_stub_impl!(GateBase for GovernanceParticipationGate);

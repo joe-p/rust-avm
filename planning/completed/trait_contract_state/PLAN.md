@@ -34,7 +34,7 @@ pub trait AkitaBaseState {
 The goal is to test whether this trait-based form is a cleaner, more idiomatic
 replacement for `contract_state` structs + `#[flatten]` + generated `Deref` before
 starting the Akita/xGov rollout in
-[`../../todo/trait_state_rollout/PLAN.md`](../../todo/trait_state_rollout/PLAN.md).
+[`../trait_state_rollout/PLAN.md`](../trait_state_rollout/PLAN.md).
 
 **Status:** completed — GO (2026-12-30; no commit hash yet)
 **Dependencies:** completed feature
@@ -92,10 +92,13 @@ Implementation summary:
   `inheritance_ergonomics` / `validation_errors` tests, and the full `puya_parity` suite
   passed.
 
-Residual legacy compatibility: struct `#[contract_state]` + `#[flatten]` + generated `Deref`
-and its backend flatten traversal remain temporarily; their removal, fixture migration, and
-the Akita/xGov rollout are tracked in
-[`../../todo/trait_state_rollout/PLAN.md`](../../todo/trait_state_rollout/PLAN.md).
+Residual legacy cleanup complete (Wave 0: Phases 0–5 of
+[`../trait_state_rollout/PLAN.md`](../trait_state_rollout/PLAN.md)): legacy
+struct `#[contract_state]` + `#[flatten]` + generated `Deref`/`DerefMut`, backend flatten
+traversal, and legacy inheritance fixtures/tests have been removed. `#[contract_state]` is
+trait-only; struct and `#[flatten]` now produce actionable compile errors, while direct contract
+`#[state]` fields and trait-state composition remain supported. Remaining Akita/xGov parity
+rollout is tracked in the rollout plan.
 
 ## 2. Motivation & Expected Benefits
 
@@ -427,7 +430,7 @@ Decide **go / no-go** and record the rationale in this plan/commit:
 
 - **Go:** trait-based `contract_state` is the standard (selected).
   - Update the rollout plan
-    ([`../../todo/trait_state_rollout/PLAN.md`](../../todo/trait_state_rollout/PLAN.md))
+    ([`../trait_state_rollout/PLAN.md`](../trait_state_rollout/PLAN.md))
     to use state traits/supertraits instead of `#[flatten]`/`Deref`/nested flatten chains
     and to remove the legacy struct/flatten implementation.
   - Migrate remaining in-repo user `akita_rewards` to the trait form; keep legacy

@@ -7,8 +7,8 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, String, TxnType, global,
-    gtxn, selector, tx,
+    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, String, TxnType,
+    global, gtxn, interface_stub_impl, selector, tx,
 };
 
 #[path = "../../common.rs"]
@@ -27,12 +27,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 pub struct Subscriptions {
     #[state(key = "passes_repriced_at")]
     passesRepricedAt: GlobalState<u64>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
 
     #[state(key_prefix = "s")]
     subscriptions: avm_sdk::BoxMap<SubscriptionKey, SubscriptionInfo>,
@@ -52,7 +46,13 @@ pub struct Subscriptions {
     featured: avm_sdk::BoxMap<Address, u64>,
 }
 
-#[avm_sdk::contract(name = "Subscriptions")]
+impl FeeGeneratorState for Subscriptions {}
+
+#[avm_sdk::contract(
+    name = "Subscriptions",
+    interfaces = [FeeGeneratorBase],
+    method_order = "explicit_first"
+)]
 impl Subscriptions {
     // --- Private helpers --------------------------------------------------------------------
 
@@ -112,7 +112,7 @@ impl Subscriptions {
     }
 
     fn getAmounts(&self, amount: u64) -> Amounts {
-        let fees = get_subscription_fees(self.akitaDAO.value());
+        let fees = get_subscription_fees(self.akitaDAO().value());
         let mut akita_fee: u64 = 0;
         if fees.paymentPercentage > 0 {
             akita_fee = calc_percent(amount, fees.paymentPercentage);
@@ -226,10 +226,10 @@ impl Subscriptions {
 
         let amounts = self.getAmounts(amount);
         let akita_fees = amounts.akitaFee + amounts.triggerFee;
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let escrow_address = AppId(escrow.app).address();
         let referral = send_referral_payment_to(
-            self.akitaDAO.value(),
+            self.akitaDAO().value(),
             referrer,
             asset,
             akita_fees,
@@ -357,7 +357,7 @@ impl Subscriptions {
     }
 
     fn legacyReferrer(&self) -> Address {
-        referrer_or_zero_address(legacy_wallet_of(self.akitaDAO.value(), tx::sender()))
+        referrer_or_zero_address(legacy_wallet_of(self.akitaDAO().value(), tx::sender()))
     }
 
     fn checkSubscribe(
@@ -406,7 +406,7 @@ impl Subscriptions {
         legacy: bool,
     ) -> u64 {
         let gate_id = self.checkSubscribe(recipient, amount, interval, serviceID, gated);
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         if legacy {
             let legacy_wallet = legacy_wallet_of(dao, tx::sender());
             if gated {
@@ -473,7 +473,7 @@ impl Subscriptions {
     }
 
     fn triggerCtx(&self, key: SubscriptionKey, p: Principal) -> GateCtx {
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let wallet: u64;
         let principal: Address;
         if self.principals.exists(key) {
@@ -520,7 +520,7 @@ impl Subscriptions {
         }
         let is_asa = sub.asset != 0;
         let amounts = self.getAmounts(sub.amount);
-        let escrow_address = AppId(self.akitaDAOEscrow.value().app).address();
+        let escrow_address = AppId(self.akitaDAOEscrow().value().app).address();
         if is_asa {
             AbiAssetTransfer::new(AssetId(sub.asset), escrow_address, amounts.akitaFee).submit();
             AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), amounts.triggerFee).submit();
@@ -566,14 +566,14 @@ impl Subscriptions {
             "errTtlg"
         );
 
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let service_creation_fee = get_subscription_fees(dao).serviceCreationFee;
         let costs = self.mbr();
         let mut required_amount = service_creation_fee + costs.services;
         if needs_services_list_box_mbr {
             required_amount += costs.serviceslist;
         }
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let escrow_address = AppId(escrow.app).address();
         if asset != 0 {
             avm_sdk::logged_assert!(
@@ -615,7 +615,7 @@ impl Subscriptions {
     }
 
     fn serviceCost(&self, referrer: Address) -> u64 {
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let service_creation_fee = get_subscription_fees(dao).serviceCreationFee;
         let costs = self.mbr();
         let mut required_amount = service_creation_fee + costs.services;
@@ -654,9 +654,9 @@ impl Subscriptions {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, akitaDAOEscrow: EscrowConfig) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
+        self.akitaDAOEscrow().set(akitaDAOEscrow);
     }
 
     // --- Services ---------------------------------------------------------------------------
@@ -677,7 +677,7 @@ impl Subscriptions {
         highlightColor: FixedBytes<3>,
         wallet: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         self.newServiceImpl(
             payment,
             interval,
@@ -1268,7 +1268,7 @@ impl Subscriptions {
         wallet: u64,
     ) {
         let gate_id = self.triggerGateID(key);
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let ctx = self.triggerCtx(key, principal_of(dao, wallet));
         avm_sdk::logged_assert!(
             gate_check_ctx(gateTxn.group_index(), dao, ctx, gate_id),
@@ -1280,7 +1280,7 @@ impl Subscriptions {
     #[avm_sdk::method(name = "gatedTriggerPayment")]
     pub fn gatedTriggerPayment_legacy(&self, gateTxn: AppCallTxn, key: SubscriptionKey) {
         let gate_id = self.triggerGateID(key);
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let wallet = legacy_wallet_of(dao, key.address);
         let origin = legacy_origin_at_rest_or(wallet, key.address);
         avm_sdk::logged_assert!(
@@ -1303,7 +1303,7 @@ impl Subscriptions {
         );
         avm_sdk::logged_assert!(self.subscriptions.get(key).gateID != 0, "errNgtd");
         avm_sdk::logged_assert!(!self.principals.exists(key), "errPexs");
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let wallet = legacy_wallet_of(dao, key.address);
         avm_sdk::logged_assert!(wallet != 0, "errNlwl");
         assert_exact_payment(
@@ -1431,7 +1431,7 @@ impl Subscriptions {
     #[avm_sdk::method(name = "newServiceCost", readonly)]
     pub fn newServiceCost_with_wallet(&self, asset: u64, wallet: u64) -> u64 {
         let _ = asset;
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         self.serviceCost(quote_referrer_of(dao, wallet))
     }
 
@@ -1455,7 +1455,7 @@ impl Subscriptions {
         } else {
             0
         };
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         mbr_amount
             + principal_mbr
             + referral_fee_to(dao, quote_referrer_of(dao, wallet), asset)
@@ -1469,13 +1469,13 @@ impl Subscriptions {
         serviceID: u64,
     ) -> u64 {
         let (mbr_amount, _gate_id) = self.subscriptionMbr(recipient, serviceID);
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         mbr_amount + referral_fee_to(dao, self.legacyReferrer(), asset)
     }
 
     #[avm_sdk::method(readonly)]
     pub fn triggerGateCtx(&self, key: SubscriptionKey, wallet: u64) -> GateCtx {
-        let p = principal_of(self.akitaDAO.value(), wallet);
+        let p = principal_of(self.akitaDAO().value(), wallet);
         self.triggerCtx(key, p)
     }
 
@@ -1658,7 +1658,7 @@ impl Subscriptions {
 
     #[avm_sdk::method]
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let escrow_address = AppId(escrow.app).address();
         let count = split_opt_in_count(escrow_address, asset);
         avm_sdk::logged_assert!(
@@ -1672,7 +1672,7 @@ impl Subscriptions {
         AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
         if count > 0 && escrow.name.len() > 0 {
             let _ = opt_akita_escrow_in_and_send(
-                self.akitaDAO.value(),
+                self.akitaDAO().value(),
                 escrow,
                 asset,
                 0,
@@ -1682,47 +1682,11 @@ impl Subscriptions {
 
     #[avm_sdk::method(readonly)]
     pub fn optInCost(&self, asset: u64) -> u64 {
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akitaDAOEscrow().value();
         let count = split_opt_in_count(AppId(escrow.app).address(), asset);
         global::asset_opt_in_min_balance() * (1 + count)
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        let wallet_id = get_akita_dao_wallet_id(self.akitaDAO.value());
-        avm_sdk::logged_assert!(
-            tx::sender() == AppId(wallet_id).address(),
-            "errNdao"
-        );
-        self.akitaDAOEscrow.set(config);
-    }
-
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        let wallet_id = get_akita_dao_wallet_id(dao);
-        avm_sdk::logged_assert!(
-            tx::sender() == AppId(wallet_id).address(),
-            "errNdao"
-        );
-        let plugins = get_plugin_app_list(dao);
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == plugins.update,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        let wallet_id = get_akita_dao_wallet_id(self.akitaDAO.value());
-        avm_sdk::logged_assert!(
-            tx::sender() == AppId(wallet_id).address(),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(FeeGeneratorBase for Subscriptions);

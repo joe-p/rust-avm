@@ -7,7 +7,7 @@ use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Array, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, global,
-    intrinsics, itxn, tx,
+    interface_stub_impl, intrinsics, itxn, tx,
 };
 
 #[path = "../../common.rs"]
@@ -36,12 +36,8 @@ pub struct InferenceNetwork {
     poolCount: GlobalState<u64>,
     #[state(key = "deposits")]
     unclaimedDeposits: GlobalState<u64>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
-    version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    // The shared fee-generator state (`akitaDAOEscrow`, `version`, `akitaDAO`) comes
+    // from the `FeeGeneratorState` trait implemented below.
 
     #[state(key_prefix = "p")]
     providers: BoxMap<u64, Provider>,
@@ -61,7 +57,14 @@ pub struct InferenceNetwork {
     assets: BoxMap<u64, PaymentAsset>,
 }
 
-#[avm_sdk::contract(name = "InferenceNetwork")]
+impl AkitaBaseState for InferenceNetwork {}
+impl FeeGeneratorState for InferenceNetwork {}
+
+#[avm_sdk::contract(
+    name = "InferenceNetwork",
+    interfaces = [FeeGeneratorBase],
+    method_order = "explicit_first"
+)]
 impl InferenceNetwork {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -71,7 +74,7 @@ impl InferenceNetwork {
     // ---- shared helpers ----
 
     fn get_escrow(&self, name: String) -> EscrowInfo {
-        let wallet = get_akita_dao_wallet_app(self.akitaDAO.value());
+        let wallet = get_akita_dao_wallet_app(self.akitaDAO().value());
         let escrows: Array<EscrowInfo> =
             AbiCall::new(wallet, SEL_ARC58_GET_ESCROWS)
                 .args((Array::<String>::from((name,)),))
@@ -82,9 +85,9 @@ impl InferenceNetwork {
     }
 
     fn opt_akita_escrow_in_and_send(&self, asset: u64, amount: u64) -> u64 {
-        let wallet = get_akita_dao_wallet_app(self.akitaDAO.value());
-        let revenueManager = get_plugin_app_list(self.akitaDAO.value()).revenueManager;
-        let escrow = self.akitaDAOEscrow.value();
+        let wallet = get_akita_dao_wallet_app(self.akitaDAO().value());
+        let revenueManager = get_plugin_app_list(self.akitaDAO().value()).revenueManager;
+        let escrow = self.akitaDAOEscrow().value();
         let escrow_info = self.get_escrow(escrow.name);
         avm_sdk::logged_assert!(escrow_info.id == escrow.app, "errWesc");
 
@@ -190,7 +193,7 @@ impl InferenceNetwork {
     fn require_admin(&self) {
         let admin = self.admin.value();
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value())
+            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value())
                 || (admin != Address::zero() && tx::sender() == admin),
             "errInad"
         );
@@ -221,7 +224,7 @@ impl InferenceNetwork {
     }
 
     fn wallet_principal(&self, wallet: u64) -> Principal {
-        let who = principal_of(self.akitaDAO.value(), wallet);
+        let who = principal_of(self.akitaDAO().value(), wallet);
         avm_sdk::logged_assert!(
             who.wallet != 0 && who.origin != Address::zero(),
             "errInwl"
@@ -253,7 +256,7 @@ impl InferenceNetwork {
         );
         avm_sdk::logged_assert!(amount > 0, "errInzc");
 
-        let mut percentage = get_inference_fees(self.akitaDAO.value()).chargePercentage;
+        let mut percentage = get_inference_fees(self.akitaDAO().value()).chargePercentage;
         if percentage > INFERENCE_MAX_FEE_PERCENTAGE {
             percentage = INFERENCE_MAX_FEE_PERCENTAGE;
         }
@@ -365,7 +368,7 @@ impl InferenceNetwork {
     }
 
     fn paid_subscription(&self, info: Pool, subscription: SubscriptionKey) -> u64 {
-        let subscriptions = get_akita_app_list(self.akitaDAO.value()).subscriptions;
+        let subscriptions = get_akita_app_list(self.akitaDAO().value()).subscriptions;
         let sub: SubscriptionInfoWithExistence =
             AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION)
                 .args((subscription,))
@@ -470,7 +473,7 @@ impl InferenceNetwork {
     fn escrow_opt_in_cost(&self, asset: u64) -> u64 {
         global::asset_opt_in_min_balance()
             * split_opt_in_count(
-                AppId(self.akitaDAOEscrow.value().app).address(),
+                AppId(self.akitaDAOEscrow().value().app).address(),
                 AssetId(asset),
             )
     }
@@ -479,10 +482,10 @@ impl InferenceNetwork {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, admin: Address) {
-        self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.version().set(version);
+        self.akitaDAO().set(akitaDAO);
         self.admin.set(admin);
-        self.akitaDAOEscrow.set(EscrowConfig {
+        self.akitaDAOEscrow().set(EscrowConfig {
             name: String::empty(),
             app: 0,
         });
@@ -509,7 +512,7 @@ impl InferenceNetwork {
         self.require_admin();
         avm_sdk::logged_assert!(
             !settings.openRegistration
-                || get_inference_fees(self.akitaDAO.value()).providerBond > 0,
+                || get_inference_fees(self.akitaDAO().value()).providerBond > 0,
             "errInnb"
         );
         avm_sdk::logged_assert!(
@@ -609,7 +612,7 @@ impl InferenceNetwork {
 
     #[avm_sdk::method]
     pub fn optInDaoEscrow(&self, payment: PaymentTxn, asset: u64) {
-        avm_sdk::logged_assert!(self.akitaDAOEscrow.value().app != 0, "errInne");
+        avm_sdk::logged_assert!(self.akitaDAOEscrow().value().app != 0, "errInne");
         let cost = self.escrow_opt_in_cost(asset);
         self.require_storage_payment(payment, cost);
         if cost > 0 {
@@ -619,7 +622,7 @@ impl InferenceNetwork {
 
     #[avm_sdk::method]
     pub fn sweepFees(&self, asset: u64) -> u64 {
-        let escrow_id = self.akitaDAOEscrow.value().app;
+        let escrow_id = self.akitaDAOEscrow().value().app;
         let condition = if escrow_id != 0 {
             if asset == 0 {
                 true
@@ -658,7 +661,7 @@ impl InferenceNetwork {
         metadata: String,
     ) -> u64 {
         let settings = self.settings.value();
-        let bondAsset = get_akita_assets(self.akitaDAO.value()).akta;
+        let bondAsset = get_akita_assets(self.akitaDAO().value()).akta;
         avm_sdk::logged_assert!(
             claimer != Address::zero() && payout != Address::zero(),
             "errInza"
@@ -668,7 +671,7 @@ impl InferenceNetwork {
             INFERENCE_PROVIDER_MBR + self.metadata_cost(metadata),
         );
         let amount = self.receive(bond, bondAsset);
-        let floor = get_inference_fees(self.akitaDAO.value()).providerBond;
+        let floor = get_inference_fees(self.akitaDAO().value()).providerBond;
         avm_sdk::logged_assert!(amount >= floor, "errInbl");
         avm_sdk::logged_assert!(
             !settings.openRegistration || floor > 0,
@@ -962,7 +965,7 @@ impl InferenceNetwork {
         let who = self.wallet_principal(wallet);
         let ctx = (who.principal, who.wallet, who.spender);
         avm_sdk::logged_assert!(
-            ctx_owns_of(self.akitaDAO.value(), ctx, subscription.address),
+            ctx_owns_of(self.akitaDAO().value(), ctx, subscription.address),
             "errInpd"
         );
         self.require_storage_payment(payment, INFERENCE_TICKET_MBR);
@@ -998,13 +1001,13 @@ impl InferenceNetwork {
         avm_sdk::logged_assert!(
             memberWallet != 0
                 && member == AppId(memberWallet).address()
-                && owns_at_rest_of(self.akitaDAO.value(), memberWallet, member),
+                && owns_at_rest_of(self.akitaDAO().value(), memberWallet, member),
             "errInwl"
         );
         avm_sdk::logged_assert!(
             subscription.address == member
                 || owns_at_rest_of(
-                    self.akitaDAO.value(),
+                    self.akitaDAO().value(),
                     memberWallet,
                     subscription.address
                 ),
@@ -1138,42 +1141,9 @@ impl InferenceNetwork {
         INFERENCE_PROVIDER_MBR + self.metadata_cost(metadata)
     }
 
-    #[avm_sdk::method]
-    pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAOEscrow.set(config);
-    }
-
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
-    pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value();
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(dao),
-            "errNdao"
-        );
-        let update_plugin = get_plugin_app_list(dao).update;
-        avm_sdk::logged_assert!(
-            global::caller_application_id().0 == update_plugin,
-            "errIupg"
-        );
-        self.version.set(newVersion);
-    }
-
-    #[avm_sdk::method]
-    pub fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO.value()),
-            "errNdao"
-        );
-        self.akitaDAO.set(akitaDAO);
-    }
-
-    #[avm_sdk::method]
-    pub fn opUp(&self) {}
 }
+
+interface_stub_impl!(FeeGeneratorBase for InferenceNetwork);
 
 fn id_of(principal: Address, request: FixedBytes<32>) -> FixedBytes<32> {
     FixedBytes::<32>::from_bytes_unchecked(avm_sdk::crypto::sha256(
