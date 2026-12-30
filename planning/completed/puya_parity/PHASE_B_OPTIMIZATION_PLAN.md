@@ -1,6 +1,6 @@
 # Phase B Optimization Plan: Closing the `rust-avm` vs. Puya `O2` Bytecode & Op-Count Gap
 
-> **Historical note (Puya IR migration, Phase 5):** This Phase B optimization plan targeted the former `crates/avm-teal-ir` pipeline, which has been deleted. The optimizations below were implemented in that legacy path and preserved/replaced by the final Puya IR backend (`crates/rustc_codegen_avm/src/puya_backend/`, `planning/puya_ir/PLAN.md`). References to `avm-teal-ir` paths and `src/lower.rs` below are historical.
+> **Historical note (Puya IR migration, Phase 5):** This Phase B optimization plan targeted the former `crates/avm-teal-ir` pipeline, which has been deleted. The optimizations below were implemented in that legacy path and preserved/replaced by the final Puya IR backend (`crates/rustc_codegen_avm/src/puya_backend/`, `planning/completed/puya_ir/PLAN.md`). References to `avm-teal-ir` paths and `src/lower.rs` below are historical.
 
 
 ## 1. Executive Summary & Quantitative Breakdown
@@ -150,7 +150,7 @@ The remaining **1,958 local frame ops (58%, ~3.9 KB)** are genuinely live across
 ---
 
 ### Category 5: SDK & Proc-Macro Codegen Improvements
-**Files:** [`crates/avm-sdk/src/arrays.rs`](../../crates/avm-sdk/src/arrays.rs), [`crates/avm-sdk/src/storage.rs`](../../crates/avm-sdk/src/storage.rs), [`crates/avm-macros/src/contract.rs`](../../crates/avm-macros/src/contract.rs)
+**Files:** [`crates/avm-sdk/src/arrays.rs`](../../../crates/avm-sdk/src/arrays.rs), [`crates/avm-sdk/src/storage.rs`](../../../crates/avm-sdk/src/storage.rs), [`crates/avm-macros/src/contract.rs`](../../../crates/avm-macros/src/contract.rs)
 
 1. **Zero-Cost Static Storage Handles (`avm-macros` + `avm-sdk`):**
    - Parameterize `GlobalState<T, K = RuntimeKey>`, `LocalState<T, K = RuntimeKey>`, `StateBox<T, K = RuntimeKey>`, `BoxMap<K, V, P = RuntimeKey>`, `BoxVec<T, K = RuntimeKey>` by a `StorageKey` trait.
@@ -170,7 +170,7 @@ The remaining **1,958 local frame ops (58%, ~3.9 KB)** are genuinely live across
 ---
 
 ### Category 6: ARC-4 Decode/Encode Passthrough Elimination
-**Files:** historical `crates/avm-teal-ir/src/{sccp,opt}.rs`, [`crates/avm-sdk/src/arc4.rs`](../../crates/avm-sdk/src/arc4.rs) (now `crates/rustc_codegen_avm/src/puya_backend/gap.rs` + Puya optimizer)
+**Files:** historical `crates/avm-teal-ir/src/{sccp,opt}.rs`, [`crates/avm-sdk/src/arc4.rs`](../../../crates/avm-sdk/src/arc4.rs) (now `crates/rustc_codegen_avm/src/puya_backend/gap.rs` + Puya optimizer)
 
 1. **Symbolic Byte-Slice Reconstruction in SCCP (`sccp.rs`):**
    - Track symbolic provenance `AbsVal::SliceOf { base_id, start, len }` (plus `ExtractUint64 { base_id, off }`, `ExtractUint16 { base_id, off }`, `GetByte { base_id, off }`, `GetBit { base_id, bit }`):

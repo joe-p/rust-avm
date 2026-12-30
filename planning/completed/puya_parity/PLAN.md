@@ -2,7 +2,7 @@
 
 ## 1. Objective & Scope
 
-Achieve full feature and behavioral parity between `rust-avm` (`rustc_codegen_avm` MIR → TEAL v11+) and the Algorand Puya compiler test & example suite in [`tests/references/puya`](../../tests/references/puya), implemented incrementally in **7 phases (Phases A–G)**.
+Achieve full feature and behavioral parity between `rust-avm` (`rustc_codegen_avm` MIR → TEAL v11+) and the Algorand Puya compiler test & example suite in [`tests/references/puya`](../../../tests/references/puya), implemented incrementally in **7 phases (Phases A–G)**.
 
 - **Total Puya contract surface analyzed:** **141 directories** (`13` top-level `examples/`, `24` `examples/devportal/`, `95` feature `test_cases/`, `1` `test_cases/regression_tests/` containing `47` files, `8` `test_cases_awst/`) plus **7 inline onchain contracts** (`148` distinct contract targets), backed by **114** LocalNet onchain test suites.
 - **Continuous comparison from Phase A onward:** Starting in **Phase A**, build and maintain an automated comparison script/test comparing assembled bytecode size (`/v2/teal/compile`), TEAL instruction count, and LocalNet execution opcode budget for every contract in `tests/puya_parity/` against `tests/references/puya/**/out_O2/*.teal`. Every subsequent phase (B–G) extends this suite so bytecode size, opcode count, and runtime budget parity are tracked continuously rather than deferred to the end.
@@ -29,7 +29,7 @@ tests/puya_parity/
 - **Single-file fixtures by default:** Where a Puya test case is a single contract/module, store it as a standalone `#![no_std]` `.rs` file (or folder of `.rs` files) compiled by a dedicated Cargo integration test (`crates/cargo-avm/tests/puya_parity.rs`) using a shared `CARGO_TARGET_DIR` (`target/avm-puya-parity-target`) so `core`, `compiler_builtins`, and `avm-sdk` compile once and each parity contract compiles in ~50 ms.
 - **Multi-crate / multi-module cases:** Contracts requiring multiple files or child contracts (`typed_abi_call`, `compile`, `circular_dependency`, `marketplace_demo`, etc.) live as self-contained crates under `tests/puya_parity/...` with their own `[workspace]` table and are listed in root `Cargo.toml`'s `workspace.exclude` (or compiled via the parity harness outside the root workspace) so host `cargo clippy` / `cargo test` remain fast and host-only.
 - **Zero external crates in SDK/macros:** `avm-sdk` and `avm-macros` remain strictly free of external `crates.io` dependencies so every parity build works with `cargo-avm build --offline`.
-- **Clean crate boundary (migration note):** The former `avm-teal-ir` crate stayed independent of `rustc_private`; it was removed in Phase 5 of the Puya IR migration (`planning/puya_ir/PLAN.md`). The current backend lowers MIR to Puya IR and delegates optimization/codegen to the vendored `puya-*` crates.
+- **Clean crate boundary (migration note):** The former `avm-teal-ir` crate stayed independent of `rustc_private`; it was removed in Phase 5 of the Puya IR migration (`planning/completed/puya_ir/PLAN.md`). The current backend lowers MIR to Puya IR and delegates optimization/codegen to the vendored `puya-*` crates.
 
 ### 2.3 Idiomatic Rust Translation & Benchmark Fidelity Policy
 - **Python-specific mechanics → Idiomatic Rust:** Python class inheritance and C3 MRO (`inheritance`, `diamond_mro`, `simplish`, `everything`, `circular_dependency`) translate to idiomatic Rust traits, default trait methods, struct composition, generics, and multi-module crates rather than emulating Python MRO.

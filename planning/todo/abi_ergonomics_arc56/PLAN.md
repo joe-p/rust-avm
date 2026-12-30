@@ -18,9 +18,9 @@ files, tests, and exit criteria. It does **not** change contract runtime behavio
 AVM operations; both tracks are primarily frontend/SDK/macro and metadata work.
 
 **Related plans/harnesses:**
-- [`../puyapy_frontend_parity/PLAN.md`](../puyapy_frontend_parity/PLAN.md) — prior frontend gap plan
-- [`../xgov_size_parity/PLAN.md`](../xgov_size_parity/PLAN.md) — xGov size parity analysis
-- [`../puya_parity/PLAN.md`](../puya_parity/PLAN.md) — parity corpus and Phase F C2C coverage
+- [`../completed/puyapy_frontend_parity/PLAN.md`](../completed/puyapy_frontend_parity/PLAN.md) — prior frontend gap plan
+- [`../completed/xgov_size_parity/PLAN.md`](../completed/xgov_size_parity/PLAN.md) — xGov size parity analysis
+- [`../completed/puya_parity/PLAN.md`](../completed/puya_parity/PLAN.md) — parity corpus and Phase F C2C coverage
 - `tests/puya_parity/manifest.tsv` / `tests/puya_parity/compare.py` / `BENCHMARKS.md`
 - `tests/puya_parity/akita_PORTING.md` — conventions from the 95-contract Akita port
 

@@ -1,6 +1,6 @@
 # Rust-to-AVM Direct Compiler (MIR → TEAL) — Architecture & Planning Spec
 
-> **Migration note (Puya IR, Phase 5):** This document records the original direct MIR→TEAL architecture and its historical `avm-teal-ir` crate. The final implementation migrates `rustc_codegen_avm` to the vendored Puya IR/backend pipeline (`MIR -> puya_ir::Program -> gap passes -> Puya optimize/destructure/validate -> puya_mir -> puya_teal -> puya_ussemble`); `crates/avm-teal-ir/` and the legacy lowering path have been deleted. See [`planning/puya_ir/PLAN.md`](../puya_ir/PLAN.md). Original references below are kept for historical context.
+> **Migration note (Puya IR, Phase 5):** This document records the original direct MIR→TEAL architecture and its historical `avm-teal-ir` crate. The final implementation migrates `rustc_codegen_avm` to the vendored Puya IR/backend pipeline (`MIR -> puya_ir::Program -> gap passes -> Puya optimize/destructure/validate -> puya_mir -> puya_teal -> puya_ussemble`); `crates/avm-teal-ir/` and the legacy lowering path have been deleted. See [`planning/completed/puya_ir/PLAN.md`](../puya_ir/PLAN.md). Original references below are kept for historical context.
 
 ## 1. Objective & Design Constraints
 Build a pure-Rust, out-of-tree `rustc` codegen backend (`rustc_codegen_avm`) that compiles `#![no_std]` Rust directly from **MIR to Algorand AVM TEAL** (v11+), bypassing both LLVM and Puya.

@@ -9,7 +9,7 @@ rustc MIR
   -> Puya optimize/destructure/validate -> Puya MIR -> Puya TEAL -> Puya ussemble
 ```
 
-The former custom `avm-teal-ir` crate and legacy MIR→TEAL pipeline were removed in Phase 5 of the Puya IR migration. See `planning/initial_plan/PLAN.md` for the original architecture and `planning/puya_ir/PLAN.md` for the Puya IR migration record and final verification/parity summary. The Rust Puya crates are vendored in the `puya/` submodule (pin recorded in `planning/puya_ir/PLAN.md`); keep `puya/` clean and record any new pinned commit.
+The former custom `avm-teal-ir` crate and legacy MIR→TEAL pipeline were removed in Phase 5 of the Puya IR migration. See `planning/completed/initial_plan/PLAN.md` for the original architecture and `planning/completed/puya_ir/PLAN.md` for the Puya IR migration record and final verification/parity summary. The Rust Puya crates are vendored in the `puya/` submodule (pin recorded in `planning/completed/puya_ir/PLAN.md`); keep `puya/` clean and record any new pinned commit.
 
 ## 1. Toolchain, Build & Test Commands
 

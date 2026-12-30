@@ -38,7 +38,7 @@ This plan adds:
 **Related plans:**
 - [`../abi_ergonomics_arc56/PLAN.md`](../abi_ergonomics_arc56/PLAN.md) — typed C2C ergonomics and
   ARC-56 compliance (independent, but coordinate storage metadata helpers with Workstream B2)
-- [`../puyapy_frontend_parity/PLAN.md`](../puyapy_frontend_parity/PLAN.md) — frontend parity history
+- [`../completed/puyapy_frontend_parity/PLAN.md`](../completed/puyapy_frontend_parity/PLAN.md) — frontend parity history
 - `tests/puya_parity/akita_PORTING.md` — Akita port conventions from the 95-contract port
 
 ---

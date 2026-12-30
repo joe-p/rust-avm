@@ -400,7 +400,7 @@ upstreaming of Puya helpers.
       (`rustc_codegen_avm`, `cargo-avm`).
 - [x] Remove the legacy lowering/emission path and obsolete `AVM_TEAL_BACKEND` switch (or leave
       only a no-op/puya-only setting if documented).
-- [x] Remove stale references in `AGENTS.md`, `planning/puya_parity/*`, `planning/initial_plan/*`,
+- [x] Remove stale references in `AGENTS.md`, `planning/completed/puya_parity/*`, `planning/completed/initial_plan/*`,
       and any docs/comments describing `avm-teal-ir`.
 - [x] Ensure `avm-sdk`/`avm-macros` remain free of external crates and `--offline` contract
       builds still work.

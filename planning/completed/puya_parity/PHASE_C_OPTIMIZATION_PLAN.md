@@ -1,6 +1,6 @@
 # Phase C Optimization Plan: Closing Remaining ARC-4, Event & Tuple Codegen Gaps
 
-> **Historical note (Puya IR migration, Phase 5):** This Phase C optimization plan targeted the former `avm-teal-ir` crate/pipeline, which has been deleted. The current implementation uses the vendored Puya optimizer plus `crates/rustc_codegen_avm/src/puya_backend/gap.rs`; see `planning/puya_ir/PLAN.md`. References to `avm-teal-ir` below are historical.
+> **Historical note (Puya IR migration, Phase 5):** This Phase C optimization plan targeted the former `avm-teal-ir` crate/pipeline, which has been deleted. The current implementation uses the vendored Puya optimizer plus `crates/rustc_codegen_avm/src/puya_backend/gap.rs`; see `planning/completed/puya_ir/PLAN.md`. References to `avm-teal-ir` below are historical.
 
 
 ## 1. Executive Summary

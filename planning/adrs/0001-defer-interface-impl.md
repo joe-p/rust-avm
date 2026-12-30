@@ -3,8 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-29
 - **Related:**
-  - [`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md)
-  - [`../abi_ergonomics_arc56/PLAN.md`](../abi_ergonomics_arc56/PLAN.md)
+  - [`../todo/inheritance_ergonomics/PLAN.md`](../todo/inheritance_ergonomics/PLAN.md)
+  - [`../todo/abi_ergonomics_arc56/PLAN.md`](../todo/abi_ergonomics_arc56/PLAN.md)
 
 ## Context
 

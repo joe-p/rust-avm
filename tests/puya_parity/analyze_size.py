@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline bytecode-size diagnostic report for the Puya parity suite.
 
-This is the Phase 0 instrumentation tool from planning/bytecode_size/PLAN.md.
+This is the Phase 0 instrumentation tool from planning/completed/bytecode_size/PLAN.md.
 It reads the already-compiled artifacts under target/test-out/puya_parity and
 the Puya O2 baselines referenced by tests/puya_parity/manifest.tsv, so it works
 without algod or LocalNet.
