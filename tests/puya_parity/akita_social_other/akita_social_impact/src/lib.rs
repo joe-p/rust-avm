@@ -57,7 +57,7 @@ impl AkitaSocialImpact {
     fn is_subscribed(&self, address: Address, id: u64) -> SubscriptionState {
         let subscriptions = get_akita_app_list(self.akita_dao().value()).subscriptions;
         let info: SubscriptionInfoWithExistence =
-            AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION)
+            AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION())
                 .args((SubscriptionKey { address, id },))
                 .submit_ret();
 
@@ -85,13 +85,13 @@ impl AkitaSocialImpact {
         let (nfd_name_bytes, _) =
             intrinsics::app_global_get_ex_bytes(nfd_app.0, Bytes::from_slice(NFD_GLOBAL_STATE_KEY_NAME));
         let registry = get_other_app_list(self.akita_dao().value()).nfdRegistry;
-        AbiCall::new(AppId(registry), SEL_NFD_REGISTRY_IS_VALID_NFD_APP_ID)
+        AbiCall::new(AppId(registry), SEL_NFD_REGISTRY_IS_VALID_NFD_APP_ID())
             .args((String::from_bytes_unchecked(nfd_name_bytes), nfd_app.0))
             .submit_ret::<bool>()
     }
 
     fn address_verified_on_nfd(&self, account: Address, nfd_app: AppId) -> bool {
-        let ca_algo_data: Bytes = AbiCall::new(nfd_app, SEL_NFD_READ_FIELD)
+        let ca_algo_data: Bytes = AbiCall::new(nfd_app, SEL_NFD_READ_FIELD())
             .args((Bytes::from_slice(NFD_META_KEY_VERIFIED_ADDRESSES),))
             .submit_ret();
 
@@ -218,7 +218,7 @@ impl AkitaSocialImpact {
         }
         let staking = get_akita_app_list(self.akita_dao().value()).staking;
         let weighted_stake: WeightedStake =
-            AbiCall::new(AppId(staking), SEL_STAKING_GET_APP_WEIGHTED_STAKE)
+            AbiCall::new(AppId(staking), SEL_STAKING_GET_APP_WEIGHTED_STAKE())
                 .args((global::current_application_id().0, account, akta, true))
                 .submit_ret();
         self.calculate_staking_impact_score(weighted_stake.amount, weighted_stake.weightedAge)
@@ -269,14 +269,14 @@ impl AkitaSocialImpact {
     fn get_social_impact_score(&self, address: Address) -> u64 {
         let social = get_akita_social_app_list(self.akita_dao().value()).social;
         let inputs: SocialImpactInputs =
-            AbiCall::new(AppId(social), SEL_SOCIAL_GET_SOCIAL_IMPACT_INPUTS)
+            AbiCall::new(AppId(social), SEL_SOCIAL_GET_SOCIAL_IMPACT_INPUTS())
                 .args((address,))
                 .submit_ret();
         self.calculate_social_impact(inputs)
     }
 
     fn nfd_read_field(&self, nfd_app: AppId, field: &[u8]) -> Bytes {
-        AbiCall::new(nfd_app, SEL_NFD_READ_FIELD)
+        AbiCall::new(nfd_app, SEL_NFD_READ_FIELD())
             .args((Bytes::from_slice(field),))
             .submit_ret::<Bytes>()
     }
@@ -470,13 +470,13 @@ impl AkitaSocialImpact {
     ) {
         let staking = AppId(get_akita_app_list(self.akita_dao().value()).staking);
         let akta = get_akita_assets(self.akita_dao().value()).akta;
-        let cost = AbiCall::new(staking, SEL_STAKING_APP_STAKE_COST)
+        let cost = AbiCall::new(staking, SEL_STAKING_APP_STAKE_COST())
             .args((tx::sender(), akta))
             .submit_ret::<u64>();
 
         assert_exact_payment(payment, global::current_application_address(), cost);
 
-        AbiCall::new(staking, SEL_STAKING_COMMIT_APP_SOFT_STAKE)
+        AbiCall::new(staking, SEL_STAKING_COMMIT_APP_SOFT_STAKE())
             .txns((AbiPayment::new(staking.address(), cost),))
             .args((tx::sender(), akta, amount, inheritRoot))
             .submit();
@@ -486,7 +486,7 @@ impl AkitaSocialImpact {
     pub fn checkpointStakingImpact(&self, address: Address) -> StakeCheck {
         let staking = get_akita_app_list(self.akita_dao().value()).staking;
         let akta = get_akita_assets(self.akita_dao().value()).akta;
-        AbiCall::new(AppId(staking), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE)
+        AbiCall::new(AppId(staking), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE())
             .args((global::current_application_id().0, address, akta))
             .submit_ret::<StakeCheck>()
     }
@@ -495,7 +495,7 @@ impl AkitaSocialImpact {
     pub fn stakingImpactCost(&self, address: Address) -> u64 {
         let staking = get_akita_app_list(self.akita_dao().value()).staking;
         let akta = get_akita_assets(self.akita_dao().value()).akta;
-        AbiCall::new(AppId(staking), SEL_STAKING_APP_STAKE_COST)
+        AbiCall::new(AppId(staking), SEL_STAKING_APP_STAKE_COST())
             .args((address, akta))
             .submit_ret::<u64>()
     }

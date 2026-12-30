@@ -159,7 +159,7 @@ impl AbstractedAccountFactory {
         let mut names = DynamicArray::<String>::new();
         names.push(escrow.name);
         let infos: DynamicArray<EscrowInfo> =
-            AbiCall::new(wallet, SELECTOR_GET_ESCROWS)
+            AbiCall::new(wallet, SELECTOR_GET_ESCROWS())
                 .args((names,))
                 .submit_ret::<DynamicArray<EscrowInfo>>();
         let first = infos.get(0);
@@ -179,7 +179,7 @@ impl AbstractedAccountFactory {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(SELECTOR_REKEY_TO_PLUGIN));
+        itxn::field_application_args(SELECTOR_REKEY_TO_PLUGIN());
         arg(revenueManager);
         arg(CALLER_TYPE_GLOBAL);
         arg(escrow.name);
@@ -197,7 +197,7 @@ impl AbstractedAccountFactory {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(revenueManager));
-        itxn::field_application_args(Bytes::from_slice(SELECTOR_REVENUE_MANAGER_OPTIN));
+        itxn::field_application_args(SELECTOR_REVENUE_MANAGER_OPTIN());
         arg(wallet.0);
         arg(true);
         arg(assets);
@@ -207,7 +207,7 @@ impl AbstractedAccountFactory {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(SELECTOR_VERIFY_AUTH));
+        itxn::field_application_args(SELECTOR_VERIFY_AUTH());
         itxn::field_fee(0);
 
         if amount > 0 {
@@ -324,7 +324,7 @@ impl AbstractedAccountFactory {
         // Create the child wallet with the boxed approval program and compile-time clear program.
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
-        itxn::field_application_args(Bytes::from_slice(SELECTOR_CREATE));
+        itxn::field_application_args(SELECTOR_CREATE());
         arg(self.child_contract_version.value());
         arg(dao);
         arg(controlledAddress);
@@ -379,7 +379,7 @@ impl AbstractedAccountFactory {
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(AppId(walletID));
-            itxn::field_application_args(Bytes::from_slice(SELECTOR_SET_BIO));
+            itxn::field_application_args(SELECTOR_SET_BIO());
             arg(bio);
             itxn::field_fee(0);
             itxn::submit();
@@ -396,7 +396,7 @@ impl AbstractedAccountFactory {
                 itxn::begin();
                 itxn::field_type_enum(TxnType::ApplicationCall);
                 itxn::field_application_id(AppId(walletID));
-                itxn::field_application_args(Bytes::from_slice(SELECTOR_REKEY_TO));
+                itxn::field_application_args(SELECTOR_REKEY_TO());
                 arg(global::current_application_address());
                 arg(false);
                 itxn::field_fee(0);
@@ -438,7 +438,7 @@ impl AbstractedAccountFactory {
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(AppId(walletID));
-            itxn::field_application_args(Bytes::from_slice(SELECTOR_ADD_PLUGIN));
+            itxn::field_application_args(SELECTOR_ADD_PLUGIN());
             arg(p.plugin);
             arg(p.caller);
             arg(p.escrow);
@@ -461,7 +461,7 @@ impl AbstractedAccountFactory {
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(AppId(walletID));
-            itxn::field_application_args(Bytes::from_slice(SELECTOR_CHANGE_ADMIN));
+            itxn::field_application_args(SELECTOR_CHANGE_ADMIN());
             arg(admin);
             itxn::field_fee(0);
             itxn::submit();
@@ -521,7 +521,7 @@ impl AbstractedAccountFactory {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(wallet));
-        itxn::field_application_args(Bytes::from_slice(SELECTOR_UPDATE));
+        itxn::field_application_args(SELECTOR_UPDATE());
         arg(self.child_contract_version.value());
         itxn::field_clear_state_program_pages(clearProgram);
         let mut chunkIdx = 0u64;
@@ -570,7 +570,7 @@ impl AbstractedAccountFactory {
                 && txn.application_id() == global::current_application_id()
                 && txn.num_app_args() == 3
                 && txn.on_completion() == OnCompletion::NoOp as u64
-                && txn.app_args(0) == Bytes::from_slice(SELECTOR_INIT_BOXED_CONTRACT)
+                && txn.app_args(0) == SELECTOR_INIT_BOXED_CONTRACT()
                 && txn.sender() == tx::sender(),
             "errIcor"
         );

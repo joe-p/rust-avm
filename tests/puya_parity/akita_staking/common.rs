@@ -448,16 +448,31 @@ pub trait FeeGeneratorState: AkitaBaseState {
 // Shared factory contract traits (state getters + method defaults)
 // ============================================================================
 
-const INIT_BOXED_CONTRACT_SELECTOR: &[u8; 4] =
-    selector!("initBoxedContract(string,uint64)void");
-const ARC58_GET_ESCROWS_SELECTOR: &[u8; 4] =
-    selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
-const ARC58_REKEY_TO_PLUGIN_SELECTOR: &[u8; 4] =
-    selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-const REVENUE_MANAGER_OPTIN_SELECTOR: &[u8; 4] =
-    selector!("optIn(uint64,bool,uint64[],pay)void");
-const ARC58_VERIFY_AUTH_ADDRESS_SELECTOR: &[u8; 4] =
-    selector!("arc58_verifyAuthAddress()void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn INIT_BOXED_CONTRACT_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaStakingCommonAbiMarker as AkitaStakingCommonAbi>::init_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ARC58_GET_ESCROWS_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_escrows)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ARC58_REKEY_TO_PLUGIN_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REVENUE_MANAGER_OPTIN_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaStakingCommonAbiMarker as AkitaStakingCommonAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ARC58_VERIFY_AUTH_ADDRESS_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_verify_auth_address)
+}
 
 /// `FactoryContract` storage (`childContractVersion`, `boxedContract`), extending the
 /// Akita base/fee-generator state.
@@ -519,9 +534,8 @@ pub trait FactoryBase: FactoryState {
         let mut names = Array::<AvmString>::new();
         names.push(name);
         let escrows: Array<(u64, Address, bool)> =
-            AbiCall::new(wallet, ARC58_GET_ESCROWS_SELECTOR)
-                .args((names,))
-                .submit_ret::<Array<(u64, Address, bool)>>();
+            __puya_client_Arc58Abi::arc58_get_escrows(wallet, names)
+                .submit_ret();
         let escrow = escrows.get(0);
         let id = escrow.0;
         puya_sdk::logged_assert!(id != 0, "errNesc");
@@ -546,7 +560,7 @@ pub trait FactoryBase: FactoryState {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(ARC58_REKEY_TO_PLUGIN_SELECTOR));
+        itxn::field_application_args(ARC58_REKEY_TO_PLUGIN_SELECTOR());
         itxn::field_application_args(revenueManager.arc4_encode());
         itxn::field_application_args(1u64.arc4_encode());
         itxn::field_application_args(escrow.name.arc4_encode());
@@ -566,7 +580,7 @@ pub trait FactoryBase: FactoryState {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(revenueManager));
-        itxn::field_application_args(Bytes::from_slice(REVENUE_MANAGER_OPTIN_SELECTOR));
+        itxn::field_application_args(REVENUE_MANAGER_OPTIN_SELECTOR());
         itxn::field_application_args(wallet.0.arc4_encode());
         itxn::field_application_args(true.arc4_encode());
         itxn::field_application_args(assetIds.arc4_encode());
@@ -575,7 +589,7 @@ pub trait FactoryBase: FactoryState {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(ARC58_VERIFY_AUTH_ADDRESS_SELECTOR));
+        itxn::field_application_args(ARC58_VERIFY_AUTH_ADDRESS_SELECTOR());
         itxn::field_fee(0);
 
         if amount > 0 {
@@ -622,7 +636,7 @@ pub trait FactoryBase: FactoryState {
                 && txn.application_id() == global::current_application_id()
                 && txn.num_app_args() == 3
                 && txn.on_completion() == OnCompletion::NoOp as u64
-                && txn.app_args(0) == Bytes::from_slice(INIT_BOXED_CONTRACT_SELECTOR)
+                && txn.app_args(0) == INIT_BOXED_CONTRACT_SELECTOR()
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
@@ -720,3 +734,35 @@ pub trait AkitaBase: AkitaBaseState {
     #[puya_sdk::method]
     fn opUp(&self) {}
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaStakingCommonAbi {
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: puya_sdk::String, arg1: u64);
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: u64, arg1: bool, arg2: puya_sdk::DynamicArray<u64>, arg3: puya_sdk::gtxn::PaymentTxn);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaStakingCommonAbiMarker;
+impl AkitaStakingCommonAbi for AkitaStakingCommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_getEscrows")]
+    fn arc58_get_escrows(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, puya_sdk::Address, bool)>;
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
+    fn arc58_verify_auth_address(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+

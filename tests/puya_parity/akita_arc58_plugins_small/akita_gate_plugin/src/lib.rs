@@ -17,9 +17,16 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const GATE_COST: &[u8; 4] = selector!("cost((uint64,uint64,uint8)[],byte[][])uint64");
-const GATE_REGISTER: &[u8; 4] =
-    selector!("register(pay,(uint64,uint64,uint8)[],byte[][])uint64");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GATE_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GATE_REGISTER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::register)
+}
 
 pub type GateFilter = (u64, u64, u8);
 pub type GateArgs = Array<Bytes>;
@@ -54,7 +61,7 @@ impl GatePlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(gate);
-        itxn::field_application_args(Bytes::from_slice(GATE_COST));
+        itxn::field_application_args(GATE_COST());
         itxn::field_application_args(filters.arc4_encode());
         itxn::field_application_args(args.arc4_encode());
         itxn::field_fee(0);
@@ -73,7 +80,7 @@ impl GatePlugin {
         itxn::field_sender(sender);
         itxn::field_application_id(gate);
         itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
-        itxn::field_application_args(Bytes::from_slice(GATE_REGISTER));
+        itxn::field_application_args(GATE_REGISTER());
         itxn::field_application_args(filters.arc4_encode());
         itxn::field_application_args(args.arc4_encode());
         itxn::field_fee(0);
@@ -93,3 +100,20 @@ impl GatePlugin {
     #[puya_sdk::method]
     pub fn opUp(&self) {}
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GateAbi {
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self, arg0: puya_sdk::DynamicArray<(u64, u64, u8)>, arg1: puya_sdk::DynamicArray<puya_sdk::Bytes>) -> u64;
+    #[puya_sdk::method(name = "register")]
+    fn register(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::DynamicArray<(u64, u64, u8)>, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GateAbiMarker;
+impl GateAbi for GateAbiMarker {}
+

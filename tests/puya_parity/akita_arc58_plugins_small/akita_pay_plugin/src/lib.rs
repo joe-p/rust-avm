@@ -71,7 +71,7 @@ impl PayPlugin {
         }
         let rekey = ApplicationCallTransaction::from_group_index(index);
         rekey.app_id() == wallet
-            && rekey.app_args(0) == Bytes::from_slice(SEL_REKEY_TO_PLUGIN)
+            && rekey.app_args(0) == SEL_REKEY_TO_PLUGIN()
             && intrinsics::btoi(rekey.app_args(1)) == global::current_application_id().0
             && intrinsics::btoi(rekey.app_args(2)) == CALLER_TYPE_ADMIN
     }
@@ -82,7 +82,7 @@ impl PayPlugin {
         let rekey = ApplicationCallTransaction::from_group_index(index);
         puya_sdk::logged_assert!(
             rekey.app_id() == wallet
-                && rekey.app_args(0) == Bytes::from_slice(SEL_REKEY_TO_PLUGIN)
+                && rekey.app_args(0) == SEL_REKEY_TO_PLUGIN()
                 && intrinsics::btoi(rekey.app_args(1)) == global::current_application_id().0,
             "errGctx"
         );

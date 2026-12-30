@@ -58,7 +58,7 @@ fn delete_call_me(app: AppId) {
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(app);
     itxn::field_on_completion(OnCompletion::DeleteApplication);
-    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!("delete()void")));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::delete));
     itxn::field_fee(0);
     itxn::submit();
 }
@@ -76,13 +76,13 @@ impl TestAbiCall {
         let s1 = FixedStruct { a: n + 1, b: n + 2 };
         AbiCall::new(
             app,
-            puya_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_struct_arg),
         )
         .args((s1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            puya_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_struct_ret),
         )
         .submit_ret::<FixedStruct>();
         assert(r1 == s1);
@@ -90,13 +90,13 @@ impl TestAbiCall {
         let s2 = FixedStruct { a: n + 2, b: n + 3 };
         AbiCall::new(
             app,
-            puya_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_struct_arg),
         )
         .args((s2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            puya_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_struct_ret),
         )
         .submit_ret::<FixedStruct>();
         assert(r2 == s2);
@@ -115,13 +115,13 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            puya_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::nested_struct_arg),
         )
         .args((s1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            puya_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::nested_struct_ret),
         )
         .submit_ret::<NestedStruct>();
         assert(r1 == s1);
@@ -132,13 +132,13 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            puya_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::nested_struct_arg),
         )
         .args((s2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            puya_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::nested_struct_ret),
         )
         .submit_ret::<NestedStruct>();
         assert(r2 == s2);
@@ -163,17 +163,13 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            puya_macros::selector!(
-                "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
-            ),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::dynamic_struct_arg),
         )
         .args((s1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            puya_macros::selector!(
-                "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
-            ),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::dynamic_struct_ret),
         )
         .submit_ret::<DynamicStruct>();
         assert(r1 == s1);
@@ -189,17 +185,13 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            puya_macros::selector!(
-                "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
-            ),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::dynamic_struct_arg),
         )
         .args((s2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            puya_macros::selector!(
-                "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
-            ),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::dynamic_struct_ret),
         )
         .submit_ret::<DynamicStruct>();
         assert(r2 == s2);
@@ -216,13 +208,13 @@ impl TestAbiCall {
         let arr1 = FixedStruct3::full(fs1);
         AbiCall::new(
             app,
-            puya_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_arr_arg),
         )
         .args((arr1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            puya_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_arr_ret),
         )
         .submit_ret::<FixedStruct3>();
         assert(r1 == arr1);
@@ -231,13 +223,13 @@ impl TestAbiCall {
         let arr2 = FixedStruct3::full(fs2);
         AbiCall::new(
             app,
-            puya_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_arr_arg),
         )
         .args((arr2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            puya_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_arr_ret),
         )
         .submit_ret::<FixedStruct3>();
         assert(r2 == arr2);
@@ -257,13 +249,13 @@ impl TestAbiCall {
         arr1.push(fs1);
         AbiCall::new(
             app,
-            puya_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::native_arr_arg),
         )
         .args((arr1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            puya_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::native_arr_ret),
         )
         .submit_ret::<Array<FixedStruct>>();
         assert(r1 == arr1);
@@ -275,13 +267,13 @@ impl TestAbiCall {
         arr2.push(fs2);
         AbiCall::new(
             app,
-            puya_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::native_arr_arg),
         )
         .args((arr2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            puya_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::native_arr_ret),
         )
         .submit_ret::<Array<FixedStruct>>();
         assert(r2 == arr2);
@@ -296,14 +288,14 @@ impl TestAbiCall {
         let fs = FixedStruct::arc4_default();
         AbiCall::new(
             app,
-            puya_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_struct_arg),
         )
         .args((fs,))
         .submit();
         let ns = NestedStruct::arc4_default();
         AbiCall::new(
             app,
-            puya_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::nested_struct_arg),
         )
         .args((ns,))
         .submit();
@@ -316,28 +308,26 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            puya_macros::selector!(
-                "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
-            ),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::dynamic_struct_arg),
         )
         .args((ds,))
         .submit();
         let fa = FixedStruct3::arc4_default();
         AbiCall::new(
             app,
-            puya_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::fixed_arr_arg),
         )
         .args((fa,))
         .submit();
         let na = Array::<FixedStruct>::new();
         AbiCall::new(
             app,
-            puya_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
+            puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::native_arr_arg),
         )
         .args((na,))
         .submit();
 
-        AbiCall::new(app, puya_macros::selector!("log_it()void")).submit();
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<MutableNativeTypesAbiCallAbiMarker as MutableNativeTypesAbiCallAbi>::log_it)).submit();
         assert(itxn::num_logs() == 5);
         assert(itxn::log(0) == Bytes::bzero(size_of::<FixedStruct>()));
         assert(itxn::log(1) == Bytes::bzero(size_of::<NestedStruct>()));
@@ -349,3 +339,40 @@ impl TestAbiCall {
         delete_call_me(app);
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait MutableNativeTypesAbiCallAbi {
+    #[puya_sdk::method(name = "delete")]
+    fn delete(&self);
+    #[puya_sdk::method(name = "fixed_struct_arg")]
+    fn fixed_struct_arg(&self, arg0: (u64, u64));
+    #[puya_sdk::method(name = "fixed_struct_ret")]
+    fn fixed_struct_ret(&self) -> (u64, u64);
+    #[puya_sdk::method(name = "nested_struct_arg")]
+    fn nested_struct_arg(&self, arg0: ((u64, u64), u64));
+    #[puya_sdk::method(name = "nested_struct_ret")]
+    fn nested_struct_ret(&self) -> ((u64, u64), u64);
+    #[puya_sdk::method(name = "dynamic_struct_arg")]
+    fn dynamic_struct_arg(&self, arg0: (u64, u64, puya_sdk::Bytes, puya_sdk::String, puya_sdk::DynamicArray<(u64, u64)>));
+    #[puya_sdk::method(name = "dynamic_struct_ret")]
+    fn dynamic_struct_ret(&self) -> (u64, u64, puya_sdk::Bytes, puya_sdk::String, puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "fixed_arr_arg")]
+    fn fixed_arr_arg(&self, arg0: puya_sdk::FixedArray<(u64, u64), 3>);
+    #[puya_sdk::method(name = "fixed_arr_ret")]
+    fn fixed_arr_ret(&self) -> puya_sdk::FixedArray<(u64, u64), 3>;
+    #[puya_sdk::method(name = "native_arr_arg")]
+    fn native_arr_arg(&self, arg0: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "native_arr_ret")]
+    fn native_arr_ret(&self) -> puya_sdk::DynamicArray<(u64, u64)>;
+    #[puya_sdk::method(name = "log_it")]
+    fn log_it(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct MutableNativeTypesAbiCallAbiMarker;
+impl MutableNativeTypesAbiCallAbi for MutableNativeTypesAbiCallAbiMarker {}
+

@@ -148,7 +148,7 @@ impl StakingPoolFactory {
         itxn::field_approval_program_pages(self.childApprovalChunk(1));
         itxn::field_approval_program_pages(self.childApprovalChunk(2));
         itxn::field_approval_program_pages(self.childApprovalChunk(3));
-        itxn::field_application_args(Bytes::from_slice(SEL_STAKING_POOL_CREATE));
+        itxn::field_application_args(SEL_STAKING_POOL_CREATE());
         itxn::field_application_args(title.arc4_encode());
         itxn::field_application_args(r#type.arc4_encode());
         itxn::field_application_args(tx::sender().arc4_encode());
@@ -177,8 +177,7 @@ impl StakingPoolFactory {
             global::min_balance(),
         )
         .submit();
-        AbiCall::new(AppId(new_pool_app.0), SEL_STAKING_POOL_INIT)
-            .args((akitaRoyalty,))
+        common::__puya_client_StakingPoolAbi::init(AppId(new_pool_app.0), akitaRoyalty)
             .submit();
         new_pool_app.0
     }
@@ -277,7 +276,7 @@ impl StakingPoolFactory {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(appId));
-        itxn::field_application_args(Bytes::from_slice(SEL_STAKING_POOL_DELETE));
+        itxn::field_application_args(SEL_STAKING_POOL_DELETE());
         itxn::field_application_args(tx::sender().arc4_encode());
         itxn::field_on_completion(OnCompletion::DeleteApplication);
         itxn::field_fee(0);

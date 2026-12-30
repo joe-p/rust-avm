@@ -147,9 +147,8 @@ impl XGovRegistryInterface for XgovRegistryMock {
         approval_votes: u64,
         rejection_votes: u64,
     ) {
-        let error = AbiCall::new(AppId(proposal_id), VOTE_SELECTOR)
-            .args((xgov_address, approval_votes, rejection_votes))
-            .submit_ret::<String>();
+        let error = common::__puya_client_XgovCommonAbi::vote(AppId(proposal_id), xgov_address, approval_votes, rejection_votes)
+            .submit_ret();
 
         arc4::match_arc65_error!(
             error,
@@ -165,9 +164,8 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: Array<Address>) {
-        let error = AbiCall::new(AppId(proposal_id), UNASSIGN_ABSENTEES_SELECTOR)
-            .args((absentees,))
-            .submit_ret::<String>();
+        let error = common::__puya_client_XgovCommonAbi::unassign_absentees(AppId(proposal_id), absentees)
+            .submit_ret();
 
         arc4::match_arc65_error!(
             error,
@@ -179,7 +177,7 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn pay_grant_proposal(&self, proposal_id: u64) {
-        let error = AbiCall::new(AppId(proposal_id), FUND_SELECTOR).submit_ret::<String>();
+        let error = AbiCall::new(AppId(proposal_id), FUND_SELECTOR()).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -190,7 +188,7 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn finalize_proposal(&self, proposal_id: u64) {
-        let error = AbiCall::new(AppId(proposal_id), FINALIZE_SELECTOR).submit_ret::<String>();
+        let error = AbiCall::new(AppId(proposal_id), FINALIZE_SELECTOR()).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -202,7 +200,7 @@ impl XGovRegistryInterface for XgovRegistryMock {
     }
 
     fn drop_proposal(&self, proposal_id: u64) {
-        let error = AbiCall::new(AppId(proposal_id), DROP_SELECTOR).submit_ret::<String>();
+        let error = AbiCall::new(AppId(proposal_id), DROP_SELECTOR()).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,

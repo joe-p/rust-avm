@@ -25,8 +25,8 @@ impl EventEmitter {
     #[method(events = ["Swapped"])]
     pub fn emit_swapped(&self, a: UInt64, b: UInt64) {
         arc4::emit(Swapped { a: b, b: a });
-        arc4::emit_raw(puya_sdk::selector!("Swapped(uint64,uint64)"), (b, a));
-        arc4::emit_raw(puya_sdk::selector!("Swapped(uint64,uint64)"), (b, a));
+        arc4::emit_raw(<Swapped as arc4::Arc28Event>::event_selector(), (b, a));
+        arc4::emit_raw(<Swapped as arc4::Arc28Event>::event_selector(), (b, a));
     }
 
     #[method(events = ["NativeSwapped"])]
@@ -37,10 +37,16 @@ impl EventEmitter {
     #[method]
     pub fn emit_ufixed(&self, a: BigUFixed<256, 16>, b: UFixed<64, 2>) {
         arc4::emit_raw(
-            puya_sdk::selector!("AnEvent(ufixed256x16,ufixed64x2)"),
+            puya_sdk::intrinsics::arc28_event_selector::<AnEvent>(),
             (a, b),
         );
     }
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AnEvent {
+    a: BigUFixed<256, 16>,
+    b: UFixed<64, 2>,
 }
 
 #[panic_handler]

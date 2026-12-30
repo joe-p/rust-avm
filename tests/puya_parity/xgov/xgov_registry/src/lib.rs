@@ -765,7 +765,7 @@ impl XGovRegistry {
         itxn::field_clear_state_program_pages(compiled_clear_state);
         itxn::field_approval_program_pages(page_1);
         itxn::field_approval_program_pages(page_2);
-        itxn::field_application_args(Bytes::from_slice(PROPOSAL_CREATE_SELECTOR));
+        itxn::field_application_args(PROPOSAL_CREATE_SELECTOR());
         itxn::field_application_args(tx::sender().arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -810,9 +810,8 @@ impl XGovRegistry {
         xgov.field_last_vote_timestamp()
             .set(global::latest_timestamp());
 
-        let error = AbiCall::new(AppId(proposal_id), VOTE_SELECTOR)
-            .args((xgov_address, approval_votes, rejection_votes))
-            .submit_ret::<String>();
+        let error = common::__puya_client_XgovCommonAbi::vote(AppId(proposal_id), xgov_address, approval_votes, rejection_votes)
+            .submit_ret();
 
         arc4::match_arc65_error!(
             error,
@@ -831,9 +830,8 @@ impl XGovRegistry {
 
         assert(self._is_proposal(AppId(proposal_id)));
 
-        let error = AbiCall::new(AppId(proposal_id), UNASSIGN_ABSENTEES_SELECTOR)
-            .args((absentees,))
-            .submit_ret::<String>();
+        let error = common::__puya_client_XgovCommonAbi::unassign_absentees(AppId(proposal_id), absentees)
+            .submit_ret();
 
         arc4::match_arc65_error!(
             error,
@@ -882,7 +880,7 @@ impl XGovRegistry {
 
         self.disburse_funds(proposer, requested_amount);
 
-        let error = AbiCall::new(AppId(proposal_id), FUND_SELECTOR).submit_ret::<String>();
+        let error = AbiCall::new(AppId(proposal_id), FUND_SELECTOR()).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -901,7 +899,7 @@ impl XGovRegistry {
 
         assert(self._is_proposal(AppId(proposal_id)));
 
-        let error = AbiCall::new(AppId(proposal_id), FINALIZE_SELECTOR).submit_ret::<String>();
+        let error = AbiCall::new(AppId(proposal_id), FINALIZE_SELECTOR()).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,
@@ -923,7 +921,7 @@ impl XGovRegistry {
         let proposer = self.get_proposal_proposer(AppId(proposal_id));
         assert(tx::sender() == proposer);
 
-        let error = AbiCall::new(AppId(proposal_id), DROP_SELECTOR).submit_ret::<String>();
+        let error = AbiCall::new(AppId(proposal_id), DROP_SELECTOR()).submit_ret::<String>();
 
         arc4::match_arc65_error!(
             error,

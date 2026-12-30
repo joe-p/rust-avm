@@ -82,7 +82,7 @@ impl InferenceNetwork {
     fn get_escrow(&self, name: String) -> EscrowInfo {
         let wallet = get_akita_dao_wallet_app(self.akita_dao().value());
         let escrows: Array<EscrowInfo> =
-            AbiCall::new(wallet, SEL_ARC58_GET_ESCROWS)
+            AbiCall::new(wallet, SEL_ARC58_GET_ESCROWS())
                 .args((Array::<String>::from((name,)),))
                 .submit_ret();
         let escrow = escrows.get(0);
@@ -100,7 +100,7 @@ impl InferenceNetwork {
         // arc58_rekeyToPlugin(revenueManager, CallerTypeGlobal, escrow.name, [0], [])
         submit_app_call_with_args(
             wallet.0,
-            SEL_ARC58_REKEY_TO_PLUGIN,
+            SEL_ARC58_REKEY_TO_PLUGIN(),
             true,
             revenueManager,
             CALLER_TYPE_GLOBAL,
@@ -124,7 +124,7 @@ impl InferenceNetwork {
 
         itxn::next();
         itxn::field_application_id(AppId(revenueManager));
-        itxn::field_application_args(Bytes::from_slice(SEL_OPTIN_PLUGIN_OPT_IN));
+        itxn::field_application_args(SEL_OPTIN_PLUGIN_OPT_IN());
         push_itxn_arg(wallet.0);
         push_itxn_arg(true);
         push_itxn_arg(Array::<u64>::from((asset,)));
@@ -134,7 +134,7 @@ impl InferenceNetwork {
         // arc58_verifyAuthAddress()
         itxn::next();
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(SEL_ARC58_VERIFY_AUTH_ADDRESS));
+        itxn::field_application_args(SEL_ARC58_VERIFY_AUTH_ADDRESS());
         itxn::field_type_enum(puya_sdk::TxnType::ApplicationCall);
         itxn::field_fee(0);
 
@@ -376,7 +376,7 @@ impl InferenceNetwork {
     fn paid_subscription(&self, info: Pool, subscription: SubscriptionKey) -> u64 {
         let subscriptions = get_akita_app_list(self.akita_dao().value()).subscriptions;
         let sub: SubscriptionInfoWithExistence =
-            AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION)
+            AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION())
                 .args((subscription,))
                 .submit_ret();
         puya_sdk::logged_assert!(
@@ -387,7 +387,7 @@ impl InferenceNetwork {
                 && sub.startDate <= global::latest_timestamp(),
             "errInns"
         );
-        let shutdown = AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_IS_SHUTDOWN)
+        let shutdown = AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_IS_SHUTDOWN())
             .args((info.merchant, info.serviceID))
             .submit_ret::<bool>();
         puya_sdk::logged_assert!(

@@ -38,11 +38,11 @@ impl MetaPlugin {
             } else {
                 Bytes::empty()
             };
-            let body = if selector == Bytes::from_slice(SEL_META_VALIDATE_POLICY)
+            let body = if selector == SEL_META_VALIDATE_POLICY()
                 && puya_sdk::tx::num_app_args() == 2
             {
                 puya_sdk::tx::application_args(1)
-            } else if selector == Bytes::from_slice(SEL_META_CONFIGURE_POLICY)
+            } else if selector == SEL_META_CONFIGURE_POLICY()
                 && puya_sdk::tx::num_app_args() == 8
             {
                 puya_sdk::tx::application_args(6)
@@ -136,7 +136,7 @@ impl MetaPlugin {
             emit_app_call(
                 true,
                 AppId(plugin),
-                SEL_META_VALIDATE_POLICY,
+                SEL_META_VALIDATE_POLICY(),
                 false,
                 Address::zero(),
                 false,
@@ -153,7 +153,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_RECORD_COST,
+            SEL_META_RECORD_COST(),
             false,
             Address::zero(),
             false,
@@ -178,7 +178,7 @@ impl MetaPlugin {
         emit_app_call(
             false,
             self.registry.get(),
-            SEL_META_SET_POLICY,
+            SEL_META_SET_POLICY(),
             true,
             sender,
             true,
@@ -209,7 +209,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_REMOVE_POLICY,
+            SEL_META_REMOVE_POLICY(),
             true,
             sender,
             true,
@@ -229,7 +229,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_SET_POLICY_WRITER,
+            SEL_META_SET_POLICY_WRITER(),
             true,
             sender,
             true,
@@ -315,7 +315,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_RECORD_COST,
+            SEL_META_RECORD_COST(),
             true,
             sender,
             false,
@@ -340,7 +340,7 @@ impl MetaPlugin {
         emit_app_call(
             false,
             self.registry.get(),
-            SEL_META_SET_RECORD,
+            SEL_META_SET_RECORD(),
             true,
             sender,
             true,
@@ -372,7 +372,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_REMOVE_RECORD,
+            SEL_META_REMOVE_RECORD(),
             true,
             sender,
             true,
@@ -409,7 +409,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_ROOT_COSTS,
+            SEL_META_ROOT_COSTS(),
             false,
             Address::zero(),
             false,
@@ -432,7 +432,7 @@ impl MetaPlugin {
         emit_app_call(
             false,
             self.registry.get(),
-            SEL_META_ADD_ROOT,
+            SEL_META_ADD_ROOT(),
             true,
             sender,
             true,
@@ -458,7 +458,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_UPDATE_ROOT,
+            SEL_META_UPDATE_ROOT(),
             true,
             sender,
             true,
@@ -477,7 +477,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_DELETE_ROOT,
+            SEL_META_DELETE_ROOT(),
             true,
             sender,
             true,
@@ -502,7 +502,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_DATA_COSTS,
+            SEL_META_DATA_COSTS(),
             false,
             Address::zero(),
             false,
@@ -527,7 +527,7 @@ impl MetaPlugin {
         emit_app_call(
             false,
             self.registry.get(),
-            SEL_META_ADD_DATA,
+            SEL_META_ADD_DATA(),
             true,
             sender,
             true,
@@ -553,7 +553,7 @@ impl MetaPlugin {
         emit_app_call(
             true,
             self.registry.get(),
-            SEL_META_DELETE_DATA,
+            SEL_META_DELETE_DATA(),
             true,
             sender,
             true,
@@ -588,7 +588,7 @@ impl MetaPlugin {
         emit_app_call(
             false,
             self.registry.get(),
-            SEL_META_ADD_TYPE,
+            SEL_META_ADD_TYPE(),
             true,
             sender,
             true,

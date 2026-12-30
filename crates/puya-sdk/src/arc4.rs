@@ -2337,8 +2337,8 @@ pub fn abi_return_at<T: Arc4Codec>(group_idx: u64) -> T {
 
 /// Logs an ARC-28 event prefixed with its 4-byte `SHA-512/256("Name(...)")` selector.
 #[inline(always)]
-pub fn emit_raw<T: Arc4Codec>(selector: &[u8; 4], payload: T) {
-    Bytes::from_slice(selector).concat(payload.arc4_encode()).log();
+pub fn emit_raw<T: Arc4Codec>(selector: impl IntoAbiSelector, payload: T) {
+    selector.into_abi_selector().concat(payload.arc4_encode()).log();
 }
 
 /// Builds an ARC-65 error string (`"ERR:" + msg`) for a `type.Error` return value.

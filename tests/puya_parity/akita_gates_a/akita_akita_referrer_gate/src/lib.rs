@@ -96,8 +96,7 @@ impl AkitaReferrerGate {
         let info = self.registry.get(registryID);
         let escrow = other_app_list_escrow_id(self.akita_dao().value());
         let registered: Bytes =
-            AbiCall::new(AppId(escrow), ESCROW_GET_SELECTOR)
-                .args((caller,))
+            common::__puya_client_EscrowAbi::get(AppId(escrow), caller)
                 .submit_ret();
         if registered != args {
             return false;

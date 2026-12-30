@@ -21,12 +21,31 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const POOL_CREATE_APPLICATION: &[u8; 4] =
-    selector!("createApplication(uint64,uint64,uint64,uint64)void");
-const POOL_ADD_STAKE: &[u8; 4] = selector!("addStake(pay,address)uint64");
-const POOL_PAY_TOKEN_REWARD: &[u8; 4] = selector!("payTokenReward(address,uint64,uint64)void");
-const POOL_GO_OFFLINE: &[u8; 4] = selector!("goOffline()void");
-const NFD_IS_VALID_APP_ID: &[u8; 4] = selector!("isValidNfdAppId(string,uint64)bool");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_CREATE_APPLICATION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::create_application)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ADD_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::add_stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_PAY_TOKEN_REWARD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::pay_token_reward)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_GO_OFFLINE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::go_offline)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn NFD_IS_VALID_APP_ID() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<IsValidNfdNfdIsValidAbiMarker as IsValidNfdNfdIsValidAbi>::is_valid_nfd_app_id)
+}
 
 /// The `StakingPool` port's clear program (`#pragma version 11; pushint 1; return`).
 /// TEALScript compiles this in through `StakingPool.clearProgram()`. Kept as a manual
@@ -481,7 +500,7 @@ impl ValidatorRegistry {
         itxn::field_global_num_uint(STAKING_POOL_GLOBAL_UINTS);
         itxn::field_global_num_byte_slice(STAKING_POOL_GLOBAL_BYTES);
         itxn::field_extra_program_pages(3);
-        itxn::field_application_args(Bytes::from_slice(POOL_CREATE_APPLICATION));
+        itxn::field_application_args(POOL_CREATE_APPLICATION());
         arg(global::current_application_id().0);
         arg(validator_id);
         arg(num_pools);
@@ -811,7 +830,7 @@ impl ValidatorRegistry {
                         .set_item(i, 0);
 
                     // Force that pool offline since it's moving nodes !
-                    AbiCall::new(AppId(pool_app_id), POOL_GO_OFFLINE).submit();
+                    AbiCall::new(AppId(pool_app_id), POOL_GO_OFFLINE()).submit();
 
                     self.add_pool_to_node(validator_id, pool_app_id, node_num);
                     return;
@@ -963,7 +982,7 @@ impl ValidatorRegistry {
         itxn::field_receiver(AppId(pool_app_id).address());
         itxn::field_fee(0);
         itxn::next();
-        app_call_fields(pool_app_id, POOL_ADD_STAKE);
+        app_call_fields(pool_app_id, POOL_ADD_STAKE());
         arg(staker);
         itxn::submit();
         ensure_opcode_budget(500);
@@ -995,7 +1014,7 @@ impl ValidatorRegistry {
         reward_token_id: u64,
         amount: u64,
     ) {
-        begin_app_call(self.pool_app_id(validator_id, 0), POOL_PAY_TOKEN_REWARD);
+        begin_app_call(self.pool_app_id(validator_id, 0), POOL_PAY_TOKEN_REWARD());
         arg(receiver);
         arg(reward_token_id);
         arg(amount);
@@ -1190,7 +1209,7 @@ fn nfd_owner(nfd_app_id: u64) -> Bytes {
 /// Checks with the NFD registry that the given NFD App id (by its own claimed name) is valid.
 fn is_nfd_app_id_valid(nfd_app_id: u64) -> bool {
     let name = String::from_bytes_unchecked(app_global_bytes(nfd_app_id, b"i.name"));
-    AbiCall::new(AppId(nfd_registry_app_id()), NFD_IS_VALID_APP_ID)
+    AbiCall::new(AppId(nfd_registry_app_id()), NFD_IS_VALID_APP_ID())
         .args((name, nfd_app_id))
         .submit_ret::<bool>()
 }
@@ -1198,7 +1217,7 @@ fn is_nfd_app_id_valid(nfd_app_id: u64) -> bool {
 /// Checks if the address is in an (already validated) NFD's list of verified addresses, stored
 /// packed in `v.caAlgo.0.as` as a 'set' of 32-byte PKs.
 fn is_address_in_nfd_ca_algo_list(nfd_app_id: u64, addr_to_find: Address) -> bool {
-    begin_app_call(nfd_app_id, b"read_property");
+    begin_app_call(nfd_app_id, puya_sdk::Bytes::from_str("read_property"));
     itxn::field_application_args(Bytes::from_slice(b"v.caAlgo.0.as"));
     itxn::submit();
     let ca_algo_data = itxn::last_log();
@@ -1227,3 +1246,35 @@ fn max_allowed_stake() -> u64 {
 fn max_algo_allowed_per_pool() -> u64 {
     global::payouts_max_balance()
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait IsValidNfdNfdIsValidAbi {
+    #[puya_sdk::method(name = "isValidNfdAppId")]
+    fn is_valid_nfd_app_id(&self, arg0: puya_sdk::String, arg1: u64) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct IsValidNfdNfdIsValidAbiMarker;
+impl IsValidNfdNfdIsValidAbi for IsValidNfdNfdIsValidAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PoolAbi {
+    #[puya_sdk::method(name = "createApplication")]
+    fn create_application(&self, arg0: u64, arg1: u64, arg2: u64, arg3: u64);
+    #[puya_sdk::method(name = "addStake")]
+    fn add_stake(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "payTokenReward")]
+    fn pay_token_reward(&self, arg0: puya_sdk::Address, arg1: u64, arg2: u64);
+    #[puya_sdk::method(name = "goOffline")]
+    fn go_offline(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PoolAbiMarker;
+impl PoolAbi for PoolAbiMarker {}
+

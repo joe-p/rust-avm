@@ -172,11 +172,11 @@ impl Gate {
         args: Bytes,
     ) -> bool {
         if use_ctx && self.is_ctx_aware(filter.1) {
-            return AbiCall::new(AppId(filter.1), CHECK_FOR_SELECTOR)
+            return AbiCall::new(AppId(filter.1), CHECK_FOR_SELECTOR())
                 .args((ctx, filter.2, args))
                 .submit_ret();
         }
-        AbiCall::new(AppId(filter.1), CHECK_SELECTOR)
+        AbiCall::new(AppId(filter.1), CHECK_SELECTOR())
             .args((ctx.principal, filter.2, args))
             .submit_ret()
     }
@@ -257,14 +257,14 @@ impl Gate {
         let mut i = 0u64;
         while i < filters.len() {
             let filter = filters.get(i);
-            let cost: u64 = AbiCall::new(AppId(filter.1), COST_SELECTOR)
+            let cost: u64 = AbiCall::new(AppId(filter.1), COST_SELECTOR())
                 .args((args.get(i),))
                 .submit_ret();
             logged_assert!(cost <= MaxSubGateCost, "errScst");
             required_costs += cost;
 
             let receiver = AppId(filter.1).address();
-            let registry_entry: u64 = arc4::AbiCall::new(AppId(filter.1), REGISTER_SELECTOR)
+            let registry_entry: u64 = arc4::AbiCall::new(AppId(filter.1), REGISTER_SELECTOR())
                 .txns((arc4::AbiPayment::new(receiver, cost),))
                 .args((args.get(i),))
                 .submit_ret::<u64>();
@@ -323,7 +323,7 @@ impl Gate {
         let mut i = 0u64;
         while i < filters.len() {
             let filter = filters.get(i);
-            let cost: u64 = AbiCall::new(AppId(filter.1), COST_SELECTOR)
+            let cost: u64 = AbiCall::new(AppId(filter.1), COST_SELECTOR())
                 .args((args.get(i),))
                 .submit_ret();
             logged_assert!(cost <= MaxSubGateCost, "errScst");
@@ -358,7 +358,7 @@ impl Gate {
         while i < entries.len() {
             let entry = entries.get(i);
             let entry_args: Bytes =
-                AbiCall::new(AppId(entry.1), GET_ENTRY_SELECTOR)
+                AbiCall::new(AppId(entry.1), GET_ENTRY_SELECTOR())
                     .args((entry.2,))
                     .submit_ret();
             entries_with_args.push(GateFilterEntryWithArgs {

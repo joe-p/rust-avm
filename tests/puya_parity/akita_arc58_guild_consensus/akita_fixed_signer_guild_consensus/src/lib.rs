@@ -61,9 +61,16 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const ARC58_REKEY_TO_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-const ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] = puya_sdk::selector!("arc58_verifyAuthAddress()void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ARC58_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ARC58_VERIFY_AUTH_ADDRESS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_verify_auth_address)
+}
 
 #[puya_sdk::contract(
     name = "FixedSignerGuildConsensus",
@@ -697,7 +704,7 @@ impl FixedSignerGuildConsensus {
         let balanceBefore = global::current_application_address().balance();
         itxn::begin();
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(ARC58_REKEY_TO_PLUGIN));
+        itxn::field_application_args(ARC58_REKEY_TO_PLUGIN());
         itxn::field_application_args(plugin.arc4_encode());
         itxn::field_application_args(0u64.arc4_encode());
         itxn::field_application_args(escrow.arc4_encode());
@@ -723,7 +730,7 @@ impl FixedSignerGuildConsensus {
 
         itxn::next();
         itxn::field_application_id(wallet);
-        itxn::field_application_args(Bytes::from_slice(ARC58_VERIFY_AUTH_ADDRESS));
+        itxn::field_application_args(ARC58_VERIFY_AUTH_ADDRESS());
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_fee(0);
         itxn::submit();
@@ -822,3 +829,20 @@ impl FixedSignerGuildConsensus {
 }
 
 impl GuildConsensusBase for FixedSignerGuildConsensus {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
+    fn arc58_verify_auth_address(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+

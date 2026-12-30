@@ -64,7 +64,7 @@ impl AkitaSocialGraph {
 
     fn is_banned(&self, account: Address) -> bool {
         let moderation = get_akita_social_app_list(self.akita_dao().value()).moderation;
-        AbiCall::new(AppId(moderation), SEL_MODERATION_IS_BANNED)
+        AbiCall::new(AppId(moderation), SEL_MODERATION_IS_BANNED())
             .args((account,))
             .submit_ret::<bool>()
     }
@@ -87,7 +87,7 @@ impl AkitaSocialGraph {
 
     fn get_meta(&self, address: Address) -> MetaValue {
         let social = get_akita_social_app_list(self.akita_dao().value()).social;
-        AbiCall::new(AppId(social), SEL_SOCIAL_GET_META)
+        AbiCall::new(AppId(social), SEL_SOCIAL_GET_META())
             .args((address,))
             .submit_ret::<MetaValue>()
     }
@@ -99,8 +99,7 @@ impl AkitaSocialGraph {
         newFollowerCount: u64,
     ) {
         let social = get_akita_social_app_list(self.akita_dao().value()).social;
-        AbiCall::new(AppId(social), SEL_SOCIAL_UPDATE_FOLLOWER_META)
-            .args((account, newFollowerIndex, newFollowerCount))
+        common::__puya_client_SocialAbi::update_follower_meta(AppId(social), account, newFollowerIndex, newFollowerCount)
             .submit();
     }
 

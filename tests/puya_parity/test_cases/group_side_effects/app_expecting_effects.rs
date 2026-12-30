@@ -33,7 +33,7 @@ impl AppExpectingEffects {
     #[puya_macros::method]
     pub fn log_group(&self, app_call: gtxn::ApplicationCallTransaction) {
         assert(
-            app_call.app_args(0) == Bytes::from_slice(puya_macros::selector!("some_value()uint64")),
+            app_call.app_args(0) == puya_sdk::arc4::method_selector(<GroupSideEffectsAppExpectingEffectsAbiMarker as GroupSideEffectsAppExpectingEffectsAbi>::some_value),
         );
         assert(app_call.num_logs() == 1);
         assert(
@@ -42,3 +42,18 @@ impl AppExpectingEffects {
         );
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GroupSideEffectsAppExpectingEffectsAbi {
+    #[puya_sdk::method(name = "some_value")]
+    fn some_value(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GroupSideEffectsAppExpectingEffectsAbiMarker;
+impl GroupSideEffectsAppExpectingEffectsAbi for GroupSideEffectsAppExpectingEffectsAbiMarker {}
+

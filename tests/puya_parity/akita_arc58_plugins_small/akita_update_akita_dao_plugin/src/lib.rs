@@ -26,28 +26,81 @@ const MAX_PROGRAM_TOTAL_PAGES: u64 = 8;
 const PROPOSAL_ACTION_TYPE_UPGRADE_APP: u8 = 10;
 const UPGRADE_BINDING_NOTE_PROPOSAL: &[u8] = b"akita:upgrade-binding:proposal";
 
-const SEL_DAO_GET_PROPOSAL: &[u8; 4] = selector!(
-    "getProposal(uint64)(uint8,byte[36],(uint64,uint64,uint64),address,uint64,uint64,uint64,(uint8,byte[])[])"
-);
-const SEL_DAO_IS_UPGRADE_LEASE: &[u8; 4] = selector!("isUpgradeLease(uint64,byte[32])bool");
-const SEL_DAO_MUST_GET_EXECUTION: &[u8; 4] =
-    selector!("mustGetExecution(byte[32])(uint64,uint64)");
-const SEL_DAO_OP_UP: &[u8; 4] = selector!("opUp()void");
-const SEL_UPDATE_AKITA_DAO: &[u8; 4] = selector!("updateAkitaDAO(uint64)void");
-const SEL_UPDATE_AKITA_DAO_ESCROW: &[u8; 4] =
-    selector!("updateAkitaDAOEscrow((string,uint64))void");
-const SEL_UPDATE_REVOCATION: &[u8; 4] = selector!("updateRevocation(uint64)void");
-const SEL_FACTORY_INIT_BOXED: &[u8; 4] = selector!("initBoxedContract(string,uint64)void");
-const SEL_FACTORY_LOAD_BOXED: &[u8; 4] = selector!("loadBoxedContract(uint64,byte[])void");
-const SEL_UPDATE: &[u8; 4] = selector!("update(string)void");
-const SEL_PLUGIN_LOAD_BOXED: &[u8; 4] = selector!("loadBoxedContract(uint64,uint64,byte[])void");
-const SEL_PLUGIN_INIT_BOXED: &[u8; 4] =
-    selector!("initBoxedContract(uint64,string,uint64)void");
-const SEL_PLUGIN_UPDATE_APP: &[u8; 4] = selector!("updateApp(uint64,bool,uint64)void");
-const SEL_PLUGIN_UPDATE_APP_SCHEMA: &[u8; 4] =
-    selector!("updateAppWithSchema(uint64,bool,uint64,uint64,uint64)void");
-const SEL_PLUGIN_UPDATE_FACTORY_CHILD: &[u8; 4] =
-    selector!("updateFactoryChildContract(uint64,bool,uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_DAO_GET_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::get_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_DAO_IS_UPGRADE_LEASE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::is_upgrade_lease)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_DAO_MUST_GET_EXECUTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::must_get_execution)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_DAO_OP_UP() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::op_up)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_UPDATE_AKITA_DAO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaUpdateAkitaDaoPluginAbiMarker as AkitaUpdateAkitaDaoPluginAbi>::update_akita_dao)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_UPDATE_AKITA_DAO_ESCROW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaUpdateAkitaDaoPluginAbiMarker as AkitaUpdateAkitaDaoPluginAbi>::update_akita_daoescrow)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_UPDATE_REVOCATION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaUpdateAkitaDaoPluginAbiMarker as AkitaUpdateAkitaDaoPluginAbi>::update_revocation)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_FACTORY_INIT_BOXED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::init_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_FACTORY_LOAD_BOXED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::load_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_UPDATE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaUpdateAkitaDaoPluginAbiMarker as AkitaUpdateAkitaDaoPluginAbi>::update)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_PLUGIN_LOAD_BOXED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PluginAbiMarker as PluginAbi>::load_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_PLUGIN_INIT_BOXED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PluginAbiMarker as PluginAbi>::init_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_PLUGIN_UPDATE_APP() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PluginAbiMarker as PluginAbi>::update_app)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_PLUGIN_UPDATE_APP_SCHEMA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PluginAbiMarker as PluginAbi>::update_app_with_schema)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_PLUGIN_UPDATE_FACTORY_CHILD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PluginAbiMarker as PluginAbi>::update_factory_child_contract)
+}
 
 pub type ProposalAction = (u8, Bytes);
 pub type ProposalDetails = (
@@ -92,7 +145,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app_id);
-        itxn::field_application_args(Bytes::from_slice(SEL_DAO_OP_UP));
+        itxn::field_application_args(SEL_DAO_OP_UP());
         itxn::field_fee(0);
         itxn::submit();
     }
@@ -114,7 +167,7 @@ impl UpdateAkitaDAOPlugin {
             if txn.type_enum() == TxnType::ApplicationCall as u64
                 && txn.app_id() == dao_wallet
                 && txn.num_app_args() > 1
-                && txn.app_args(0) == Bytes::from_slice(SEL_REKEY_TO_PLUGIN)
+                && txn.app_args(0) == SEL_REKEY_TO_PLUGIN()
                 && intrinsics::btoi(txn.app_args(1)) == global::current_application_id().0
             {
                 lease = txn.lease();
@@ -163,7 +216,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(dao);
-            itxn::field_application_args(Bytes::from_slice(SEL_DAO_MUST_GET_EXECUTION));
+            itxn::field_application_args(SEL_DAO_MUST_GET_EXECUTION());
             itxn::field_application_args(lease32.arc4_encode());
             itxn::field_fee(0);
             itxn::submit();
@@ -172,7 +225,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(dao);
-            itxn::field_application_args(Bytes::from_slice(SEL_DAO_GET_PROPOSAL));
+            itxn::field_application_args(SEL_DAO_GET_PROPOSAL());
             itxn::field_application_args(execution.0.arc4_encode());
             itxn::field_fee(0);
             itxn::submit();
@@ -194,7 +247,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(dao);
-            itxn::field_application_args(Bytes::from_slice(SEL_DAO_IS_UPGRADE_LEASE));
+            itxn::field_application_args(SEL_DAO_IS_UPGRADE_LEASE());
             itxn::field_application_args(target.arc4_encode());
             itxn::field_application_args(lease32.arc4_encode());
             itxn::field_fee(0);
@@ -219,9 +272,9 @@ impl UpdateAkitaDAOPlugin {
                 && txn.app_id() == global::current_application_id()
                 && txn.sender() == tx::sender()
                 && txn.num_app_args() > 0
-                && (txn.app_args(0) == Bytes::from_slice(SEL_PLUGIN_UPDATE_APP)
-                    || txn.app_args(0) == Bytes::from_slice(SEL_PLUGIN_UPDATE_APP_SCHEMA)
-                    || txn.app_args(0) == Bytes::from_slice(SEL_PLUGIN_UPDATE_FACTORY_CHILD))
+                && (txn.app_args(0) == SEL_PLUGIN_UPDATE_APP()
+                    || txn.app_args(0) == SEL_PLUGIN_UPDATE_APP_SCHEMA()
+                    || txn.app_args(0) == SEL_PLUGIN_UPDATE_FACTORY_CHILD())
             {
                 found = true;
             }
@@ -305,7 +358,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::field_application_id(app_id);
             itxn::field_on_completion(OnCompletion::UpdateApplication);
             itxn::field_rekey_to(rekey_to);
-            itxn::field_application_args(Bytes::from_slice(SEL_UPDATE));
+            itxn::field_application_args(SEL_UPDATE());
             itxn::field_application_args(version.arc4_encode());
             itxn::field_approval_program_pages(chunk0);
             itxn::field_approval_program_pages(chunk1);
@@ -324,7 +377,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::field_application_id(app_id);
             itxn::field_on_completion(OnCompletion::UpdateApplication);
             itxn::field_rekey_to(rekey_to);
-            itxn::field_application_args(Bytes::from_slice(SEL_UPDATE));
+            itxn::field_application_args(SEL_UPDATE());
             itxn::field_application_args(version.arc4_encode());
             itxn::field_approval_program_pages(chunk0);
             itxn::field_approval_program_pages(chunk1);
@@ -343,7 +396,7 @@ impl UpdateAkitaDAOPlugin {
                 && txn.app_id() == global::current_application_id()
                 && txn.num_app_args() == 4
                 && txn.on_completion() == OnCompletion::NoOp as u64
-                && txn.app_args(0) == Bytes::from_slice(SEL_PLUGIN_LOAD_BOXED)
+                && txn.app_args(0) == SEL_PLUGIN_LOAD_BOXED()
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
@@ -388,7 +441,7 @@ impl UpdateAkitaDAOPlugin {
                 && txn.app_id() == global::current_application_id()
                 && txn.num_app_args() == 4
                 && txn.on_completion() == OnCompletion::NoOp as u64
-                && txn.app_args(0) == Bytes::from_slice(SEL_PLUGIN_INIT_BOXED)
+                && txn.app_args(0) == SEL_PLUGIN_INIT_BOXED()
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
@@ -448,7 +501,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
         itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
-        itxn::field_application_args(Bytes::from_slice(SEL_UPDATE_AKITA_DAO));
+        itxn::field_application_args(SEL_UPDATE_AKITA_DAO());
         itxn::field_application_args(newAkitaDAOAppID.0.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -468,7 +521,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
         itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
-        itxn::field_application_args(Bytes::from_slice(SEL_UPDATE_AKITA_DAO_ESCROW));
+        itxn::field_application_args(SEL_UPDATE_AKITA_DAO_ESCROW());
         itxn::field_application_args(newEscrow.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -483,7 +536,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_sender(sender);
         itxn::field_application_id(AppId(appId));
         itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
-        itxn::field_application_args(Bytes::from_slice(SEL_UPDATE_REVOCATION));
+        itxn::field_application_args(SEL_UPDATE_REVOCATION());
         itxn::field_application_args(app.0.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -501,7 +554,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(factoryAppId);
-        itxn::field_application_args(Bytes::from_slice(SEL_FACTORY_INIT_BOXED));
+        itxn::field_application_args(SEL_FACTORY_INIT_BOXED());
         itxn::field_application_args(version.arc4_encode());
         itxn::field_application_args(contract_size.arc4_encode());
         itxn::field_fee(0);
@@ -525,7 +578,7 @@ impl UpdateAkitaDAOPlugin {
             } else {
                 Address::zero()
             });
-            itxn::field_application_args(Bytes::from_slice(SEL_FACTORY_LOAD_BOXED));
+            itxn::field_application_args(SEL_FACTORY_LOAD_BOXED());
             itxn::field_application_args(offset.arc4_encode());
             itxn::field_application_args(chunk.arc4_encode());
             itxn::field_fee(0);
@@ -534,3 +587,73 @@ impl UpdateAkitaDAOPlugin {
         itxn::submit();
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaUpdateAkitaDaoPluginAbi {
+    #[puya_sdk::method(name = "updateAkitaDAO")]
+    fn update_akita_dao(&self, arg0: u64);
+    #[puya_sdk::method(name = "updateAkitaDAOEscrow")]
+    fn update_akita_daoescrow(&self, arg0: (puya_sdk::String, u64));
+    #[puya_sdk::method(name = "updateRevocation")]
+    fn update_revocation(&self, arg0: u64);
+    #[puya_sdk::method(name = "update")]
+    fn update(&self, arg0: puya_sdk::String);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaUpdateAkitaDaoPluginAbiMarker;
+impl AkitaUpdateAkitaDaoPluginAbi for AkitaUpdateAkitaDaoPluginAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DaoAbi {
+    #[puya_sdk::method(name = "getProposal")]
+    fn get_proposal(&self, arg0: u64) -> (u8, puya_sdk::FixedBytes<36>, (u64, u64, u64), puya_sdk::Address, u64, u64, u64, puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>);
+    #[puya_sdk::method(name = "isUpgradeLease")]
+    fn is_upgrade_lease(&self, arg0: u64, arg1: puya_sdk::FixedBytes<32>) -> bool;
+    #[puya_sdk::method(name = "mustGetExecution")]
+    fn must_get_execution(&self, arg0: puya_sdk::FixedBytes<32>) -> (u64, u64);
+    #[puya_sdk::method(name = "opUp")]
+    fn op_up(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DaoAbiMarker;
+impl DaoAbi for DaoAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait FactoryAbi {
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: puya_sdk::String, arg1: u64);
+    #[puya_sdk::method(name = "loadBoxedContract")]
+    fn load_boxed_contract(&self, arg0: u64, arg1: puya_sdk::Bytes);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct FactoryAbiMarker;
+impl FactoryAbi for FactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PluginAbi {
+    #[puya_sdk::method(name = "loadBoxedContract")]
+    fn load_boxed_contract(&self, arg0: u64, arg1: u64, arg2: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: u64, arg1: puya_sdk::String, arg2: u64);
+    #[puya_sdk::method(name = "updateApp")]
+    fn update_app(&self, arg0: u64, arg1: bool, arg2: u64);
+    #[puya_sdk::method(name = "updateAppWithSchema")]
+    fn update_app_with_schema(&self, arg0: u64, arg1: bool, arg2: u64, arg3: u64, arg4: u64);
+    #[puya_sdk::method(name = "updateFactoryChildContract")]
+    fn update_factory_child_contract(&self, arg0: u64, arg1: bool, arg2: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PluginAbiMarker;
+impl PluginAbi for PluginAbiMarker {}
+

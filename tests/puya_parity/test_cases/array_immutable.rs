@@ -5,6 +5,11 @@ use puya_sdk::{
     String, BigUInt, arc4, arc4_struct, assert, contract, log_val, method, selector, tx,
 };
 
+#[allow(dead_code, non_camel_case_types)]
+struct emit_test {
+    arr: puya_sdk::DynamicArray<u64>,
+}
+
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
@@ -323,7 +328,7 @@ impl ImmutableArrayContract {
 
     #[method]
     pub fn test_implicit_conversion_emit(&self, arr: ImmutableArray<u64>) {
-        arc4::emit_raw(selector!("emit_test(uint64[])"), arr);
+        arc4::emit_raw(puya_sdk::intrinsics::arc28_event_selector::<emit_test>(), arr);
     }
 
     #[method]

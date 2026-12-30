@@ -600,75 +600,224 @@ pub struct GuildProposalSetFeeAsset {
 // External ARC-4 selectors
 // ============================================================================
 
-pub const SEL_CONSENSUS_VALIDATE_SETTINGS: &[u8; 4] =
-    selector!("validateSettings((uint64,uint64,uint64,uint64,uint64,uint64))void");
-pub const SEL_CONSENSUS_BALLOT_MBR: &[u8; 4] = selector!("ballotMbr()uint64");
-pub const SEL_CONSENSUS_GET_BALLOT: &[u8; 4] =
-    selector!("getBallot(uint64)(bool,bool,uint64,uint64,uint64,(uint64,uint64,uint64),(uint64,uint64,uint64))");
-pub const SEL_CONSENSUS_CLEANUP_BALLOT: &[u8; 4] = selector!("cleanupBallot(uint64,address[])uint64");
-pub const SEL_CONSENSUS_VOTE_MBR: &[u8; 4] = selector!("voteMbr()uint64");
-pub const SEL_CONSENSUS_CONFIGURATION_MBR: &[u8; 4] = selector!("configurationMbr(byte[])uint64");
-pub const SEL_CONSENSUS_CONFIGURE: &[u8; 4] = selector!("configure(pay,byte[])void");
-pub const SEL_CONSENSUS_PROPOSAL_POWER: &[u8; 4] =
-    selector!("proposalPower(address,byte[],uint64)uint64");
-pub const SEL_CONSENSUS_VALIDATE_ACTIVATION: &[u8; 4] = selector!("validateActivation()void");
-pub const SEL_CONSENSUS_OPEN_PROPOSAL: &[u8; 4] =
-    selector!("openProposal(pay,uint64,uint64,(uint64,uint64,uint64))void");
-pub const SEL_CONSENSUS_VOTE: &[u8; 4] = selector!("vote(pay,address,uint64,uint8,byte[])void");
-pub const SEL_CONSENSUS_HAS_VOTED: &[u8; 4] = selector!("hasVoted(uint64,address)bool");
-pub const SEL_CONSENSUS_RESOLVE_PROPOSAL: &[u8; 4] =
-    selector!("resolveProposal(uint64)(bool,uint64,uint64,uint64,uint64)");
-pub const SEL_CONSENSUS_ACTION_MBR: &[u8; 4] = selector!("consensusActionMbr(byte[])uint64");
-pub const SEL_CONSENSUS_APPLY_ACTION: &[u8; 4] =
-    selector!("applyConsensusAction(pay,uint64,byte[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_VALIDATE_SETTINGS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::validate_settings)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_BALLOT_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::ballot_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_GET_BALLOT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::get_ballot)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_CLEANUP_BALLOT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::cleanup_ballot)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_VOTE_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::vote_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_CONFIGURATION_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::configuration_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_CONFIGURE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::configure)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_PROPOSAL_POWER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::proposal_power)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_VALIDATE_ACTIVATION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::validate_activation)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_OPEN_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::open_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_VOTE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::vote)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_HAS_VOTED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::has_voted)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_RESOLVE_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::resolve_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_ACTION_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::consensus_action_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_APPLY_ACTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ApplyConsensusConsensusApplyAbiMarker as ApplyConsensusConsensusApplyAbi>::apply_consensus_action)
+}
 
-pub const SEL_ACCOUNT_GET_ADMIN: &[u8; 4] = selector!("arc58_getAdmin()address");
-pub const SEL_ACCOUNT_REKEY_TO: &[u8; 4] = selector!("arc58_rekeyTo(address,bool)void");
-pub const SEL_ACCOUNT_ADD_NAMED_PLUGIN: &[u8; 4] =
-    selector!("arc58_addNamedPlugin(string,uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void");
-pub const SEL_ACCOUNT_ADD_PLUGIN: &[u8; 4] =
-    selector!("arc58_addPlugin(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void");
-pub const SEL_ACCOUNT_ADD_ALLOWANCES: &[u8; 4] =
-    selector!("arc58_addAllowances(string,(uint64,uint8,uint64,uint64,uint64,bool)[])void");
-pub const SEL_ACCOUNT_GET_NAMED_PLUGIN_KEY: &[u8; 4] =
-    selector!("arc58_getNamedPluginKey(string)(uint64,address,string)");
-pub const SEL_ACCOUNT_REMOVE_NAMED_PLUGIN: &[u8; 4] =
-    selector!("arc58_removeNamedPlugin(string)void");
-pub const SEL_ACCOUNT_REMOVE_PLUGIN: &[u8; 4] =
-    selector!("arc58_removePlugin(uint64,address,string)void");
-pub const SEL_ACCOUNT_ADD_EXECUTION_KEY: &[u8; 4] =
-    selector!("arc58_addExecutionKey(byte[32],byte[32][],uint64,uint64)void");
-pub const SEL_ACCOUNT_REMOVE_EXECUTION_KEY: &[u8; 4] =
-    selector!("arc58_removeExecutionKey(byte[32])void");
-pub const SEL_ACCOUNT_REMOVE_ALLOWANCES: &[u8; 4] =
-    selector!("arc58_removeAllowances(string,uint64[])void");
-pub const SEL_ACCOUNT_NEW_ESCROW: &[u8; 4] = selector!("arc58_newEscrow(string,address)uint64");
-pub const SEL_ACCOUNT_TOGGLE_ESCROW_LOCK: &[u8; 4] =
-    selector!("arc58_toggleEscrowLock(string)(uint64,address,bool)");
-pub const SEL_ACCOUNT_RECLAIM: &[u8; 4] =
-    selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
-pub const SEL_ACCOUNT_DELETE_ESCROW: &[u8; 4] = selector!("arc58_deleteEscrow(string)void");
-pub const SEL_ACCOUNT_CHANGE_ADMIN: &[u8; 4] = selector!("arc58_changeAdmin(address)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_GET_ADMIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_get_admin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_REKEY_TO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_rekey_to)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_ADD_NAMED_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_add_named_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_ADD_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_add_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_ADD_ALLOWANCES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_add_allowances)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_GET_NAMED_PLUGIN_KEY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_get_named_plugin_key)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_REMOVE_NAMED_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_remove_named_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_REMOVE_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_remove_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_ADD_EXECUTION_KEY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_add_execution_key)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_REMOVE_EXECUTION_KEY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_remove_execution_key)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_REMOVE_ALLOWANCES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_remove_allowances)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_NEW_ESCROW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_new_escrow)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_TOGGLE_ESCROW_LOCK() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_toggle_escrow_lock)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_RECLAIM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_reclaim)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_DELETE_ESCROW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_delete_escrow)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_CHANGE_ADMIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AccountAbiMarker as Arc58AccountAbi>::arc58_change_admin)
+}
 
-pub const SEL_ACCOUNT_FACTORY_NEW_ACCOUNT: &[u8; 4] =
-    selector!("newAccount(pay,address,address,string,address,byte[32],string,bool,uint64,uint64[],(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)[])uint64");
-pub const SEL_ACCOUNT_FACTORY_COST: &[u8; 4] = selector!("cost()uint64");
-pub const SEL_ACCOUNT_FACTORY_UPDATE_WALLET: &[u8; 4] = selector!("updateWallet(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_FACTORY_NEW_ACCOUNT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AccountFactoryAbiMarker as AccountFactoryAbi>::new_account)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_FACTORY_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AccountFactoryAbiMarker as AccountFactoryAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ACCOUNT_FACTORY_UPDATE_WALLET() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AccountFactoryAbiMarker as AccountFactoryAbi>::update_wallet)
+}
 
-pub const SEL_CONSENSUS_FACTORY_COST: &[u8; 4] = selector!("cost(string)uint64");
-pub const SEL_CONSENSUS_FACTORY_NEW_CONSENSUS: &[u8; 4] =
-    selector!("newConsensus(pay,string,byte[])uint64");
-pub const SEL_CONSENSUS_BIND_GUILD: &[u8; 4] = selector!("bindGuild(uint64)void");
-pub const SEL_INIT_PROGRAM: &[u8; 4] = selector!("initProgram(pay,string,uint64)void");
-pub const SEL_INIT_BOXED_CONTRACT: &[u8; 4] =
-    selector!("initBoxedContract(string,uint64)void");
-pub const SEL_LOAD_PROGRAM: &[u8; 4] = selector!("loadProgram(uint64,byte[])void");
-pub const SEL_LOAD_BOXED_CONTRACT: &[u8; 4] =
-    selector!("loadBoxedContract(uint64,byte[])void");
-pub const SEL_UPDATE_GUILD: &[u8; 4] = selector!("update(string)void");
-pub const SEL_CREATE_GUILD: &[u8; 4] = selector!(
-    "create(string,address,uint64,uint64,(uint64,((uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64),(uint64,uint64,uint64,uint64,uint64,uint64))))void"
-);
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_FACTORY_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusFactoryAbiMarker as ConsensusFactoryAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_FACTORY_NEW_CONSENSUS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusFactoryAbiMarker as ConsensusFactoryAbi>::new_consensus)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CONSENSUS_BIND_GUILD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ConsensusAbiMarker as ConsensusAbi>::bind_guild)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INIT_PROGRAM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::init_program)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INIT_BOXED_CONTRACT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::init_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_LOAD_PROGRAM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::load_program)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_LOAD_BOXED_CONTRACT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::load_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_UPDATE_GUILD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::update)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_CREATE_GUILD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildCoreCommonAbiMarker as AkitaArc58GuildCoreCommonAbi>::create)
+}
 
 // ============================================================================
 // Local SDK intrinsic stubs / helpers
@@ -823,7 +972,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
                     && txn.on_completion() == OnCompletion::NoOp as u64
                     && txn.sender() == tx::sender()
                     && txn.num_app_args() == 3
-                    && txn.app_args(0) == Bytes::from_slice(SEL_LOAD_PROGRAM)
+                    && txn.app_args(0) == SEL_LOAD_PROGRAM()
                     && txn.app_args(1).as_u64() == i * PROGRAM_UPLOAD_CHUNK_SIZE
                     && txn.app_args(2).len() == chunkSize + 2,
                 "errIcor"
@@ -855,7 +1004,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
                 && txn.on_completion() == OnCompletion::NoOp as u64
                 && txn.sender() == tx::sender()
                 && txn.num_app_args() == 3
-                && txn.app_args(0) == Bytes::from_slice(SEL_INIT_PROGRAM),
+                && txn.app_args(0) == SEL_INIT_PROGRAM(),
             "errIcor"
         );
         let name = arc4::decode::<String>(txn.app_args(1));
@@ -942,3 +1091,147 @@ pub trait AkitaBase: AkitaBaseState {
     #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AccountFactoryAbi {
+    #[puya_sdk::method(name = "newAccount")]
+    fn new_account(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: puya_sdk::Address, arg5: puya_sdk::FixedBytes<32>, arg6: puya_sdk::String, arg7: bool, arg8: u64, arg9: puya_sdk::DynamicArray<u64>, arg10: puya_sdk::DynamicArray<PluginInstall>) -> u64;
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self) -> u64;
+    #[puya_sdk::method(name = "updateWallet")]
+    fn update_wallet(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AccountFactoryAbiMarker;
+impl AccountFactoryAbi for AccountFactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaArc58GuildCoreCommonAbi {
+    #[puya_sdk::method(name = "consensusActionMbr")]
+    fn consensus_action_mbr(&self, arg0: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "initProgram")]
+    fn init_program(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: u64);
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: puya_sdk::String, arg1: u64);
+    #[puya_sdk::method(name = "loadProgram")]
+    fn load_program(&self, arg0: u64, arg1: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "loadBoxedContract")]
+    fn load_boxed_contract(&self, arg0: u64, arg1: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "update")]
+    fn update(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "create")]
+    fn create(&self, arg0: puya_sdk::String, arg1: puya_sdk::Address, arg2: u64, arg3: u64, arg4: (u64, ((u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64))));
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaArc58GuildCoreCommonAbiMarker;
+impl AkitaArc58GuildCoreCommonAbi for AkitaArc58GuildCoreCommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ApplyConsensusConsensusApplyAbi {
+    #[puya_sdk::method(name = "applyConsensusAction")]
+    fn apply_consensus_action(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::Bytes);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ApplyConsensusConsensusApplyAbiMarker;
+impl ApplyConsensusConsensusApplyAbi for ApplyConsensusConsensusApplyAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58AccountAbi {
+    #[puya_sdk::method(name = "arc58_getAdmin")]
+    fn arc58_get_admin(&self) -> puya_sdk::Address;
+    #[puya_sdk::method(name = "arc58_rekeyTo")]
+    fn arc58_rekey_to(&self, arg0: puya_sdk::Address, arg1: bool);
+    #[puya_sdk::method(name = "arc58_addNamedPlugin")]
+    fn arc58_add_named_plugin(&self, arg0: puya_sdk::String, arg1: u64, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: bool, arg5: u8, arg6: u64, arg7: u64, arg8: puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64)>, arg9: bool, arg10: bool, arg11: bool, arg12: bool, arg13: bool);
+    #[puya_sdk::method(name = "arc58_addPlugin")]
+    fn arc58_add_plugin(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::String, arg3: bool, arg4: u8, arg5: u64, arg6: u64, arg7: puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64)>, arg8: bool, arg9: bool, arg10: bool, arg11: bool, arg12: bool);
+    #[puya_sdk::method(name = "arc58_addAllowances")]
+    fn arc58_add_allowances(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<(u64, u8, u64, u64, u64, bool)>);
+    #[puya_sdk::method(name = "arc58_getNamedPluginKey")]
+    fn arc58_get_named_plugin_key(&self, arg0: puya_sdk::String) -> (u64, puya_sdk::Address, puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_removeNamedPlugin")]
+    fn arc58_remove_named_plugin(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_removePlugin")]
+    fn arc58_remove_plugin(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_addExecutionKey")]
+    fn arc58_add_execution_key(&self, arg0: puya_sdk::FixedBytes<32>, arg1: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg2: u64, arg3: u64);
+    #[puya_sdk::method(name = "arc58_removeExecutionKey")]
+    fn arc58_remove_execution_key(&self, arg0: puya_sdk::FixedBytes<32>);
+    #[puya_sdk::method(name = "arc58_removeAllowances")]
+    fn arc58_remove_allowances(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<u64>);
+    #[puya_sdk::method(name = "arc58_newEscrow")]
+    fn arc58_new_escrow(&self, arg0: puya_sdk::String, arg1: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "arc58_toggleEscrowLock")]
+    fn arc58_toggle_escrow_lock(&self, arg0: puya_sdk::String) -> (u64, puya_sdk::Address, bool);
+    #[puya_sdk::method(name = "arc58_reclaim")]
+    fn arc58_reclaim(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<(u64, u64, bool)>);
+    #[puya_sdk::method(name = "arc58_deleteEscrow")]
+    fn arc58_delete_escrow(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_changeAdmin")]
+    fn arc58_change_admin(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AccountAbiMarker;
+impl Arc58AccountAbi for Arc58AccountAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ConsensusAbi {
+    #[puya_sdk::method(name = "validateSettings")]
+    fn validate_settings(&self, arg0: (u64, u64, u64, u64, u64, u64));
+    #[puya_sdk::method(name = "ballotMbr")]
+    fn ballot_mbr(&self) -> u64;
+    #[puya_sdk::method(name = "getBallot")]
+    fn get_ballot(&self, arg0: u64) -> (bool, bool, u64, u64, u64, (u64, u64, u64), (u64, u64, u64));
+    #[puya_sdk::method(name = "cleanupBallot")]
+    fn cleanup_ballot(&self, arg0: u64, arg1: puya_sdk::DynamicArray<puya_sdk::Address>) -> u64;
+    #[puya_sdk::method(name = "voteMbr")]
+    fn vote_mbr(&self) -> u64;
+    #[puya_sdk::method(name = "configurationMbr")]
+    fn configuration_mbr(&self, arg0: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "configure")]
+    fn configure(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "proposalPower")]
+    fn proposal_power(&self, arg0: puya_sdk::Address, arg1: puya_sdk::Bytes, arg2: u64) -> u64;
+    #[puya_sdk::method(name = "validateActivation")]
+    fn validate_activation(&self);
+    #[puya_sdk::method(name = "openProposal")]
+    fn open_proposal(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: (u64, u64, u64));
+    #[puya_sdk::method(name = "vote")]
+    fn vote(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address, arg2: u64, arg3: u8, arg4: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "hasVoted")]
+    fn has_voted(&self, arg0: u64, arg1: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "resolveProposal")]
+    fn resolve_proposal(&self, arg0: u64) -> (bool, u64, u64, u64, u64);
+    #[puya_sdk::method(name = "bindGuild")]
+    fn bind_guild(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ConsensusAbiMarker;
+impl ConsensusAbi for ConsensusAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ConsensusFactoryAbi {
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self, arg0: puya_sdk::String) -> u64;
+    #[puya_sdk::method(name = "newConsensus")]
+    fn new_consensus(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: puya_sdk::Bytes) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ConsensusFactoryAbiMarker;
+impl ConsensusFactoryAbi for ConsensusFactoryAbiMarker {}
+

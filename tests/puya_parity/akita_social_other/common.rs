@@ -148,57 +148,132 @@ pub const CALLER_TYPE_GLOBAL: u64 = 1;
 // Selectors for cross-contract calls
 // ============================================================================
 
-pub const SEL_GATE_MUST_CHECK: &[u8; 4] = puya_sdk::selector!("mustCheck(address,uint64,byte[][])void");
-pub const SEL_GATE_MUST_CHECK_FOR: &[u8; 4] =
-    puya_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
-pub const SEL_ARC58_CAN_CALL: &[u8; 4] =
-    puya_sdk::selector!("arc58_canCall(uint64,uint64,address,string,byte[4])bool");
-pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-pub const SEL_ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] =
-    puya_sdk::selector!("arc58_verifyAuthAddress()void");
-pub const SEL_ARC58_GET_ESCROWS: &[u8; 4] =
-    puya_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
-pub const SEL_OPTIN_PLUGIN_OPT_IN: &[u8; 4] =
-    puya_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GATE_MUST_CHECK() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GATE_MUST_CHECK_FOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check_for)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_CAN_CALL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_can_call)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_VERIFY_AUTH_ADDRESS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_verify_auth_address)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_ESCROWS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_escrows)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_OPTIN_PLUGIN_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<OptinPluginAbiMarker as OptinPluginAbi>::opt_in)
+}
 
-pub const SEL_SOCIAL_GET_META: &[u8; 4] =
-    puya_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
-pub const SEL_SOCIAL_UPDATE_FOLLOWER_META: &[u8; 4] =
-    puya_sdk::selector!("updateFollowerMeta(address,uint64,uint64)void");
-pub const SEL_SOCIAL_GET_POST: &[u8; 4] =
-    puya_sdk::selector!("getPost(byte[32])(address,uint64,uint64,bool,uint64,bool,uint8,uint64,uint64,byte[])");
-pub const SEL_SOCIAL_SET_POST_MODERATION: &[u8; 4] =
-    puya_sdk::selector!("setPostModeration(byte[32],bool,uint64)void");
-pub const SEL_SOCIAL_GET_SOCIAL_IMPACT_INPUTS: &[u8; 4] =
-    puya_sdk::selector!("getSocialImpactInputs(address)(bool,uint64,uint64,uint64,bool)");
-pub const SEL_MODERATION_IS_BANNED: &[u8; 4] =
-    puya_sdk::selector!("isBanned(address)bool");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SOCIAL_GET_META() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_meta)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SOCIAL_UPDATE_FOLLOWER_META() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::update_follower_meta)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SOCIAL_GET_POST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_post)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SOCIAL_SET_POST_MODERATION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::set_post_moderation)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SOCIAL_GET_SOCIAL_IMPACT_INPUTS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_social_impact_inputs)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MODERATION_IS_BANNED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ModerationAbiMarker as ModerationAbi>::is_banned)
+}
 
-pub const SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION: &[u8; 4] =
-    puya_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::get_subscription)
+}
 
-pub const SEL_NFD_READ_FIELD: &[u8; 4] = puya_sdk::selector!("readField(byte[])byte[]");
-pub const SEL_NFD_REGISTRY_IS_VALID_NFD_APP_ID: &[u8; 4] =
-    puya_sdk::selector!("isValidNfdAppId(string,uint64)bool");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_NFD_READ_FIELD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<NfdAbiMarker as NfdAbi>::read_field)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_NFD_REGISTRY_IS_VALID_NFD_APP_ID() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<NfdRegistryAbiMarker as NfdRegistryAbi>::is_valid_nfd_app_id)
+}
 
-pub const SEL_META_VERIFY: &[u8; 4] =
-    puya_sdk::selector!("verify(address,string,byte[32],byte[32][],uint64)bool");
-pub const SEL_META_ADD_ROOT: &[u8; 4] =
-    puya_sdk::selector!("addRoot(pay,string,byte[32],uint64)void");
-pub const SEL_META_DELETE_ROOT: &[u8; 4] = puya_sdk::selector!("deleteRoot(string)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_META_VERIFY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::verify)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_META_ADD_ROOT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::add_root)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_META_DELETE_ROOT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::delete_root)
+}
 
-pub const SEL_STAKING_GET_APP_WEIGHTED_STAKE: &[u8; 4] =
-    puya_sdk::selector!("getAppWeightedStake(uint64,address,uint64,bool)(uint64,uint64)");
-pub const SEL_STAKING_APP_STAKE_COST: &[u8; 4] =
-    puya_sdk::selector!("appStakeCost(address,uint64)uint64");
-pub const SEL_STAKING_COMMIT_APP_SOFT_STAKE: &[u8; 4] =
-    puya_sdk::selector!("commitAppSoftStake(pay,address,uint64,uint64,bool)void");
-pub const SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE: &[u8; 4] =
-    puya_sdk::selector!("checkpointAppSoftStake(uint64,address,uint64)(bool,uint64)");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_STAKING_GET_APP_WEIGHTED_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_app_weighted_stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_STAKING_APP_STAKE_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::app_stake_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_STAKING_COMMIT_APP_SOFT_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::commit_app_soft_stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::checkpoint_app_soft_stake)
+}
 
-pub const SEL_SUBSCRIPTIONS_IS_SHUTDOWN: &[u8; 4] =
-    puya_sdk::selector!("isShutdown(address,uint64)bool");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SUBSCRIPTIONS_IS_SHUTDOWN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::is_shutdown)
+}
 
 // ============================================================================
 // ARC-4 structs
@@ -933,7 +1008,7 @@ pub fn gate_check(
     gate_txn.app_id() == AppId(get_akita_app_list(akita_dao).gate)
         && gate_txn.on_completion() == puya_sdk::OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
-        && gate_txn.app_args(0) == Bytes::from_slice(SEL_GATE_MUST_CHECK)
+        && gate_txn.app_args(0) == SEL_GATE_MUST_CHECK()
         && gate_txn.app_args(1) == caller.as_bytes()
         && gate_txn.app_args(2) == Bytes::from_u64(id)
 }
@@ -947,20 +1022,20 @@ pub fn gate_check_ctx(
     gate_txn.app_id() == AppId(get_akita_app_list(akita_dao).gate)
         && gate_txn.on_completion() == puya_sdk::OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
-        && gate_txn.app_args(0) == Bytes::from_slice(SEL_GATE_MUST_CHECK_FOR)
+        && gate_txn.app_args(0) == SEL_GATE_MUST_CHECK_FOR()
         && gate_txn.app_args(1) == (ctx.0, ctx.1, ctx.2).arc4_encode()
         && gate_txn.app_args(2) == Bytes::from_u64(id)
 }
 
 pub fn can_call_arc58_opt_in(akita_dao: u64, app_id: u64) -> bool {
     let optin = get_plugin_app_list(akita_dao).optin;
-    AbiCall::new(AppId(app_id), SEL_ARC58_CAN_CALL)
+    AbiCall::new(AppId(app_id), SEL_ARC58_CAN_CALL())
         .args((
             optin,
             CALLER_TYPE_GLOBAL,
             Address::zero(),
             String::empty(),
-            FixedBytes::<4>::from_bytes_unchecked(Bytes::from_slice(SEL_OPTIN_PLUGIN_OPT_IN)),
+            FixedBytes::<4>::from_bytes_unchecked(SEL_OPTIN_PLUGIN_OPT_IN()),
         ))
         .submit_ret::<bool>()
 }
@@ -976,7 +1051,7 @@ pub fn push_itxn_arg<T: Arc4Codec>(v: T) {
 
 pub fn submit_app_call_with_args(
     app_id: u64,
-    selector: &[u8; 4],
+    selector: puya_sdk::Bytes,
     first: bool,
     arg1: u64,
     arg2: u64,
@@ -990,7 +1065,7 @@ pub fn submit_app_call_with_args(
         itxn::next();
     }
     itxn::field_application_id(AppId(app_id));
-    itxn::field_application_args(Bytes::from_slice(selector));
+    itxn::field_application_args(selector);
     push_itxn_arg(arg1);
     push_itxn_arg(arg2);
     push_itxn_arg(arg3);
@@ -1022,7 +1097,7 @@ pub fn opt_in_chain_send(
     // 1. arc58_rekeyToPlugin
     submit_app_call_with_args(
         wallet_app.0,
-        SEL_ARC58_REKEY_TO_PLUGIN,
+        SEL_ARC58_REKEY_TO_PLUGIN(),
         true,
         optin_plugin,
         CALLER_TYPE_GLOBAL,
@@ -1040,7 +1115,7 @@ pub fn opt_in_chain_send(
 
     itxn::next();
     itxn::field_application_id(AppId(optin_plugin));
-    itxn::field_application_args(Bytes::from_slice(SEL_OPTIN_PLUGIN_OPT_IN));
+    itxn::field_application_args(SEL_OPTIN_PLUGIN_OPT_IN());
     push_itxn_arg(wallet_app.0);
     push_itxn_arg(true);
     push_itxn_arg(assets);
@@ -1064,7 +1139,7 @@ pub fn opt_in_chain_send(
     // 3. arc58_verifyAuthAddress
     itxn::next();
     itxn::field_application_id(wallet_app);
-    itxn::field_application_args(Bytes::from_slice(SEL_ARC58_VERIFY_AUTH_ADDRESS));
+    itxn::field_application_args(SEL_ARC58_VERIFY_AUTH_ADDRESS());
     itxn::field_type_enum(puya_sdk::TxnType::ApplicationCall);
     itxn::field_fee(0);
     itxn::submit();
@@ -1084,7 +1159,7 @@ pub fn arc58_opt_in_and_send(
     // 1. arc58_rekeyToPlugin
     submit_app_call_with_args(
         recipient_wallet.0,
-        SEL_ARC58_REKEY_TO_PLUGIN,
+        SEL_ARC58_REKEY_TO_PLUGIN(),
         true,
         optin_plugin,
         CALLER_TYPE_GLOBAL,
@@ -1102,7 +1177,7 @@ pub fn arc58_opt_in_and_send(
 
     itxn::next();
     itxn::field_application_id(AppId(optin_plugin));
-    itxn::field_application_args(Bytes::from_slice(SEL_OPTIN_PLUGIN_OPT_IN));
+    itxn::field_application_args(SEL_OPTIN_PLUGIN_OPT_IN());
     push_itxn_arg(recipient_wallet.0);
     push_itxn_arg(true);
     push_itxn_arg(assets);
@@ -1126,7 +1201,7 @@ pub fn arc58_opt_in_and_send(
     // 3. arc58_verifyAuthAddress
     itxn::next();
     itxn::field_application_id(recipient_wallet);
-    itxn::field_application_args(Bytes::from_slice(SEL_ARC58_VERIFY_AUTH_ADDRESS));
+    itxn::field_application_args(SEL_ARC58_VERIFY_AUTH_ADDRESS());
     itxn::field_type_enum(puya_sdk::TxnType::ApplicationCall);
     itxn::field_fee(0);
     itxn::submit();
@@ -1324,3 +1399,145 @@ pub trait SocialGraphMbr {
         }
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_canCall")]
+    fn arc58_can_call(&self, arg0: u64, arg1: u64, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: puya_sdk::FixedBytes<4>) -> bool;
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
+    fn arc58_verify_auth_address(&self);
+    #[puya_sdk::method(name = "arc58_getEscrows")]
+    fn arc58_get_escrows(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, puya_sdk::Address, bool)>;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GateAbi {
+    #[puya_sdk::method(name = "mustCheck")]
+    fn must_check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+    #[puya_sdk::method(name = "mustCheckFor")]
+    fn must_check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GateAbiMarker;
+impl GateAbi for GateAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait MetaAbi {
+    #[puya_sdk::method(name = "verify")]
+    fn verify(&self, arg0: puya_sdk::Address, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64) -> bool;
+    #[puya_sdk::method(name = "addRoot")]
+    fn add_root(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: u64);
+    #[puya_sdk::method(name = "deleteRoot")]
+    fn delete_root(&self, arg0: puya_sdk::String);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct MetaAbiMarker;
+impl MetaAbi for MetaAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ModerationAbi {
+    #[puya_sdk::method(name = "isBanned")]
+    fn is_banned(&self, arg0: puya_sdk::Address) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ModerationAbiMarker;
+impl ModerationAbi for ModerationAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait NfdAbi {
+    #[puya_sdk::method(name = "readField")]
+    fn read_field(&self, arg0: puya_sdk::Bytes) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct NfdAbiMarker;
+impl NfdAbi for NfdAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait NfdRegistryAbi {
+    #[puya_sdk::method(name = "isValidNfdAppId")]
+    fn is_valid_nfd_app_id(&self, arg0: puya_sdk::String, arg1: u64) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct NfdRegistryAbiMarker;
+impl NfdRegistryAbi for NfdRegistryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait OptinPluginAbi {
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: u64, arg1: bool, arg2: puya_sdk::DynamicArray<u64>, arg3: puya_sdk::gtxn::PaymentTxn);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct OptinPluginAbiMarker;
+impl OptinPluginAbi for OptinPluginAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SocialAbi {
+    #[puya_sdk::method(name = "getMeta")]
+    fn get_meta(&self, arg0: puya_sdk::Address) -> (bool, u64, u64, u64, u64, u64, u64, bool, u64, u64, u64);
+    #[puya_sdk::method(name = "updateFollowerMeta")]
+    fn update_follower_meta(&self, arg0: puya_sdk::Address, arg1: u64, arg2: u64);
+    #[puya_sdk::method(name = "getPost")]
+    fn get_post(&self, arg0: puya_sdk::FixedBytes<32>) -> (puya_sdk::Address, u64, u64, bool, u64, bool, u8, u64, u64, puya_sdk::Bytes);
+    #[puya_sdk::method(name = "setPostModeration")]
+    fn set_post_moderation(&self, arg0: puya_sdk::FixedBytes<32>, arg1: bool, arg2: u64);
+    #[puya_sdk::method(name = "getSocialImpactInputs")]
+    fn get_social_impact_inputs(&self, arg0: puya_sdk::Address) -> (bool, u64, u64, u64, bool);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SocialAbiMarker;
+impl SocialAbi for SocialAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait StakingAbi {
+    #[puya_sdk::method(name = "getAppWeightedStake")]
+    fn get_app_weighted_stake(&self, arg0: u64, arg1: puya_sdk::Address, arg2: u64, arg3: bool) -> (u64, u64);
+    #[puya_sdk::method(name = "appStakeCost")]
+    fn app_stake_cost(&self, arg0: puya_sdk::Address, arg1: u64) -> u64;
+    #[puya_sdk::method(name = "commitAppSoftStake")]
+    fn commit_app_soft_stake(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address, arg2: u64, arg3: u64, arg4: bool);
+    #[puya_sdk::method(name = "checkpointAppSoftStake")]
+    fn checkpoint_app_soft_stake(&self, arg0: u64, arg1: puya_sdk::Address, arg2: u64) -> (bool, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct StakingAbiMarker;
+impl StakingAbi for StakingAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SubscriptionsAbi {
+    #[puya_sdk::method(name = "getSubscription")]
+    fn get_subscription(&self, arg0: (puya_sdk::Address, u64)) -> (bool, puya_sdk::Address, u64, u64, u64, u64, u64, u64, u64, u64, u64);
+    #[puya_sdk::method(name = "isShutdown")]
+    fn is_shutdown(&self, arg0: puya_sdk::Address, arg1: u64) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SubscriptionsAbiMarker;
+impl SubscriptionsAbi for SubscriptionsAbiMarker {}
+

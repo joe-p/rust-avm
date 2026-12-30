@@ -21,9 +21,11 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const SEL_AUCTION_CREATE: &[u8; 4] = selector!(
-    "create(uint64,bool,uint64,uint64,uint64,uint64,uint64,uint64,(address,uint64),address,uint64,uint64,address,string,(uint64,(string,uint64)),address)void"
-);
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_AUCTION_CREATE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::create)
+}
 
 #[puya_sdk::contract(
     name = "AuctionFactory",
@@ -108,7 +110,7 @@ impl AuctionFactory {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_on_completion(OnCompletion::NoOp);
         itxn::field_application_id(child);
-        itxn::field_application_args(Bytes::from_slice(SEL_AUCTION_OPTIN));
+        itxn::field_application_args(SEL_AUCTION_OPTIN());
         itxn::field_application_args(asset.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -125,18 +127,18 @@ impl AuctionFactory {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_on_completion(OnCompletion::NoOp);
         itxn::field_application_id(child);
-        itxn::field_application_args(Bytes::from_slice(SEL_AUCTION_INIT));
+        itxn::field_application_args(SEL_AUCTION_INIT());
         itxn::field_application_args(weightsListCount.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
     }
 
-    fn call_delete_child(&self, child: AppId, selector_bytes: &[u8; 4]) {
+    fn call_delete_child(&self, child: AppId, selector_bytes: puya_sdk::Bytes) {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_on_completion(OnCompletion::DeleteApplication);
         itxn::field_application_id(child);
-        itxn::field_application_args(Bytes::from_slice(selector_bytes));
+        itxn::field_application_args(selector_bytes);
         itxn::field_fee(0);
         itxn::submit();
     }
@@ -179,7 +181,7 @@ impl AuctionFactory {
         itxn::field_approval_program_pages(chunk1);
         itxn::field_approval_program_pages(chunk2);
         itxn::field_approval_program_pages(chunk3);
-        itxn::field_application_args(Bytes::from_slice(SEL_AUCTION_CREATE));
+        itxn::field_application_args(SEL_AUCTION_CREATE());
         itxn::field_application_args(prize.arc4_encode());
         itxn::field_application_args(is_prize_box.arc4_encode());
         itxn::field_application_args(bid_asset.arc4_encode());
@@ -420,7 +422,7 @@ impl AuctionFactory {
         sellerReferrer: Address,
     ) -> u64 {
         puya_sdk::logged_assert!(
-            prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER)
+            prizeBoxTransferTxn.app_args(0) == SEL_PRIZE_BOX_TRANSFER()
                 && prizeBoxTransferTxn.on_completion() == OnCompletion::NoOp as u64,
             "errBmpt"
         );
@@ -512,7 +514,7 @@ impl AuctionFactory {
         );
 
         let auction_address = auction_app.address();
-        AbiCall::new(AppId(prize_box_id), SEL_PRIZE_BOX_TRANSFER).args((auction_address,)).submit();
+        common::__puya_client_PrizeBoxAbi::transfer(AppId(prize_box_id), auction_address).submit();
 
         AbiPayment::new(auction_address, global::min_balance() + disbursement_mbr).submit();
 
@@ -606,7 +608,7 @@ impl AuctionFactory {
         let min_before = global::current_application_address().min_balance();
         let funder = get_funder(appId);
 
-        self.call_delete_child(AppId(appId), SEL_AUCTION_DELETE);
+        self.call_delete_child(AppId(appId), SEL_AUCTION_DELETE());
 
         let refund = released_refund(funder.amount, balance_before, min_before, 0);
         if refund > 0 {
@@ -627,7 +629,7 @@ impl AuctionFactory {
         let min_before = global::current_application_address().min_balance();
         let funder = get_funder(appId);
 
-        self.call_delete_child(AppId(appId), SEL_AUCTION_CANCEL);
+        self.call_delete_child(AppId(appId), SEL_AUCTION_CANCEL());
 
         let refund = released_refund(funder.amount, balance_before, min_before, 0);
         if refund > 0 {
@@ -685,3 +687,18 @@ impl AuctionFactory {
 
 impl FactoryBase for AuctionFactory {}
 impl AuctionFactoryMbr for AuctionFactory {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AuctionAbi {
+    #[puya_sdk::method(name = "create")]
+    fn create(&self, arg0: u64, arg1: bool, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: u64, arg7: u64, arg8: (puya_sdk::Address, u64), arg9: puya_sdk::Address, arg10: u64, arg11: u64, arg12: puya_sdk::Address, arg13: puya_sdk::String, arg14: (u64, (puya_sdk::String, u64)), arg15: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AuctionAbiMarker;
+impl AuctionAbi for AuctionAbiMarker {}
+

@@ -56,15 +56,13 @@ impl SocialFollowerIndexGate {
     ) -> bool {
         let graph = social_app_list_graph_id(self.akita_dao().value());
 
-        let is_following: bool = AbiCall::new(AppId(graph), GRAPH_IS_FOLLOWING_SELECTOR)
-            .args((follower, user))
+        let is_following: bool = common::__puya_client_GraphAbi::is_following(AppId(graph), follower, user)
             .submit_ret();
         if !is_following {
             return false;
         }
 
-        let index: u64 = AbiCall::new(AppId(graph), GRAPH_GET_FOLLOW_INDEX_SELECTOR)
-            .args((follower, user))
+        let index: u64 = common::__puya_client_GraphAbi::get_follow_index(AppId(graph), follower, user)
             .submit_ret();
 
         compare_op(index, op, value)

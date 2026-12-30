@@ -92,7 +92,7 @@ impl Council {
             // no error handling needed here: invalid proposal ID fails the inner call
             AbiCall::new(
                 AppId(self.registry_app_id.get()),
-                IS_PROPOSAL_SELECTOR,
+                IS_PROPOSAL_SELECTOR(),
             )
             .args((proposal_id,))
             .submit();
@@ -137,8 +137,7 @@ impl Council {
             if approvals >= half_plus_one || rejections >= half_plus_one {
                 // this will allow the proposal to be reviewed
                 let block_result = rejections >= half_plus_one;
-                AbiCall::new(AppId(proposal_id), REVIEW_SELECTOR)
-                    .args((block_result,))
+                common::__puya_client_XgovCommonAbi::review(AppId(proposal_id), block_result)
                     .submit();
                 let _ = self.votes.delete(proposal_id);
             }

@@ -125,7 +125,7 @@ impl PollFactory {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_on_completion(OnCompletion::DeleteApplication);
         itxn::field_application_id(AppId(appId));
-        itxn::field_application_args(Bytes::from_slice(SEL_POLL_DELETE));
+        itxn::field_application_args(SEL_POLL_DELETE());
         itxn::field_fee(0);
         itxn::submit();
 

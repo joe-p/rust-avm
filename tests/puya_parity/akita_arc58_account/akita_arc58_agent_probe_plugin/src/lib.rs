@@ -62,7 +62,7 @@ impl Arc58AgentProbePlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(wallet));
         itxn::field_sender(spendingAccount);
-        itxn::field_application_args(puya_sdk::Bytes::from_slice(SELECTOR_REMOVE_PLUGIN));
+        itxn::field_application_args(SELECTOR_REMOVE_PLUGIN());
         arg(plugin);
         arg(caller);
         arg(escrow);

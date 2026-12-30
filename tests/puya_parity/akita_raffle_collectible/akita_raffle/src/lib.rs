@@ -222,7 +222,7 @@ impl Raffle {
 
     fn transfer_prize(&self, receiver: Address) {
         if self.is_prize_box.get() != 0 {
-            AbiCall::new(AppId(self.prize.get()), selector!("transfer(address)void")).args((receiver,)).submit();
+            __puya_client_AkitaRaffleAbi::transfer(AppId(self.prize.get()), receiver).submit();
             return;
         }
         let prize_asset = self.prize.get();
@@ -834,7 +834,7 @@ impl Raffle {
             "errNetm"
         );
         let vrf_beacon = get_other_app_list(self.akita_dao().get()).vrfBeacon;
-        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), selector!("get(uint64,byte[])byte[]")).args((self.raffle_round.get(), self.salt.get())).submit_ret();
+        let seed: Bytes = __puya_client_AkitaRaffleAbi::get(AppId(vrf_beacon), self.raffle_round.get(), self.salt.get()).submit_ret();
         if seed.len() == 0 {
             logged_assert!(
                 global::round() >= self.raffle_round.get() + BEACON_MAX_WAIT_ROUNDS,
@@ -1019,3 +1019,20 @@ impl Raffle {
 impl FeeGeneratorBase for Raffle {}
 impl AkitaBase for Raffle {}
 impl RaffleBase for Raffle {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaRaffleAbi {
+    #[puya_sdk::method(name = "transfer")]
+    fn transfer(&self, arg0: puya_sdk::Address);
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: u64, arg1: puya_sdk::Bytes) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaRaffleAbiMarker;
+impl AkitaRaffleAbi for AkitaRaffleAbiMarker {}
+

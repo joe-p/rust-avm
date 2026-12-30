@@ -48,7 +48,7 @@ impl SocialImpactGate {
         let impact: u64 =
             AbiCall::new(
                 AppId(social_app_list_impact_id(self.akita_dao().value())),
-                SOCIAL_GET_USER_IMPACT_SELECTOR,
+                SOCIAL_GET_USER_IMPACT_SELECTOR(),
             )
             .args((user,))
             .submit_ret();

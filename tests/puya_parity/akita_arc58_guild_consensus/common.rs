@@ -993,8 +993,16 @@ pub trait GuildConsensusBase: GuildConsensusState {
 // Shared factory contract traits (state getters + method defaults)
 // ============================================================================
 
-pub const SEL_INIT_PROGRAM: &[u8; 4] = puya_sdk::selector!("initProgram(pay,string,uint64)void");
-pub const SEL_LOAD_PROGRAM: &[u8; 4] = puya_sdk::selector!("loadProgram(uint64,byte[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INIT_PROGRAM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildConsensusCommonAbiMarker as AkitaArc58GuildConsensusCommonAbi>::init_program)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_LOAD_PROGRAM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58GuildConsensusCommonAbiMarker as AkitaArc58GuildConsensusCommonAbi>::load_program)
+}
 
 /// `GuildProgramRegistry` storage: shared by guild factory contracts.
 #[puya_sdk::contract]
@@ -1074,7 +1082,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
                     && txn.on_completion() == OnCompletion::NoOp as u64
                     && txn.sender() == tx::sender()
                     && txn.num_app_args() == 3
-                    && txn.app_args(0) == Bytes::from_slice(SEL_LOAD_PROGRAM)
+                    && txn.app_args(0) == SEL_LOAD_PROGRAM()
                     && intrinsics::btoi(txn.app_args(1)) == i * PROGRAM_UPLOAD_CHUNK_SIZE
                     && txn.app_args(2).len() == chunkSize + 2,
                 "errIcor"
@@ -1106,7 +1114,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
                 && txn.on_completion() == OnCompletion::NoOp as u64
                 && txn.sender() == tx::sender()
                 && txn.num_app_args() == 3
-                && txn.app_args(0) == Bytes::from_slice(SEL_INIT_PROGRAM),
+                && txn.app_args(0) == SEL_INIT_PROGRAM(),
             "errIcor"
         );
         let name = String::from_bytes_unchecked(txn.app_args(1).extract_from(2));
@@ -1189,3 +1197,20 @@ pub trait AkitaBase: AkitaBaseState {
     #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaArc58GuildConsensusCommonAbi {
+    #[puya_sdk::method(name = "initProgram")]
+    fn init_program(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: u64);
+    #[puya_sdk::method(name = "loadProgram")]
+    fn load_program(&self, arg0: u64, arg1: puya_sdk::Bytes);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaArc58GuildConsensusCommonAbiMarker;
+impl AkitaArc58GuildConsensusCommonAbi for AkitaArc58GuildConsensusCommonAbiMarker {}
+

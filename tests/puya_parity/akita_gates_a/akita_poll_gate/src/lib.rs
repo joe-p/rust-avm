@@ -49,7 +49,7 @@ impl PollGate {
         if !exists || creator != AppId(poll_factory).address() {
             return false;
         }
-        AbiCall::new(AppId(poll_app), POLL_HAS_VOTED_SELECTOR)
+        AbiCall::new(AppId(poll_app), POLL_HAS_VOTED_SELECTOR())
             .args((user,))
             .submit_ret()
     }

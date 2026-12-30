@@ -27,7 +27,7 @@ impl AbiCallErgonomics {
         d: u64,
     ) -> u64 {
         assert_msg!(a > 0, "a must be positive");
-        let sel = puya_macros::selector!("sum5(uint64,uint64,uint64,uint64,string)uint64");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::sum5);
         AbiCall::new(app, sel)
             .args((a, b, c, d, arc4::String::from_str("ok")))
             .submit_ret::<u64>()
@@ -42,7 +42,7 @@ impl AbiCallErgonomics {
         receiver: Address,
         amount: u64,
     ) {
-        let sel = puya_macros::selector!("subscribe(address,pay,pay)void");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::subscribe);
         AbiCall::new(app, sel)
             .args((voting_address,))
             .txns((
@@ -55,7 +55,7 @@ impl AbiCallErgonomics {
     /// Emits a call with an explicit custom fee.
     #[puya_sdk::method]
     pub fn call_with_custom_fee(&self, app: AppId) {
-        let sel = puya_macros::selector!("unsubscribe()void");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::unsubscribe);
         AbiCall::new(app, sel)
             .fee(InnerTxnFee::Exact(global::min_txn_fee() * 2))
             .submit();
@@ -64,7 +64,7 @@ impl AbiCallErgonomics {
     /// Decodes the return value, receipt metadata, and checks the result with an assertion message.
     #[puya_sdk::method]
     pub fn call_with_return_and_assertion(&self, app: AppId) {
-        let sel = puya_macros::selector!("echo(uint64)uint64");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::echo);
         let (result, receipt) = AbiCall::new(app, sel)
             .args((7u64,))
             .fee(InnerTxnFee::Pooled)
@@ -77,7 +77,7 @@ impl AbiCallErgonomics {
     /// Calls a callee returning an ARC-65 error string and handles it with the match macro.
     #[puya_sdk::method]
     pub fn call_with_arc65_error(&self, app: AppId) {
-        let sel = puya_macros::selector!("vote_proposal(uint64)string");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::vote_proposal);
         let error = AbiCall::new(app, sel)
             .args((1u64,))
             .submit_ret::<String>();
@@ -93,7 +93,7 @@ impl AbiCallErgonomics {
     /// Uses the receipt metadata helpers for a created app/asset and `gitxn` return read.
     #[puya_sdk::method]
     pub fn call_return_at_group_index(&self, app: AppId) {
-        let sel = puya_macros::selector!("create_and_echo()uint64");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::create_and_echo);
         let receipt = AbiCall::new(app, sel)
             .txns((AbiPayment::new(global::current_application_address(), 0),))
             .submit_receipt();
@@ -104,7 +104,7 @@ impl AbiCallErgonomics {
     /// Exercises tuple-based calls and explicit fee modes.
     #[puya_sdk::method]
     pub fn call_free_functions(&self, app: AppId, receiver: Address, amount: u64) {
-        let sel = puya_macros::selector!("noop(uint64,uint64)void");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::noop);
         AbiCall::new(app, sel).args((1u64, 2u64)).submit();
         AbiCall::new(app, sel)
             .args((3u64, 4u64))
@@ -135,7 +135,7 @@ impl AbiCallErgonomics {
     /// Reads created-app/asset metadata from a call receipt.
     #[puya_sdk::method]
     pub fn call_and_read_created_ids(&self, app: AppId) {
-        let sel = puya_macros::selector!("create()uint64");
+        let sel = puya_sdk::arc4::method_selector(<TestCasesAbiCallErgonomicsAbiMarker as TestCasesAbiCallErgonomicsAbi>::create);
         let receipt = AbiCall::new(app, sel).submit_receipt();
         let created_app = receipt.created_application_id();
         let created_asset = receipt.created_asset_id();
@@ -143,3 +143,32 @@ impl AbiCallErgonomics {
         assert_msg!(created_asset.0 == 0, "expected no created asset");
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait TestCasesAbiCallErgonomicsAbi {
+    #[puya_sdk::method(name = "sum5")]
+    fn sum5(&self, arg0: u64, arg1: u64, arg2: u64, arg3: u64, arg4: puya_sdk::String) -> u64;
+    #[puya_sdk::method(name = "subscribe")]
+    fn subscribe(&self, arg0: puya_sdk::Address, arg1: puya_sdk::gtxn::PaymentTxn, arg2: puya_sdk::gtxn::PaymentTxn);
+    #[puya_sdk::method(name = "unsubscribe")]
+    fn unsubscribe(&self);
+    #[puya_sdk::method(name = "echo")]
+    fn echo(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "vote_proposal")]
+    fn vote_proposal(&self, arg0: u64) -> puya_sdk::String;
+    #[puya_sdk::method(name = "create_and_echo")]
+    fn create_and_echo(&self) -> u64;
+    #[puya_sdk::method(name = "noop")]
+    fn noop(&self, arg0: u64, arg1: u64);
+    #[puya_sdk::method(name = "create")]
+    fn create(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct TestCasesAbiCallErgonomicsAbiMarker;
+impl TestCasesAbiCallErgonomicsAbi for TestCasesAbiCallErgonomicsAbiMarker {}
+

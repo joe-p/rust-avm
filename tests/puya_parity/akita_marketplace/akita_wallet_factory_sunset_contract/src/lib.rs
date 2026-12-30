@@ -27,7 +27,7 @@ fn update_wallet_inner(
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(wallet));
-    itxn::field_application_args(Bytes::from_slice(SEL_ABSTRACTED_ACCOUNT_UPDATE));
+    itxn::field_application_args(SEL_ABSTRACTED_ACCOUNT_UPDATE());
     itxn::field_application_args(version.arc4_encode());
     itxn::field_on_completion(OnCompletion::UpdateApplication);
     if grow_to > 0 {
@@ -44,12 +44,12 @@ fn update_wallet_inner(
     itxn::submit();
 }
 
-fn call_wallet_one_arg(wallet: u64, selector: &[u8; 4], arg: Bytes, on_completion: Option<OnCompletion>) {
+fn call_wallet_one_arg(wallet: u64, selector: puya_sdk::Bytes, arg: Bytes, on_completion: Option<OnCompletion>) {
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_sender(global::current_application_address());
     itxn::field_application_id(AppId(wallet));
-    itxn::field_application_args(Bytes::from_slice(selector));
+    itxn::field_application_args(selector);
     itxn::field_application_args(arg);
     if let Some(oc) = on_completion {
         itxn::field_on_completion(oc);
@@ -100,7 +100,7 @@ impl WalletFactorySunsetContract {
         self.auth();
         call_wallet_one_arg(
             wallet,
-            SEL_SUNSET_DELETE_BOXES,
+            SEL_SUNSET_DELETE_BOXES(),
             boxes.arc4_encode(),
             None,
         );
@@ -111,7 +111,7 @@ impl WalletFactorySunsetContract {
         self.auth();
         call_wallet_one_arg(
             wallet,
-            SEL_SUNSET_CLOSE_OUT,
+            SEL_SUNSET_CLOSE_OUT(),
             closes.arc4_encode(),
             None,
         );
@@ -122,7 +122,7 @@ impl WalletFactorySunsetContract {
         self.auth();
         call_wallet_one_arg(
             wallet,
-            SEL_SUNSET_DELETE_ASSETS,
+            SEL_SUNSET_DELETE_ASSETS(),
             assets.arc4_encode(),
             None,
         );
@@ -140,7 +140,7 @@ impl WalletFactorySunsetContract {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(global::current_application_address());
         itxn::field_application_id(AppId(wallet));
-        itxn::field_application_args(Bytes::from_slice(SEL_SUNSET_DELETE_ESCROWS));
+        itxn::field_application_args(SEL_SUNSET_DELETE_ESCROWS());
         itxn::field_application_args(Bytes::from_u64(escrowFactory));
         itxn::field_application_args(escrowIds.arc4_encode());
         itxn::field_fee(0);
@@ -152,7 +152,7 @@ impl WalletFactorySunsetContract {
         self.auth();
         call_wallet_one_arg(
             wallet,
-            SEL_SUNSET_DELETE,
+            SEL_SUNSET_DELETE(),
             closeRemainderTo.as_bytes(),
             Some(OnCompletion::DeleteApplication),
         );

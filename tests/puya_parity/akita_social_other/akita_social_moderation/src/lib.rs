@@ -88,7 +88,7 @@ impl AkitaSocialModeration {
         updateFlags: bool,
     ) -> u64 {
         let social = get_akita_social_app_list(self.akita_dao().value()).social;
-        let post = AbiCall::new(AppId(social), SEL_SOCIAL_GET_POST)
+        let post = AbiCall::new(AppId(social), SEL_SOCIAL_GET_POST())
             .args((r#ref,))
             .submit_ret::<PostValue>();
 
@@ -103,7 +103,7 @@ impl AkitaSocialModeration {
             post.moderatorFlags
         };
 
-        AbiCall::new(AppId(social), SEL_SOCIAL_SET_POST_MODERATION)
+        AbiCall::new(AppId(social), SEL_SOCIAL_SET_POST_MODERATION())
             .args((r#ref, nextFlagged, nextFlags))
             .submit();
 

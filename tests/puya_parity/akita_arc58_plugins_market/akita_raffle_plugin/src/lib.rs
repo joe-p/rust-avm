@@ -69,8 +69,8 @@ impl RafflePlugin {
     fn ensureFactoryOptedIn(&self, sender: Address, asset: u64) {
         ensure_factory_opted_in(
             self.factory.value(),
-            SEL_RAFFLE_FACTORY_OPT_IN_COST,
-            SEL_RAFFLE_FACTORY_OPT_IN,
+            SEL_RAFFLE_FACTORY_OPT_IN_COST(),
+            SEL_RAFFLE_FACTORY_OPT_IN(),
             sender,
             asset,
         );
@@ -116,7 +116,7 @@ impl RafflePlugin {
             factory,
             false,
             Address::zero(),
-            SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST,
+            SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST(),
             (false, prizeID, ticketAssetID, weightsListCount),
         );
 
@@ -131,7 +131,7 @@ impl RafflePlugin {
             factory,
             true,
             rekeyTo,
-            SEL_RAFFLE_FACTORY_NEW_RAFFLE,
+            SEL_RAFFLE_FACTORY_NEW_RAFFLE(),
             (
                 ticketAssetID,
                 startTimestamp,
@@ -182,7 +182,7 @@ impl RafflePlugin {
             factory,
             false,
             Address::zero(),
-            SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST,
+            SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST(),
             (true, prizeBox, ticketAssetID, weightsListCount),
         );
 
@@ -197,7 +197,7 @@ impl RafflePlugin {
             factory,
             true,
             rekeyTo,
-            SEL_RAFFLE_FACTORY_NEW_PRIZE_BOX_RAFFLE,
+            SEL_RAFFLE_FACTORY_NEW_PRIZE_BOX_RAFFLE(),
             (
                 ticketAssetID,
                 startTimestamp,
@@ -373,7 +373,7 @@ impl RafflePlugin {
             AppId(appId),
             false,
             Address::zero(),
-            SEL_RAFFLE_MBR,
+            SEL_RAFFLE_MBR(),
             (),
         );
         let mbr = mbrData.entries + mbrData.entriesByAddress;
@@ -412,7 +412,7 @@ impl RafflePlugin {
                         AppId(appId),
                         true,
                         rekeyTo,
-                        SEL_RAFFLE_GATED_ENTER_PRINCIPAL,
+                        SEL_RAFFLE_GATED_ENTER_PRINCIPAL(),
                         (marketplace, wallet),
                     );
                 } else {
@@ -423,7 +423,7 @@ impl RafflePlugin {
                         AppId(appId),
                         true,
                         rekeyTo,
-                        SEL_RAFFLE_GATED_ENTER_LEGACY,
+                        SEL_RAFFLE_GATED_ENTER_LEGACY(),
                         (marketplace,),
                     );
                 }
@@ -437,7 +437,7 @@ impl RafflePlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_RAFFLE_ENTER,
+                    SEL_RAFFLE_ENTER(),
                     (marketplace,),
                 );
                 submit_inner();
@@ -471,7 +471,7 @@ impl RafflePlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_RAFFLE_GATED_ENTER_ASA_PRINCIPAL,
+                    SEL_RAFFLE_GATED_ENTER_ASA_PRINCIPAL(),
                     (marketplace, wallet),
                 );
             } else {
@@ -482,7 +482,7 @@ impl RafflePlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_RAFFLE_GATED_ENTER_ASA_LEGACY,
+                    SEL_RAFFLE_GATED_ENTER_ASA_LEGACY(),
                     (marketplace,),
                 );
             }
@@ -497,7 +497,7 @@ impl RafflePlugin {
                 AppId(appId),
                 true,
                 rekeyTo,
-                SEL_RAFFLE_ENTER_ASA,
+                SEL_RAFFLE_ENTER_ASA(),
                 (marketplace,),
             );
             submit_inner();
@@ -551,7 +551,7 @@ impl RafflePlugin {
                         AppId(appId),
                         true,
                         rekeyTo,
-                        SEL_RAFFLE_GATED_ADD_PRINCIPAL,
+                        SEL_RAFFLE_GATED_ADD_PRINCIPAL(),
                         (wallet,),
                     );
                 } else {
@@ -562,7 +562,7 @@ impl RafflePlugin {
                         AppId(appId),
                         true,
                         rekeyTo,
-                        SEL_RAFFLE_GATED_ADD_LEGACY,
+                        SEL_RAFFLE_GATED_ADD_LEGACY(),
                         (),
                     );
                 }
@@ -576,7 +576,7 @@ impl RafflePlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_RAFFLE_ADD,
+                    SEL_RAFFLE_ADD(),
                     (),
                 );
                 submit_inner();
@@ -609,7 +609,7 @@ impl RafflePlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_RAFFLE_GATED_ADD_ASA_PRINCIPAL,
+                    SEL_RAFFLE_GATED_ADD_ASA_PRINCIPAL(),
                     (wallet,),
                 );
             } else {
@@ -620,7 +620,7 @@ impl RafflePlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_RAFFLE_GATED_ADD_ASA_LEGACY,
+                    SEL_RAFFLE_GATED_ADD_ASA_LEGACY(),
                     (),
                 );
             }
@@ -634,7 +634,7 @@ impl RafflePlugin {
                 AppId(appId),
                 true,
                 rekeyTo,
-                SEL_RAFFLE_ADD_ASA,
+                SEL_RAFFLE_ADD_ASA(),
                 (),
             );
             submit_inner();
@@ -658,7 +658,7 @@ impl RafflePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_RAFFLE_SET_MIN_ENTRIES,
+            SEL_RAFFLE_SET_MIN_ENTRIES(),
             (minEntries,),
         );
     }
@@ -674,7 +674,7 @@ impl RafflePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_RAFFLE_RAFFLE,
+            SEL_RAFFLE_RAFFLE(),
             (),
         );
     }
@@ -696,7 +696,7 @@ impl RafflePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_RAFFLE_FIND_WINNER,
+            SEL_RAFFLE_FIND_WINNER(),
             (iterationAmount,),
         );
     }
@@ -712,7 +712,7 @@ impl RafflePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_RAFFLE_CLAIM_RAFFLE_PRIZE,
+            SEL_RAFFLE_CLAIM_RAFFLE_PRIZE(),
             (),
         );
     }
@@ -734,7 +734,7 @@ impl RafflePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_RAFFLE_REFUND_MBR,
+            SEL_RAFFLE_REFUND_MBR(),
             (iterationAmount,),
         );
     }
@@ -750,7 +750,7 @@ impl RafflePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_RAFFLE_CLEAR_WEIGHTS_BOXES,
+            SEL_RAFFLE_CLEAR_WEIGHTS_BOXES(),
             (),
         );
     }
@@ -767,7 +767,7 @@ impl RafflePlugin {
             factory,
             true,
             rekeyTo,
-            SEL_RAFFLE_FACTORY_DELETE_RAFFLE,
+            SEL_RAFFLE_FACTORY_DELETE_RAFFLE(),
             (appId,),
         );
     }

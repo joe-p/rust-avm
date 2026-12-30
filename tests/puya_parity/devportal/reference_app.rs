@@ -15,7 +15,7 @@ impl ReferenceApp {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app);
         itxn::field_fee(0);
-        itxn::field_application_args(Bytes::from_slice(selector!("increment()uint64")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<DevportalReferenceAppAbiMarker as DevportalReferenceAppAbi>::increment));
         itxn::submit();
 
         let last = itxn::last_log();
@@ -29,7 +29,7 @@ impl ReferenceApp {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app);
         itxn::field_fee(0);
-        itxn::field_application_args(Bytes::from_slice(selector!("increment()uint64")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<DevportalReferenceAppAbiMarker as DevportalReferenceAppAbi>::increment));
         itxn::submit();
 
         let last = itxn::last_log();
@@ -42,3 +42,18 @@ impl ReferenceApp {
 fn panic(_info: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DevportalReferenceAppAbi {
+    #[puya_sdk::method(name = "increment")]
+    fn increment(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DevportalReferenceAppAbiMarker;
+impl DevportalReferenceAppAbi for DevportalReferenceAppAbiMarker {}
+

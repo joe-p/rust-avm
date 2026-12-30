@@ -36,7 +36,7 @@ impl A {
 
     #[puya_macros::method]
     pub fn ping(&self, b: AppId) -> String {
-        AbiCall::new(b, puya_macros::selector!("ping()string")).submit_ret::<String>()
+        AbiCall::new(b, puya_sdk::arc4::method_selector(<CircularDependencyAAbiMarker as CircularDependencyAAbi>::ping)).submit_ret::<String>()
     }
 
     #[puya_macros::method]
@@ -46,6 +46,23 @@ impl A {
 
     #[puya_macros::method]
     pub fn create_b(&self, factory_id: AppId) -> AppId {
-        AbiCall::new(factory_id, puya_macros::selector!("deploy_b()uint64")).submit_ret::<AppId>()
+        AbiCall::new(factory_id, puya_sdk::arc4::method_selector(<CircularDependencyAAbiMarker as CircularDependencyAAbi>::deploy_b)).submit_ret::<AppId>()
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait CircularDependencyAAbi {
+    #[puya_sdk::method(name = "ping")]
+    fn ping(&self) -> puya_sdk::String;
+    #[puya_sdk::method(name = "deploy_b")]
+    fn deploy_b(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct CircularDependencyAAbiMarker;
+impl CircularDependencyAAbi for CircularDependencyAAbiMarker {}
+

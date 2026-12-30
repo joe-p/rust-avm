@@ -779,7 +779,7 @@ pub fn at_rest_principal_of(
 // --- Legacy registry helpers ----------------------------------------------------------------
 
 pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
-    let data: Bytes = AbiCall::new(AppId(escrow_factory), selector!("get(address)byte[]")).args((address,)).submit_ret();
+    let data: Bytes = __puya_client_EscrowFactoryAbi::get(AppId(escrow_factory), address).submit_ret();
     if data.len() != 8 {
         return 0;
     }
@@ -847,7 +847,7 @@ pub fn gate_check(gate_idx: u64, dao: u64, caller: Address, id: u64) -> bool {
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
-            == Bytes::from_slice(selector!("mustCheck(address,uint64,byte[][])void"))
+            == puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check)
         && gate_txn.app_args(1) == caller.as_bytes()
         && gate_txn.app_args(2) == Bytes::from_u64(id)
 }
@@ -858,9 +858,7 @@ pub fn gate_check_ctx(gate_idx: u64, dao: u64, ctx: GateCtx, id: u64) -> bool {
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
-            == Bytes::from_slice(selector!(
-                "mustCheckFor((address,uint64,address),uint64,byte[][])void"
-            ))
+            == puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check_for)
         && gate_txn.app_args(1) == ctx.arc4_encode()
         && gate_txn.app_args(2) == Bytes::from_u64(id)
 }
@@ -901,7 +899,7 @@ fn abi_rewards_opt_in(rewards_app: u64, payment_amount: u64, asset: u64) {
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(selector!("optIn(pay,uint64)void")));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::opt_in));
     itxn::field_application_args(asset.arc4_encode());
     itxn::field_fee(0);
     itxn::submit();
@@ -924,9 +922,7 @@ fn abi_create_instant_disbursement(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_instant_disbursement));
     itxn::field_application_args(time_to_unlock.arc4_encode());
     itxn::field_application_args(expiration.arc4_encode());
     itxn::field_application_args(allocations.arc4_encode());
@@ -965,9 +961,7 @@ fn abi_create_instant_asa_disbursement(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "createInstantAsaDisbursement(pay,axfer,uint64,uint64,(address,uint64)[],address)uint64"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_instant_asa_disbursement));
     itxn::field_application_args(time_to_unlock.arc4_encode());
     itxn::field_application_args(expiration.arc4_encode());
     itxn::field_application_args(allocations.arc4_encode());
@@ -1069,7 +1063,7 @@ pub fn get_escrow_id(dao: u64, name: String) -> u64 {
     let wallet_id = get_akita_dao_wallet_id(dao);
     let mut names = Array::<String>::new();
     names.push(name);
-    let infos: Array<(u64, Address, bool)> = AbiCall::new(AppId(wallet_id), selector!("arc58_getEscrows(string[])(uint64,address,bool)[]")).args((names,)).submit_ret();
+    let infos: Array<(u64, Address, bool)> = __puya_client_AkitaAuctionPollCommonAbi::arc58_get_escrows(AppId(wallet_id), names).submit_ret();
     let info = infos.get(0);
     puya_sdk::logged_assert!(info.0 != 0, "errNesc");
     info.0
@@ -1097,9 +1091,7 @@ pub fn opt_akita_escrow_in_and_send(
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(wallet_id));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin));
     itxn::field_application_args(revenue_manager.arc4_encode());
     itxn::field_application_args(CALLER_TYPE_GLOBAL.arc4_encode());
     itxn::field_application_args(escrow.name.arc4_encode());
@@ -1120,9 +1112,7 @@ pub fn opt_akita_escrow_in_and_send(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(revenue_manager));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "optIn(uint64,bool,uint64[],pay)void"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<RevenueManagerAbiMarker as RevenueManagerAbi>::opt_in));
     itxn::field_application_args(wallet_id.arc4_encode());
     itxn::field_application_args(true.arc4_encode());
     itxn::field_application_args(assets.arc4_encode());
@@ -1132,9 +1122,7 @@ pub fn opt_akita_escrow_in_and_send(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(wallet_id));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "arc58_verifyAuthAddress()void"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_verify_auth_address));
     itxn::field_fee(0);
 
     // 5. optional asset transfer to the escrow
@@ -1316,34 +1304,101 @@ pub const POLL_TYPE_MULTIPLE_CHOICE_IMPACT: u8 = 40;
 pub const AUCTION_CLEAR_STATE_PROGRAM: &[u8] = &[0x0b, 0x81, 0x01, 0x43];
 
 // ABI selectors
-pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = selector!("transfer(address)void");
-pub const SEL_AUCTION_OPTIN: &[u8; 4] = selector!("optin(pay,uint64)void");
-pub const SEL_AUCTION_INIT: &[u8; 4] = selector!("init(pay,uint64)void");
-pub const SEL_AUCTION_DELETE: &[u8; 4] = selector!("deleteApplication()void");
-pub const SEL_AUCTION_CANCEL: &[u8; 4] = selector!("cancel()void");
-pub const SEL_POLL_DELETE: &[u8; 4] = selector!("deleteApplication()void");
-pub const SEL_FACTORY_INIT_BOXED: &[u8; 4] = selector!("initBoxedContract(string,uint64)void");
-pub const SEL_GATE_MUST_CHECK: &[u8; 4] = selector!("mustCheck(address,uint64,byte[][])void");
-pub const SEL_GATE_MUST_CHECK_FOR: &[u8; 4] =
-    selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
-pub const SEL_SOCIAL_GET_USER_IMPACT: &[u8; 4] = selector!("getUserImpact(address)uint64");
-pub const SEL_META_VERIFIED_MUST_READ: &[u8; 4] =
-    selector!("verifiedMustRead(address,string,byte[32],byte[32][],uint64,string)string");
-pub const SEL_REWARDS_CREATE_INSTANT: &[u8; 4] =
-    selector!("createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64");
-pub const SEL_REWARDS_CREATE_INSTANT_ASA: &[u8; 4] = selector!(
-    "createInstantAsaDisbursement(pay,axfer,uint64,uint64,(address,uint64)[],address)uint64"
-);
-pub const SEL_REWARDS_OPT_IN: &[u8; 4] = selector!("optIn(pay,uint64)void");
-pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] = selector!(
-    "arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void"
-);
-pub const SEL_REVENUE_MANAGER_OPT_IN: &[u8; 4] =
-    selector!("optIn(uint64,bool,uint64[],pay)void");
-pub const SEL_ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] =
-    selector!("arc58_verifyAuthAddress()void");
-pub const SEL_VRF_BEACON_GET: &[u8; 4] = selector!("get(uint64,byte[])byte[]");
-pub const SEL_ESCROW_FACTORY_GET: &[u8; 4] = selector!("get(address)byte[]");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_PRIZE_BOX_TRANSFER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PrizeBoxAbiMarker as PrizeBoxAbi>::transfer)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_OPTIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::optin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_INIT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::init)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_DELETE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollAbiMarker as PollAbi>::delete_application)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_CANCEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::cancel)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_POLL_DELETE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollAbiMarker as PollAbi>::delete_application)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_FACTORY_INIT_BOXED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::init_boxed_contract)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GATE_MUST_CHECK() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GATE_MUST_CHECK_FOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check_for)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_SOCIAL_GET_USER_IMPACT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_user_impact)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_META_VERIFIED_MUST_READ() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::verified_must_read)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_REWARDS_CREATE_INSTANT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_instant_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_REWARDS_CREATE_INSTANT_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_instant_asa_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_REWARDS_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_REVENUE_MANAGER_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RevenueManagerAbiMarker as RevenueManagerAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_VERIFY_AUTH_ADDRESS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_verify_auth_address)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_VRF_BEACON_GET() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<VrfBeaconAbiMarker as VrfBeaconAbi>::get)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ESCROW_FACTORY_GET() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowFactoryAbiMarker as EscrowFactoryAbi>::get)
+}
 
 // ARC-4 structs
 #[allow(non_snake_case)]
@@ -1467,7 +1522,7 @@ pub fn impact_range(impact: u64, min: u64, max: u64) -> u64 {
 
 pub fn get_user_impact(dao: u64, account: Address) -> u64 {
     let impact_app = get_social_app_list(dao).impact;
-    AbiCall::new(AppId(impact_app), SEL_SOCIAL_GET_USER_IMPACT).args((account,)).submit_ret::<u64>()
+    AbiCall::new(AppId(impact_app), SEL_SOCIAL_GET_USER_IMPACT()).args((account,)).submit_ret::<u64>()
 }
 
 pub fn royalties(dao: u64, asset: u64, name: String, proof: Array<FixedBytes<32>>) -> u64 {
@@ -1476,7 +1531,7 @@ pub fn royalties(dao: u64, asset: u64, name: String, proof: Array<FixedBytes<32>
     }
     let meta = get_akita_app_list(dao).metaMerkles;
     let leaf = intrinsics::sha256(intrinsics::sha256(Bytes::from_u64(asset)));
-    let royalty_string: String = AbiCall::new(AppId(meta), SEL_META_VERIFIED_MUST_READ).args(( AssetId(asset).creator(), name, FixedBytes::<32>::from_bytes(leaf), proof, 1u64, String::from_str("royalty"), )).submit_ret();
+    let royalty_string: String = __puya_client_MetaAbi::verified_must_read(AppId(meta), AssetId(asset).creator(), name, FixedBytes::<32>::from_bytes(leaf), proof, 1u64, String::from_str("royalty")).submit_ret();
     let mut creator_royalty: u64 = 0;
     let raw = royalty_string.as_bytes();
     if raw.len() > 0 {
@@ -1734,7 +1789,7 @@ pub trait FactoryBase: FactoryState {
                 && txn.app_id() == global::current_application_id()
                 && txn.num_app_args() == 3
                 && txn.on_completion() == OnCompletion::NoOp as u64
-                && txn.app_args(0) == Bytes::from_slice(SEL_FACTORY_INIT_BOXED)
+                && txn.app_args(0) == SEL_FACTORY_INIT_BOXED()
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
@@ -1834,3 +1889,162 @@ pub trait AuctionFactoryMbr {
         }
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaAuctionPollCommonAbi {
+    #[puya_sdk::method(name = "arc58_getEscrows")]
+    fn arc58_get_escrows(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, puya_sdk::Address, bool)>;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaAuctionPollCommonAbiMarker;
+impl AkitaAuctionPollCommonAbi for AkitaAuctionPollCommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
+    fn arc58_verify_auth_address(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AuctionAbi {
+    #[puya_sdk::method(name = "optin")]
+    fn optin(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "init")]
+    fn init(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "cancel")]
+    fn cancel(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AuctionAbiMarker;
+impl AuctionAbi for AuctionAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait EscrowFactoryAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: puya_sdk::Address) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct EscrowFactoryAbiMarker;
+impl EscrowFactoryAbi for EscrowFactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait FactoryAbi {
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: puya_sdk::String, arg1: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct FactoryAbiMarker;
+impl FactoryAbi for FactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GateAbi {
+    #[puya_sdk::method(name = "mustCheck")]
+    fn must_check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+    #[puya_sdk::method(name = "mustCheckFor")]
+    fn must_check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GateAbiMarker;
+impl GateAbi for GateAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait MetaAbi {
+    #[puya_sdk::method(name = "verifiedMustRead")]
+    fn verified_must_read(&self, arg0: puya_sdk::Address, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64, arg5: puya_sdk::String) -> puya_sdk::String;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct MetaAbiMarker;
+impl MetaAbi for MetaAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PollAbi {
+    #[puya_sdk::method(name = "deleteApplication")]
+    fn delete_application(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PollAbiMarker;
+impl PollAbi for PollAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PrizeBoxAbi {
+    #[puya_sdk::method(name = "transfer")]
+    fn transfer(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PrizeBoxAbiMarker;
+impl PrizeBoxAbi for PrizeBoxAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait RevenueManagerAbi {
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: u64, arg1: bool, arg2: puya_sdk::DynamicArray<u64>, arg3: puya_sdk::gtxn::PaymentTxn);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct RevenueManagerAbiMarker;
+impl RevenueManagerAbi for RevenueManagerAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait RewardsAbi {
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "createInstantDisbursement")]
+    fn create_instant_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>, arg4: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "createInstantAsaDisbursement")]
+    fn create_instant_asa_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: u64, arg4: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>, arg5: puya_sdk::Address) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct RewardsAbiMarker;
+impl RewardsAbi for RewardsAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SocialAbi {
+    #[puya_sdk::method(name = "getUserImpact")]
+    fn get_user_impact(&self, arg0: puya_sdk::Address) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SocialAbiMarker;
+impl SocialAbi for SocialAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait VrfBeaconAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: u64, arg1: puya_sdk::Bytes) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct VrfBeaconAbiMarker;
+impl VrfBeaconAbi for VrfBeaconAbiMarker {}
+

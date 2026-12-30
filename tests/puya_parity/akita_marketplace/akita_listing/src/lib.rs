@@ -124,7 +124,7 @@ impl Listing {
 
     fn transferPurchaseToBuyer(&self, buyer: Address) {
         if self.is_prize_box.value() {
-            AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((buyer,)).submit();
+            common::__puya_client_PrizeBoxAbi::transfer(AppId(self.prize.value()), buyer).submit();
             return;
         }
         let prizeAsset = AssetId(self.prize.value());
@@ -432,7 +432,7 @@ impl Listing {
                 payAsset.creator()
             };
             if self.is_prize_box.value() {
-                AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((self.seller.value(),)).submit();
+                common::__puya_client_PrizeBoxAbi::transfer(AppId(self.prize.value()), self.seller.value()).submit();
                 itxn::begin();
                 itxn::field_type_enum(TxnType::AssetTransfer);
                 itxn::field_xfer_asset(payAsset);
@@ -461,7 +461,7 @@ impl Listing {
                 itxn::submit();
             }
         } else if self.is_prize_box.value() {
-            AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((self.seller.value(),)).submit();
+            common::__puya_client_PrizeBoxAbi::transfer(AppId(self.prize.value()), self.seller.value()).submit();
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
             itxn::field_close_remainder_to(global::creator_address());

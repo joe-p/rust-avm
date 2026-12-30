@@ -105,164 +105,424 @@ pub type GovernanceParticipation = (u64, u64, u64);
 // Selectors
 // ============================================================================
 
-pub const SEL_GATE_MUST_CHECK: &[u8; 4] =
-    puya_sdk::selector!("mustCheck(address,uint64,byte[][])void");
-pub const SEL_GATE_MUST_CHECK_FOR: &[u8; 4] =
-    puya_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GATE_MUST_CHECK() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GATE_MUST_CHECK_FOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check_for)
+}
 
-pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = puya_sdk::selector!("transfer(address)void");
-pub const SEL_ESCROW_GET: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_PRIZE_BOX_TRANSFER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PrizeBoxAbiMarker as PrizeBoxAbi>::transfer)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ESCROW_GET() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowAbiMarker as EscrowAbi>::get)
+}
 
 // Poll / PollFactory / PollPlugin
-pub const SEL_POLL_FACTORY_NEW_POLL_COST: &[u8; 4] =
-    puya_sdk::selector!("newPollCost()uint64");
-pub const SEL_POLL_FACTORY_NEW: &[u8; 4] =
-    puya_sdk::selector!("new(pay,uint8,uint64,uint64,string,string[],uint64)uint64");
-pub const SEL_POLL_DELETE_BOXES: &[u8; 4] = puya_sdk::selector!("deleteBoxes(address[])void");
-pub const SEL_POLL_GATED_VOTE: &[u8; 4] = puya_sdk::selector!("gatedVote(pay,appl,uint64[])void");
-pub const SEL_POLL_VOTE: &[u8; 4] = puya_sdk::selector!("vote(pay,uint64[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_POLL_FACTORY_NEW_POLL_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollFactoryAbiMarker as PollFactoryAbi>::new_poll_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_POLL_FACTORY_NEW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollFactoryAbiMarker as PollFactoryAbi>::new)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_POLL_DELETE_BOXES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollAbiMarker as PollAbi>::delete_boxes)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_POLL_GATED_VOTE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollAbiMarker as PollAbi>::gated_vote)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_POLL_VOTE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollAbiMarker as PollAbi>::vote)
+}
 
 // Auction / AuctionFactory / AuctionPlugin
-pub const SEL_AUCTION_FACTORY_OPT_IN_COST: &[u8; 4] =
-    puya_sdk::selector!("optInCost(uint64)uint64");
-pub const SEL_AUCTION_FACTORY_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
-pub const SEL_AUCTION_FACTORY_NEW_AUCTION_COST: &[u8; 4] =
-    puya_sdk::selector!("newAuctionCost(bool,uint64,uint64,uint64)uint64");
-pub const SEL_AUCTION_FACTORY_NEW_AUCTION: &[u8; 4] = puya_sdk::selector!(
-    "newAuction(pay,axfer,string,byte[32][],uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,uint64,uint64)uint64"
-);
-pub const SEL_AUCTION_FACTORY_NEW_PRIZE_BOX_AUCTION: &[u8; 4] = puya_sdk::selector!(
-    "newPrizeBoxAuction(appl,pay,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,uint64,uint64)uint64"
-);
-pub const SEL_AUCTION_FACTORY_DELETE_AUCTION_APP: &[u8; 4] =
-    puya_sdk::selector!("deleteAuctionApp(uint64)void");
-pub const SEL_AUCTION_FACTORY_CANCEL_AUCTION: &[u8; 4] =
-    puya_sdk::selector!("cancelAuction(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_OPT_IN_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::opt_in_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_NEW_AUCTION_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionFactoryAbiMarker as AuctionFactoryAbi>::new_auction_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_NEW_AUCTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionFactoryAbiMarker as AuctionFactoryAbi>::new_auction)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_NEW_PRIZE_BOX_AUCTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionFactoryAbiMarker as AuctionFactoryAbi>::new_prize_box_auction)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_DELETE_AUCTION_APP() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionFactoryAbiMarker as AuctionFactoryAbi>::delete_auction_app)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FACTORY_CANCEL_AUCTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionFactoryAbiMarker as AuctionFactoryAbi>::cancel_auction)
+}
 
-pub const SEL_AUCTION_MBR: &[u8; 4] = puya_sdk::selector!("mbr()(uint64,uint64,uint64,uint64)");
-pub const SEL_AUCTION_HAS_BID: &[u8; 4] = puya_sdk::selector!("hasBid(address)bool");
-pub const SEL_AUCTION_BID: &[u8; 4] = puya_sdk::selector!("bid(pay,address)void");
-pub const SEL_AUCTION_GATED_BID_LEGACY: &[u8; 4] =
-    puya_sdk::selector!("gatedBid(pay,appl,address)void");
-pub const SEL_AUCTION_GATED_BID_PRINCIPAL: &[u8; 4] =
-    puya_sdk::selector!("gatedBid(pay,appl,address,uint64)void");
-pub const SEL_AUCTION_BID_ASA: &[u8; 4] = puya_sdk::selector!("bidAsa(pay,axfer,address)void");
-pub const SEL_AUCTION_GATED_BID_ASA_LEGACY: &[u8; 4] =
-    puya_sdk::selector!("gatedBidAsa(pay,axfer,appl,address)void");
-pub const SEL_AUCTION_GATED_BID_ASA_PRINCIPAL: &[u8; 4] =
-    puya_sdk::selector!("gatedBidAsa(pay,axfer,appl,address,uint64)void");
-pub const SEL_AUCTION_CLEAR_WEIGHTS_BOXES: &[u8; 4] =
-    puya_sdk::selector!("clearWeightsBoxes(uint64)uint64");
-pub const SEL_AUCTION_REFUND_BID: &[u8; 4] = puya_sdk::selector!("refundBid(uint64)void");
-pub const SEL_AUCTION_REFUND_MBR: &[u8; 4] = puya_sdk::selector!("refundMBR(uint64)void");
-pub const SEL_AUCTION_CLAIM_PRIZE: &[u8; 4] = puya_sdk::selector!("claimPrize()void");
-pub const SEL_AUCTION_CLAIM_RAFFLE_PRIZE: &[u8; 4] =
-    puya_sdk::selector!("claimRafflePrize()void");
-pub const SEL_AUCTION_RAFFLE: &[u8; 4] = puya_sdk::selector!("raffle()void");
-pub const SEL_AUCTION_FIND_WINNER: &[u8; 4] = puya_sdk::selector!("findWinner(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_HAS_BID() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::has_bid)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_BID() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::bid)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_GATED_BID_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::gated_bid)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_GATED_BID_PRINCIPAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::gated_bid_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_BID_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::bid_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_GATED_BID_ASA_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::gated_bid_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_GATED_BID_ASA_PRINCIPAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::gated_bid_asa_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_CLEAR_WEIGHTS_BOXES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::clear_weights_boxes)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_REFUND_BID() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::refund_bid)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_REFUND_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::refund_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_CLAIM_PRIZE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AuctionAbiMarker as AuctionAbi>::claim_prize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_CLAIM_RAFFLE_PRIZE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::claim_raffle_prize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_RAFFLE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::raffle)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_AUCTION_FIND_WINNER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::find_winner)
+}
 
 // Marketplace / Listing / MarketplacePlugin
-pub const SEL_MARKETPLACE_OPT_IN_PRIZE: &[u8; 4] =
-    puya_sdk::selector!("optInPrize(pay,uint64)void");
-pub const SEL_MARKETPLACE_OPT_IN_COST: &[u8; 4] =
-    puya_sdk::selector!("optInCost(uint64)uint64");
-pub const SEL_MARKETPLACE_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
-pub const SEL_MARKETPLACE_LIST_COST: &[u8; 4] =
-    puya_sdk::selector!("listCost(uint64,uint64,bool)uint64");
-pub const SEL_MARKETPLACE_LIST: &[u8; 4] = puya_sdk::selector!(
-    "list(pay,axfer,uint64,uint64,uint64,address,uint64,address,string,byte[32][],uint64,uint64)uint64"
-);
-pub const SEL_MARKETPLACE_LIST_PRIZE_BOX: &[u8; 4] = puya_sdk::selector!(
-    "listPrizeBox(appl,pay,uint64,uint64,uint64,address,uint64,address,uint64)uint64"
-);
-pub const SEL_MARKETPLACE_GATED_PURCHASE: &[u8; 4] =
-    puya_sdk::selector!("gatedPurchase(pay,appl,uint64,address,uint64)void");
-pub const SEL_MARKETPLACE_GATED_PURCHASE_ASA: &[u8; 4] =
-    puya_sdk::selector!("gatedPurchaseAsa(axfer,appl,uint64,address,uint64)void");
-pub const SEL_MARKETPLACE_PURCHASE: &[u8; 4] =
-    puya_sdk::selector!("purchase(pay,uint64,address)void");
-pub const SEL_MARKETPLACE_PURCHASE_ASA: &[u8; 4] =
-    puya_sdk::selector!("purchaseAsa(axfer,uint64,address)void");
-pub const SEL_MARKETPLACE_DELIST: &[u8; 4] = puya_sdk::selector!("delist(uint64)void");
-pub const SEL_LISTING_CHANGE_PRICE: &[u8; 4] =
-    puya_sdk::selector!("changePrice(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_OPT_IN_PRIZE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::opt_in_prize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_OPT_IN_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::opt_in_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_LIST_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::list_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_LIST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::list)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_LIST_PRIZE_BOX() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::list_prize_box)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_GATED_PURCHASE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::gated_purchase)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_GATED_PURCHASE_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::gated_purchase_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_PURCHASE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::purchase)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_PURCHASE_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::purchase_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_MARKETPLACE_DELIST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MarketplaceAbiMarker as MarketplaceAbi>::delist)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_LISTING_CHANGE_PRICE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ListingAbiMarker as ListingAbi>::change_price)
+}
 
 // Raffle / RaffleFactory / RafflePlugin
-pub const SEL_RAFFLE_FACTORY_OPT_IN_COST: &[u8; 4] =
-    puya_sdk::selector!("optInCost(uint64)uint64");
-pub const SEL_RAFFLE_FACTORY_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
-pub const SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST: &[u8; 4] =
-    puya_sdk::selector!("newRaffleCost(bool,uint64,uint64,uint64)uint64");
-pub const SEL_RAFFLE_FACTORY_NEW_RAFFLE: &[u8; 4] = puya_sdk::selector!(
-    "newRaffle(pay,axfer,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,string,byte[32][],uint64,uint64)uint64"
-);
-pub const SEL_RAFFLE_FACTORY_NEW_PRIZE_BOX_RAFFLE: &[u8; 4] = puya_sdk::selector!(
-    "newPrizeBoxRaffle(appl,pay,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,uint64,uint64)uint64"
-);
-pub const SEL_RAFFLE_FACTORY_DELETE_RAFFLE: &[u8; 4] =
-    puya_sdk::selector!("deleteRaffle(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FACTORY_OPT_IN_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::opt_in_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FACTORY_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::new_raffle_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FACTORY_NEW_RAFFLE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::new_raffle)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FACTORY_NEW_PRIZE_BOX_RAFFLE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::new_prize_box_raffle)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FACTORY_DELETE_RAFFLE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleFactoryAbiMarker as RaffleFactoryAbi>::delete_raffle)
+}
 
-pub const SEL_RAFFLE_MBR: &[u8; 4] = puya_sdk::selector!("mbr()(uint64,uint64,uint64)");
-pub const SEL_RAFFLE_ENTER: &[u8; 4] = puya_sdk::selector!("enter(pay,address)void");
-pub const SEL_RAFFLE_GATED_ENTER_LEGACY: &[u8; 4] =
-    puya_sdk::selector!("gatedEnter(appl,pay,address)void");
-pub const SEL_RAFFLE_GATED_ENTER_PRINCIPAL: &[u8; 4] =
-    puya_sdk::selector!("gatedEnter(appl,pay,address,uint64)void");
-pub const SEL_RAFFLE_ENTER_ASA: &[u8; 4] =
-    puya_sdk::selector!("enterAsa(pay,axfer,address)void");
-pub const SEL_RAFFLE_GATED_ENTER_ASA_LEGACY: &[u8; 4] =
-    puya_sdk::selector!("gatedEnterAsa(appl,pay,axfer,address)void");
-pub const SEL_RAFFLE_GATED_ENTER_ASA_PRINCIPAL: &[u8; 4] =
-    puya_sdk::selector!("gatedEnterAsa(appl,pay,axfer,address,uint64)void");
-pub const SEL_RAFFLE_ADD: &[u8; 4] = puya_sdk::selector!("add(pay)void");
-pub const SEL_RAFFLE_GATED_ADD_LEGACY: &[u8; 4] =
-    puya_sdk::selector!("gatedAdd(appl,pay)void");
-pub const SEL_RAFFLE_GATED_ADD_PRINCIPAL: &[u8; 4] =
-    puya_sdk::selector!("gatedAdd(appl,pay,uint64)void");
-pub const SEL_RAFFLE_ADD_ASA: &[u8; 4] = puya_sdk::selector!("addAsa(axfer)void");
-pub const SEL_RAFFLE_GATED_ADD_ASA_LEGACY: &[u8; 4] =
-    puya_sdk::selector!("gatedAddAsa(appl,axfer)void");
-pub const SEL_RAFFLE_GATED_ADD_ASA_PRINCIPAL: &[u8; 4] =
-    puya_sdk::selector!("gatedAddAsa(appl,axfer,uint64)void");
-pub const SEL_RAFFLE_SET_MIN_ENTRIES: &[u8; 4] =
-    puya_sdk::selector!("setMinEntries(uint64)void");
-pub const SEL_RAFFLE_RAFFLE: &[u8; 4] = puya_sdk::selector!("raffle()void");
-pub const SEL_RAFFLE_FIND_WINNER: &[u8; 4] = puya_sdk::selector!("findWinner(uint64)void");
-pub const SEL_RAFFLE_CLAIM_RAFFLE_PRIZE: &[u8; 4] =
-    puya_sdk::selector!("claimRafflePrize()void");
-pub const SEL_RAFFLE_REFUND_MBR: &[u8; 4] = puya_sdk::selector!("refundMBR(uint64)void");
-pub const SEL_RAFFLE_CLEAR_WEIGHTS_BOXES: &[u8; 4] =
-    puya_sdk::selector!("clearWeightsBoxes()uint64");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_ENTER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::enter)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ENTER_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_enter)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ENTER_PRINCIPAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_enter_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_ENTER_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::enter_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ENTER_ASA_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_enter_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ENTER_ASA_PRINCIPAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_enter_asa_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_ADD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::add)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ADD_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_add)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ADD_PRINCIPAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_add_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_ADD_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::add_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ADD_ASA_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_add_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_GATED_ADD_ASA_PRINCIPAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::gated_add_asa_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_SET_MIN_ENTRIES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::set_min_entries)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_RAFFLE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::raffle)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_FIND_WINNER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::find_winner)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_CLAIM_RAFFLE_PRIZE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::claim_raffle_prize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_REFUND_MBR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::refund_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_RAFFLE_CLEAR_WEIGHTS_BOXES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RaffleAbiMarker as RaffleAbi>::clear_weights_boxes)
+}
 
 // AkitaDAO / DAO plugin
-pub const SEL_DAO_SETUP: &[u8; 4] =
-    puya_sdk::selector!("setup(string,byte[32])uint64");
-pub const SEL_DAO_PROPOSAL_COST: &[u8; 4] = puya_sdk::selector!(
-    "proposalCost((uint8,byte[])[])(uint64,uint64,uint64,uint64,uint64,uint64,uint64)"
-);
-pub const SEL_DAO_NEW_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("newProposal(pay,byte[36],(uint8,byte[])[])uint64");
-pub const SEL_DAO_GET_PROPOSAL: &[u8; 4] = puya_sdk::selector!(
-    "getProposal(uint64)(uint8,byte[36],(uint64,uint64,uint64),address,uint64,uint64,uint64,(uint8,byte[])[])"
-);
-pub const SEL_DAO_EDIT_PROPOSAL_WITH_PAYMENT: &[u8; 4] =
-    puya_sdk::selector!("editProposalWithPayment(pay,uint64,byte[36],(uint8,byte[])[])void");
-pub const SEL_DAO_EDIT_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("editProposal(uint64,byte[36],(uint8,byte[])[])void");
-pub const SEL_DAO_SUBMIT_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("submitProposal(uint64)void");
-pub const SEL_DAO_GET_GOVERNANCE_PARTICIPATION: &[u8; 4] =
-    puya_sdk::selector!("getGovernanceParticipation(address)(uint64,uint64,uint64)");
-pub const SEL_DAO_VOTE_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("voteProposal(pay,uint64,uint8)void");
-pub const SEL_DAO_FINALIZE_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("finalizeProposal(uint64)void");
-pub const SEL_DAO_EXECUTE_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("executeProposal(uint64)void");
-pub const SEL_DAO_DELETE_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("deleteProposal(uint64)void");
-pub const SEL_DAO_CANCEL_PROPOSAL: &[u8; 4] =
-    puya_sdk::selector!("cancelProposal(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_SETUP() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::setup)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_PROPOSAL_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::proposal_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_NEW_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::new_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_GET_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::get_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_EDIT_PROPOSAL_WITH_PAYMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::edit_proposal_with_payment)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_EDIT_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::edit_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_SUBMIT_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::submit_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_GET_GOVERNANCE_PARTICIPATION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::get_governance_participation)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_VOTE_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::vote_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_FINALIZE_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::finalize_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_EXECUTE_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::execute_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_DELETE_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::delete_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_DAO_CANCEL_PROPOSAL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::cancel_proposal)
+}
 
 // ============================================================================
 // Global-state / app-list helpers
@@ -508,7 +768,7 @@ fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) 
         AppId(escrow_factory),
         false,
         Address::zero(),
-        SEL_ESCROW_GET,
+        SEL_ESCROW_GET(),
         (address,),
     );
     if data.len() != 8 {
@@ -601,7 +861,7 @@ pub fn emit_prize_box_transfer(
     itxn::field_sender(sender);
     itxn::field_on_completion(OnCompletion::NoOp);
     itxn::field_application_id(AppId(prize_box));
-    itxn::field_application_args(Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER));
+    itxn::field_application_args(SEL_PRIZE_BOX_TRANSFER());
     itxn::field_application_args(receiver.as_bytes());
     itxn::field_fee(0);
 }
@@ -612,7 +872,7 @@ pub fn emit_gate_call(
     with_sender: bool,
     sender: Address,
     gate_id: u64,
-    selector: &[u8; 4],
+    selector: puya_sdk::Bytes,
     subject: Bytes,
     gate_id_arg: u64,
     args_encoded: Bytes,
@@ -627,7 +887,7 @@ pub fn emit_gate_call(
     if with_sender {
         itxn::field_sender(sender);
     }
-    itxn::field_application_args(Bytes::from_slice(selector));
+    itxn::field_application_args(selector);
     itxn::field_application_args(subject);
     itxn::field_application_args(intrinsics::itob(gate_id_arg));
     itxn::field_application_args(args_encoded);
@@ -642,7 +902,7 @@ pub fn emit_app_call<A: AbiCallArgs>(
     app_id: AppId,
     with_rekey: bool,
     rekey_to: Address,
-    selector: &[u8; 4],
+    selector: puya_sdk::Bytes,
     args: A,
 ) {
     if first {
@@ -658,7 +918,7 @@ pub fn emit_app_call<A: AbiCallArgs>(
     if with_rekey {
         itxn::field_rekey_to(rekey_to);
     }
-    itxn::field_application_args(Bytes::from_slice(selector));
+    itxn::field_application_args(selector);
     args.append_arc4_args();
     itxn::field_fee(0);
 }
@@ -680,7 +940,7 @@ pub fn app_call_void<A: AbiCallArgs>(
     app_id: AppId,
     with_rekey: bool,
     rekey_to: Address,
-    selector: &[u8; 4],
+    selector: puya_sdk::Bytes,
     args: A,
 ) {
     emit_app_call(
@@ -703,7 +963,7 @@ pub fn app_call_ret<A: AbiCallArgs, R: Arc4Codec>(
     app_id: AppId,
     with_rekey: bool,
     rekey_to: Address,
-    selector: &[u8; 4],
+    selector: puya_sdk::Bytes,
     args: A,
 ) -> R {
     emit_app_call(
@@ -727,8 +987,8 @@ pub fn app_call_ret<A: AbiCallArgs, R: Arc4Codec>(
 /// `ensureFactoryOptedIn` for the auction and raffle plugins.
 pub fn ensure_factory_opted_in(
     factory: AppId,
-    opt_in_cost_selector: &[u8; 4],
-    opt_in_selector: &[u8; 4],
+    opt_in_cost_selector: puya_sdk::Bytes,
+    opt_in_selector: puya_sdk::Bytes,
     sender: Address,
     asset: u64,
 ) {
@@ -778,11 +1038,11 @@ pub fn raffle_gate_subject(
 }
 
 #[inline(always)]
-pub fn gate_selector(principal_abi: bool) -> &'static [u8; 4] {
+pub fn gate_selector(principal_abi: bool) -> puya_sdk::Bytes {
     if principal_abi {
-        SEL_GATE_MUST_CHECK_FOR
+        SEL_GATE_MUST_CHECK_FOR()
     } else {
-        SEL_GATE_MUST_CHECK
+        SEL_GATE_MUST_CHECK()
     }
 }
 
@@ -819,3 +1079,261 @@ pub trait AkitaBase: AkitaBaseState {
     #[puya_sdk::method]
     fn opUp(&self) {}
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AuctionAbi {
+    #[puya_sdk::method(name = "mbr")]
+    fn mbr(&self) -> (u64, u64, u64, u64);
+    #[puya_sdk::method(name = "hasBid")]
+    fn has_bid(&self, arg0: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "bid")]
+    fn bid(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedBid")]
+    fn gated_bid(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedBid")]
+    fn gated_bid_2(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: puya_sdk::Address, arg3: u64);
+    #[puya_sdk::method(name = "bidAsa")]
+    fn bid_asa(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedBidAsa")]
+    fn gated_bid_asa(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: puya_sdk::gtxn::AppCallTxn, arg3: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedBidAsa")]
+    fn gated_bid_asa_2(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: puya_sdk::gtxn::AppCallTxn, arg3: puya_sdk::Address, arg4: u64);
+    #[puya_sdk::method(name = "clearWeightsBoxes")]
+    fn clear_weights_boxes(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "refundBid")]
+    fn refund_bid(&self, arg0: u64);
+    #[puya_sdk::method(name = "claimPrize")]
+    fn claim_prize(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AuctionAbiMarker;
+impl AuctionAbi for AuctionAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AuctionFactoryAbi {
+    #[puya_sdk::method(name = "newAuctionCost")]
+    fn new_auction_cost(&self, arg0: bool, arg1: u64, arg2: u64, arg3: u64) -> u64;
+    #[puya_sdk::method(name = "newAuction")]
+    fn new_auction(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64, arg5: u64, arg6: u64, arg7: u64, arg8: u64, arg9: u64, arg10: u64, arg11: puya_sdk::Address, arg12: u64, arg13: u64) -> u64;
+    #[puya_sdk::method(name = "newPrizeBoxAuction")]
+    fn new_prize_box_auction(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: u64, arg7: u64, arg8: u64, arg9: puya_sdk::Address, arg10: u64, arg11: u64) -> u64;
+    #[puya_sdk::method(name = "deleteAuctionApp")]
+    fn delete_auction_app(&self, arg0: u64);
+    #[puya_sdk::method(name = "cancelAuction")]
+    fn cancel_auction(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AuctionFactoryAbiMarker;
+impl AuctionFactoryAbi for AuctionFactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DaoAbi {
+    #[puya_sdk::method(name = "setup")]
+    fn setup(&self, arg0: puya_sdk::String, arg1: puya_sdk::FixedBytes<32>) -> u64;
+    #[puya_sdk::method(name = "proposalCost")]
+    fn proposal_cost(&self, arg0: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>) -> (u64, u64, u64, u64, u64, u64, u64);
+    #[puya_sdk::method(name = "newProposal")]
+    fn new_proposal(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::FixedBytes<36>, arg2: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>) -> u64;
+    #[puya_sdk::method(name = "getProposal")]
+    fn get_proposal(&self, arg0: u64) -> (u8, puya_sdk::FixedBytes<36>, (u64, u64, u64), puya_sdk::Address, u64, u64, u64, puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>);
+    #[puya_sdk::method(name = "editProposalWithPayment")]
+    fn edit_proposal_with_payment(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::FixedBytes<36>, arg3: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>);
+    #[puya_sdk::method(name = "editProposal")]
+    fn edit_proposal(&self, arg0: u64, arg1: puya_sdk::FixedBytes<36>, arg2: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>);
+    #[puya_sdk::method(name = "submitProposal")]
+    fn submit_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "getGovernanceParticipation")]
+    fn get_governance_participation(&self, arg0: puya_sdk::Address) -> (u64, u64, u64);
+    #[puya_sdk::method(name = "voteProposal")]
+    fn vote_proposal(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u8);
+    #[puya_sdk::method(name = "finalizeProposal")]
+    fn finalize_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "executeProposal")]
+    fn execute_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "deleteProposal")]
+    fn delete_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "cancelProposal")]
+    fn cancel_proposal(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DaoAbiMarker;
+impl DaoAbi for DaoAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait EscrowAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: puya_sdk::Address) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct EscrowAbiMarker;
+impl EscrowAbi for EscrowAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GateAbi {
+    #[puya_sdk::method(name = "mustCheck")]
+    fn must_check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+    #[puya_sdk::method(name = "mustCheckFor")]
+    fn must_check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GateAbiMarker;
+impl GateAbi for GateAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ListingAbi {
+    #[puya_sdk::method(name = "changePrice")]
+    fn change_price(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ListingAbiMarker;
+impl ListingAbi for ListingAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait MarketplaceAbi {
+    #[puya_sdk::method(name = "optInPrize")]
+    fn opt_in_prize(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "listCost")]
+    fn list_cost(&self, arg0: u64, arg1: u64, arg2: bool) -> u64;
+    #[puya_sdk::method(name = "list")]
+    fn list(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: u64, arg4: u64, arg5: puya_sdk::Address, arg6: u64, arg7: puya_sdk::Address, arg8: puya_sdk::String, arg9: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg10: u64, arg11: u64) -> u64;
+    #[puya_sdk::method(name = "listPrizeBox")]
+    fn list_prize_box(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: u64, arg3: u64, arg4: u64, arg5: puya_sdk::Address, arg6: u64, arg7: puya_sdk::Address, arg8: u64) -> u64;
+    #[puya_sdk::method(name = "gatedPurchase")]
+    fn gated_purchase(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: u64, arg3: puya_sdk::Address, arg4: u64);
+    #[puya_sdk::method(name = "gatedPurchaseAsa")]
+    fn gated_purchase_asa(&self, arg0: puya_sdk::gtxn::AssetTransferTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: u64, arg3: puya_sdk::Address, arg4: u64);
+    #[puya_sdk::method(name = "purchase")]
+    fn purchase(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "purchaseAsa")]
+    fn purchase_asa(&self, arg0: puya_sdk::gtxn::AssetTransferTxn, arg1: u64, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "delist")]
+    fn delist(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct MarketplaceAbiMarker;
+impl MarketplaceAbi for MarketplaceAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PollAbi {
+    #[puya_sdk::method(name = "deleteBoxes")]
+    fn delete_boxes(&self, arg0: puya_sdk::DynamicArray<puya_sdk::Address>);
+    #[puya_sdk::method(name = "gatedVote")]
+    fn gated_vote(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: puya_sdk::DynamicArray<u64>);
+    #[puya_sdk::method(name = "vote")]
+    fn vote(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::DynamicArray<u64>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PollAbiMarker;
+impl PollAbi for PollAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PollFactoryAbi {
+    #[puya_sdk::method(name = "newPollCost")]
+    fn new_poll_cost(&self) -> u64;
+    #[puya_sdk::method(name = "new")]
+    fn new(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u8, arg2: u64, arg3: u64, arg4: puya_sdk::String, arg5: puya_sdk::DynamicArray<puya_sdk::String>, arg6: u64) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PollFactoryAbiMarker;
+impl PollFactoryAbi for PollFactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PrizeBoxAbi {
+    #[puya_sdk::method(name = "transfer")]
+    fn transfer(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PrizeBoxAbiMarker;
+impl PrizeBoxAbi for PrizeBoxAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait RaffleAbi {
+    #[puya_sdk::method(name = "refundMBR")]
+    fn refund_mbr(&self, arg0: u64);
+    #[puya_sdk::method(name = "claimRafflePrize")]
+    fn claim_raffle_prize(&self);
+    #[puya_sdk::method(name = "raffle")]
+    fn raffle(&self);
+    #[puya_sdk::method(name = "findWinner")]
+    fn find_winner(&self, arg0: u64);
+    #[puya_sdk::method(name = "mbr")]
+    fn mbr(&self) -> (u64, u64, u64);
+    #[puya_sdk::method(name = "enter")]
+    fn enter(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedEnter")]
+    fn gated_enter(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedEnter")]
+    fn gated_enter_2(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: puya_sdk::Address, arg3: u64);
+    #[puya_sdk::method(name = "enterAsa")]
+    fn enter_asa(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedEnterAsa")]
+    fn gated_enter_asa(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: puya_sdk::gtxn::AssetTransferTxn, arg3: puya_sdk::Address);
+    #[puya_sdk::method(name = "gatedEnterAsa")]
+    fn gated_enter_asa_2(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: puya_sdk::gtxn::AssetTransferTxn, arg3: puya_sdk::Address, arg4: u64);
+    #[puya_sdk::method(name = "add")]
+    fn add(&self, arg0: puya_sdk::gtxn::PaymentTxn);
+    #[puya_sdk::method(name = "gatedAdd")]
+    fn gated_add(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn);
+    #[puya_sdk::method(name = "gatedAdd")]
+    fn gated_add_2(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: u64);
+    #[puya_sdk::method(name = "addAsa")]
+    fn add_asa(&self, arg0: puya_sdk::gtxn::AssetTransferTxn);
+    #[puya_sdk::method(name = "gatedAddAsa")]
+    fn gated_add_asa(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::AssetTransferTxn);
+    #[puya_sdk::method(name = "gatedAddAsa")]
+    fn gated_add_asa_2(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64);
+    #[puya_sdk::method(name = "setMinEntries")]
+    fn set_min_entries(&self, arg0: u64);
+    #[puya_sdk::method(name = "clearWeightsBoxes")]
+    fn clear_weights_boxes(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct RaffleAbiMarker;
+impl RaffleAbi for RaffleAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait RaffleFactoryAbi {
+    #[puya_sdk::method(name = "optInCost")]
+    fn opt_in_cost(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "newRaffleCost")]
+    fn new_raffle_cost(&self, arg0: bool, arg1: u64, arg2: u64, arg3: u64) -> u64;
+    #[puya_sdk::method(name = "newRaffle")]
+    fn new_raffle(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: u64, arg7: u64, arg8: u64, arg9: puya_sdk::Address, arg10: puya_sdk::String, arg11: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg12: u64, arg13: u64) -> u64;
+    #[puya_sdk::method(name = "newPrizeBoxRaffle")]
+    fn new_prize_box_raffle(&self, arg0: puya_sdk::gtxn::AppCallTxn, arg1: puya_sdk::gtxn::PaymentTxn, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: u64, arg7: u64, arg8: u64, arg9: puya_sdk::Address, arg10: u64, arg11: u64) -> u64;
+    #[puya_sdk::method(name = "deleteRaffle")]
+    fn delete_raffle(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct RaffleFactoryAbiMarker;
+impl RaffleFactoryAbi for RaffleFactoryAbiMarker {}
+

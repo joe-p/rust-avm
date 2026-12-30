@@ -62,7 +62,7 @@ impl NFDRootGate {
         let verified: bool =
             AbiCall::new(
                 AppId(other_app_list_nfd_registry_id(self.akita_dao().value())),
-                NFD_REGISTRY_IS_VALID_SELECTOR,
+                NFD_REGISTRY_IS_VALID_SELECTOR(),
             )
             .args((String::from_bytes_unchecked(nfd_name), appID))
             .submit_ret();
@@ -70,8 +70,7 @@ impl NFDRootGate {
             return false;
         }
 
-        let ca_algo_data: Bytes = AbiCall::new(AppId(appID), NFD_READ_FIELD_SELECTOR)
-            .args((Bytes::from_slice(NFDMetaKeyVerifiedAddresses),))
+        let ca_algo_data: Bytes = common::__puya_client_NfdAbi::read_field(AppId(appID), Bytes::from_slice(NFDMetaKeyVerifiedAddresses))
             .submit_ret();
 
         let user_bytes = user.as_bytes();

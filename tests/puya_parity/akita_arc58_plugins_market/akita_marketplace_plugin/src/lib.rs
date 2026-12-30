@@ -77,7 +77,7 @@ impl MarketplacePlugin {
                 factory,
                 false,
                 Address::zero(),
-                SEL_MARKETPLACE_OPT_IN_PRIZE,
+                SEL_MARKETPLACE_OPT_IN_PRIZE(),
                 (asset,),
             );
             submit_inner();
@@ -90,7 +90,7 @@ impl MarketplacePlugin {
                 factory,
                 false,
                 Address::zero(),
-                SEL_MARKETPLACE_OPT_IN_COST,
+                SEL_MARKETPLACE_OPT_IN_COST(),
                 (paymentAsset,),
             );
             emit_payment(true, sender, factoryAddress, optinMBR);
@@ -101,7 +101,7 @@ impl MarketplacePlugin {
                 factory,
                 false,
                 Address::zero(),
-                SEL_MARKETPLACE_OPT_IN,
+                SEL_MARKETPLACE_OPT_IN(),
                 (paymentAsset,),
             );
             submit_inner();
@@ -113,7 +113,7 @@ impl MarketplacePlugin {
             factory,
             false,
             Address::zero(),
-            SEL_MARKETPLACE_LIST_COST,
+            SEL_MARKETPLACE_LIST_COST(),
             (asset, paymentAsset, false),
         );
 
@@ -127,7 +127,7 @@ impl MarketplacePlugin {
             factory,
             true,
             rekeyTo,
-            SEL_MARKETPLACE_LIST,
+            SEL_MARKETPLACE_LIST(),
             (
                 price,
                 paymentAsset,
@@ -175,7 +175,7 @@ impl MarketplacePlugin {
                 factory,
                 false,
                 Address::zero(),
-                SEL_MARKETPLACE_OPT_IN_COST,
+                SEL_MARKETPLACE_OPT_IN_COST(),
                 (paymentAsset,),
             );
             emit_payment(true, sender, factoryAddress, optinMBR);
@@ -186,7 +186,7 @@ impl MarketplacePlugin {
                 factory,
                 false,
                 Address::zero(),
-                SEL_MARKETPLACE_OPT_IN,
+                SEL_MARKETPLACE_OPT_IN(),
                 (paymentAsset,),
             );
             submit_inner();
@@ -198,7 +198,7 @@ impl MarketplacePlugin {
             factory,
             false,
             Address::zero(),
-            SEL_MARKETPLACE_LIST_COST,
+            SEL_MARKETPLACE_LIST_COST(),
             (0u64, paymentAsset, true),
         );
 
@@ -212,7 +212,7 @@ impl MarketplacePlugin {
             factory,
             true,
             rekeyTo,
-            SEL_MARKETPLACE_LIST_PRIZE_BOX,
+            SEL_MARKETPLACE_LIST_PRIZE_BOX(),
             (
                 price,
                 paymentAsset,
@@ -264,7 +264,7 @@ impl MarketplacePlugin {
                     false,
                     Address::zero(),
                     gate,
-                    SEL_GATE_MUST_CHECK_FOR,
+                    SEL_GATE_MUST_CHECK_FOR(),
                     ctx,
                     gateID,
                     args.arc4_encode(),
@@ -276,7 +276,7 @@ impl MarketplacePlugin {
                     factory,
                     true,
                     rekeyTo,
-                    SEL_MARKETPLACE_GATED_PURCHASE,
+                    SEL_MARKETPLACE_GATED_PURCHASE(),
                     (appId, marketplace, wallet),
                 );
                 submit_inner();
@@ -289,7 +289,7 @@ impl MarketplacePlugin {
                     factory,
                     true,
                     rekeyTo,
-                    SEL_MARKETPLACE_PURCHASE,
+                    SEL_MARKETPLACE_PURCHASE(),
                     (appId, marketplace),
                 );
                 submit_inner();
@@ -304,7 +304,7 @@ impl MarketplacePlugin {
                 false,
                 Address::zero(),
                 gate,
-                SEL_GATE_MUST_CHECK_FOR,
+                SEL_GATE_MUST_CHECK_FOR(),
                 ctx,
                 gateID,
                 args.arc4_encode(),
@@ -316,7 +316,7 @@ impl MarketplacePlugin {
                 factory,
                 true,
                 rekeyTo,
-                SEL_MARKETPLACE_GATED_PURCHASE_ASA,
+                SEL_MARKETPLACE_GATED_PURCHASE_ASA(),
                 (appId, marketplace, wallet),
             );
             submit_inner();
@@ -329,7 +329,7 @@ impl MarketplacePlugin {
                 factory,
                 true,
                 rekeyTo,
-                SEL_MARKETPLACE_PURCHASE_ASA,
+                SEL_MARKETPLACE_PURCHASE_ASA(),
                 (appId, marketplace),
             );
             submit_inner();
@@ -352,7 +352,7 @@ impl MarketplacePlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_LISTING_CHANGE_PRICE,
+            SEL_LISTING_CHANGE_PRICE(),
             (price,),
         );
     }
@@ -373,7 +373,7 @@ impl MarketplacePlugin {
             factory,
             true,
             rekeyTo,
-            SEL_MARKETPLACE_DELIST,
+            SEL_MARKETPLACE_DELIST(),
             (appId,),
         );
     }

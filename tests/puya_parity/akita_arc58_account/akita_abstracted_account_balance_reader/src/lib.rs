@@ -52,9 +52,8 @@ impl AbstractedAccountBalanceReader {
 
             let staking_app = get_akita_app_staking(self.akita_dao.value().0);
             let (hard, lock): (u64, u64) =
-                AbiCall::new(AppId(staking_app), SELECTOR_STAKING_GET_ESCROW_INFO)
-                    .args((address, asset_id))
-                    .submit_ret::<(u64, u64)>();
+                common::__puya_client_SelectorStakingAbi::get_escrow_info(AppId(staking_app), address, asset_id)
+                    .submit_ret();
 
             amounts.push(amount + hard + lock);
             i += 1;

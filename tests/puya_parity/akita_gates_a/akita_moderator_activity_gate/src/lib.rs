@@ -49,8 +49,7 @@ impl ModeratorActivityGate {
             u64,
             u64,
             u64,
-        ) = AbiCall::new(AppId(moderation), MODERATION_ACTIVITY_SELECTOR)
-            .args((user,))
+        ) = common::__puya_client_ModeratorModerationAbi::moderator_activity(AppId(moderation), user)
             .submit_ret();
 
         if !exists {

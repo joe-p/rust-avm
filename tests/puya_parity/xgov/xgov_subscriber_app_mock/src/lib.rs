@@ -25,7 +25,7 @@ impl XGovSubscriberAppMock {
         let (xgov_fee, _xgov_min_balance_exists) =
             intrinsics::app_global_get_ex_u64(app_id, Bytes::from_slice(GS_KEY_XGOV_FEE));
 
-        AbiCall::new(AppId(app_id), SUBSCRIBE_XGOV_SELECTOR)
+        AbiCall::new(AppId(app_id), SUBSCRIBE_XGOV_SELECTOR())
             .args((voting_address,))
             .txns((AbiPayment::new(AppId(app_id).address(), xgov_fee),))
             .submit();
@@ -33,7 +33,7 @@ impl XGovSubscriberAppMock {
 
     #[puya_sdk::method]
     pub fn unsubscribe_xgov(&self, app_id: u64) {
-        AbiCall::new(AppId(app_id), UNSUBSCRIBE_XGOV_SELECTOR)
+        AbiCall::new(AppId(app_id), UNSUBSCRIBE_XGOV_SELECTOR())
             .exact_fee(global::min_txn_fee() * 2)
             .submit();
     }

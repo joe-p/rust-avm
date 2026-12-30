@@ -18,10 +18,16 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const FACTORY_COST: &[u8; 4] = selector!("cost()uint64");
-const FACTORY_NEW_ACCOUNT: &[u8; 4] = selector!(
-    "newAccount(pay,address,address,string,address,byte[32],string,bool,uint64,uint64[],(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)[])uint64"
-);
+#[inline(always)]
+#[allow(non_snake_case)]
+fn FACTORY_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn FACTORY_NEW_ACCOUNT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::new_account)
+}
 
 #[puya_sdk::contract(name = "WelcomePlugin")]
 pub struct WelcomePlugin {
@@ -114,7 +120,7 @@ impl WelcomePlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(factory);
-        itxn::field_application_args(Bytes::from_slice(FACTORY_COST));
+        itxn::field_application_args(FACTORY_COST());
         itxn::field_fee(0);
         itxn::submit();
         let cost = arc4::abi_return::<u64>();
@@ -152,7 +158,7 @@ impl WelcomePlugin {
         } else {
             Address::zero()
         });
-        itxn::field_application_args(Bytes::from_slice(FACTORY_NEW_ACCOUNT));
+        itxn::field_application_args(FACTORY_NEW_ACCOUNT());
         itxn::field_application_args(Address::zero().arc4_encode());
         itxn::field_application_args(admin.arc4_encode());
         itxn::field_application_args(nickname.arc4_encode());
@@ -181,3 +187,20 @@ impl WelcomePlugin {
         id
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait FactoryAbi {
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self) -> u64;
+    #[puya_sdk::method(name = "newAccount")]
+    fn new_account(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: puya_sdk::Address, arg5: puya_sdk::FixedBytes<32>, arg6: puya_sdk::String, arg7: bool, arg8: u64, arg9: puya_sdk::DynamicArray<u64>, arg10: puya_sdk::DynamicArray<PluginInstall>) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct FactoryAbiMarker;
+impl FactoryAbi for FactoryAbiMarker {}
+

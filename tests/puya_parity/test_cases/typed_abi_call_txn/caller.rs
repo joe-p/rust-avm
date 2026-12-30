@@ -8,7 +8,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 #[inline(always)]
-fn submit_acfg_and_call(app: AppId, selector: &[u8; 4], a: Bytes, b: Bytes, note: Option<Bytes>) {
+fn submit_acfg_and_call(app: AppId, selector: puya_sdk::Bytes, a: Bytes, b: Bytes, note: Option<Bytes>) {
     itxn::begin();
     itxn::field_type_enum(TxnType::AssetConfig);
     itxn::field_config_asset_unit_name(Bytes::from_str("TST"));
@@ -19,7 +19,7 @@ fn submit_acfg_and_call(app: AppId, selector: &[u8; 4], a: Bytes, b: Bytes, note
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(app);
-    itxn::field_application_args(Bytes::from_slice(selector));
+    itxn::field_application_args(selector);
     itxn::field_application_args(a.arc4_encode());
     itxn::field_application_args(b.arc4_encode());
     if let Some(n) = note {
@@ -38,7 +38,7 @@ impl Caller {
     pub fn test_call_with_txn(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            puya_macros::selector!("call_with_txn(byte[],txn,byte[])uint64"),
+            puya_sdk::arc4::method_selector(<TypedAbiCallTxnCallerAbiMarker as TypedAbiCallTxnCallerAbi>::call_with_txn),
             a,
             b,
             None,
@@ -51,7 +51,7 @@ impl Caller {
     pub fn test_call_with_acfg(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            puya_macros::selector!("call_with_acfg(byte[],acfg,byte[])uint64"),
+            puya_sdk::arc4::method_selector(<TypedAbiCallTxnCallerAbiMarker as TypedAbiCallTxnCallerAbi>::call_with_acfg),
             a,
             b,
             None,
@@ -63,7 +63,7 @@ impl Caller {
     pub fn test_call_with_infer(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            puya_macros::selector!("call_with_acfg(byte[],acfg,byte[])uint64"),
+            puya_sdk::arc4::method_selector(<TypedAbiCallTxnCallerAbiMarker as TypedAbiCallTxnCallerAbi>::call_with_acfg),
             a,
             b,
             None,
@@ -75,7 +75,7 @@ impl Caller {
     pub fn test_call_with_acfg_no_return(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            puya_macros::selector!("call_with_acfg_no_return(byte[],acfg,byte[])void"),
+            puya_sdk::arc4::method_selector(<TypedAbiCallTxnCallerAbiMarker as TypedAbiCallTxnCallerAbi>::call_with_acfg_no_return),
             a,
             b,
             Some(Bytes::from_str("1")),
@@ -88,3 +88,22 @@ impl Caller {
         assert(asset_id != 0);
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait TypedAbiCallTxnCallerAbi {
+    #[puya_sdk::method(name = "call_with_txn")]
+    fn call_with_txn(&self, arg0: puya_sdk::Bytes, arg1: puya_sdk::gtxn::Transaction, arg2: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "call_with_acfg")]
+    fn call_with_acfg(&self, arg0: puya_sdk::Bytes, arg1: puya_sdk::gtxn::AssetConfigTxn, arg2: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "call_with_acfg_no_return")]
+    fn call_with_acfg_no_return(&self, arg0: puya_sdk::Bytes, arg1: puya_sdk::gtxn::AssetConfigTxn, arg2: puya_sdk::Bytes);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct TypedAbiCallTxnCallerAbiMarker;
+impl TypedAbiCallTxnCallerAbi for TypedAbiCallTxnCallerAbiMarker {}
+

@@ -71,7 +71,7 @@ impl GuildFactory {
     }
 
     fn consensusCost(&self, name: String) -> u64 {
-        AbiCall::new(self.consensus_factory.get(), SEL_CONSENSUS_FACTORY_COST)
+        AbiCall::new(self.consensus_factory.get(), SEL_CONSENSUS_FACTORY_COST())
             .args((name,))
             .submit_ret::<u64>()
     }
@@ -170,7 +170,7 @@ impl GuildFactory {
                     && txn.on_completion() == OnCompletion::NoOp as u64
                     && txn.sender() == tx::sender()
                     && txn.num_app_args() == 3
-                    && txn.app_args(0) == Bytes::from_slice(SEL_LOAD_BOXED_CONTRACT)
+                    && txn.app_args(0) == SEL_LOAD_BOXED_CONTRACT()
                     && txn.app_args(1).as_u64() == i * GUILD_FACTORY_PUSH_CHUNK_SIZE
                     && txn.app_args(2).len() == chunkSize + 2,
                 "errIcor"
@@ -202,7 +202,7 @@ impl GuildFactory {
                 && txn.on_completion() == OnCompletion::NoOp as u64
                 && txn.sender() == tx::sender()
                 && txn.num_app_args() == 3
-                && txn.app_args(0) == Bytes::from_slice(SEL_INIT_BOXED_CONTRACT),
+                && txn.app_args(0) == SEL_INIT_BOXED_CONTRACT(),
             "errIcor"
         );
         self.programs()
@@ -238,7 +238,7 @@ impl GuildFactory {
         intrinsics::itxn_field_fee(0);
         intrinsics::itxn_field_on_completion(OnCompletion::UpdateApplication as u64);
         intrinsics::itxn_field_application_id(guild);
-        intrinsics::itxn_field_application_args(Bytes::from_slice(SEL_UPDATE_GUILD));
+        intrinsics::itxn_field_application_args(SEL_UPDATE_GUILD());
         intrinsics::itxn_field_application_args(version.arc4_encode());
         intrinsics::itxn_field_clear_state_program_pages(Bytes::from_slice(STUB_CLEAR_PROGRAM));
         intrinsics::itxn_field_approval_program_pages(p0);
@@ -268,7 +268,7 @@ impl GuildFactory {
         );
         let consensusFactory = self.consensus_factory.get();
         let consensus: AppId =
-            AbiCall::new(consensusFactory, SEL_CONSENSUS_FACTORY_NEW_CONSENSUS)
+            AbiCall::new(consensusFactory, SEL_CONSENSUS_FACTORY_NEW_CONSENSUS())
                 .txns((AbiPayment::new(consensusFactory.address(), consensusCost),))
                 .args((consensusName, governanceConfig))
                 .submit_ret::<AppId>();
@@ -287,7 +287,7 @@ impl GuildFactory {
         intrinsics::itxn_field_global_num_byte_slice(GUILD_NUM_GLOBAL_BYTES);
         intrinsics::itxn_field_global_num_uint(GUILD_NUM_GLOBAL_UINTS);
         intrinsics::itxn_field_extra_program_pages(7);
-        intrinsics::itxn_field_application_args(Bytes::from_slice(SEL_CREATE_GUILD));
+        intrinsics::itxn_field_application_args(SEL_CREATE_GUILD());
         intrinsics::itxn_field_application_args(version.arc4_encode());
         intrinsics::itxn_field_application_args(tx::sender().arc4_encode());
         intrinsics::itxn_field_application_args(walletFactory.arc4_encode());
@@ -302,7 +302,7 @@ impl GuildFactory {
         let guild = intrinsics::itxn_created_application_id();
 
         inner_pay(guild.address(), global::min_balance());
-        AbiCall::new(consensus, SEL_CONSENSUS_BIND_GUILD)
+        AbiCall::new(consensus, SEL_CONSENSUS_BIND_GUILD())
             .args((guild,))
             .submit();
         if createFee > 0 {

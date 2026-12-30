@@ -20,32 +20,91 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 type StakeEntry = (u64, u64, Array<FixedBytes<32>>);
 type GateArgs = Array<Bytes>;
 
-const POOL_NEW_POOL_COST: &[u8; 4] = selector!("newPoolCost(uint64)uint64");
-const POOL_NEW_POOL: &[u8; 4] = selector!(
-    "newPool(pay,string,uint8,address,(address,string),uint64,bool,uint64,uint64,uint64)uint64"
-);
-const POOL_DELETE_POOL: &[u8; 4] = selector!("deletePool(uint64)void");
-const POOL_INIT: &[u8; 4] = selector!("init(uint64)void");
-const POOL_FINALIZE: &[u8; 4] = selector!("finalize(uint64,uint64,uint64)void");
-const POOL_ENTER_COST_LEGACY: &[u8; 4] =
-    selector!("enterCost(address,(uint64,uint64,byte[32][])[])uint64");
-const POOL_ENTER_COST_HINTED: &[u8; 4] =
-    selector!("enterCost(address,(uint64,uint64,byte[32][])[],byte[][],uint64)uint64");
-const POOL_ENTER: &[u8; 4] = selector!("enter(pay,(uint64,uint64,byte[32][])[])void");
-const POOL_GATED_ENTER_LEGACY: &[u8; 4] =
-    selector!("gatedEnter(pay,appl,(uint64,uint64,byte[32][])[])void");
-const POOL_GATED_ENTER_HINTED: &[u8; 4] =
-    selector!("gatedEnter(pay,appl,(uint64,uint64,byte[32][])[],uint64)void");
-const POOL_ADD_REWARD_COST: &[u8; 4] = selector!("addRewardCost(uint64,uint64)uint64");
-const POOL_ADD_REWARD: &[u8; 4] =
-    selector!("addReward(pay,(uint64,uint8,uint64,uint64,uint64,uint64))void");
-const POOL_ADD_REWARD_ASA: &[u8; 4] =
-    selector!("addRewardAsa(pay,axfer,(uint64,uint8,uint64,uint64,uint64,uint64))void");
-const POOL_OPT_IN_COST: &[u8; 4] = selector!("optInCost(uint64)uint64");
-const POOL_OPT_IN: &[u8; 4] = selector!("optIn(pay,uint64)void");
-const GATE_MUST_CHECK: &[u8; 4] = selector!("mustCheck(address,uint64,byte[][])void");
-const GATE_MUST_CHECK_FOR: &[u8; 4] =
-    selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_NEW_POOL_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::new_pool_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_NEW_POOL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::new_pool)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_DELETE_POOL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::delete_pool)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_INIT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::init)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_FINALIZE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::finalize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ENTER_COST_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::enter_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ENTER_COST_HINTED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::enter_cost_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ENTER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::enter)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_GATED_ENTER_LEGACY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::gated_enter)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_GATED_ENTER_HINTED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::gated_enter_2)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ADD_REWARD_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::add_reward_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ADD_REWARD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::add_reward)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_ADD_REWARD_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::add_reward_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_OPT_IN_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::opt_in_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn POOL_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PoolAbiMarker as PoolAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GATE_MUST_CHECK() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GATE_MUST_CHECK_FOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check_for)
+}
 
 #[puya_sdk::contract]
 pub struct StakingPoolPlugin {
@@ -80,7 +139,7 @@ impl StakingPoolPlugin {
             return staking_rewards_mbr(winnerCount);
         }
         begin_app_call(Some(sender), appId, None);
-        app_selector(POOL_ADD_REWARD_COST);
+        app_selector(POOL_ADD_REWARD_COST());
         app_arg(winnerCount);
         app_arg(asset);
         submit();
@@ -112,7 +171,7 @@ impl StakingPoolPlugin {
         }
 
         begin_app_call(Some(sender), appId, None);
-        app_selector(POOL_ENTER_COST_LEGACY);
+        app_selector(POOL_ENTER_COST_LEGACY());
         app_arg(sender);
         app_arg(entries);
         submit();
@@ -125,18 +184,18 @@ impl StakingPoolPlugin {
         if gateID != 0 {
             let gate = get_akita_app_list(self.akita_dao.get()).gate;
             next_app_call(Some(sender), gate, None);
-            app_selector(GATE_MUST_CHECK);
+            app_selector(GATE_MUST_CHECK());
             app_arg(subject);
             app_arg(gateID);
             app_arg(args);
 
             next_app_call(Some(sender), appId, Some(rekeyTo));
-            app_selector(POOL_GATED_ENTER_LEGACY);
+            app_selector(POOL_GATED_ENTER_LEGACY());
             app_arg(entries);
             submit();
         } else {
             next_app_call(Some(sender), appId, Some(rekeyTo));
-            app_selector(POOL_ENTER);
+            app_selector(POOL_ENTER());
             app_arg(entries);
             submit();
         }
@@ -161,7 +220,7 @@ impl StakingPoolPlugin {
 
         let factoryId = self.factory.get();
         begin_app_call(Some(sender), factoryId, None);
-        app_selector(POOL_NEW_POOL_COST);
+        app_selector(POOL_NEW_POOL_COST());
         app_arg(hint);
         submit();
         let poolCost: u64 = abi_return::<u64>();
@@ -170,7 +229,7 @@ impl StakingPoolPlugin {
         let factoryAddr = AppId(factoryId).address();
         begin_payment(Some(sender), factoryAddr, poolCost, None);
         next_app_call(Some(sender), factoryId, Some(rekeyTo));
-        app_selector(POOL_NEW_POOL);
+        app_selector(POOL_NEW_POOL());
         app_arg(title);
         app_arg(r#type);
         app_arg(marketplace);
@@ -192,7 +251,7 @@ impl StakingPoolPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), poolID, Some(rekeyTo));
-        app_selector(POOL_INIT);
+        app_selector(POOL_INIT());
         app_arg(0u64);
         submit();
     }
@@ -207,7 +266,7 @@ impl StakingPoolPlugin {
         let factoryId = self.factory.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), factoryId, Some(rekeyTo));
-        app_selector(POOL_DELETE_POOL);
+        app_selector(POOL_DELETE_POOL());
         app_arg(appId);
         submit();
     }
@@ -233,20 +292,20 @@ impl StakingPoolPlugin {
             let storage = self.reward_storage_cost(sender, appId, reward.winnerCount, 0);
             begin_payment(Some(sender), appAddr, amount + storage, None);
             next_app_call(Some(sender), appId, Some(rekeyTo));
-            app_selector(POOL_ADD_REWARD);
+            app_selector(POOL_ADD_REWARD());
             app_arg(reward);
             submit();
         } else {
             if !appAddr.is_opted_in_asset(puya_sdk::AssetId(reward.asset)) {
                 begin_app_call(Some(sender), appId, None);
-                app_selector(POOL_OPT_IN_COST);
+                app_selector(POOL_OPT_IN_COST());
                 app_arg(reward.asset);
                 submit();
                 let optInCost: u64 = abi_return::<u64>();
 
                 begin_payment(Some(sender), appAddr, optInCost, None);
                 next_app_call(Some(sender), appId, None);
-                app_selector(POOL_OPT_IN);
+                app_selector(POOL_OPT_IN());
                 app_arg(reward.asset);
                 submit();
             }
@@ -255,7 +314,7 @@ impl StakingPoolPlugin {
             begin_payment(Some(sender), appAddr, storage, None);
             next_asset_transfer(Some(sender), reward.asset, appAddr, amount, None);
             next_app_call(Some(sender), appId, Some(rekeyTo));
-            app_selector(POOL_ADD_REWARD_ASA);
+            app_selector(POOL_ADD_REWARD_ASA());
             app_arg(reward);
             submit();
         }
@@ -278,7 +337,7 @@ impl StakingPoolPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), poolID, Some(rekeyTo));
-        app_selector(POOL_FINALIZE);
+        app_selector(POOL_FINALIZE());
         app_arg(signupTimestamp);
         app_arg(startTimestamp);
         app_arg(endTimestamp);
@@ -308,7 +367,7 @@ impl StakingPoolPlugin {
 
         let hint = wallet;
         begin_app_call(Some(sender), appId, None);
-        app_selector(POOL_ENTER_COST_HINTED);
+        app_selector(POOL_ENTER_COST_HINTED());
         app_arg(sender);
         app_arg(entries);
         app_arg(args);
@@ -324,19 +383,19 @@ impl StakingPoolPlugin {
             let ctx = gate_ctx(plugin_principal_of(self.akita_dao.get(), wallet));
             let gate = get_akita_app_list(self.akita_dao.get()).gate;
             next_app_call(Some(sender), gate, None);
-            app_selector(GATE_MUST_CHECK_FOR);
+            app_selector(GATE_MUST_CHECK_FOR());
             app_arg(ctx);
             app_arg(gateID);
             app_arg(args);
 
             next_app_call(Some(sender), appId, Some(rekeyTo));
-            app_selector(POOL_GATED_ENTER_HINTED);
+            app_selector(POOL_GATED_ENTER_HINTED());
             app_arg(entries);
             app_arg(hint);
             submit();
         } else {
             next_app_call(Some(sender), appId, Some(rekeyTo));
-            app_selector(POOL_ENTER);
+            app_selector(POOL_ENTER());
             app_arg(entries);
             submit();
         }
@@ -347,3 +406,59 @@ impl StakingPoolPlugin {
         staking_pool_mbr(winningTickets)
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GateAbi {
+    #[puya_sdk::method(name = "mustCheck")]
+    fn must_check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+    #[puya_sdk::method(name = "mustCheckFor")]
+    fn must_check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GateAbiMarker;
+impl GateAbi for GateAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PoolAbi {
+    #[puya_sdk::method(name = "newPoolCost")]
+    fn new_pool_cost(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "newPool")]
+    fn new_pool(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: u8, arg3: puya_sdk::Address, arg4: (puya_sdk::Address, puya_sdk::String), arg5: u64, arg6: bool, arg7: u64, arg8: u64, arg9: u64) -> u64;
+    #[puya_sdk::method(name = "deletePool")]
+    fn delete_pool(&self, arg0: u64);
+    #[puya_sdk::method(name = "init")]
+    fn init(&self, arg0: u64);
+    #[puya_sdk::method(name = "finalize")]
+    fn finalize(&self, arg0: u64, arg1: u64, arg2: u64);
+    #[puya_sdk::method(name = "enterCost")]
+    fn enter_cost(&self, arg0: puya_sdk::Address, arg1: puya_sdk::DynamicArray<(u64, u64, puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>)>) -> u64;
+    #[puya_sdk::method(name = "enterCost")]
+    fn enter_cost_2(&self, arg0: puya_sdk::Address, arg1: puya_sdk::DynamicArray<(u64, u64, puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>)>, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>, arg3: u64) -> u64;
+    #[puya_sdk::method(name = "enter")]
+    fn enter(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::DynamicArray<(u64, u64, puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>)>);
+    #[puya_sdk::method(name = "gatedEnter")]
+    fn gated_enter(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: puya_sdk::DynamicArray<(u64, u64, puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>)>);
+    #[puya_sdk::method(name = "gatedEnter")]
+    fn gated_enter_2(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AppCallTxn, arg2: puya_sdk::DynamicArray<(u64, u64, puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>)>, arg3: u64);
+    #[puya_sdk::method(name = "addRewardCost")]
+    fn add_reward_cost(&self, arg0: u64, arg1: u64) -> u64;
+    #[puya_sdk::method(name = "addReward")]
+    fn add_reward(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: (u64, u8, u64, u64, u64, u64));
+    #[puya_sdk::method(name = "addRewardAsa")]
+    fn add_reward_asa(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: (u64, u8, u64, u64, u64, u64));
+    #[puya_sdk::method(name = "optInCost")]
+    fn opt_in_cost(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PoolAbiMarker;
+impl PoolAbi for PoolAbiMarker {}
+

@@ -121,9 +121,7 @@ impl InnerTransactions {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app_id);
-        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-            "hello(string)string"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<DevportalInnerTransactionsAbiMarker as DevportalInnerTransactionsAbi>::hello));
         itxn::field_application_args(String::from_str("World").arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -156,12 +154,25 @@ impl InnerTransactions {
 
     #[puya_macros::method]
     pub fn noop_app_call(&self, app_id: AppId) -> (String, String) {
-        let first = AbiCall::new(app_id, puya_macros::selector!("hello(string)string"))
-            .args((String::from_str("World"),))
-            .submit_ret::<String>();
-        let second = AbiCall::new(app_id, puya_macros::selector!("hello(string)string"))
-            .args((String::from_str("again"),))
-            .submit_ret::<String>();
+        let first = __puya_client_DevportalInnerTransactionsAbi::hello(app_id, String::from_str("World"))
+            .submit_ret();
+        let second = __puya_client_DevportalInnerTransactionsAbi::hello(app_id, String::from_str("again"))
+            .submit_ret();
         (first, second)
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DevportalInnerTransactionsAbi {
+    #[puya_sdk::method(name = "hello")]
+    fn hello(&self, arg0: puya_sdk::String) -> puya_sdk::String;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DevportalInnerTransactionsAbiMarker;
+impl DevportalInnerTransactionsAbi for DevportalInnerTransactionsAbiMarker {}
+

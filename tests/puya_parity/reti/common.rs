@@ -240,16 +240,16 @@ pub fn app_global_bytes(app_id: u64, key: &[u8]) -> Bytes {
 
 /// Starts an inner app call; the caller appends arguments with [`arg`] and submits.
 #[inline(always)]
-pub fn begin_app_call(app_id: u64, first_arg: &[u8]) {
+pub fn begin_app_call(app_id: u64, first_arg: puya_sdk::Bytes) {
     itxn::begin();
     app_call_fields(app_id, first_arg);
 }
 
 #[inline(always)]
-pub fn app_call_fields(app_id: u64, first_arg: &[u8]) {
+pub fn app_call_fields(app_id: u64, first_arg: puya_sdk::Bytes) {
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(app_id));
-    itxn::field_application_args(Bytes::from_slice(first_arg));
+    itxn::field_application_args(first_arg);
     itxn::field_fee(0);
 }
 

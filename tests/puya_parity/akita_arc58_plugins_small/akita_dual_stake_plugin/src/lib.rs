@@ -17,9 +17,21 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const GET_RATE: &[u8; 4] = selector!("get_rate()uint64");
-const DUAL_STAKE_MINT: &[u8; 4] = selector!("mint()void");
-const DUAL_STAKE_REDEEM: &[u8; 4] = selector!("redeem()void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GET_RATE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaDualStakePluginAbiMarker as AkitaDualStakePluginAbi>::get_rate)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn DUAL_STAKE_MINT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DualStakeAbiMarker as DualStakeAbi>::mint)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn DUAL_STAKE_REDEEM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DualStakeAbiMarker as DualStakeAbi>::redeem)
+}
 
 #[puya_sdk::contract(name = "DualStakePlugin")]
 pub struct DualStakePlugin {
@@ -44,7 +56,7 @@ impl DualStakePlugin {
         itxn::begin();
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
-        itxn::field_application_args(Bytes::from_slice(GET_RATE));
+        itxn::field_application_args(GET_RATE());
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_fee(0);
         itxn::submit();
@@ -78,7 +90,7 @@ impl DualStakePlugin {
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_sender(sender);
             itxn::field_application_id(appId);
-            itxn::field_application_args(Bytes::from_slice(DUAL_STAKE_MINT));
+            itxn::field_application_args(DUAL_STAKE_MINT());
             itxn::field_fee(0);
 
             itxn::next();
@@ -104,7 +116,7 @@ impl DualStakePlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
-        itxn::field_application_args(Bytes::from_slice(DUAL_STAKE_MINT));
+        itxn::field_application_args(DUAL_STAKE_MINT());
         itxn::field_fee(0);
 
         itxn::next();
@@ -140,9 +152,37 @@ impl DualStakePlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
-        itxn::field_application_args(Bytes::from_slice(DUAL_STAKE_REDEEM));
+        itxn::field_application_args(DUAL_STAKE_REDEEM());
         itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
         itxn::field_fee(0);
         itxn::submit();
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaDualStakePluginAbi {
+    #[puya_sdk::method(name = "get_rate")]
+    fn get_rate(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaDualStakePluginAbiMarker;
+impl AkitaDualStakePluginAbi for AkitaDualStakePluginAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DualStakeAbi {
+    #[puya_sdk::method(name = "mint")]
+    fn mint(&self);
+    #[puya_sdk::method(name = "redeem")]
+    fn redeem(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DualStakeAbiMarker;
+impl DualStakeAbi for DualStakeAbiMarker {}
+

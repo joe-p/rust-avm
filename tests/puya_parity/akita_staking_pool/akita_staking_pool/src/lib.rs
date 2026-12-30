@@ -37,8 +37,11 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const SEL_ADD_REWARD: &[u8; 4] =
-    selector!("addReward(pay,(uint64,uint8,uint64,uint64,uint64,uint64))void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SEL_ADD_REWARD() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaStakingPoolAbiMarker as AkitaStakingPoolAbi>::add_reward)
+}
 
 #[puya_sdk::contract(
     name = "StakingPool",
@@ -609,21 +612,15 @@ impl StakingPool {
         let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
         if poolType == POOL_STAKING_TYPE_SOFT as u64 {
             let (valid, balance): (bool, u64) =
-                AbiCall::new(AppId(staking_app), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE)
-                    .args((
-                        global::current_application_id().0,
-                        entry.address,
-                        entry.asset,
-                    ))
-                    .submit_ret::<(bool, u64)>();
+                common::__puya_client_StakingAbi::checkpoint_app_soft_stake(AppId(staking_app), global::current_application_id().0, entry.address, entry.asset)
+                    .submit_ret();
             if valid && balance >= entry.quantity {
                 return ObjectC3416591 { valid, balance };
             }
         } else {
             let info: (u64, u64, u64, u64) =
-                AbiCall::new(AppId(staking_app), SEL_STAKING_GET_INFO)
-                    .args((entry.address, (entry.asset, poolType as u8)))
-                    .submit_ret::<(u64, u64, u64, u64)>();
+                common::__puya_client_StakingAbi::get_info(AppId(staking_app), entry.address, (entry.asset, poolType as u8))
+                    .submit_ret();
             let amount = info.0;
             let last_update = info.1;
             let expiration = info.2;
@@ -678,7 +675,7 @@ impl StakingPool {
             let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
             let avg: u64 = AbiCall::new(
                 AppId(staking_app),
-                SEL_STAKING_GET_HEARTBEAT_AVERAGE,
+                SEL_STAKING_GET_HEARTBEAT_AVERAGE(),
             )
             .args((entry.address, entry.asset, true))
             .submit_ret::<u64>();
@@ -705,7 +702,7 @@ impl StakingPool {
         let reward_mbr = MIN_DISBURSEMENTS_MBR + (BOX_COST_PER_BYTE * title.as_bytes().len());
         abi_call_pay_ret::<(String, u64, u64, String), u64>(
             AppId(rewards_app),
-            SEL_REWARDS_CREATE_DISBURSEMENT,
+            SEL_REWARDS_CREATE_DISBURSEMENT(),
             rewards_addr,
             reward_mbr,
             (title, timeToUnlock, expiration, String::empty()),
@@ -721,7 +718,7 @@ impl StakingPool {
         }
         abi_call_pay_void(
             AppId(rewards_app),
-            SEL_REWARDS_FUND_MBR_CREDITS,
+            SEL_REWARDS_FUND_MBR_CREDITS(),
             rewards_addr,
             mbr_amount,
             (disbursementID,),
@@ -743,7 +740,7 @@ impl StakingPool {
         if asset == 0 {
             abi_call_pay_void(
                 AppId(rewards_app),
-                SEL_REWARDS_CREATE_USER_ALLOCATIONS,
+                SEL_REWARDS_CREATE_USER_ALLOCATIONS(),
                 rewards_addr,
                 sum,
                 (disbursementID, allocations),
@@ -751,7 +748,7 @@ impl StakingPool {
         } else {
             abi_call_asset_app_void(
                 AppId(rewards_app),
-                SEL_REWARDS_CREATE_ASA_USER_ALLOCATIONS,
+                SEL_REWARDS_CREATE_ASA_USER_ALLOCATIONS(),
                 AssetId(asset),
                 rewards_addr,
                 sum,
@@ -764,24 +761,15 @@ impl StakingPool {
         let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
         let (paid, tracked) = self.round_paid.maybe(rewardID);
         if tracked && paid == 0 {
-            AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
-                .args((disbursementID,))
+            common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), disbursementID)
                 .submit();
             return;
         }
         let title = self.title.value();
         let rewards_title = title.concat(String::from_str(" - Rewards"));
-        AbiCall::new(AppId(rewards_app), SEL_REWARDS_EDIT_DISBURSEMENT)
-            .args((
-                disbursementID,
-                rewards_title,
-                0u64,
-                global::latest_timestamp() + expiration,
-                String::empty(),
-            ))
+        common::__puya_client_RewardsAbi::edit_disbursement(AppId(rewards_app), disbursementID, rewards_title, 0u64, global::latest_timestamp() + expiration, String::empty())
             .submit();
-        AbiCall::new(AppId(rewards_app), SEL_REWARDS_FINALIZE_DISBURSEMENT)
-            .args((disbursementID,))
+        common::__puya_client_RewardsAbi::finalize_disbursement(AppId(rewards_app), disbursementID)
             .submit();
         self.round_rewards.set(disbursementID, rewardID);
     }
@@ -1049,9 +1037,8 @@ impl StakingPool {
                     intrinsics::sha256(Bytes::from_u64(asset)),
                 ));
                 let meta_app = get_akita_app_list(self.akita_dao().value()).metaMerkles;
-                let verified: bool = AbiCall::new(AppId(meta_app), SEL_META_VERIFY)
-                    .args((address, name, leaf, proof, MERKLE_TREE_TYPE_ASSET))
-                    .submit_ret::<bool>();
+                let verified: bool = common::__puya_client_MetaAbi::verify(AppId(meta_app), address, name, leaf, proof, MERKLE_TREE_TYPE_ASSET)
+                    .submit_ret();
                 logged_assert!(verified, "errFsvf");
             }
 
@@ -1084,7 +1071,7 @@ impl StakingPool {
             if poolType == POOL_STAKING_TYPE_SOFT as u64 {
                 abi_call_pay_void(
                     AppId(staking_app),
-                    SEL_STAKING_COMMIT_APP_SOFT_STAKE,
+                    SEL_STAKING_COMMIT_APP_SOFT_STAKE(),
                     staking_addr,
                     APP_SOFT_STAKES_MBR,
                     (sender, asset, quantity, true),
@@ -1093,9 +1080,8 @@ impl StakingPool {
                 && poolType != POOL_STAKING_TYPE_HEARTBEAT as u64
             {
                 let stake_info: (u64, u64, u64, u64) =
-                    AbiCall::new(AppId(staking_app), SEL_STAKING_GET_INFO)
-                        .args((sender, (asset, poolType as u8)))
-                        .submit_ret::<(u64, u64, u64, u64)>();
+                    common::__puya_client_StakingAbi::get_info(AppId(staking_app), sender, (asset, poolType as u8))
+                        .submit_ret();
                 logged_assert!(stake_info.0 >= quantity, "errUslo");
             }
 
@@ -1301,7 +1287,7 @@ impl StakingPool {
     #[puya_sdk::method]
     pub fn addReward(&self, payment: PaymentTxn, reward: AddRewardParams) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
-        let is_algo = tx::application_args(0) == Bytes::from_slice(SEL_ADD_REWARD);
+        let is_algo = tx::application_args(0) == SEL_ADD_REWARD();
         if is_algo {
             logged_assert!(reward.asset == 0, "errNalg");
         }
@@ -1568,8 +1554,7 @@ impl StakingPool {
 
         if self.r#type.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
             let staking = get_akita_app_list(self.akita_dao().value()).staking;
-            AbiCall::new(AppId(staking), SEL_STAKING_RECLAIM_APP_STAKE)
-                .args((address, asset))
+            common::__puya_client_StakingAbi::reclaim_app_stake(AppId(staking), address, asset)
                 .submit();
             refund += APP_SOFT_STAKES_MBR;
         }
@@ -1655,12 +1640,8 @@ impl StakingPool {
             "errBnrd"
         );
         let beacon_app = get_other_app_list(self.akita_dao().value()).vrfBeacon;
-        let seed: Bytes = AbiCall::new(AppId(beacon_app), SEL_BEACON_GET)
-            .args((
-                reward.activeDisbursementRoundStart,
-                self.salt.value().as_bytes(),
-            ))
-            .submit_ret::<Bytes>();
+        let seed: Bytes = common::__puya_client_BeaconAbi::get(AppId(beacon_app), reward.activeDisbursementRoundStart, self.salt.value().as_bytes())
+            .submit_ret();
         if seed.len() == 0 {
             logged_assert!(
                 global::round()
@@ -1668,8 +1649,7 @@ impl StakingPool {
                 "errBnrd"
             );
             let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
-            AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
-                .args((reward.activeDisbursementID,))
+            common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), reward.activeDisbursementID)
                 .submit();
             self.closeRound(rewardID);
             return;
@@ -1766,24 +1746,15 @@ impl StakingPool {
             if mode == ABORT_FINALIZE {
                 let title = self.title.value();
                 let rewards_title = title.concat(String::from_str(" - Rewards"));
-                AbiCall::new(AppId(rewards_app), SEL_REWARDS_EDIT_DISBURSEMENT)
-                    .args((
-                        reward.activeDisbursementID,
-                        rewards_title,
-                        0u64,
-                        global::latest_timestamp() + reward.expiration,
-                        String::empty(),
-                    ))
+                common::__puya_client_RewardsAbi::edit_disbursement(AppId(rewards_app), reward.activeDisbursementID, rewards_title, 0u64, global::latest_timestamp() + reward.expiration, String::empty())
                     .submit();
-                AbiCall::new(AppId(rewards_app), SEL_REWARDS_FINALIZE_DISBURSEMENT)
-                    .args((reward.activeDisbursementID,))
+                common::__puya_client_RewardsAbi::finalize_disbursement(AppId(rewards_app), reward.activeDisbursementID)
                     .submit();
                 self.round_rewards
                     .set(reward.activeDisbursementID, rewardID);
             } else {
                 logged_assert!(mode == ABORT_CLOSE, "errIdph");
-                AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
-                    .args((reward.activeDisbursementID,))
+                common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), reward.activeDisbursementID)
                     .submit();
             }
         }
@@ -1817,8 +1788,7 @@ impl StakingPool {
             } else {
                 intrinsics::asset_holding_balance(self_addr, AssetId(asset)).0
             };
-            AbiCall::new(AppId(rewards_app), SEL_REWARDS_RECLAIM_REWARDS)
-                .args((disbursementID, reclaims))
+            common::__puya_client_RewardsAbi::reclaim_rewards(AppId(rewards_app), disbursementID, reclaims)
                 .submit();
             let after = if asset == 0 {
                 self_addr.balance()
@@ -1831,8 +1801,7 @@ impl StakingPool {
         }
 
         if close {
-            AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
-                .args((disbursementID,))
+            common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), disbursementID)
                 .submit();
             let _ = self.round_rewards.delete(disbursementID);
         }
@@ -1887,9 +1856,8 @@ impl StakingPool {
         }
         let gate_app = get_akita_app_list(self.akita_dao().value()).gate;
         let entry = self.entries.get(id);
-        let passes: bool = AbiCall::new(AppId(gate_app), SEL_GATE_CHECK_FOR)
-            .args((ctx, self.gate_id.value(), entry.gateArgs))
-            .submit_ret::<bool>();
+        let passes: bool = common::__puya_client_GateAbi::check_for(AppId(gate_app), ctx, self.gate_id.value(), entry.gateArgs)
+            .submit_ret();
         if !passes {
             let mut updated = entry;
             updated.disqualified = true;
@@ -2035,3 +2003,18 @@ impl StakingPool {
 
 impl FeeGeneratorBase for StakingPool {}
 impl AkitaBase for StakingPool {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaStakingPoolAbi {
+    #[puya_sdk::method(name = "addReward")]
+    fn add_reward(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: (u64, u8, u64, u64, u64, u64));
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaStakingPoolAbiMarker;
+impl AkitaStakingPoolAbi for AkitaStakingPoolAbiMarker {}
+

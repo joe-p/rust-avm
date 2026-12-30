@@ -15,7 +15,7 @@ impl RejectVersion {
         itxn::field_application_id(target);
         itxn::field_reject_version(max_version + 1);
         itxn::field_fee(0);
-        itxn::field_application_args(Bytes::from_slice(selector!("hello(string)string")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<DevportalRejectVersionAbiMarker as DevportalRejectVersionAbi>::hello));
         itxn::field_application_args(AvmString::from_str("World").arc4_encode());
         itxn::submit();
 
@@ -32,7 +32,7 @@ impl RejectVersion {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(target);
         itxn::field_fee(0);
-        itxn::field_application_args(Bytes::from_slice(selector!("hello(string)string")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<DevportalRejectVersionAbiMarker as DevportalRejectVersionAbi>::hello));
         itxn::field_application_args(AvmString::from_str("World").arc4_encode());
         itxn::submit();
 
@@ -46,3 +46,18 @@ impl RejectVersion {
 fn panic(_info: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DevportalRejectVersionAbi {
+    #[puya_sdk::method(name = "hello")]
+    fn hello(&self, arg0: puya_sdk::String) -> puya_sdk::String;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DevportalRejectVersionAbiMarker;
+impl DevportalRejectVersionAbi for DevportalRejectVersionAbiMarker {}
+

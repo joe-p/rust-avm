@@ -66,40 +66,98 @@ pub const errInvalidWallet: &str = "errIwlt";
 pub const errInvalidPercentage: &str = "errIpct";
 
 // Cross-contract selectors.
-pub const CHECK_SELECTOR: &[u8; 4] = puya_sdk::selector!("check(address,uint64,byte[])bool");
-pub const CHECK_FOR_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("checkFor((address,uint64,address),uint64,byte[])bool");
-pub const COST_SELECTOR: &[u8; 4] = puya_sdk::selector!("cost(byte[])uint64");
-pub const REGISTER_SELECTOR: &[u8; 4] = puya_sdk::selector!("register(pay,byte[])uint64");
-pub const GET_ENTRY_SELECTOR: &[u8; 4] = puya_sdk::selector!("getEntry(uint64)byte[]");
-pub const ESCROW_GET_SELECTOR: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
-pub const SOCIAL_GET_META_EXISTS_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getMetaExists(address)bool");
-pub const SOCIAL_GET_META_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
-pub const SOCIAL_GET_USER_IMPACT_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getUserImpact(address)uint64");
-pub const GRAPH_IS_FOLLOWING_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("isFollowing(address,address)bool");
-pub const GRAPH_GET_FOLLOW_INDEX_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getFollowIndex(address,address)uint64");
-pub const MODERATOR_META_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("moderatorMeta(address)(bool,uint64)");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn CHECK_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesBCommonAbiMarker as AkitaGatesBCommonAbi>::check)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn CHECK_FOR_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesBCommonAbiMarker as AkitaGatesBCommonAbi>::check_for)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn COST_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesBCommonAbiMarker as AkitaGatesBCommonAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn REGISTER_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesBCommonAbiMarker as AkitaGatesBCommonAbi>::register)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn GET_ENTRY_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesBCommonAbiMarker as AkitaGatesBCommonAbi>::get_entry)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn ESCROW_GET_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowAbiMarker as EscrowAbi>::get)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SOCIAL_GET_META_EXISTS_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_meta_exists)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SOCIAL_GET_META_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_meta)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SOCIAL_GET_USER_IMPACT_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_user_impact)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn GRAPH_IS_FOLLOWING_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GraphAbiMarker as GraphAbi>::is_following)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn GRAPH_GET_FOLLOW_INDEX_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<GraphAbiMarker as GraphAbi>::get_follow_index)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn MODERATOR_META_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesBCommonAbiMarker as AkitaGatesBCommonAbi>::moderator_meta)
+}
 
-pub const STAKING_GET_INFO_SELECTOR_FIXED: &[u8; 4] =
-    puya_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
-pub const STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getHeartbeatAverage(address,uint64,bool)uint64");
-pub const STAKING_SOFT_CHECK_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("softCheck(address,uint64)(bool,uint64)");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn STAKING_GET_INFO_SELECTOR_FIXED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_info)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_heartbeat_average)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn STAKING_SOFT_CHECK_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::soft_check)
+}
 
-pub const SUBSCRIPTIONS_GET_SERVICE_SELECTOR: &[u8; 4] = puya_sdk::selector!(
-    "getService(address,uint64)(uint8,uint64,uint64,uint64,uint64,uint64,address,string,string,byte[36],uint8,byte[3])"
-);
-pub const SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
-pub const SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("isShutdown(address,uint64)bool");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SUBSCRIPTIONS_GET_SERVICE_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::get_service)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::get_subscription)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::is_shutdown)
+}
 
 // ============================================================================
 // ARC-4 types
@@ -382,7 +440,7 @@ pub fn get_origin_account(wallet_id: AppId) -> Address {
 pub fn legacy_wallet_of(dao: u64, address: Address) -> AppId {
     let escrow_factory = other_app_list_escrow_id(dao);
     let wallet_factory = akita_app_list_wallet_id(dao);
-    let data: Bytes = AbiCall::new(AppId(escrow_factory), ESCROW_GET_SELECTOR)
+    let data: Bytes = AbiCall::new(AppId(escrow_factory), ESCROW_GET_SELECTOR())
         .args((address,))
         .submit_ret();
     if data.len() != 8 {
@@ -486,7 +544,7 @@ pub fn get_active_subscription(
 ) -> ActiveSubscription {
     let subscriptions_app = akita_app_list_subscriptions_id(dao);
     let info: SubscriptionInfoWithExistence =
-        AbiCall::new(AppId(subscriptions_app), SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR)
+        AbiCall::new(AppId(subscriptions_app), SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR())
             .args((SubscriptionKey {
                 address: subscriber,
                 id,
@@ -506,7 +564,7 @@ pub fn get_active_subscription(
         };
     }
 
-    let shutdown: bool = AbiCall::new(AppId(subscriptions_app), SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR)
+    let shutdown: bool = AbiCall::new(AppId(subscriptions_app), SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR())
         .args((merchant, service_id))
         .submit_ret();
     if shutdown {
@@ -543,7 +601,7 @@ pub fn divw(a: u64, b: u64, c: u64) -> u64 {
 /// `utils/functions.ts::getStakingPowerThrough(..., Global.latestTimestamp)`.
 pub fn get_staking_power(staking_app: u64, user: Address, asset: u64) -> u64 {
     let info: (u64, u64, u64, u64) =
-        AbiCall::new(AppId(staking_app), STAKING_GET_INFO_SELECTOR_FIXED)
+        AbiCall::new(AppId(staking_app), STAKING_GET_INFO_SELECTOR_FIXED())
             .args((user, (asset, STAKING_TYPE_LOCK)))
             .submit_ret();
     let expiration = info.2;
@@ -639,3 +697,97 @@ pub trait GateBase: GateBaseState {
         id
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaGatesBCommonAbi {
+    #[puya_sdk::method(name = "check")]
+    fn check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::Bytes) -> bool;
+    #[puya_sdk::method(name = "checkFor")]
+    fn check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::Bytes) -> bool;
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self, arg0: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "register")]
+    fn register(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "getEntry")]
+    fn get_entry(&self, arg0: u64) -> puya_sdk::Bytes;
+    #[puya_sdk::method(name = "moderatorMeta")]
+    fn moderator_meta(&self, arg0: puya_sdk::Address) -> (bool, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaGatesBCommonAbiMarker;
+impl AkitaGatesBCommonAbi for AkitaGatesBCommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait EscrowAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: puya_sdk::Address) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct EscrowAbiMarker;
+impl EscrowAbi for EscrowAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait GraphAbi {
+    #[puya_sdk::method(name = "isFollowing")]
+    fn is_following(&self, arg0: puya_sdk::Address, arg1: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "getFollowIndex")]
+    fn get_follow_index(&self, arg0: puya_sdk::Address, arg1: puya_sdk::Address) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct GraphAbiMarker;
+impl GraphAbi for GraphAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SocialAbi {
+    #[puya_sdk::method(name = "getMetaExists")]
+    fn get_meta_exists(&self, arg0: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "getMeta")]
+    fn get_meta(&self, arg0: puya_sdk::Address) -> (bool, u64, u64, u64, u64, u64, u64, bool, u64, u64, u64);
+    #[puya_sdk::method(name = "getUserImpact")]
+    fn get_user_impact(&self, arg0: puya_sdk::Address) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SocialAbiMarker;
+impl SocialAbi for SocialAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait StakingAbi {
+    #[puya_sdk::method(name = "getInfo")]
+    fn get_info(&self, arg0: puya_sdk::Address, arg1: (u64, u8)) -> (u64, u64, u64, u64);
+    #[puya_sdk::method(name = "getHeartbeatAverage")]
+    fn get_heartbeat_average(&self, arg0: puya_sdk::Address, arg1: u64, arg2: bool) -> u64;
+    #[puya_sdk::method(name = "softCheck")]
+    fn soft_check(&self, arg0: puya_sdk::Address, arg1: u64) -> (bool, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct StakingAbiMarker;
+impl StakingAbi for StakingAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SubscriptionsAbi {
+    #[puya_sdk::method(name = "getService")]
+    fn get_service(&self, arg0: puya_sdk::Address, arg1: u64) -> (u8, u64, u64, u64, u64, u64, puya_sdk::Address, puya_sdk::String, puya_sdk::String, puya_sdk::FixedBytes<36>, u8, puya_sdk::FixedBytes<3>);
+    #[puya_sdk::method(name = "getSubscription")]
+    fn get_subscription(&self, arg0: (puya_sdk::Address, u64)) -> (bool, puya_sdk::Address, u64, u64, u64, u64, u64, u64, u64, u64, u64);
+    #[puya_sdk::method(name = "isShutdown")]
+    fn is_shutdown(&self, arg0: puya_sdk::Address, arg1: u64) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SubscriptionsAbiMarker;
+impl SubscriptionsAbi for SubscriptionsAbiMarker {}
+

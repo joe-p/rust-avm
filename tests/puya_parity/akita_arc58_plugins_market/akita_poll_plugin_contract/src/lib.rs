@@ -58,7 +58,7 @@ impl PollPluginContract {
             factory,
             false,
             Address::zero(),
-            SEL_POLL_FACTORY_NEW_POLL_COST,
+            SEL_POLL_FACTORY_NEW_POLL_COST(),
             (),
         );
 
@@ -72,7 +72,7 @@ impl PollPluginContract {
             factory,
             true,
             rekeyTo,
-            SEL_POLL_FACTORY_NEW,
+            SEL_POLL_FACTORY_NEW(),
             (r#type, endTime, maxSelected, question, options, gateID),
         );
         submit_inner();
@@ -99,7 +99,7 @@ impl PollPluginContract {
             AppId(pollAppID),
             true,
             rekeyTo,
-            SEL_POLL_DELETE_BOXES,
+            SEL_POLL_DELETE_BOXES(),
             (addresses,),
         );
     }
@@ -131,7 +131,7 @@ impl PollPluginContract {
                 true,
                 sender,
                 gate,
-                SEL_GATE_MUST_CHECK,
+                SEL_GATE_MUST_CHECK(),
                 sender.as_bytes(),
                 gateID,
                 args.arc4_encode(),
@@ -143,7 +143,7 @@ impl PollPluginContract {
                 AppId(pollAppID),
                 true,
                 rekeyTo,
-                SEL_POLL_GATED_VOTE,
+                SEL_POLL_GATED_VOTE(),
                 (votes,),
             );
             submit_inner();
@@ -156,7 +156,7 @@ impl PollPluginContract {
                 AppId(pollAppID),
                 true,
                 rekeyTo,
-                SEL_POLL_VOTE,
+                SEL_POLL_VOTE(),
                 (votes,),
             );
             submit_inner();

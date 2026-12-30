@@ -29,7 +29,11 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const CREATE_CONSENSUS: &[u8; 4] = puya_sdk::selector!("create(byte[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn CREATE_CONSENSUS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildConsensusFactoryAbiMarker as AkitaGuildConsensusFactoryAbi>::create)
+}
 
 /// Compiled-inside `GuildConsensusCreateStub.clearStateProgram` template
 /// (`#pragma version 13; pushint 1; return`, base64 `DYEBQw==`).
@@ -125,7 +129,7 @@ impl GuildConsensusFactory {
         itxn::field_approval_program_pages(
             self.program_chunk(consensusName, MAX_AVM_BYTE_ARRAY_LENGTH * 3),
         );
-        itxn::field_application_args(Bytes::from_slice(CREATE_CONSENSUS));
+        itxn::field_application_args(CREATE_CONSENSUS());
         itxn::field_application_args(governanceConfig.arc4_encode());
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_fee(0);
@@ -158,3 +162,18 @@ impl GuildConsensusFactory {
 
 impl ProgramRegistryBase for GuildConsensusFactory {}
 impl AkitaBase for GuildConsensusFactory {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaGuildConsensusFactoryAbi {
+    #[puya_sdk::method(name = "create")]
+    fn create(&self, arg0: puya_sdk::Bytes);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaGuildConsensusFactoryAbiMarker;
+impl AkitaGuildConsensusFactoryAbi for AkitaGuildConsensusFactoryAbiMarker {}
+

@@ -188,7 +188,7 @@ impl Marketplace {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(appId));
         itxn::field_on_completion(OnCompletion::DeleteApplication);
-        itxn::field_application_args(Bytes::from_slice(SEL_LISTING_PURCHASE));
+        itxn::field_application_args(SEL_LISTING_PURCHASE());
         itxn::field_application_args(tx::sender().as_bytes());
         itxn::field_application_args(marketplace.as_bytes());
         itxn::field_fee(0);
@@ -227,7 +227,7 @@ impl Marketplace {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(appId));
         itxn::field_on_completion(OnCompletion::DeleteApplication);
-        itxn::field_application_args(Bytes::from_slice(SEL_LISTING_PURCHASE_ASA));
+        itxn::field_application_args(SEL_LISTING_PURCHASE_ASA());
         itxn::field_application_args(tx::sender().as_bytes());
         itxn::field_application_args(marketplace.as_bytes());
         itxn::field_fee(0);
@@ -276,7 +276,7 @@ impl Marketplace {
         itxn::field_approval_program_pages(self.child_approval_chunk(1));
         itxn::field_approval_program_pages(self.child_approval_chunk(2));
         itxn::field_approval_program_pages(self.child_approval_chunk(3));
-        itxn::field_application_args(Bytes::from_slice(SEL_LISTING_CREATE));
+        itxn::field_application_args(SEL_LISTING_CREATE());
         itxn::field_application_args(prize.arc4_encode());
         itxn::field_application_args(isPrizeBox.arc4_encode());
         itxn::field_application_args(price.arc4_encode());
@@ -309,7 +309,7 @@ impl Marketplace {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(listingAppId));
-        itxn::field_application_args(Bytes::from_slice(SEL_LISTING_OPTIN));
+        itxn::field_application_args(SEL_LISTING_OPTIN());
         itxn::field_application_args(asset.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -418,7 +418,7 @@ impl Marketplace {
         if !self.boxed_contract().exists() {
             puya_sdk::logged_err!("errCnst");
         }
-        if !(prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER)
+        if !(prizeBoxTransferTxn.app_args(0) == SEL_PRIZE_BOX_TRANSFER()
             && prizeBoxTransferTxn.on_completion() == 0)
         {
             puya_sdk::logged_err!("errBmpt");
@@ -457,7 +457,7 @@ impl Marketplace {
         );
         let listingAddr = AppId(listingAppId).address();
         AbiPayment::new(listingAddr, global::min_balance() + cost.disbursement).submit();
-        AbiCall::new(prizeBoxTransferTxn.app_id(), SEL_PRIZE_BOX_TRANSFER).args((listingAddr,)).submit();
+        common::__puya_client_PrizeBoxAbi::transfer(prizeBoxTransferTxn.app_id(), listingAddr).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
             let escrow = self.akita_dao_escrow().value();
@@ -729,7 +729,7 @@ impl Marketplace {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(appId));
         itxn::field_on_completion(OnCompletion::DeleteApplication);
-        itxn::field_application_args(Bytes::from_slice(SEL_LISTING_DELIST));
+        itxn::field_application_args(SEL_LISTING_DELIST());
         itxn::field_application_args(tx::sender().as_bytes());
         itxn::field_fee(0);
         itxn::submit();

@@ -47,7 +47,7 @@ impl GovernanceParticipationGate {
         let (last_voted_ts, _last_proposal_id, votes): (u64, u64, u64) =
             AbiCall::new(
                 AppId(self.akita_dao().value()),
-                DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR,
+                DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR(),
             )
             .args((user,))
             .submit_ret();

@@ -29,12 +29,21 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const STAKING_GET_INFO: &[u8; 4] =
-    puya_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
-const STAKING_GET_TOTALS: &[u8; 4] =
-    puya_sdk::selector!("getTotals(uint64[])(uint64,uint64,uint64)[]");
-const STAKING_GET_SETTINGS: &[u8; 4] =
-    puya_sdk::selector!("getSettings(uint64[])(uint64,bool)[]");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_GET_INFO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_info)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_GET_TOTALS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_totals)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_GET_SETTINGS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_settings)
+}
 
 #[puya_sdk::contract(
     name = "LockedTokenGuildConsensus",
@@ -78,7 +87,7 @@ impl LockedTokenGuildConsensus {
     }
 
     fn locked_power(&self, account: Address, requiredThrough: u64) -> u64 {
-        let info: Stake = AbiCall::new(self.staking.value(), STAKING_GET_INFO)
+        let info: Stake = AbiCall::new(self.staking.value(), STAKING_GET_INFO())
             .args((
                 account,
                 StakeInfo {
@@ -106,7 +115,7 @@ impl LockedTokenGuildConsensus {
         let mut assets = Array::<u64>::new();
         assets.push(self.voting_asset.value().0);
         let totals: Array<TotalsInfo> =
-            AbiCall::new(self.staking.value(), STAKING_GET_TOTALS)
+            AbiCall::new(self.staking.value(), STAKING_GET_TOTALS())
                 .args((assets,))
                 .submit_ret::<Array<TotalsInfo>>();
         totals.get(0).liveLockedStake / self.voting_unit.value()
@@ -116,7 +125,7 @@ impl LockedTokenGuildConsensus {
         let mut assets = Array::<u64>::new();
         assets.push(self.voting_asset.value().0);
         let settings: Array<SettingsCheck> =
-            AbiCall::new(self.staking.value(), STAKING_GET_SETTINGS)
+            AbiCall::new(self.staking.value(), STAKING_GET_SETTINGS())
                 .args((assets,))
                 .submit_ret::<Array<SettingsCheck>>();
         let first = settings.get(0);
@@ -350,3 +359,22 @@ impl LockedTokenGuildConsensus {
 }
 
 impl GuildConsensusBase for LockedTokenGuildConsensus {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait StakingAbi {
+    #[puya_sdk::method(name = "getInfo")]
+    fn get_info(&self, arg0: puya_sdk::Address, arg1: (u64, u8)) -> (u64, u64, u64, u64);
+    #[puya_sdk::method(name = "getTotals")]
+    fn get_totals(&self, arg0: puya_sdk::DynamicArray<u64>) -> puya_sdk::DynamicArray<(u64, u64, u64)>;
+    #[puya_sdk::method(name = "getSettings")]
+    fn get_settings(&self, arg0: puya_sdk::DynamicArray<u64>) -> puya_sdk::DynamicArray<(u64, bool)>;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct StakingAbiMarker;
+impl StakingAbi for StakingAbiMarker {}
+

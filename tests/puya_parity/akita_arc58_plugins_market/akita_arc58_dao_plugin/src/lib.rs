@@ -41,7 +41,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_SETUP,
+            SEL_DAO_SETUP(),
             (nickname, salt),
         );
     }
@@ -63,7 +63,7 @@ impl AkitaDAOPlugin {
             dao,
             false,
             Address::zero(),
-            SEL_DAO_PROPOSAL_COST,
+            SEL_DAO_PROPOSAL_COST(),
             (actions,),
         );
         let total = costs.0;
@@ -77,7 +77,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_NEW_PROPOSAL,
+            SEL_DAO_NEW_PROPOSAL(),
             (cid, actions),
         );
         submit_inner();
@@ -102,7 +102,7 @@ impl AkitaDAOPlugin {
             dao,
             false,
             Address::zero(),
-            SEL_DAO_GET_PROPOSAL,
+            SEL_DAO_GET_PROPOSAL(),
             (id,),
         );
         let status = proposal.0;
@@ -116,7 +116,7 @@ impl AkitaDAOPlugin {
             dao,
             false,
             Address::zero(),
-            SEL_DAO_PROPOSAL_COST,
+            SEL_DAO_PROPOSAL_COST(),
             (actions,),
         );
         let total = costs.0;
@@ -131,7 +131,7 @@ impl AkitaDAOPlugin {
                 dao,
                 true,
                 rekeyTo,
-                SEL_DAO_EDIT_PROPOSAL_WITH_PAYMENT,
+                SEL_DAO_EDIT_PROPOSAL_WITH_PAYMENT(),
                 (id, cid, actions),
             );
             submit_inner();
@@ -142,7 +142,7 @@ impl AkitaDAOPlugin {
                 dao,
                 true,
                 rekeyTo,
-                SEL_DAO_EDIT_PROPOSAL,
+                SEL_DAO_EDIT_PROPOSAL(),
                 (id, cid, actions),
             );
         }
@@ -159,7 +159,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_SUBMIT_PROPOSAL,
+            SEL_DAO_SUBMIT_PROPOSAL(),
             (proposalID,),
         );
     }
@@ -181,7 +181,7 @@ impl AkitaDAOPlugin {
             dao,
             false,
             Address::zero(),
-            SEL_DAO_GET_GOVERNANCE_PARTICIPATION,
+            SEL_DAO_GET_GOVERNANCE_PARTICIPATION(),
             (sender,),
         );
         let votes = participation.2;
@@ -201,7 +201,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_VOTE_PROPOSAL,
+            SEL_DAO_VOTE_PROPOSAL(),
             (proposalID, vote),
         );
         submit_inner();
@@ -218,7 +218,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_FINALIZE_PROPOSAL,
+            SEL_DAO_FINALIZE_PROPOSAL(),
             (proposalID,),
         );
     }
@@ -234,7 +234,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_EXECUTE_PROPOSAL,
+            SEL_DAO_EXECUTE_PROPOSAL(),
             (proposalID,),
         );
     }
@@ -250,7 +250,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_DELETE_PROPOSAL,
+            SEL_DAO_DELETE_PROPOSAL(),
             (proposalID,),
         );
     }
@@ -266,7 +266,7 @@ impl AkitaDAOPlugin {
             dao,
             true,
             rekeyTo,
-            SEL_DAO_CANCEL_PROPOSAL,
+            SEL_DAO_CANCEL_PROPOSAL(),
             (proposalID,),
         );
     }

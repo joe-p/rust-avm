@@ -127,7 +127,7 @@ impl AkitaSocialPlugin {
             emit_app_call(
                 true,
                 social,
-                SEL_SOCIAL_GET_POST_EXISTS,
+                SEL_SOCIAL_GET_POST_EXISTS(),
                 true,
                 sender,
                 false,
@@ -142,7 +142,7 @@ impl AkitaSocialPlugin {
             emit_app_call(
                 true,
                 social,
-                SEL_SOCIAL_GET_POST,
+                SEL_SOCIAL_GET_POST(),
                 true,
                 sender,
                 false,
@@ -167,7 +167,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_META_EXISTS,
+            SEL_SOCIAL_GET_META_EXISTS(),
             true,
             sender,
             false,
@@ -187,7 +187,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_META,
+            SEL_SOCIAL_GET_META(),
             true,
             sender,
             false,
@@ -254,7 +254,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, post_fee, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_POST, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_POST(), true, sender, true, rekey, 0);
         push_arg(timestamp);
         push_arg(nonce);
         push_arg(cid);
@@ -291,7 +291,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, post_fee, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_EDIT_POST, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_EDIT_POST(), true, sender, true, rekey, 0);
         push_arg(cid);
         push_arg(amendment);
         push_arg(creatorFlags);
@@ -340,7 +340,7 @@ impl AkitaSocialPlugin {
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
         emit_gate_must_check_for(false, sender, gate_app, ctx_arg, details.gateID, args_encoded);
-        emit_app_call(false, social, SEL_SOCIAL_GATED_REPLY, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_GATED_REPLY(), true, sender, true, rekey, 0);
         push_arg(timestamp);
         push_arg(nonce);
         push_arg(cid);
@@ -390,7 +390,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_REPLY, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_REPLY(), true, sender, true, rekey, 0);
         push_arg(timestamp);
         push_arg(nonce);
         push_arg(cid);
@@ -427,7 +427,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_POST,
+            SEL_SOCIAL_GET_POST(),
             true,
             sender,
             false,
@@ -451,7 +451,7 @@ impl AkitaSocialPlugin {
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
         emit_gate_must_check_for(false, sender, gate_app, ctx_arg, details.gateID, args_encoded);
-        emit_app_call(false, social, SEL_SOCIAL_GATED_EDIT_REPLY, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_GATED_EDIT_REPLY(), true, sender, true, rekey, 0);
         push_arg(cid);
         push_arg(amendment);
         push_arg(creatorFlags);
@@ -481,7 +481,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_POST,
+            SEL_SOCIAL_GET_POST(),
             true,
             sender,
             false,
@@ -501,7 +501,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_EDIT_REPLY, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_EDIT_REPLY(), true, sender, true, rekey, 0);
         push_arg(cid);
         push_arg(amendment);
         push_arg(creatorFlags);
@@ -532,7 +532,7 @@ impl AkitaSocialPlugin {
             emit_app_call(
                 true,
                 social,
-                SEL_SOCIAL_GET_VOTES_EXIST,
+                SEL_SOCIAL_GET_VOTES_EXIST(),
                 true,
                 sender,
                 false,
@@ -555,7 +555,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_VOTE, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_VOTE(), true, sender, true, rekey, 0);
         push_arg(r#ref);
         push_arg(r#type);
         push_arg(isUp);
@@ -571,7 +571,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_VOTE,
+            SEL_SOCIAL_GET_VOTE(),
             true,
             sender,
             false,
@@ -597,7 +597,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, tip_amount, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_EDIT_VOTE, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_EDIT_VOTE(), true, sender, true, rekey, 0);
         push_arg(r#ref);
         push_arg(flip);
         push_arg(wallet.0);
@@ -621,7 +621,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_REACTION_EXISTS,
+            SEL_SOCIAL_GET_REACTION_EXISTS(),
             true,
             sender,
             false,
@@ -653,7 +653,7 @@ impl AkitaSocialPlugin {
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
         emit_gate_must_check_for(false, sender, gate_app, ctx_arg, details.gateID, args_encoded);
-        emit_app_call(false, social, SEL_SOCIAL_GATED_REACT, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_GATED_REACT(), true, sender, true, rekey, 0);
         push_arg(r#ref);
         push_arg(r#type);
         push_arg(NFT);
@@ -670,7 +670,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_REACTION_EXISTS,
+            SEL_SOCIAL_GET_REACTION_EXISTS(),
             true,
             sender,
             false,
@@ -698,7 +698,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, social_addr, mbr_amount, false, Address::zero());
         emit_asset_transfer(false, true, sender, akta, social_addr, react_fee, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_REACT, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_REACT(), true, sender, true, rekey, 0);
         push_arg(r#ref);
         push_arg(r#type);
         push_arg(NFT);
@@ -711,7 +711,7 @@ impl AkitaSocialPlugin {
         let sender = get_controlled_spending_account(wallet);
         let social = self.social_app();
         let rekey = rekey_address(rekeyBack, wallet);
-        emit_app_call(true, social, SEL_SOCIAL_DELETE_REACTION, true, sender, true, rekey, 0);
+        emit_app_call(true, social, SEL_SOCIAL_DELETE_REACTION(), true, sender, true, rekey, 0);
         push_arg(r#ref);
         push_arg(NFT);
         submit_inner();
@@ -732,7 +732,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             social,
-            SEL_SOCIAL_GET_META,
+            SEL_SOCIAL_GET_META(),
             true,
             sender,
             false,
@@ -751,7 +751,7 @@ impl AkitaSocialPlugin {
 
         emit_payment(true, true, sender, graph_addr, mbr_payment, false, Address::zero());
         emit_gate_must_check_for(false, sender, gate_app, ctx_arg, follow_gate_id, args_encoded);
-        emit_app_call(false, graph, SEL_GRAPH_GATED_FOLLOW, true, sender, true, rekey, 0);
+        emit_app_call(false, graph, SEL_GRAPH_GATED_FOLLOW(), true, sender, true, rekey, 0);
         push_arg(address);
         push_arg(wallet.0);
         submit_inner();
@@ -765,7 +765,7 @@ impl AkitaSocialPlugin {
         let mbr_payment = self.mbr_base(0).follows;
         let rekey = rekey_address(rekeyBack, wallet);
         emit_payment(true, true, sender, graph_addr, mbr_payment, false, Address::zero());
-        emit_app_call(false, graph, SEL_GRAPH_FOLLOW, true, sender, true, rekey, 0);
+        emit_app_call(false, graph, SEL_GRAPH_FOLLOW(), true, sender, true, rekey, 0);
         push_arg(address);
         submit_inner();
     }
@@ -775,7 +775,7 @@ impl AkitaSocialPlugin {
         let sender = get_controlled_spending_account(wallet);
         let graph = self.graph_app();
         let rekey = rekey_address(rekeyBack, wallet);
-        emit_app_call(true, graph, SEL_GRAPH_UNFOLLOW, true, sender, true, rekey, 0);
+        emit_app_call(true, graph, SEL_GRAPH_UNFOLLOW(), true, sender, true, rekey, 0);
         push_arg(address);
         submit_inner();
     }
@@ -788,7 +788,7 @@ impl AkitaSocialPlugin {
         let mbr_payment = self.mbr_base(0).blocks;
         let rekey = rekey_address(rekeyBack, wallet);
         emit_payment(true, true, sender, graph_addr, mbr_payment, false, Address::zero());
-        emit_app_call(false, graph, SEL_GRAPH_BLOCK, true, sender, true, rekey, 0);
+        emit_app_call(false, graph, SEL_GRAPH_BLOCK(), true, sender, true, rekey, 0);
         push_arg(address);
         submit_inner();
     }
@@ -798,7 +798,7 @@ impl AkitaSocialPlugin {
         let sender = get_controlled_spending_account(wallet);
         let graph = self.graph_app();
         let rekey = rekey_address(rekeyBack, wallet);
-        emit_app_call(true, graph, SEL_GRAPH_UNBLOCK, true, sender, true, rekey, 0);
+        emit_app_call(true, graph, SEL_GRAPH_UNBLOCK(), true, sender, true, rekey, 0);
         push_arg(address);
         submit_inner();
     }
@@ -807,7 +807,7 @@ impl AkitaSocialPlugin {
         &self,
         wallet: AppId,
         rekeyBack: bool,
-        selector: &[u8; 4],
+        selector: puya_sdk::Bytes,
     ) -> Address {
         let sender = get_controlled_spending_account(wallet);
         let moderation = self.moderation_app();
@@ -818,21 +818,21 @@ impl AkitaSocialPlugin {
 
     #[puya_sdk::method]
     pub fn addModerator(&self, wallet: AppId, rekeyBack: bool, address: Address) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_ADD_MODERATOR);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_ADD_MODERATOR());
         push_arg(address);
         submit_inner();
     }
 
     #[puya_sdk::method]
     pub fn removeModerator(&self, wallet: AppId, rekeyBack: bool, address: Address) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_REMOVE_MODERATOR);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_REMOVE_MODERATOR());
         push_arg(address);
         submit_inner();
     }
 
     #[puya_sdk::method]
     pub fn ban(&self, wallet: AppId, rekeyBack: bool, address: Address, expiration: u64) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_BAN);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_BAN());
         push_arg(address);
         push_arg(expiration);
         submit_inner();
@@ -840,14 +840,14 @@ impl AkitaSocialPlugin {
 
     #[puya_sdk::method]
     pub fn flagPost(&self, wallet: AppId, rekeyBack: bool, r#ref: FixedBytes<32>) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_FLAG_POST);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_FLAG_POST());
         push_arg(r#ref);
         submit_inner();
     }
 
     #[puya_sdk::method]
     pub fn unflagPost(&self, wallet: AppId, rekeyBack: bool, r#ref: FixedBytes<32>) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_UNFLAG_POST);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_UNFLAG_POST());
         push_arg(r#ref);
         submit_inner();
     }
@@ -860,7 +860,7 @@ impl AkitaSocialPlugin {
         r#ref: FixedBytes<32>,
         flags: u64,
     ) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_SET_CONTENT_FLAGS);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_SET_CONTENT_FLAGS());
         push_arg(r#ref);
         push_arg(flags);
         submit_inner();
@@ -868,7 +868,7 @@ impl AkitaSocialPlugin {
 
     #[puya_sdk::method]
     pub fn unban(&self, wallet: AppId, rekeyBack: bool, address: Address) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_UNBAN);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_UNBAN());
         push_arg(address);
         submit_inner();
     }
@@ -881,7 +881,7 @@ impl AkitaSocialPlugin {
         actionAppID: u64,
         content: FixedBytes<36>,
     ) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_ADD_ACTION);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_ADD_ACTION());
         push_arg(actionAppID);
         push_arg(content);
         submit_inner();
@@ -889,7 +889,7 @@ impl AkitaSocialPlugin {
 
     #[puya_sdk::method]
     pub fn removeAction(&self, wallet: AppId, rekeyBack: bool, actionAppID: u64) {
-        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_REMOVE_ACTION);
+        let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_REMOVE_ACTION());
         push_arg(actionAppID);
         submit_inner();
     }
@@ -911,7 +911,7 @@ impl AkitaSocialPlugin {
         let amount = self.mbr_base(0).meta + IMPACT_META_MBR;
         let rekey = rekey_address(rekeyBack, wallet);
         emit_payment(true, true, sender, social_addr, amount, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_INIT_META, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_INIT_META(), true, sender, true, rekey, 0);
         push_arg(user);
         push_arg(automated);
         push_arg(subscriptionIndex);
@@ -927,7 +927,7 @@ impl AkitaSocialPlugin {
         let sender = get_controlled_spending_account(wallet);
         let social = self.social_app();
         let rekey = rekey_address(rekeyBack, wallet);
-        emit_app_call(true, social, SEL_SOCIAL_SET_META_WALLET, true, sender, true, rekey, 0);
+        emit_app_call(true, social, SEL_SOCIAL_SET_META_WALLET(), true, sender, true, rekey, 0);
         push_arg(wallet.0);
         submit_inner();
     }
@@ -953,7 +953,7 @@ impl AkitaSocialPlugin {
             emit_app_call(
                 true,
                 social,
-                SEL_SOCIAL_GET_POST_EXISTS,
+                SEL_SOCIAL_GET_POST_EXISTS(),
                 true,
                 sender,
                 false,
@@ -969,7 +969,7 @@ impl AkitaSocialPlugin {
         }
         let rekey = rekey_address(rekeyBack, wallet);
         emit_payment(true, true, sender, social_addr, wall_mbr, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_UPDATE_META, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_UPDATE_META(), true, sender, true, rekey, 0);
         push_arg(followGateID);
         push_arg(addressGateID);
         push_arg(subscriptionIndex);
@@ -1003,7 +1003,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             false,
             impact,
-            SEL_IMPACT_UPDATE_SUBSCRIPTION_MODIFIER,
+            SEL_IMPACT_UPDATE_SUBSCRIPTION_MODIFIER(),
             true,
             sender,
             true,
@@ -1029,7 +1029,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             true,
             impact,
-            SEL_IMPACT_STAKING_IMPACT_COST,
+            SEL_IMPACT_STAKING_IMPACT_COST(),
             true,
             sender,
             false,
@@ -1044,7 +1044,7 @@ impl AkitaSocialPlugin {
         emit_app_call(
             false,
             impact,
-            SEL_IMPACT_COMMIT_STAKING_IMPACT,
+            SEL_IMPACT_COMMIT_STAKING_IMPACT(),
             true,
             sender,
             true,
@@ -1070,7 +1070,7 @@ impl AkitaSocialPlugin {
         let amount = mbr_data(0, name.len(), schema.len()).refTypes;
         let rekey = rekey_address(rekeyBack, wallet);
         emit_payment(true, true, sender, social_addr, amount, false, Address::zero());
-        emit_app_call(false, social, SEL_SOCIAL_REGISTER_REF_TYPE, true, sender, true, rekey, 0);
+        emit_app_call(false, social, SEL_SOCIAL_REGISTER_REF_TYPE(), true, sender, true, rekey, 0);
         push_arg(name);
         push_arg(schema);
         submit_inner();

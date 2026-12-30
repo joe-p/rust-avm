@@ -43,9 +43,7 @@ impl Greeter {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(self.hello_app.value());
-        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-            "hello(string)string"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<InnerTransactionsC2cAbiMarker as InnerTransactionsC2cAbi>::hello));
         itxn::field_application_args(name.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -53,3 +51,18 @@ impl Greeter {
         puya_sdk::log_many!(Bytes::from_str("HelloWorld returned: "), greeting.native());
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait InnerTransactionsC2cAbi {
+    #[puya_sdk::method(name = "hello")]
+    fn hello(&self, arg0: puya_sdk::String) -> puya_sdk::String;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct InnerTransactionsC2cAbiMarker;
+impl InnerTransactionsC2cAbi for InnerTransactionsC2cAbiMarker {}
+

@@ -376,38 +376,98 @@ pub struct UserAllocation {
 // Cross-contract method selectors
 // ============================================================================
 
-pub const SELECTOR_CREATE: &[u8; 4] =
-    puya_sdk::selector!("create(string,uint64,address,address,string,uint64,uint64,string,address,byte[32],bool)void");
-pub const SELECTOR_UPDATE: &[u8; 4] = puya_sdk::selector!("update(string)void");
-pub const SELECTOR_SET_BIO: &[u8; 4] = puya_sdk::selector!("setBio(string)void");
-pub const SELECTOR_REKEY_TO: &[u8; 4] = puya_sdk::selector!("arc58_rekeyTo(address,bool)void");
-pub const SELECTOR_CHANGE_ADMIN: &[u8; 4] = puya_sdk::selector!("arc58_changeAdmin(address)void");
-pub const SELECTOR_ADD_PLUGIN: &[u8; 4] = puya_sdk::selector!(
-    "arc58_addPlugin(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void"
-);
-pub const SELECTOR_REMOVE_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_removePlugin(uint64,address,string)void");
-pub const SELECTOR_REKEY_TO_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-pub const SELECTOR_VERIFY_AUTH: &[u8; 4] = puya_sdk::selector!("arc58_verifyAuthAddress()void");
-pub const SELECTOR_GET_ESCROWS: &[u8; 4] =
-    puya_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
-pub const SELECTOR_INIT_BOXED_CONTRACT: &[u8; 4] =
-    puya_sdk::selector!("initBoxedContract(string,uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_CREATE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorAbiMarker as SelectorAbi>::create)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_UPDATE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorAbiMarker as SelectorAbi>::update)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_SET_BIO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorAbiMarker as SelectorAbi>::set_bio)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_REKEY_TO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_rekey_to)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_CHANGE_ADMIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_change_admin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_ADD_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_add_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_REMOVE_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_remove_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_rekey_to_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_VERIFY_AUTH() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_verify_auth_address)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_GET_ESCROWS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58SelectorAbiMarker as Arc58SelectorAbi>::arc58_get_escrows)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_INIT_BOXED_CONTRACT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorAbiMarker as SelectorAbi>::init_boxed_contract)
+}
 
-pub const SELECTOR_ESCROW_FACTORY_NEW: &[u8; 4] = puya_sdk::selector!("new(pay)uint64");
-pub const SELECTOR_ESCROW_FACTORY_REGISTER: &[u8; 4] =
-    puya_sdk::selector!("register(pay,uint64)void");
-pub const SELECTOR_ESCROW_FACTORY_EXISTS: &[u8; 4] = puya_sdk::selector!("exists(address)bool");
-pub const SELECTOR_ESCROW_FACTORY_DELETE: &[u8; 4] = puya_sdk::selector!("delete(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_ESCROW_FACTORY_NEW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorEscrowFactoryAbiMarker as SelectorEscrowFactoryAbi>::new)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_ESCROW_FACTORY_REGISTER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorEscrowFactoryAbiMarker as SelectorEscrowFactoryAbi>::register)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_ESCROW_FACTORY_EXISTS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorEscrowFactoryAbiMarker as SelectorEscrowFactoryAbi>::exists)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_ESCROW_FACTORY_DELETE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorEscrowFactoryAbiMarker as SelectorEscrowFactoryAbi>::delete)
+}
 
-pub const SELECTOR_STAKING_GET_ESCROW_INFO: &[u8; 4] =
-    puya_sdk::selector!("getEscrowInfo(address,uint64)(uint64,uint64)");
-pub const SELECTOR_REWARDS_CREATE_INSTANT: &[u8; 4] = puya_sdk::selector!(
-    "createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64"
-);
-pub const SELECTOR_REVENUE_MANAGER_OPTIN: &[u8; 4] =
-    puya_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_STAKING_GET_ESCROW_INFO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorStakingAbiMarker as SelectorStakingAbi>::get_escrow_info)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_REWARDS_CREATE_INSTANT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SelectorRewardsAbiMarker as SelectorRewardsAbi>::create_instant_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SELECTOR_REVENUE_MANAGER_OPTIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58AccountCommonAbiMarker as AkitaArc58AccountCommonAbi>::opt_in)
+}
 
 // `global GroupID` (not wrapped by puya-sdk's public modules).
 #[puya_sdk::intrinsic("global_group_id")]
@@ -633,7 +693,7 @@ pub fn create_instant_disbursement(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(SELECTOR_REWARDS_CREATE_INSTANT));
+    itxn::field_application_args(SELECTOR_REWARDS_CREATE_INSTANT());
     arg(time_to_unlock);
     arg(expiration);
     arg(allocations);
@@ -756,3 +816,97 @@ pub fn min_on_completion_noop(on_completion: u64) -> bool {
 pub fn box_exists(key: &[u8]) -> bool {
     intrinsics::box_len(Bytes::from_slice(key)).1
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaArc58AccountCommonAbi {
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: u64, arg1: bool, arg2: puya_sdk::DynamicArray<u64>, arg3: puya_sdk::gtxn::PaymentTxn);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaArc58AccountCommonAbiMarker;
+impl AkitaArc58AccountCommonAbi for AkitaArc58AccountCommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58SelectorAbi {
+    #[puya_sdk::method(name = "arc58_rekeyTo")]
+    fn arc58_rekey_to(&self, arg0: puya_sdk::Address, arg1: bool);
+    #[puya_sdk::method(name = "arc58_changeAdmin")]
+    fn arc58_change_admin(&self, arg0: puya_sdk::Address);
+    #[puya_sdk::method(name = "arc58_addPlugin")]
+    fn arc58_add_plugin(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::String, arg3: bool, arg4: u8, arg5: u64, arg6: u64, arg7: puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64)>, arg8: bool, arg9: bool, arg10: bool, arg11: bool, arg12: bool);
+    #[puya_sdk::method(name = "arc58_removePlugin")]
+    fn arc58_remove_plugin(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
+    fn arc58_verify_auth_address(&self);
+    #[puya_sdk::method(name = "arc58_getEscrows")]
+    fn arc58_get_escrows(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, puya_sdk::Address, bool)>;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58SelectorAbiMarker;
+impl Arc58SelectorAbi for Arc58SelectorAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SelectorAbi {
+    #[puya_sdk::method(name = "create")]
+    fn create(&self, arg0: puya_sdk::String, arg1: u64, arg2: puya_sdk::Address, arg3: puya_sdk::Address, arg4: puya_sdk::String, arg5: u64, arg6: u64, arg7: puya_sdk::String, arg8: puya_sdk::Address, arg9: puya_sdk::FixedBytes<32>, arg10: bool);
+    #[puya_sdk::method(name = "update")]
+    fn update(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "setBio")]
+    fn set_bio(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: puya_sdk::String, arg1: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SelectorAbiMarker;
+impl SelectorAbi for SelectorAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SelectorEscrowFactoryAbi {
+    #[puya_sdk::method(name = "new")]
+    fn new(&self, arg0: puya_sdk::gtxn::PaymentTxn) -> u64;
+    #[puya_sdk::method(name = "register")]
+    fn register(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "exists")]
+    fn exists(&self, arg0: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "delete")]
+    fn delete(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SelectorEscrowFactoryAbiMarker;
+impl SelectorEscrowFactoryAbi for SelectorEscrowFactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SelectorRewardsAbi {
+    #[puya_sdk::method(name = "createInstantDisbursement")]
+    fn create_instant_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>, arg4: puya_sdk::Address) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SelectorRewardsAbiMarker;
+impl SelectorRewardsAbi for SelectorRewardsAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SelectorStakingAbi {
+    #[puya_sdk::method(name = "getEscrowInfo")]
+    fn get_escrow_info(&self, arg0: puya_sdk::Address, arg1: u64) -> (u64, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SelectorStakingAbiMarker;
+impl SelectorStakingAbi for SelectorStakingAbiMarker {}
+

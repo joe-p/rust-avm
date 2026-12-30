@@ -62,8 +62,8 @@ impl AuctionPlugin {
     fn ensureFactoryOptedIn(&self, sender: Address, asset: u64) {
         ensure_factory_opted_in(
             self.factory.value(),
-            SEL_AUCTION_FACTORY_OPT_IN_COST,
-            SEL_AUCTION_FACTORY_OPT_IN,
+            SEL_AUCTION_FACTORY_OPT_IN_COST(),
+            SEL_AUCTION_FACTORY_OPT_IN(),
             sender,
             asset,
         );
@@ -104,7 +104,7 @@ impl AuctionPlugin {
             factory,
             false,
             Address::zero(),
-            SEL_AUCTION_FACTORY_NEW_AUCTION_COST,
+            SEL_AUCTION_FACTORY_NEW_AUCTION_COST(),
             (false, bidAssetID, prizeID, weightsListCount),
         );
 
@@ -119,7 +119,7 @@ impl AuctionPlugin {
             factory,
             true,
             rekeyTo,
-            SEL_AUCTION_FACTORY_NEW_AUCTION,
+            SEL_AUCTION_FACTORY_NEW_AUCTION(),
             (
                 name,
                 proof,
@@ -171,7 +171,7 @@ impl AuctionPlugin {
             factory,
             false,
             Address::zero(),
-            SEL_AUCTION_FACTORY_NEW_AUCTION_COST,
+            SEL_AUCTION_FACTORY_NEW_AUCTION_COST(),
             (true, bidAssetID, 0u64, weightsListCount),
         );
 
@@ -186,7 +186,7 @@ impl AuctionPlugin {
             factory,
             true,
             rekeyTo,
-            SEL_AUCTION_FACTORY_NEW_PRIZE_BOX_AUCTION,
+            SEL_AUCTION_FACTORY_NEW_PRIZE_BOX_AUCTION(),
             (
                 bidAssetID,
                 bidFee,
@@ -221,7 +221,7 @@ impl AuctionPlugin {
             AppId(auctionAppID),
             true,
             rekeyTo,
-            SEL_AUCTION_CLEAR_WEIGHTS_BOXES,
+            SEL_AUCTION_CLEAR_WEIGHTS_BOXES(),
             (iterationAmount,),
         );
     }
@@ -238,7 +238,7 @@ impl AuctionPlugin {
             factory,
             true,
             rekeyTo,
-            SEL_AUCTION_FACTORY_DELETE_AUCTION_APP,
+            SEL_AUCTION_FACTORY_DELETE_AUCTION_APP(),
             (appId,),
         );
     }
@@ -262,7 +262,7 @@ impl AuctionPlugin {
             AppId(appId),
             false,
             Address::zero(),
-            SEL_AUCTION_MBR,
+            SEL_AUCTION_MBR(),
             (),
         );
         let bidFee = app_global_u64_ignoring_existence(AppId(appId), KEY_AUCTION_BID_FEE);
@@ -272,7 +272,7 @@ impl AuctionPlugin {
             AppId(appId),
             false,
             Address::zero(),
-            SEL_AUCTION_HAS_BID,
+            SEL_AUCTION_HAS_BID(),
             (sender,),
         );
 
@@ -319,7 +319,7 @@ impl AuctionPlugin {
                         AppId(appId),
                         true,
                         rekeyTo,
-                        SEL_AUCTION_GATED_BID_PRINCIPAL,
+                        SEL_AUCTION_GATED_BID_PRINCIPAL(),
                         (marketplace, wallet),
                     );
                 } else {
@@ -330,7 +330,7 @@ impl AuctionPlugin {
                         AppId(appId),
                         true,
                         rekeyTo,
-                        SEL_AUCTION_GATED_BID_LEGACY,
+                        SEL_AUCTION_GATED_BID_LEGACY(),
                         (marketplace,),
                     );
                 }
@@ -344,7 +344,7 @@ impl AuctionPlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_AUCTION_BID,
+                    SEL_AUCTION_BID(),
                     (marketplace,),
                 );
                 submit_inner();
@@ -379,7 +379,7 @@ impl AuctionPlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_AUCTION_GATED_BID_ASA_PRINCIPAL,
+                    SEL_AUCTION_GATED_BID_ASA_PRINCIPAL(),
                     (marketplace, wallet),
                 );
             } else {
@@ -390,7 +390,7 @@ impl AuctionPlugin {
                     AppId(appId),
                     true,
                     rekeyTo,
-                    SEL_AUCTION_GATED_BID_ASA_LEGACY,
+                    SEL_AUCTION_GATED_BID_ASA_LEGACY(),
                     (marketplace,),
                 );
             }
@@ -405,7 +405,7 @@ impl AuctionPlugin {
                 AppId(appId),
                 true,
                 rekeyTo,
-                SEL_AUCTION_BID_ASA,
+                SEL_AUCTION_BID_ASA(),
                 (marketplace,),
             );
             submit_inner();
@@ -423,7 +423,7 @@ impl AuctionPlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_AUCTION_REFUND_BID,
+            SEL_AUCTION_REFUND_BID(),
             (id,),
         );
     }
@@ -445,7 +445,7 @@ impl AuctionPlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_AUCTION_REFUND_MBR,
+            SEL_AUCTION_REFUND_MBR(),
             (iterationAmount,),
         );
     }
@@ -461,7 +461,7 @@ impl AuctionPlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_AUCTION_CLAIM_PRIZE,
+            SEL_AUCTION_CLAIM_PRIZE(),
             (),
         );
     }
@@ -477,7 +477,7 @@ impl AuctionPlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_AUCTION_CLAIM_RAFFLE_PRIZE,
+            SEL_AUCTION_CLAIM_RAFFLE_PRIZE(),
             (),
         );
     }
@@ -493,7 +493,7 @@ impl AuctionPlugin {
             AppId(appId),
             true,
             rekeyTo,
-            SEL_AUCTION_RAFFLE,
+            SEL_AUCTION_RAFFLE(),
             (),
         );
     }
@@ -515,7 +515,7 @@ impl AuctionPlugin {
             AppId(auctionAppID),
             true,
             rekeyTo,
-            SEL_AUCTION_FIND_WINNER,
+            SEL_AUCTION_FIND_WINNER(),
             (iterationAmount,),
         );
     }
@@ -537,7 +537,7 @@ impl AuctionPlugin {
             factory,
             true,
             rekeyTo,
-            SEL_AUCTION_FACTORY_CANCEL_AUCTION,
+            SEL_AUCTION_FACTORY_CANCEL_AUCTION(),
             (appId,),
         );
     }

@@ -11,7 +11,7 @@ fn finish_staged_group(verifier: AppId) {
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(verifier);
-    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!("verify()void")));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<DynamicItxnGroupContractAbiMarker as DynamicItxnGroupContractAbi>::verify));
     itxn::field_fee(0);
 
     itxn::next();
@@ -139,3 +139,18 @@ impl DynamicITxnGroup {
         finish_staged_group(verifier);
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DynamicItxnGroupContractAbi {
+    #[puya_sdk::method(name = "verify")]
+    fn verify(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DynamicItxnGroupContractAbiMarker;
+impl DynamicItxnGroupContractAbi for DynamicItxnGroupContractAbiMarker {}
+

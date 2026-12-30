@@ -181,12 +181,17 @@ pub fn akita_app_list_u64(akita_dao: AppId, field_idx: u64) -> u64 {
 }
 
 /// `arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void` selector.
-pub const SEL_REKEY_TO_PLUGIN: &[u8; 4] =
-    selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
+}
 /// `arc58_getPlugins((uint64,address,string)[])(...)[]` selector.
-pub const SEL_GET_PLUGINS: &[u8; 4] = selector!(
-    "arc58_getPlugins((uint64,address,string)[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
-);
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_GET_PLUGINS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_plugins)
+}
 
 // ============================================================================
 // ARC-58 account types (internal ABI codecs)
@@ -225,11 +230,29 @@ pub struct PluginInfo {
     pub start: u64,
 }
 
+#[puya_sdk::arc4_struct]
+#[derive(Copy, Clone)]
+pub struct PluginInstall {
+    pub plugin: u64,
+    pub caller: Address,
+    pub escrow: String,
+    pub admin: bool,
+    pub delegationType: u8,
+    pub lastValid: u64,
+    pub cooldown: u64,
+    pub methods: Array<(FixedBytes<4>, u64)>,
+    pub useRounds: bool,
+    pub useExecutionKey: bool,
+    pub coverFees: bool,
+    pub canReclaim: bool,
+    pub defaultToEscrow: bool,
+}
+
 /// Issues `arc58_getPlugins` with one key (default inner sender, fee 0) and decodes the result.
 pub fn arc58_get_plugins(wallet: AppId, keys: Array<PluginKey>) -> Array<PluginInfo> {
     itxn::begin();
     itxn::field_application_id(wallet);
-    itxn::field_application_args(Bytes::from_slice(SEL_GET_PLUGINS));
+    itxn::field_application_args(SEL_GET_PLUGINS());
     itxn::field_application_args(keys.arc4_encode());
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_fee(0);
@@ -332,3 +355,20 @@ pub fn divw(a: u64, b: u64, c: u64) -> u64 {
     assert(q_hi == 0);
     q_lo
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "arc58_getPlugins")]
+    fn arc58_get_plugins(&self, arg0: puya_sdk::DynamicArray<(u64, puya_sdk::Address, puya_sdk::String)>) -> puya_sdk::DynamicArray<(u64, u8, u64, u64, puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64, u64)>, bool, bool, bool, bool, bool, u64, u64)>;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+

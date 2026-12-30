@@ -31,11 +31,11 @@ impl Reference {
         )));
         self.creator.set(tx::sender());
         self.app.set(AppId(123));
-        let sig1 = Bytes::from_slice(puya_sdk::selector!("get(uint64,byte[])byte[]"));
+        let sig1 = puya_sdk::arc4::method_selector(<TestCasesAbiRoutingContractAbiMarker as TestCasesAbiRoutingContractAbi>::get);
         assert(!sig1.is_empty());
         assert(
-            Bytes::from_slice(puya_sdk::selector!("opt_in(uint64,byte[])void"))
-                == Bytes::from_slice(puya_sdk::selector!("opt_in(uint64,byte[])void")),
+            puya_sdk::arc4::method_selector(<TestCasesAbiRoutingContractAbiMarker as TestCasesAbiRoutingContractAbi>::opt_in)
+                == puya_sdk::arc4::method_selector(<TestCasesAbiRoutingContractAbiMarker as TestCasesAbiRoutingContractAbi>::opt_in),
         );
     }
 
@@ -239,3 +239,20 @@ impl Reference {
 fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait TestCasesAbiRoutingContractAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: u64, arg1: puya_sdk::Bytes) -> puya_sdk::Bytes;
+    #[puya_sdk::method(name = "opt_in")]
+    fn opt_in(&self, arg0: u64, arg1: puya_sdk::Bytes);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct TestCasesAbiRoutingContractAbiMarker;
+impl TestCasesAbiRoutingContractAbi for TestCasesAbiRoutingContractAbiMarker {}
+

@@ -685,9 +685,7 @@ impl CollectibleVariations {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(controllingApp));
-        itxn::field_application_args(Bytes::from_slice(selector!(
-            "get_asset_config(uint64)(uint64,uint32,bool,string,string,string,byte[],address,address,address,address)"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaCollectibleVariationsAbiMarker as AkitaCollectibleVariationsAbi>::get_asset_config));
         itxn::field_application_args(Bytes::from_slice(&[0]));
         itxn::field_assets(AssetId(asset));
         itxn::field_fee(0);
@@ -785,7 +783,7 @@ impl CollectibleVariations {
             return false;
         }
         let leaf = intrinsics::sha256(intrinsics::sha256(writer.as_bytes()));
-        AbiCall::new(AppId(self.meta_app.get()), selector!("verify(address,string,byte[32],byte[32][],uint64)bool")).args(( global::current_application_address(), cv_meta_root_name(tag, boxName), FixedBytes::<32>::from_bytes(leaf), proof, self.meta_tree_type.get(), )).submit_ret::<bool>()
+        AbiCall::new(AppId(self.meta_app.get()), puya_sdk::arc4::method_selector(<AkitaCollectibleVariationsAbiMarker as AkitaCollectibleVariationsAbi>::verify)).args(( global::current_application_address(), cv_meta_root_name(tag, boxName), FixedBytes::<32>::from_bytes(leaf), proof, self.meta_tree_type.get(), )).submit_ret::<bool>()
     }
 
     fn admits_by_delegate(
@@ -803,9 +801,7 @@ impl CollectibleVariations {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(delegate_app));
-        itxn::field_application_args(Bytes::from_slice(selector!(
-            "admit(uint64,address,byte[],address)bool"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaCollectibleVariationsAbiMarker as AkitaCollectibleVariationsAbi>::admit));
         itxn::field_application_args(Bytes::from_u64(asset));
         itxn::field_application_args(writer.as_bytes());
         itxn::field_application_args(Bytes::from_u64(slot.len()).extract(6, 2).concat(slot));
@@ -1043,16 +1039,15 @@ impl CollectibleVariations {
 
         if wasMeta && isMeta {
             if before != after {
-                AbiCall::new(meta, selector!("updateRoot(string,byte[32])void"))
-                    .args((name, FixedBytes::<32>::from_bytes(after.extract(1, 33))))
+                __puya_client_AkitaCollectibleVariationsAbi::update_root(meta, name, FixedBytes::<32>::from_bytes(after.extract(1, 33)))
                     .fee(InnerTxnFee::Pooled)
                     .submit();
             }
             return MetaFlow { paid: 0, refunded: 0 };
         }
         if isMeta {
-            let cost = AbiCall::new(meta, selector!("rootCosts(string)uint64")).args((name,)).submit_ret::<u64>();
-            AbiCall::new(meta, selector!("addRoot(pay,string,byte[32],uint64)void"))
+            let cost = __puya_client_AkitaCollectibleVariationsAbi::root_costs(meta, name).submit_ret();
+            AbiCall::new(meta, puya_sdk::arc4::method_selector(<AkitaCollectibleVariationsAbiMarker as AkitaCollectibleVariationsAbi>::add_root))
                 .args((
                     name,
                     FixedBytes::<32>::from_bytes(after.extract(1, 33)),
@@ -1064,8 +1059,7 @@ impl CollectibleVariations {
             return MetaFlow { paid: cost, refunded: 0 };
         }
         let balanceBefore = global::current_application_address().balance();
-        AbiCall::new(meta, selector!("deleteRoot(string)void"))
-            .args((name,))
+        __puya_client_AkitaCollectibleVariationsAbi::delete_root(meta, name)
             .fee(InnerTxnFee::Pooled)
             .submit();
         let refunded = global::current_application_address().balance() - balanceBefore;
@@ -1424,3 +1418,30 @@ impl CollectibleVariations {
         });
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaCollectibleVariationsAbi {
+    #[puya_sdk::method(name = "get_asset_config")]
+    fn get_asset_config(&self, arg0: u64) -> (u64, u32, bool, puya_sdk::String, puya_sdk::String, puya_sdk::String, puya_sdk::Bytes, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address);
+    #[puya_sdk::method(name = "verify")]
+    fn verify(&self, arg0: puya_sdk::Address, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64) -> bool;
+    #[puya_sdk::method(name = "admit")]
+    fn admit(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::Bytes, arg3: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "updateRoot")]
+    fn update_root(&self, arg0: puya_sdk::String, arg1: puya_sdk::FixedBytes<32>);
+    #[puya_sdk::method(name = "rootCosts")]
+    fn root_costs(&self, arg0: puya_sdk::String) -> u64;
+    #[puya_sdk::method(name = "addRoot")]
+    fn add_root(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: u64);
+    #[puya_sdk::method(name = "deleteRoot")]
+    fn delete_root(&self, arg0: puya_sdk::String);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaCollectibleVariationsAbiMarker;
+impl AkitaCollectibleVariationsAbi for AkitaCollectibleVariationsAbiMarker {}
+

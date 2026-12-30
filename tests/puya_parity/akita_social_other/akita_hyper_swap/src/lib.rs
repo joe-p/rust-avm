@@ -105,7 +105,7 @@ impl HyperSwap {
         proof: Array<FixedBytes<32>>,
     ) -> bool {
         let registry = self.offer_registry.get(id);
-        AbiCall::new(AppId(registry), SEL_META_VERIFY)
+        AbiCall::new(AppId(registry), SEL_META_VERIFY())
             .args((
                 global::current_application_address(),
                 self.root_name(id, participants),
@@ -173,15 +173,8 @@ impl HyperSwap {
                 );
 
                 let optin_plugin = get_plugin_app_list(self.akita_dao().value()).optin;
-                let can_opt_in = AbiCall::new(AppId(receiverWallet), SEL_ARC58_CAN_CALL)
-                    .args((
-                        optin_plugin,
-                        CALLER_TYPE_GLOBAL,
-                        global::current_application_address(),
-                        String::empty(),
-                        FixedBytes::<4>::zero(),
-                    ))
-                    .submit_ret::<bool>();
+                let can_opt_in = common::__puya_client_Arc58Abi::arc58_can_call(AppId(receiverWallet), optin_plugin, CALLER_TYPE_GLOBAL, global::current_application_address(), String::empty(), FixedBytes::<4>::zero())
+                    .submit_ret();
                 puya_sdk::logged_assert!(can_opt_in, "errRnoi");
 
                 arc58_opt_in_and_send(
@@ -255,7 +248,7 @@ impl HyperSwap {
         let metaMerklesAppID = get_akita_app_list(self.akita_dao().value()).metaMerkles;
         self.offer_registry.set(id, metaMerklesAppID);
 
-        AbiCall::new(AppId(metaMerklesAppID), SEL_META_ADD_ROOT)
+        AbiCall::new(AppId(metaMerklesAppID), SEL_META_ADD_ROOT())
             .txns((AbiPayment::new(
                 AppId(metaMerklesAppID).address(),
                 metaMerklesCost,
@@ -267,7 +260,7 @@ impl HyperSwap {
             ))
             .submit();
 
-        AbiCall::new(AppId(metaMerklesAppID), SEL_META_ADD_ROOT)
+        AbiCall::new(AppId(metaMerklesAppID), SEL_META_ADD_ROOT())
             .txns((AbiPayment::new(
                 AppId(metaMerklesAppID).address(),
                 metaMerklesCost,
@@ -734,11 +727,9 @@ impl HyperSwap {
 
         let refund = self.offer_refunds.get(id);
         let registry = self.offer_registry.get(id);
-        AbiCall::new(AppId(registry), SEL_META_DELETE_ROOT)
-            .args((self.root_name(id, false),))
+        common::__puya_client_MetaAbi::delete_root(AppId(registry), self.root_name(id, false))
             .submit();
-        AbiCall::new(AppId(registry), SEL_META_DELETE_ROOT)
-            .args((self.root_name(id, true),))
+        common::__puya_client_MetaAbi::delete_root(AppId(registry), self.root_name(id, true))
             .submit();
         self.offers.delete(id);
         self.offer_refunds.delete(id);

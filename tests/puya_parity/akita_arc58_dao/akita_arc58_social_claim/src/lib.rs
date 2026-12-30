@@ -91,7 +91,7 @@ impl SocialClaim {
             "socialClaimNotNoOp"
         );
         logged_assert!(
-            welcomeCall.app_args(0) == Bytes::from_slice(SEL_WELCOME_SEND_TO_ANYONE),
+            welcomeCall.app_args(0) == SEL_WELCOME_SEND_TO_ANYONE(),
             "socialClaimNotSendToAnyone"
         );
         logged_assert!(
@@ -146,7 +146,7 @@ impl SocialClaim {
             "socialClaimNotNoOp"
         );
         logged_assert!(
-            payCall.app_args(0) == Bytes::from_slice(SEL_PAY_PAY),
+            payCall.app_args(0) == SEL_PAY_PAY(),
             "socialClaimNotPay"
         );
         logged_assert!(self.pending.exists(subject), "socialClaimNotPending");
@@ -227,8 +227,7 @@ impl SocialClaim {
             "socialClaimBadAttestation"
         );
 
-        AbiCall::new(AppId(wallet), SEL_ARC58_CHANGE_ADMIN)
-            .args((newAdmin,))
+        common::__puya_client_Arc58Abi::arc58_change_admin(AppId(wallet), newAdmin)
             .submit();
         self.pending.delete(subject);
         self.directory.set(subject, wallet);
@@ -277,8 +276,7 @@ impl SocialClaim {
             return;
         }
 
-        AbiCall::new(wallet, SEL_ARC58_REKEY_TO)
-            .args((global::current_application_address(), false))
+        common::__puya_client_Arc58Abi::arc58_rekey_to(wallet, global::current_application_address(), false)
             .submit();
         if asset == 0 {
             payment_inner(

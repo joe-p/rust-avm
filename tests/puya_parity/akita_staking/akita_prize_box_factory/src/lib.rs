@@ -33,7 +33,11 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 puya_sdk::compile_contract!(pub struct PrizeBox = "prize_box");
 
-const DELETE_APPLICATION_SELECTOR: &[u8; 4] = selector!("deleteApplication(address)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn DELETE_APPLICATION_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaPrizeBoxFactoryAbiMarker as AkitaPrizeBoxFactoryAbi>::delete_application)
+}
 
 #[puya_sdk::contract(
     name = "PrizeBoxFactory",
@@ -107,7 +111,7 @@ impl PrizeBoxFactory {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_on_completion(OnCompletion::DeleteApplication);
         itxn::field_application_id(AppId(appId));
-        itxn::field_application_args(Bytes::from_slice(DELETE_APPLICATION_SELECTOR));
+        itxn::field_application_args(DELETE_APPLICATION_SELECTOR());
         itxn::field_application_args(tx::sender().arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -129,3 +133,18 @@ impl PrizeBoxFactory {
 impl FactoryBase for PrizeBoxFactory {}
 impl FeeGeneratorBase for PrizeBoxFactory {}
 impl AkitaBase for PrizeBoxFactory {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaPrizeBoxFactoryAbi {
+    #[puya_sdk::method(name = "deleteApplication")]
+    fn delete_application(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaPrizeBoxFactoryAbiMarker;
+impl AkitaPrizeBoxFactoryAbi for AkitaPrizeBoxFactoryAbiMarker {}
+

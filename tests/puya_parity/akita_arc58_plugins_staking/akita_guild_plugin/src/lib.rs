@@ -31,39 +31,162 @@ type GuildProposalInfo = (
     Array<GuildProposalAction>,
 );
 
-const COST_SEL: &[u8; 4] = &[0x48, 0x7c, 0x4d, 0x4e];
-const NEWGUILD_SEL: &[u8; 4] = &[0xed, 0x2b, 0x3f, 0xba];
-const CONSENSUSCONFIGURATIONMBR_SEL: &[u8; 4] = &[0x97, 0x88, 0x1e, 0x21];
-const CONFIGURECONSENSUS_SEL: &[u8; 4] = &[0x50, 0x81, 0xf7, 0x93];
-const SETUPCOST_SEL: &[u8; 4] = &[0x96, 0x99, 0xd1, 0x08];
-const SETUP_SEL: &[u8; 4] = &[0xf8, 0xe1, 0x40, 0xaa];
-const PROPOSALCOST_SEL: &[u8; 4] = &[0xb5, 0x6a, 0x64, 0xa4];
-const NEWPROPOSAL_SEL: &[u8; 4] = &[0x34, 0x95, 0x78, 0x1a];
-const NEWPROPOSALWITHFEEASSET_SEL: &[u8; 4] = &[0xb3, 0xcd, 0xc2, 0x26];
-const GETPROPOSAL_SEL: &[u8; 4] = &[0x80, 0x9d, 0x9e, 0x95];
-const EDITPROPOSALWITHFEEASSET_SEL: &[u8; 4] = &[0xb4, 0xf7, 0xde, 0x0d];
-const EDITPROPOSALWITHPAYMENT_SEL: &[u8; 4] = &[0x88, 0x09, 0x50, 0xf9];
-const EDITPROPOSAL_SEL: &[u8; 4] = &[0xd0, 0x46, 0xfb, 0x71];
-const DELETEPROPOSAL_SEL: &[u8; 4] = &[0x28, 0xf8, 0x01, 0x54];
-const SUBMITPROPOSAL_SEL: &[u8; 4] = &[0xa9, 0xe1, 0xf5, 0x7b];
-const VOTECOST_SEL: &[u8; 4] = &[0x8b, 0x5f, 0x86, 0xe0];
-const VOTEPROPOSAL_SEL: &[u8; 4] = &[0x37, 0x69, 0x98, 0x9f];
-const FINALIZEPROPOSAL_SEL: &[u8; 4] = &[0x62, 0xce, 0x9b, 0x5b];
-const CLEANUPPROPOSALCONSENSUS_SEL: &[u8; 4] = &[0xb5, 0x7a, 0x1e, 0xcd];
-const CANCELPROPOSAL_SEL: &[u8; 4] = &[0xbf, 0xb5, 0x24, 0x8f];
-const EXECUTEPROPOSAL_SEL: &[u8; 4] = &[0xf1, 0xff, 0x28, 0xaa];
-const SWEEP_SEL: &[u8; 4] = &[0xbc, 0x0d, 0x58, 0xa7];
-const SETPROPOSALSETTINGS_SEL: &[u8; 4] = &[0xce, 0x73, 0x14, 0x7b];
-const SETPROPOSALACTIONLIMIT_SEL: &[u8; 4] = &[0x78, 0xb6, 0x43, 0xe8];
-const SETCONSENSUSACTIONSETTINGS_SEL: &[u8; 4] = &[0x23, 0x6c, 0xb1, 0xbb];
-const FEEASSETCOST_SEL: &[u8; 4] = &[0x92, 0x45, 0x80, 0x16];
-const SETFEEASSET_SEL: &[u8; 4] = &[0x07, 0x09, 0xdb, 0xb2];
-const LOCKPLUGINSET_SEL: &[u8; 4] = &[0x40, 0x98, 0x8c, 0xb9];
-const PARTIALLYINITIALIZE_SEL: &[u8; 4] = &[0x53, 0xc4, 0x75, 0x66];
-const INITIALIZE_SEL: &[u8; 4] = &[0xfd, 0x2c, 0x93, 0xcd];
-const USEPLUGIN_SEL: &[u8; 4] = &[0xc1, 0xd6, 0x56, 0x50];
+#[inline(always)]
+#[allow(non_snake_case)]
+fn COST_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn NEWGUILD_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::new_guild)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn CONSENSUSCONFIGURATIONMBR_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::consensus_configuration_mbr)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn CONFIGURECONSENSUS_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::configure_consensus)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SETUPCOST_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::setup_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SETUP_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::setup)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn PROPOSALCOST_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::proposal_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn NEWPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::new_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn NEWPROPOSALWITHFEEASSET_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::new_proposal_with_fee_asset)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GETPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::get_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn EDITPROPOSALWITHFEEASSET_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::edit_proposal_with_fee_asset)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn EDITPROPOSALWITHPAYMENT_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::edit_proposal_with_payment)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn EDITPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::edit_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn DELETEPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::delete_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SUBMITPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::submit_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn VOTECOST_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::vote_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn VOTEPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::vote_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn FINALIZEPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::finalize_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn CLEANUPPROPOSALCONSENSUS_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::cleanup_proposal_consensus)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn CANCELPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::cancel_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn EXECUTEPROPOSAL_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::execute_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SWEEP_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::sweep)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SETPROPOSALSETTINGS_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::set_proposal_settings)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SETPROPOSALACTIONLIMIT_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::set_proposal_action_limit)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SETCONSENSUSACTIONSETTINGS_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::set_consensus_action_settings)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn FEEASSETCOST_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::fee_asset_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SETFEEASSET_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::set_fee_asset)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn LOCKPLUGINSET_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::lock_plugin_set)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn PARTIALLYINITIALIZE_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::partially_initialize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn INITIALIZE_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::initialize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn USEPLUGIN_SEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGuildPluginAbiMarker as AkitaGuildPluginAbi>::use_plugin)
+}
 
-const _: &[u8; 4] = selector!("cost(string)uint64");
 
 #[puya_sdk::contract]
 pub struct GuildPlugin {
@@ -116,7 +239,7 @@ impl GuildPlugin {
         let factoryId = self.factory.get();
 
         begin_app_call(Some(sender), factoryId, None);
-        app_selector(COST_SEL);
+        app_selector(COST_SEL());
         app_arg(consensusName);
         submit();
         let cost: u64 = abi_return::<u64>();
@@ -125,7 +248,7 @@ impl GuildPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), AppId(factoryId).address(), cost, None);
         next_app_call(Some(sender), factoryId, Some(rekeyTo));
-        app_selector(NEWGUILD_SEL);
+        app_selector(NEWGUILD_SEL());
         app_arg(consensusName);
         app_arg(baseConfig);
         app_arg(governanceConfig);
@@ -159,7 +282,7 @@ impl GuildPlugin {
         let factoryAddr = AppId(factoryId).address();
 
         begin_app_call(Some(sender), factoryId, None);
-        app_selector(COST_SEL);
+        app_selector(COST_SEL());
         app_arg(consensusName);
         submit();
         let cost: u64 = abi_return::<u64>();
@@ -167,7 +290,7 @@ impl GuildPlugin {
 
         begin_payment(Some(sender), factoryAddr, cost, None);
         next_app_call(Some(sender), factoryId, None);
-        app_selector(NEWGUILD_SEL);
+        app_selector(NEWGUILD_SEL());
         app_arg(consensusName);
         app_arg(baseConfig);
         app_arg(governanceConfig);
@@ -177,7 +300,7 @@ impl GuildPlugin {
         let guildAddr = AppId(guild).address();
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(CONSENSUSCONFIGURATIONMBR_SEL);
+        app_selector(CONSENSUSCONFIGURATIONMBR_SEL());
         app_arg(consensusConfig);
         submit();
         let configurationMbr: u64 = abi_return::<u64>();
@@ -185,12 +308,12 @@ impl GuildPlugin {
 
         begin_payment(Some(sender), guildAddr, configurationMbr, None);
         next_app_call(Some(sender), guild, None);
-        app_selector(CONFIGURECONSENSUS_SEL);
+        app_selector(CONFIGURECONSENSUS_SEL());
         app_arg(consensusConfig);
         submit();
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(SETUPCOST_SEL);
+        app_selector(SETUPCOST_SEL());
         submit();
         let setupCost: u64 = abi_return::<u64>();
         self.requireWithinQuote(cost + configurationMbr + setupCost, maxCost);
@@ -199,7 +322,7 @@ impl GuildPlugin {
         submit();
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(SETUP_SEL);
+        app_selector(SETUP_SEL());
         app_arg(nickname);
         app_arg(salt);
         submit();
@@ -212,7 +335,7 @@ impl GuildPlugin {
 
         if actions.len() > 0 {
             begin_app_call(Some(sender), guild, None);
-            app_selector(PROPOSALCOST_SEL);
+            app_selector(PROPOSALCOST_SEL());
             app_arg(actions);
             submit();
             let proposalCost: GuildProposalCost = abi_return::<GuildProposalCost>();
@@ -227,7 +350,7 @@ impl GuildPlugin {
 
             begin_payment(Some(sender), guildAddr, 0, None);
             next_app_call(Some(sender), guild, None);
-            app_selector(NEWPROPOSAL_SEL);
+            app_selector(NEWPROPOSAL_SEL());
             app_arg(FixedBytes::<36>::zero());
             app_arg(actions);
             app_arg(Bytes::empty());
@@ -235,7 +358,7 @@ impl GuildPlugin {
             let proposalID: u64 = abi_return::<u64>();
 
             begin_app_call(Some(sender), guild, None);
-            app_selector(EXECUTEPROPOSAL_SEL);
+            app_selector(EXECUTEPROPOSAL_SEL());
             app_arg(proposalID);
             submit();
         }
@@ -264,7 +387,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(CONSENSUSCONFIGURATIONMBR_SEL);
+        app_selector(CONSENSUSCONFIGURATIONMBR_SEL());
         app_arg(config);
         submit();
         let amount: u64 = abi_return::<u64>();
@@ -273,7 +396,7 @@ impl GuildPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), AppId(guild).address(), amount, None);
         next_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(CONFIGURECONSENSUS_SEL);
+        app_selector(CONFIGURECONSENSUS_SEL());
         app_arg(config);
         submit();
     }
@@ -292,7 +415,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(SETUPCOST_SEL);
+        app_selector(SETUPCOST_SEL());
         submit();
         let cost: u64 = abi_return::<u64>();
         self.requireWithinQuote(cost, maxCost);
@@ -302,7 +425,7 @@ impl GuildPlugin {
 
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SETUP_SEL);
+        app_selector(SETUP_SEL());
         app_arg(nickname);
         app_arg(salt);
         submit();
@@ -322,7 +445,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SETPROPOSALSETTINGS_SEL);
+        app_selector(SETPROPOSALSETTINGS_SEL());
         app_arg(actionType);
         app_arg(settings);
         submit();
@@ -340,7 +463,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SETPROPOSALACTIONLIMIT_SEL);
+        app_selector(SETPROPOSALACTIONLIMIT_SEL());
         app_arg(limit);
         submit();
     }
@@ -358,7 +481,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SETCONSENSUSACTIONSETTINGS_SEL);
+        app_selector(SETCONSENSUSACTIONSETTINGS_SEL());
         app_arg(code);
         app_arg(settings);
         submit();
@@ -377,7 +500,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(FEEASSETCOST_SEL);
+        app_selector(FEEASSETCOST_SEL());
         app_arg(asset);
         submit();
         let cost: u64 = abi_return::<u64>();
@@ -386,7 +509,7 @@ impl GuildPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), AppId(guild).address(), cost, None);
         next_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SETFEEASSET_SEL);
+        app_selector(SETFEEASSET_SEL());
         app_arg(asset);
         submit();
     }
@@ -397,7 +520,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(LOCKPLUGINSET_SEL);
+        app_selector(LOCKPLUGINSET_SEL());
         submit();
     }
 
@@ -407,7 +530,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(PARTIALLYINITIALIZE_SEL);
+        app_selector(PARTIALLYINITIALIZE_SEL());
         submit();
     }
 
@@ -417,7 +540,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(INITIALIZE_SEL);
+        app_selector(INITIALIZE_SEL());
         submit();
     }
 
@@ -437,7 +560,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(PROPOSALCOST_SEL);
+        app_selector(PROPOSALCOST_SEL());
         app_arg(actions);
         submit();
         let cost: GuildProposalCost = abi_return::<GuildProposalCost>();
@@ -446,7 +569,7 @@ impl GuildPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), AppId(guild).address(), cost.0, None);
         next_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(NEWPROPOSAL_SEL);
+        app_selector(NEWPROPOSAL_SEL());
         app_arg(cid);
         app_arg(actions);
         app_arg(evidence);
@@ -472,7 +595,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(PROPOSALCOST_SEL);
+        app_selector(PROPOSALCOST_SEL());
         app_arg(actions);
         submit();
         let cost: GuildProposalCost = abi_return::<GuildProposalCost>();
@@ -485,7 +608,7 @@ impl GuildPlugin {
         begin_payment(Some(sender), guildAddr, cost.0, None);
         next_asset_transfer(Some(sender), feeAsset, guildAddr, cost.2, None);
         next_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(NEWPROPOSALWITHFEEASSET_SEL);
+        app_selector(NEWPROPOSALWITHFEEASSET_SEL());
         app_arg(cid);
         app_arg(actions);
         app_arg(evidence);
@@ -512,13 +635,13 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(GETPROPOSAL_SEL);
+        app_selector(GETPROPOSAL_SEL());
         app_arg(proposalID);
         submit();
         let proposal: GuildProposalInfo = abi_return::<GuildProposalInfo>();
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(PROPOSALCOST_SEL);
+        app_selector(PROPOSALCOST_SEL());
         app_arg(actions);
         submit();
         let cost: GuildProposalCost = abi_return::<GuildProposalCost>();
@@ -538,7 +661,7 @@ impl GuildPlugin {
             begin_payment(Some(sender), guildAddr, algoTopUp, None);
             next_asset_transfer(Some(sender), feeAsset, guildAddr, tokenTopUp, None);
             next_app_call(Some(sender), guild, Some(rekeyTo));
-            app_selector(EDITPROPOSALWITHFEEASSET_SEL);
+            app_selector(EDITPROPOSALWITHFEEASSET_SEL());
             app_arg(proposalID);
             app_arg(cid);
             app_arg(actions);
@@ -547,7 +670,7 @@ impl GuildPlugin {
         } else if algoTopUp > 0 {
             begin_payment(Some(sender), guildAddr, algoTopUp, None);
             next_app_call(Some(sender), guild, Some(rekeyTo));
-            app_selector(EDITPROPOSALWITHPAYMENT_SEL);
+            app_selector(EDITPROPOSALWITHPAYMENT_SEL());
             app_arg(proposalID);
             app_arg(cid);
             app_arg(actions);
@@ -555,7 +678,7 @@ impl GuildPlugin {
             submit();
         } else {
             begin_app_call(Some(sender), guild, Some(rekeyTo));
-            app_selector(EDITPROPOSAL_SEL);
+            app_selector(EDITPROPOSAL_SEL());
             app_arg(proposalID);
             app_arg(cid);
             app_arg(actions);
@@ -581,13 +704,13 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(GETPROPOSAL_SEL);
+        app_selector(GETPROPOSAL_SEL());
         app_arg(proposalID);
         submit();
         let proposal: GuildProposalInfo = abi_return::<GuildProposalInfo>();
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(PROPOSALCOST_SEL);
+        app_selector(PROPOSALCOST_SEL());
         app_arg(actions);
         submit();
         let cost: GuildProposalCost = abi_return::<GuildProposalCost>();
@@ -598,7 +721,7 @@ impl GuildPlugin {
             self.requireWithinQuote(topUp, maxCost);
             begin_payment(Some(sender), AppId(guild).address(), topUp, None);
             next_app_call(Some(sender), guild, Some(rekeyTo));
-            app_selector(EDITPROPOSALWITHPAYMENT_SEL);
+            app_selector(EDITPROPOSALWITHPAYMENT_SEL());
             app_arg(proposalID);
             app_arg(cid);
             app_arg(actions);
@@ -606,7 +729,7 @@ impl GuildPlugin {
             submit();
         } else {
             begin_app_call(Some(sender), guild, Some(rekeyTo));
-            app_selector(EDITPROPOSAL_SEL);
+            app_selector(EDITPROPOSAL_SEL());
             app_arg(proposalID);
             app_arg(cid);
             app_arg(actions);
@@ -627,7 +750,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(DELETEPROPOSAL_SEL);
+        app_selector(DELETEPROPOSAL_SEL());
         app_arg(proposalID);
         submit();
     }
@@ -645,7 +768,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SUBMITPROPOSAL_SEL);
+        app_selector(SUBMITPROPOSAL_SEL());
         app_arg(proposalID);
         app_arg(evidence);
         submit();
@@ -667,7 +790,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
 
         begin_app_call(Some(sender), guild, None);
-        app_selector(VOTECOST_SEL);
+        app_selector(VOTECOST_SEL());
         app_arg(proposalID);
         app_arg(sender);
         submit();
@@ -677,7 +800,7 @@ impl GuildPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), AppId(guild).address(), voteMbr, None);
         next_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(VOTEPROPOSAL_SEL);
+        app_selector(VOTEPROPOSAL_SEL());
         app_arg(proposalID);
         app_arg(vote);
         app_arg(evidence);
@@ -696,7 +819,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(FINALIZEPROPOSAL_SEL);
+        app_selector(FINALIZEPROPOSAL_SEL());
         app_arg(proposalID);
         submit();
     }
@@ -714,7 +837,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(CLEANUPPROPOSALCONSENSUS_SEL);
+        app_selector(CLEANUPPROPOSALCONSENSUS_SEL());
         app_arg(proposalID);
         app_arg(voters);
         submit();
@@ -733,7 +856,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(CANCELPROPOSAL_SEL);
+        app_selector(CANCELPROPOSAL_SEL());
         app_arg(proposalID);
         submit();
     }
@@ -750,7 +873,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(EXECUTEPROPOSAL_SEL);
+        app_selector(EXECUTEPROPOSAL_SEL());
         app_arg(proposalID);
         submit();
     }
@@ -776,7 +899,7 @@ impl GuildPlugin {
 
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), consensus, Some(rekeyTo));
-        app_selector(USEPLUGIN_SEL);
+        app_selector(USEPLUGIN_SEL());
         app_arg(plugin);
         app_arg(escrow);
         app_arg(methodOffsets);
@@ -791,7 +914,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), guild, Some(rekeyTo));
-        app_selector(SWEEP_SEL);
+        app_selector(SWEEP_SEL());
         submit();
         abi_return::<u64>()
     }
@@ -799,3 +922,78 @@ impl GuildPlugin {
     #[puya_sdk::method]
     pub fn opUp(&self, wallet: u64, rekeyBack: bool, nonce: u64) {}
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaGuildPluginAbi {
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self, arg0: puya_sdk::String) -> u64;
+    #[puya_sdk::method(name = "newGuild")]
+    fn new_guild(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: (u64, ((u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64), (u64, u64, u64, u64, u64, u64))), arg3: puya_sdk::Bytes) -> (u64, u64);
+    #[puya_sdk::method(name = "consensusConfigurationMbr")]
+    fn consensus_configuration_mbr(&self, arg0: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "configureConsensus")]
+    fn configure_consensus(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "setupCost")]
+    fn setup_cost(&self) -> u64;
+    #[puya_sdk::method(name = "setup")]
+    fn setup(&self, arg0: puya_sdk::String, arg1: puya_sdk::FixedBytes<32>) -> u64;
+    #[puya_sdk::method(name = "proposalCost")]
+    fn proposal_cost(&self, arg0: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>) -> (u64, u64, u64, u64, u64, u64, u64, u64, u64);
+    #[puya_sdk::method(name = "newProposal")]
+    fn new_proposal(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::FixedBytes<36>, arg2: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>, arg3: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "newProposalWithFeeAsset")]
+    fn new_proposal_with_fee_asset(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: puya_sdk::FixedBytes<36>, arg3: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>, arg4: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "getProposal")]
+    fn get_proposal(&self, arg0: u64) -> (u8, puya_sdk::FixedBytes<36>, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address, u64, u64, u64, u64, u64, puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>);
+    #[puya_sdk::method(name = "editProposalWithFeeAsset")]
+    fn edit_proposal_with_fee_asset(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: puya_sdk::FixedBytes<36>, arg4: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>, arg5: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "editProposalWithPayment")]
+    fn edit_proposal_with_payment(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::FixedBytes<36>, arg3: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>, arg4: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "editProposal")]
+    fn edit_proposal(&self, arg0: u64, arg1: puya_sdk::FixedBytes<36>, arg2: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>, arg3: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "deleteProposal")]
+    fn delete_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "submitProposal")]
+    fn submit_proposal(&self, arg0: u64, arg1: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "voteCost")]
+    fn vote_cost(&self, arg0: u64, arg1: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "voteProposal")]
+    fn vote_proposal(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u8, arg3: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "finalizeProposal")]
+    fn finalize_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "cleanupProposalConsensus")]
+    fn cleanup_proposal_consensus(&self, arg0: u64, arg1: puya_sdk::DynamicArray<puya_sdk::Address>) -> u64;
+    #[puya_sdk::method(name = "cancelProposal")]
+    fn cancel_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "executeProposal")]
+    fn execute_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "sweep")]
+    fn sweep(&self) -> u64;
+    #[puya_sdk::method(name = "setProposalSettings")]
+    fn set_proposal_settings(&self, arg0: u8, arg1: (u64, u64, u64, u64, u64, u64));
+    #[puya_sdk::method(name = "setProposalActionLimit")]
+    fn set_proposal_action_limit(&self, arg0: u64);
+    #[puya_sdk::method(name = "setConsensusActionSettings")]
+    fn set_consensus_action_settings(&self, arg0: u64, arg1: (u64, u64, u64, u64, u64, u64));
+    #[puya_sdk::method(name = "feeAssetCost")]
+    fn fee_asset_cost(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "setFeeAsset")]
+    fn set_fee_asset(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "lockPluginSet")]
+    fn lock_plugin_set(&self);
+    #[puya_sdk::method(name = "partiallyInitialize")]
+    fn partially_initialize(&self);
+    #[puya_sdk::method(name = "initialize")]
+    fn initialize(&self);
+    #[puya_sdk::method(name = "usePlugin")]
+    fn use_plugin(&self, arg0: u64, arg1: puya_sdk::String, arg2: puya_sdk::DynamicArray<u64>, arg3: puya_sdk::DynamicArray<(u64, u64)>, arg4: puya_sdk::DynamicArray<puya_sdk::DynamicArray<puya_sdk::Bytes>>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaGuildPluginAbiMarker;
+impl AkitaGuildPluginAbi for AkitaGuildPluginAbiMarker {}
+

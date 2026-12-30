@@ -49,7 +49,7 @@ impl InferencePlugin {
     fn call_network_with_rekey<A: AbiCallArgs>(
         &self,
         network: AppId,
-        selector: &[u8; 4],
+        selector: puya_sdk::Bytes,
         sender: Address,
         rekey: Address,
         args: A,
@@ -105,7 +105,7 @@ impl InferencePlugin {
                 .begin_group()
                 .next(AbiPayment::new(network_addr, maxPrice).sender(sender))
                 .call(
-                    AbiCall::new(network, SEL_INF_NETWORK_OPEN)
+                    AbiCall::new(network, SEL_INF_NETWORK_OPEN())
                         .args((provider, asset, request, wallet.0))
                         .sender(sender)
                         .rekey_to(rekey),
@@ -117,7 +117,7 @@ impl InferencePlugin {
                 .begin_group()
                 .next(AbiAssetTransfer::new(AssetId(asset), network_addr, maxPrice).sender(sender))
                 .call(
-                    AbiCall::new(network, SEL_INF_NETWORK_OPEN)
+                    AbiCall::new(network, SEL_INF_NETWORK_OPEN())
                         .args((provider, asset, request, wallet.0))
                         .sender(sender)
                         .rekey_to(rekey),
@@ -151,7 +151,7 @@ impl InferencePlugin {
             .sender(sender)
             .begin_group()
             .call(
-                AbiCall::new(network, SEL_INF_NETWORK_OPEN_POOLED)
+                AbiCall::new(network, SEL_INF_NETWORK_OPEN_POOLED())
                     .args((pool, provider, maxPrice, request, subscription, wallet.0))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
@@ -171,7 +171,7 @@ impl InferencePlugin {
         let sender = get_controlled_spending_account(wallet);
         self.call_network_with_rekey(
             network,
-            SEL_INF_NETWORK_SET_SETTINGS,
+            SEL_INF_NETWORK_SET_SETTINGS(),
             sender,
             rekey_address(rekeyBack, wallet),
             (settings,),
@@ -195,7 +195,7 @@ impl InferencePlugin {
             .sender(sender)
             .begin_group()
             .call(
-                AbiCall::new(network, SEL_INF_NETWORK_SET_PAYMENT_ASSET)
+                AbiCall::new(network, SEL_INF_NETWORK_SET_PAYMENT_ASSET())
                     .args((asset, allowed))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
@@ -216,7 +216,7 @@ impl InferencePlugin {
         let sender = get_controlled_spending_account(wallet);
         self.call_network_with_rekey(
             network,
-            SEL_INF_NETWORK_SET_PROVIDER_STATUS,
+            SEL_INF_NETWORK_SET_PROVIDER_STATUS(),
             sender,
             rekey_address(rekeyBack, wallet),
             (provider, status),
@@ -237,7 +237,7 @@ impl InferencePlugin {
         let sender = get_controlled_spending_account(wallet);
         self.call_network_with_rekey(
             network,
-            SEL_INF_NETWORK_SLASH,
+            SEL_INF_NETWORK_SLASH(),
             sender,
             rekey_address(rekeyBack, wallet),
             (provider, amount, receiver),
@@ -256,7 +256,7 @@ impl InferencePlugin {
         let sender = get_controlled_spending_account(wallet);
         self.call_network_with_rekey(
             network,
-            SEL_INF_NETWORK_SET_ADMIN,
+            SEL_INF_NETWORK_SET_ADMIN(),
             sender,
             rekey_address(rekeyBack, wallet),
             (admin,),

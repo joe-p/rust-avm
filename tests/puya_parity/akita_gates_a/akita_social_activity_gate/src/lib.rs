@@ -47,8 +47,7 @@ impl SocialActivityGate {
 
     fn activity_gate(&self, user: Address, op: arc4::UInt8, value: u64) -> bool {
         let social = social_app_list_social_id(self.akita_dao().value());
-        let has_meta: bool = AbiCall::new(AppId(social), SOCIAL_GET_META_EXISTS_SELECTOR)
-            .args((user,))
+        let has_meta: bool = common::__puya_client_SocialAbi::get_meta_exists(AppId(social), user)
             .submit_ret();
         if !has_meta {
             return false;
@@ -67,8 +66,7 @@ impl SocialActivityGate {
             _address_gate_id,
             _default_paywall_id,
         ): (bool, u64, u64, u64, u64, u64, u64, bool, u64, u64, u64) =
-            AbiCall::new(AppId(social), SOCIAL_GET_META_SELECTOR)
-                .args((user,))
+            common::__puya_client_SocialAbi::get_meta(AppId(social), user)
                 .submit_ret();
 
         let latest = global::latest_timestamp();

@@ -46,7 +46,7 @@ impl ItxnComposeAlgo {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(verifier);
-        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!("verify()void")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<ItxnComposeItxnComposeAlgoAbiMarker as ItxnComposeItxnComposeAlgoAbi>::verify));
         itxn::field_fee(0);
 
         itxn::next();
@@ -64,9 +64,7 @@ impl ItxnComposeAlgo {
         itxn::field_global_num_byte_slice(1);
         itxn::field_approval_program_pages(Bytes::from_slice(HELLO_APPROVAL));
         itxn::field_clear_state_program_pages(Bytes::from_slice(HELLO_CLEAR));
-        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-            "helloCreate(string)void"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<ItxnComposeItxnComposeAlgoAbiMarker as ItxnComposeItxnComposeAlgoAbi>::hello_create));
         itxn::field_application_args(String::from_str("Hi").arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
@@ -77,9 +75,7 @@ impl ItxnComposeAlgo {
             itxn::begin_or_next(i == 0);
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(app_id);
-            itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-                "greet(string)string"
-            )));
+            itxn::field_application_args(puya_sdk::arc4::method_selector(<ItxnComposeItxnComposeAlgoAbiMarker as ItxnComposeItxnComposeAlgoAbi>::greet));
             itxn::field_application_args(String::from_str("ho").arc4_encode());
             itxn::field_fee(0);
             i += 1;
@@ -89,3 +85,22 @@ impl ItxnComposeAlgo {
         }
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ItxnComposeItxnComposeAlgoAbi {
+    #[puya_sdk::method(name = "verify")]
+    fn verify(&self);
+    #[puya_sdk::method(name = "helloCreate")]
+    fn hello_create(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "greet")]
+    fn greet(&self, arg0: puya_sdk::String) -> puya_sdk::String;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ItxnComposeItxnComposeAlgoAbiMarker;
+impl ItxnComposeItxnComposeAlgoAbi for ItxnComposeItxnComposeAlgoAbiMarker {}
+

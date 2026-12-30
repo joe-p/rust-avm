@@ -400,7 +400,7 @@ impl Auction {
 
     fn transfer_purchase_to_buyer(&self, buyer: Address) {
         if self.is_prize_box.value() {
-            AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((buyer,)).submit();
+            common::__puya_client_PrizeBoxAbi::transfer(AppId(self.prize.value()), buyer).submit();
             return;
         }
 
@@ -973,7 +973,7 @@ impl Auction {
         );
 
         let vrf_beacon = get_other_app_list(self.akita_dao().value()).vrfBeacon;
-        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), SEL_VRF_BEACON_GET).args((self.raffle_round.value(), self.salt.value())).submit_ret::<Bytes>();
+        let seed: Bytes = common::__puya_client_VrfBeaconAbi::get(AppId(vrf_beacon), self.raffle_round.value(), self.salt.value()).submit_ret();
 
         if seed.len() == 0 {
             puya_sdk::logged_assert!(

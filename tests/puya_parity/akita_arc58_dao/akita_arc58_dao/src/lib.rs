@@ -140,7 +140,7 @@ impl AkitaDAO {
         };
         AbiCall::new(
             AppId(self.other_app_list.value().daoProposalValidator),
-            SEL_VALIDATE_ACTIONS,
+            SEL_VALIDATE_ACTIONS(),
         )
         .args((walletApp, actions))
         .submit();
@@ -155,7 +155,7 @@ impl AkitaDAO {
     fn lockedThrough(&self, account: Address, asset: u64, through: u64) -> (u64, u64) {
         let info: (u64, u64, u64, u64) = AbiCall::new(
             AppId(self.akita_app_list.value().staking),
-            SEL_STAKING_GET_INFO,
+            SEL_STAKING_GET_INFO(),
         )
         .args((account, (asset, 40u8)))
         .submit_ret();
@@ -201,7 +201,7 @@ impl AkitaDAO {
         list.push(assets.bones);
         let totals: Array<(u64, u64, u64)> = AbiCall::new(
             AppId(self.akita_app_list.value().staking),
-            SEL_STAKING_GET_TOTALS,
+            SEL_STAKING_GET_TOTALS(),
         )
         .args((list,))
         .submit_ret();
@@ -239,7 +239,7 @@ impl AkitaDAO {
         let mut leases = Array::<FixedBytes<32>>::new();
         leases.push(lease);
         let infos: Array<ExecutionInfo> =
-            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_EXECUTIONS)
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_EXECUTIONS())
                 .args((leases,))
                 .submit_ret();
         logged_assert!(infos.get(0).0.len() == 0, "errExkr");
@@ -548,7 +548,7 @@ impl AkitaDAO {
         }
 
         if !name.is_empty() {
-            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_NAMED_PLUGIN)
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_NAMED_PLUGIN())
                 .args((
                     name,
                     plugin,
@@ -567,7 +567,7 @@ impl AkitaDAO {
                 ))
                 .submit();
         } else {
-            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_PLUGIN)
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_PLUGIN())
                 .args((
                     plugin,
                     caller,
@@ -592,13 +592,13 @@ impl AkitaDAO {
     }
 
     fn addAllowances(&self, escrow: String, allowances: Array<AddAllowanceInfo>) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_ALLOWANCES)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_ALLOWANCES())
             .args((escrow, allowances))
             .submit();
     }
 
     fn removeAllowances(&self, escrow: String, assets: Array<u64>) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_ALLOWANCES)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_ALLOWANCES())
             .args((escrow, assets))
             .submit();
     }
@@ -610,7 +610,7 @@ impl AkitaDAO {
         let escrow = data.escrow;
         if !name.is_empty() {
             let key: PluginKey =
-                AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_NAMED_PLUGIN_KEY)
+                AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_NAMED_PLUGIN_KEY())
                     .args((name,))
                     .submit_ret();
             logged_assert!(
@@ -632,42 +632,42 @@ impl AkitaDAO {
         }
 
         if !name.is_empty() {
-            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_NAMED_PLUGIN)
+            AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_NAMED_PLUGIN())
                 .args((name,))
                 .submit();
             return;
         }
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_PLUGIN)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_PLUGIN())
             .args((plugin, caller, escrow))
             .submit();
     }
 
     fn newEscrow(&self, escrow: String, address: Address) -> u64 {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_NEW_ESCROW)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_NEW_ESCROW())
             .args((escrow, address))
             .submit_ret()
     }
 
     fn toggleEscrowLock(&self, escrow: String) -> EscrowInfo {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_TOGGLE_ESCROW_LOCK)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_TOGGLE_ESCROW_LOCK())
             .args((escrow,))
             .submit_ret()
     }
 
     fn reclaim(&self, escrow: String, reclaims: Array<EscrowReclaim>) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_RECLAIM)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_RECLAIM())
             .args((escrow, reclaims))
             .submit();
     }
 
     fn deleteEscrow(&self, escrow: String) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_DELETE_ESCROW)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_DELETE_ESCROW())
             .args((escrow,))
             .submit();
     }
 
     fn changeAdmin(&self, admin: Address) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_CHANGE_ADMIN)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_CHANGE_ADMIN())
             .args((admin,))
             .submit();
     }
@@ -752,13 +752,13 @@ impl AkitaDAO {
         firstValid: u64,
         lastValid: u64,
     ) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_EXECUTION_KEY)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_ADD_EXECUTION_KEY())
             .args((key, groups, firstValid, lastValid))
             .submit();
     }
 
     fn removeExecution(&self, key: FixedBytes<32>) {
-        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_EXECUTION_KEY)
+        AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_REMOVE_EXECUTION_KEY())
             .args((key,))
             .submit();
     }
@@ -771,7 +771,7 @@ impl AkitaDAO {
 
     fn updateWallet(&self) {
         let factoryAppId = self.akita_app_list.value().wallet;
-        AbiCall::new(AppId(factoryAppId), SEL_FACTORY_UPDATE_WALLET)
+        AbiCall::new(AppId(factoryAppId), SEL_FACTORY_UPDATE_WALLET())
             .args((self.wallet.value().0,))
             .submit();
     }
@@ -923,7 +923,7 @@ impl AkitaDAO {
         let appId = self.akita_app_list.value().wallet;
         let cost = self.setupCost();
         let walletID: u64 =
-            AbiCall::new(AppId(appId), SEL_FACTORY_NEW_ACCOUNT)
+            AbiCall::new(AppId(appId), SEL_FACTORY_NEW_ACCOUNT())
                 .txns((AbiPayment::new(AppId(appId).address(), cost),))
                 .args((
                     Address::zero(),
@@ -977,7 +977,7 @@ impl AkitaDAO {
             let mut lease_arr = Array::<FixedBytes<32>>::new();
             lease_arr.push(lease);
             let infos: Array<ExecutionInfo> =
-                AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_EXECUTIONS)
+                AbiCall::new(AppId(self.wallet.value().0), SEL_ARC58_GET_EXECUTIONS())
                     .args((lease_arr,))
                     .submit_ret();
             let info = infos.get(0);
@@ -1561,7 +1561,7 @@ impl AkitaDAO {
     #[puya_sdk::method(name = "setupCost", readonly)]
     pub fn setupCost(&self) -> u64 {
         let appId = self.akita_app_list.value().wallet;
-        AbiCall::new(AppId(appId), SEL_FACTORY_COST).submit_ret()
+        AbiCall::new(AppId(appId), SEL_FACTORY_COST()).submit_ret()
     }
 
     #[puya_sdk::method(name = "proposalCost", readonly)]

@@ -357,7 +357,7 @@ impl Subscriptions {
                 "errIseq"
             );
             puya_sdk::logged_assert!(txn.sender() == tx::sender(), "errIseq");
-            if txn.app_args(0) == Bytes::from_slice(selector!("activateService()void")) {
+            if txn.app_args(0) == puya_sdk::arc4::method_selector(<AkitaSubscriptionsAbiMarker as AkitaSubscriptionsAbi>::activate_service) {
                 activated = true;
                 break;
             }
@@ -1700,3 +1700,18 @@ impl Subscriptions {
 }
 
 impl FeeGeneratorBase for Subscriptions {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaSubscriptionsAbi {
+    #[puya_sdk::method(name = "activateService")]
+    fn activate_service(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaSubscriptionsAbiMarker;
+impl AkitaSubscriptionsAbi for AkitaSubscriptionsAbiMarker {}
+

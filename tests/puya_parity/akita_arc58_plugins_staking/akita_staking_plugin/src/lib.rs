@@ -15,23 +15,71 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const STAKING_STAKE: &[u8; 4] = selector!("stake(pay,uint8,uint64,uint64)void");
-const STAKING_STAKE_ASA: &[u8; 4] = selector!("stakeAsa(pay,axfer,uint8,uint64,uint64)void");
-const STAKING_OPT_IN: &[u8; 4] = selector!("optIn(pay,uint64)void");
-const STAKING_WITHDRAW: &[u8; 4] = selector!("withdraw(uint64,uint8)void");
-const STAKING_CREATE_HEARTBEAT: &[u8; 4] = selector!("createHeartbeat(address,uint64)void");
-const STAKING_CHECKPOINT_SOFT: &[u8; 4] =
-    selector!("checkpointSoftStake(address,uint64)(bool,uint64)");
-const STAKING_CHECKPOINT_APP_SOFT: &[u8; 4] =
-    selector!("checkpointAppSoftStake(uint64,address,uint64)(bool,uint64)");
-const STAKING_GET_SETTINGS: &[u8; 4] = selector!("getSettings(uint64[])(uint64,bool)[]");
-const STAKING_UPDATE_SETTINGS: &[u8; 4] = selector!("updateSettings(pay,uint64,uint64)void");
-const STAKING_SET_HEARTBEAT_MANAGER: &[u8; 4] =
-    selector!("setHeartbeatManager(address)void");
-const STAKING_CLOSE_SOFT_STAKE: &[u8; 4] = selector!("closeSoftStake(uint64)void");
-const STAKING_CLOSE_HEARTBEAT: &[u8; 4] = selector!("closeHeartbeat(uint64)void");
-const STAKING_RELEASE_APP_STAKE: &[u8; 4] =
-    selector!("releaseAppStake(uint64,address,uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_STAKE_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::stake_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_WITHDRAW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::withdraw)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_CREATE_HEARTBEAT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::create_heartbeat)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_CHECKPOINT_SOFT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::checkpoint_soft_stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_CHECKPOINT_APP_SOFT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::checkpoint_app_soft_stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_GET_SETTINGS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_settings)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_UPDATE_SETTINGS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::update_settings)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_SET_HEARTBEAT_MANAGER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::set_heartbeat_manager)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_CLOSE_SOFT_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::close_soft_stake)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_CLOSE_HEARTBEAT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::close_heartbeat)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKING_RELEASE_APP_STAKE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::release_app_stake)
+}
 
 #[puya_sdk::contract]
 pub struct StakingPlugin {}
@@ -81,7 +129,7 @@ impl StakingPlugin {
             let rekeyTo = rekey_address(rekeyBack, wallet);
             begin_payment(Some(sender), stakingAddr, sendAmount, None);
             next_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-            app_selector(STAKING_STAKE);
+            app_selector(STAKING_STAKE());
             app_arg(r#type);
             app_arg(amount);
             app_arg(expiration);
@@ -91,7 +139,7 @@ impl StakingPlugin {
                 let optInAmount = TOTALS_MBR + global::asset_opt_in_min_balance();
                 begin_payment(Some(sender), stakingAddr, optInAmount, None);
                 next_app_call(Some(sender), stakingAppID, None);
-                app_selector(STAKING_OPT_IN);
+                app_selector(STAKING_OPT_IN());
                 app_arg(assetID);
                 submit();
             }
@@ -101,7 +149,7 @@ impl StakingPlugin {
             begin_payment(Some(sender), stakingAddr, sendAmount, None);
             next_asset_transfer(Some(sender), assetID, stakingAddr, assetAmount, None);
             next_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-            app_selector(STAKING_STAKE_ASA);
+            app_selector(STAKING_STAKE_ASA());
             app_arg(r#type);
             app_arg(amount);
             app_arg(expiration);
@@ -115,7 +163,7 @@ impl StakingPlugin {
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-        app_selector(STAKING_WITHDRAW);
+        app_selector(STAKING_WITHDRAW());
         app_arg(asset);
         app_arg(r#type);
         submit();
@@ -127,7 +175,7 @@ impl StakingPlugin {
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-        app_selector(STAKING_CREATE_HEARTBEAT);
+        app_selector(STAKING_CREATE_HEARTBEAT());
         app_arg(address);
         app_arg(asset);
         submit();
@@ -154,7 +202,7 @@ impl StakingPlugin {
                 Address::zero()
             };
             begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-            app_selector(STAKING_CHECKPOINT_SOFT);
+            app_selector(STAKING_CHECKPOINT_SOFT());
             app_arg(key.0);
             app_arg(key.1);
             submit();
@@ -186,7 +234,7 @@ impl StakingPlugin {
                 Address::zero()
             };
             begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-            app_selector(STAKING_CHECKPOINT_APP_SOFT);
+            app_selector(STAKING_CHECKPOINT_APP_SOFT());
             app_arg(key.0);
             app_arg(key.1);
             app_arg(key.2);
@@ -206,7 +254,7 @@ impl StakingPlugin {
         let mut assets = Array::<u64>::new();
         assets.push(asset);
         begin_app_call(Some(sender), appId, None);
-        app_selector(STAKING_GET_SETTINGS);
+        app_selector(STAKING_GET_SETTINGS());
         app_arg(assets);
         submit();
         let settings: Array<(u64, bool)> = abi_return::<Array<(u64, bool)>>();
@@ -216,7 +264,7 @@ impl StakingPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), AppId(appId).address(), payAmount, None);
         next_app_call(Some(sender), appId, Some(rekeyTo));
-        app_selector(STAKING_UPDATE_SETTINGS);
+        app_selector(STAKING_UPDATE_SETTINGS());
         app_arg(asset);
         app_arg(value);
         submit();
@@ -228,7 +276,7 @@ impl StakingPlugin {
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-        app_selector(STAKING_SET_HEARTBEAT_MANAGER);
+        app_selector(STAKING_SET_HEARTBEAT_MANAGER());
         app_arg(manager);
         submit();
     }
@@ -239,7 +287,7 @@ impl StakingPlugin {
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-        app_selector(STAKING_CLOSE_SOFT_STAKE);
+        app_selector(STAKING_CLOSE_SOFT_STAKE());
         app_arg(asset);
         submit();
     }
@@ -250,7 +298,7 @@ impl StakingPlugin {
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-        app_selector(STAKING_CLOSE_HEARTBEAT);
+        app_selector(STAKING_CLOSE_HEARTBEAT());
         app_arg(asset);
         submit();
     }
@@ -261,7 +309,7 @@ impl StakingPlugin {
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
-        app_selector(STAKING_RELEASE_APP_STAKE);
+        app_selector(STAKING_RELEASE_APP_STAKE());
         app_arg(app);
         app_arg(sender);
         app_arg(asset);
@@ -271,3 +319,42 @@ impl StakingPlugin {
 }
 
 impl AkitaBase for StakingPlugin {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait StakingAbi {
+    #[puya_sdk::method(name = "stake")]
+    fn stake(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u8, arg2: u64, arg3: u64);
+    #[puya_sdk::method(name = "stakeAsa")]
+    fn stake_asa(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u8, arg3: u64, arg4: u64);
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "withdraw")]
+    fn withdraw(&self, arg0: u64, arg1: u8);
+    #[puya_sdk::method(name = "createHeartbeat")]
+    fn create_heartbeat(&self, arg0: puya_sdk::Address, arg1: u64);
+    #[puya_sdk::method(name = "checkpointSoftStake")]
+    fn checkpoint_soft_stake(&self, arg0: puya_sdk::Address, arg1: u64) -> (bool, u64);
+    #[puya_sdk::method(name = "checkpointAppSoftStake")]
+    fn checkpoint_app_soft_stake(&self, arg0: u64, arg1: puya_sdk::Address, arg2: u64) -> (bool, u64);
+    #[puya_sdk::method(name = "getSettings")]
+    fn get_settings(&self, arg0: puya_sdk::DynamicArray<u64>) -> puya_sdk::DynamicArray<(u64, bool)>;
+    #[puya_sdk::method(name = "updateSettings")]
+    fn update_settings(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64);
+    #[puya_sdk::method(name = "setHeartbeatManager")]
+    fn set_heartbeat_manager(&self, arg0: puya_sdk::Address);
+    #[puya_sdk::method(name = "closeSoftStake")]
+    fn close_soft_stake(&self, arg0: u64);
+    #[puya_sdk::method(name = "closeHeartbeat")]
+    fn close_heartbeat(&self, arg0: u64);
+    #[puya_sdk::method(name = "releaseAppStake")]
+    fn release_app_stake(&self, arg0: u64, arg1: puya_sdk::Address, arg2: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct StakingAbiMarker;
+impl StakingAbi for StakingAbiMarker {}
+

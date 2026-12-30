@@ -93,27 +93,76 @@ pub const errImportsClosed: &str = "errIcls";
 pub const errInvalidGateID: &str = "errIgid";
 
 // Cross-contract selectors.
-pub const CHECK_SELECTOR: &[u8; 4] = puya_sdk::selector!("check(address,uint64,byte[])bool");
-pub const CHECK_FOR_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("checkFor((address,uint64,address),uint64,byte[])bool");
-pub const COST_SELECTOR: &[u8; 4] = puya_sdk::selector!("cost(byte[])uint64");
-pub const REGISTER_SELECTOR: &[u8; 4] = puya_sdk::selector!("register(pay,byte[])uint64");
-pub const GET_ENTRY_SELECTOR: &[u8; 4] = puya_sdk::selector!("getEntry(uint64)byte[]");
-pub const ESCROW_GET_SELECTOR: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
-pub const DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getGovernanceParticipation(address)(uint64,uint64,uint64)");
-pub const SOCIAL_GET_META_EXISTS_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getMetaExists(address)bool");
-pub const SOCIAL_GET_META_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
-pub const MODERATION_ACTIVITY_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("moderatorActivity(address)(bool,uint64,uint64,uint64,uint64)");
-pub const META_VERIFY_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("verify(address,string,byte[32],byte[32][],uint64)bool");
-pub const NFD_REGISTRY_IS_VALID_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("isValidNfdAppId(string,uint64)bool");
-pub const NFD_READ_FIELD_SELECTOR: &[u8; 4] = puya_sdk::selector!("readField(byte[])byte[]");
-pub const POLL_HAS_VOTED_SELECTOR: &[u8; 4] = puya_sdk::selector!("hasVoted(address)bool");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn CHECK_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesACommonAbiMarker as AkitaGatesACommonAbi>::check)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn CHECK_FOR_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesACommonAbiMarker as AkitaGatesACommonAbi>::check_for)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn COST_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesACommonAbiMarker as AkitaGatesACommonAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn REGISTER_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesACommonAbiMarker as AkitaGatesACommonAbi>::register)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn GET_ENTRY_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaGatesACommonAbiMarker as AkitaGatesACommonAbi>::get_entry)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn ESCROW_GET_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowAbiMarker as EscrowAbi>::get)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<DaoAbiMarker as DaoAbi>::get_governance_participation)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SOCIAL_GET_META_EXISTS_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_meta_exists)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SOCIAL_GET_META_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_meta)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn MODERATION_ACTIVITY_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ModeratorModerationAbiMarker as ModeratorModerationAbi>::moderator_activity)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn META_VERIFY_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::verify)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn NFD_REGISTRY_IS_VALID_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<NfdRegistryAbiMarker as NfdRegistryAbi>::is_valid_nfd_app_id)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn NFD_READ_FIELD_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<NfdAbiMarker as NfdAbi>::read_field)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn POLL_HAS_VOTED_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PollAbiMarker as PollAbi>::has_voted)
+}
 
 // ============================================================================
 // ARC-4 types
@@ -412,3 +461,116 @@ pub trait GateBase: GateBaseState {
         id
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaGatesACommonAbi {
+    #[puya_sdk::method(name = "check")]
+    fn check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::Bytes) -> bool;
+    #[puya_sdk::method(name = "checkFor")]
+    fn check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::Bytes) -> bool;
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self, arg0: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "register")]
+    fn register(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Bytes) -> u64;
+    #[puya_sdk::method(name = "getEntry")]
+    fn get_entry(&self, arg0: u64) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaGatesACommonAbiMarker;
+impl AkitaGatesACommonAbi for AkitaGatesACommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait DaoAbi {
+    #[puya_sdk::method(name = "getGovernanceParticipation")]
+    fn get_governance_participation(&self, arg0: puya_sdk::Address) -> (u64, u64, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct DaoAbiMarker;
+impl DaoAbi for DaoAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait EscrowAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: puya_sdk::Address) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct EscrowAbiMarker;
+impl EscrowAbi for EscrowAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait MetaAbi {
+    #[puya_sdk::method(name = "verify")]
+    fn verify(&self, arg0: puya_sdk::Address, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct MetaAbiMarker;
+impl MetaAbi for MetaAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ModeratorModerationAbi {
+    #[puya_sdk::method(name = "moderatorActivity")]
+    fn moderator_activity(&self, arg0: puya_sdk::Address) -> (bool, u64, u64, u64, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ModeratorModerationAbiMarker;
+impl ModeratorModerationAbi for ModeratorModerationAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait NfdAbi {
+    #[puya_sdk::method(name = "readField")]
+    fn read_field(&self, arg0: puya_sdk::Bytes) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct NfdAbiMarker;
+impl NfdAbi for NfdAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait NfdRegistryAbi {
+    #[puya_sdk::method(name = "isValidNfdAppId")]
+    fn is_valid_nfd_app_id(&self, arg0: puya_sdk::String, arg1: u64) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct NfdRegistryAbiMarker;
+impl NfdRegistryAbi for NfdRegistryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PollAbi {
+    #[puya_sdk::method(name = "hasVoted")]
+    fn has_voted(&self, arg0: puya_sdk::Address) -> bool;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PollAbiMarker;
+impl PollAbi for PollAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SocialAbi {
+    #[puya_sdk::method(name = "getMetaExists")]
+    fn get_meta_exists(&self, arg0: puya_sdk::Address) -> bool;
+    #[puya_sdk::method(name = "getMeta")]
+    fn get_meta(&self, arg0: puya_sdk::Address) -> (bool, u64, u64, u64, u64, u64, u64, bool, u64, u64, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SocialAbiMarker;
+impl SocialAbi for SocialAbiMarker {}
+

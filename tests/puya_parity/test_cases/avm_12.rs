@@ -44,7 +44,7 @@ impl Contract {
         itxn::field_on_completion(OnCompletion::UpdateApplication);
         itxn::field_reject_version(1);
         itxn::field_application_id(app);
-        itxn::field_application_args(Bytes::from_slice(selector!("update()void")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<TestCasesAvm12AbiMarker as TestCasesAvm12Abi>::update));
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_fee(0);
         itxn::submit();
@@ -55,7 +55,7 @@ impl Contract {
         itxn::field_reject_version(2);
         itxn::field_application_id(app);
         itxn::field_on_completion(OnCompletion::DeleteApplication);
-        itxn::field_application_args(Bytes::from_slice(selector!("delete()void")));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<TestCasesAvm12AbiMarker as TestCasesAvm12Abi>::delete));
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_fee(0);
         itxn::submit();
@@ -66,3 +66,20 @@ impl Contract {
 fn panic(_info: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait TestCasesAvm12Abi {
+    #[puya_sdk::method(name = "update")]
+    fn update(&self);
+    #[puya_sdk::method(name = "delete")]
+    fn delete(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct TestCasesAvm12AbiMarker;
+impl TestCasesAvm12Abi for TestCasesAvm12AbiMarker {}
+

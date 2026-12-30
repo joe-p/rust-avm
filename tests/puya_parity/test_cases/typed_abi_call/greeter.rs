@@ -27,7 +27,7 @@ pub struct LogStruct {
 
 #[inline(always)]
 fn call_echo(app: AppId, s: &str) -> arc4::String {
-    AbiCall::new(app, puya_macros::selector!("echo(string)string"))
+    AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo))
         .args((arc4::String::from_str(s),))
         .submit_ret::<arc4::String>()
 }
@@ -45,9 +45,7 @@ fn call_resource_by_index(
     itxn::field_assets(asset);
     itxn::field_applications(app);
     itxn::field_accounts(acc);
-    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-        "echo_resource_by_index(asset,application,account)(uint64,uint64,address)"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_resource_by_index));
     itxn::field_application_args(0u8.arc4_encode());
     itxn::field_application_args(1u8.arc4_encode());
     itxn::field_application_args(1u8.arc4_encode());
@@ -66,9 +64,7 @@ fn call_resource_by_value(
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(app_to_call);
-    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-        "echo_resource_by_value(uint64,uint64,address)(uint64,uint64,address)"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_resource_by_value));
     itxn::field_application_args(asset.arc4_encode());
     itxn::field_application_args(app.arc4_encode());
     itxn::field_application_args(acc.arc4_encode());
@@ -88,9 +84,7 @@ fn call_native_tuple(
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(app);
-    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-        "echo_native_tuple(string,byte[],uint64,uint512)(string,byte[],uint64,uint512)"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_native_tuple));
     itxn::field_application_args(s.arc4_encode());
     itxn::field_application_args(b.arc4_encode());
     itxn::field_application_args(u.arc4_encode());
@@ -107,7 +101,7 @@ pub struct Greeter;
 impl Greeter {
     #[puya_macros::method]
     pub fn test_is_a_b(&self, a: Bytes, b: Bytes, app: AppId) {
-        AbiCall::new(app, puya_macros::selector!("is_a_b(byte[],byte[])void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::is_a_b))
             .args((a, b))
             .submit();
     }
@@ -129,7 +123,7 @@ impl Greeter {
                 == String::from_str("echo: typed + ignore"),
         );
 
-        AbiCall::new(app, puya_macros::selector!("echo(string)string"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo))
             .args((arc4::String::from_str("untyped + ignore"),))
             .submit();
         assert(
@@ -144,7 +138,7 @@ impl Greeter {
                 == String::from_str("echo: tuple"),
         );
 
-        AbiCall::new(app, puya_macros::selector!("echo(string)string"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo))
             .args((arc4::String::from_str("untyped"),))
             .submit();
         assert(
@@ -155,27 +149,27 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_arg_conversion(&self, app: AppId) {
-        AbiCall::new(app, puya_macros::selector!("log(string)void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log))
             .args((arc4::String::from_str("converted1"),))
             .submit();
         assert(itxn::last_log() == Bytes::from_str("converted1"));
 
-        AbiCall::new(app, puya_macros::selector!("log(uint64)void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log_2))
             .args((2u64,))
             .submit();
         assert(itxn::last_log() == Bytes::from_u64(2));
 
-        AbiCall::new(app, puya_macros::selector!("log(uint512)void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log_3))
             .args((arc4::UInt512::from_u64(3),))
             .submit();
         assert(itxn::last_log() == Bytes::bzero(56).concat(Bytes::from_u64(3)));
 
-        AbiCall::new(app, puya_macros::selector!("log(byte[])void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log_4))
             .args((Bytes::from_str("4"),))
             .submit();
         assert(itxn::last_log() == Bytes::from_str("4"));
 
-        AbiCall::new(app, puya_macros::selector!("log(bool)void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log_5))
             .args((true,))
             .submit();
         assert(itxn::last_log() == Bytes::from_str("True"));
@@ -186,9 +180,7 @@ impl Greeter {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app);
-        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-            "return_args_after_14th(uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint8,uint8,uint8,uint8,(uint8,uint8,uint8,uint8),uint8)byte[]"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::return_args_after_14th));
         itxn::field_application_args(1u64.arc4_encode());
         itxn::field_application_args(2u64.arc4_encode());
         itxn::field_application_args(3u64.arc4_encode());
@@ -221,7 +213,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_void(&self, app: AppId) {
-        let sel = puya_macros::selector!("log(string)void");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log);
         AbiCall::new(app, sel)
             .args((String::from_str("World1"),))
             .submit();
@@ -246,9 +238,7 @@ impl Greeter {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app);
-        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
-            "log(uint64,address,uint64)void"
-        )));
+        itxn::field_application_args(puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log_6));
         itxn::field_application_args(asset.arc4_encode());
         itxn::field_application_args(app_addr.arc4_encode());
         itxn::field_application_args(app.arc4_encode());
@@ -266,7 +256,7 @@ impl Greeter {
     #[puya_macros::method]
     pub fn test_account_to_address(&self, app: AppId) {
         let app_addr = global::current_application_address();
-        AbiCall::new(app, puya_macros::selector!("log(address)void"))
+        AbiCall::new(app, puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::log_7))
             .args((app_addr,))
             .submit();
         assert(itxn::last_log() == app_addr.as_bytes());
@@ -274,7 +264,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_native_string(&self, app: AppId) {
-        let sel = puya_macros::selector!("echo_native_string(string)string");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_native_string);
         let r1 = AbiCall::new(app, sel)
             .args((String::from_str("s"),))
             .submit_ret::<String>();
@@ -291,7 +281,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_native_bytes(&self, app: AppId) {
-        let sel = puya_macros::selector!("echo_native_bytes(byte[])byte[]");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_native_bytes);
         let r1 = AbiCall::new(app, sel)
             .args((Bytes::from_str("b"),))
             .submit_ret::<Bytes>();
@@ -308,7 +298,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_native_uint64(&self, app: AppId) {
-        let sel = puya_macros::selector!("echo_native_uint64(uint64)uint64");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_native_uint64);
         let r1 = AbiCall::new(app, sel).args((1u64,)).submit_ret::<u64>();
         assert(r1 == 2);
         let r2 = AbiCall::new(app, sel).args((1u64,)).submit_ret::<u64>();
@@ -321,7 +311,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
-        let sel = puya_macros::selector!("echo_native_biguint(uint512)uint512");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_native_biguint);
         let r1 = AbiCall::new(app, sel)
             .args((BigUInt::from_u64(2),))
             .submit_ret::<BigUInt>();
@@ -361,9 +351,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_nested_tuples(&self, app: AppId) {
-        let sel = puya_macros::selector!(
-            "echo_nested_tuple(((string,string),(uint64,uint64,byte[])))((string,string),(uint64,uint64,byte[]))"
-        );
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_nested_tuple);
         let r = AbiCall::new(app, sel)
             .args((
                 (
@@ -381,7 +369,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_no_args(&self, app: AppId) {
-        let sel = puya_macros::selector!("no_args()uint64");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::no_args);
         let r1 = AbiCall::new(app, sel).submit_ret::<u64>();
         assert(r1 == 42);
         let r2 = AbiCall::new(app, sel).submit_ret::<arc4::UInt64>();
@@ -392,7 +380,7 @@ impl Greeter {
 
     #[puya_macros::method]
     pub fn test_named_tuples(&self, app: AppId) {
-        let sel = puya_macros::selector!("logs_are_equal((uint64,string),(uint64,string))bool");
+        let sel = puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::logs_are_equal);
         let m1 = LogMessage {
             level: 1,
             message: String::from_str("log 1"),
@@ -413,7 +401,7 @@ impl Greeter {
         };
         let res = AbiCall::new(
             app,
-            puya_macros::selector!("echo_log_struct((uint64,string))(uint64,string)"),
+            puya_sdk::arc4::method_selector(<TypedAbiCallGreeterAbiMarker as TypedAbiCallGreeterAbi>::echo_log_struct),
         )
         .args((log_s,))
         .submit_ret::<LogStruct>();
@@ -429,3 +417,58 @@ impl Greeter {
         assert(call_resource_by_value(app_to_call, asset, app, acc) == (asset, app, acc));
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait TypedAbiCallGreeterAbi {
+    #[puya_sdk::method(name = "echo")]
+    fn echo(&self, arg0: puya_sdk::String) -> puya_sdk::String;
+    #[puya_sdk::method(name = "echo_resource_by_index", resource_encoding = "index")]
+    fn echo_resource_by_index(&self, arg0: puya_sdk::AssetId, arg1: puya_sdk::AppId, arg2: puya_sdk::Address) -> (u64, u64, puya_sdk::Address);
+    #[puya_sdk::method(name = "echo_resource_by_value")]
+    fn echo_resource_by_value(&self, arg0: u64, arg1: u64, arg2: puya_sdk::Address) -> (u64, u64, puya_sdk::Address);
+    #[puya_sdk::method(name = "echo_native_tuple")]
+    fn echo_native_tuple(&self, arg0: puya_sdk::String, arg1: puya_sdk::Bytes, arg2: u64, arg3: puya_sdk::BigUInt) -> (puya_sdk::String, puya_sdk::Bytes, u64, puya_sdk::BigUInt);
+    #[puya_sdk::method(name = "is_a_b")]
+    fn is_a_b(&self, arg0: puya_sdk::Bytes, arg1: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "log")]
+    fn log(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "log")]
+    fn log_2(&self, arg0: u64);
+    #[puya_sdk::method(name = "log")]
+    fn log_3(&self, arg0: puya_sdk::BigUInt);
+    #[puya_sdk::method(name = "log")]
+    fn log_4(&self, arg0: puya_sdk::Bytes);
+    #[puya_sdk::method(name = "log")]
+    fn log_5(&self, arg0: bool);
+    #[puya_sdk::method(name = "return_args_after_14th")]
+    fn return_args_after_14th(&self, arg0: u64, arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: u64, arg7: u64, arg8: u64, arg9: u64, arg10: u64, arg11: u64, arg12: u64, arg13: u64, arg14: u8, arg15: u8, arg16: u8, arg17: u8, arg18: (u8, u8, u8, u8), arg19: u8) -> puya_sdk::Bytes;
+    #[puya_sdk::method(name = "log")]
+    fn log_6(&self, arg0: u64, arg1: puya_sdk::Address, arg2: u64);
+    #[puya_sdk::method(name = "log")]
+    fn log_7(&self, arg0: puya_sdk::Address);
+    #[puya_sdk::method(name = "echo_native_string")]
+    fn echo_native_string(&self, arg0: puya_sdk::String) -> puya_sdk::String;
+    #[puya_sdk::method(name = "echo_native_bytes")]
+    fn echo_native_bytes(&self, arg0: puya_sdk::Bytes) -> puya_sdk::Bytes;
+    #[puya_sdk::method(name = "echo_native_uint64")]
+    fn echo_native_uint64(&self, arg0: u64) -> u64;
+    #[puya_sdk::method(name = "echo_native_biguint")]
+    fn echo_native_biguint(&self, arg0: puya_sdk::BigUInt) -> puya_sdk::BigUInt;
+    #[puya_sdk::method(name = "echo_nested_tuple")]
+    fn echo_nested_tuple(&self, arg0: ((puya_sdk::String, puya_sdk::String), (u64, u64, puya_sdk::Bytes))) -> ((puya_sdk::String, puya_sdk::String), (u64, u64, puya_sdk::Bytes));
+    #[puya_sdk::method(name = "no_args")]
+    fn no_args(&self) -> u64;
+    #[puya_sdk::method(name = "logs_are_equal")]
+    fn logs_are_equal(&self, arg0: (u64, puya_sdk::String), arg1: (u64, puya_sdk::String)) -> bool;
+    #[puya_sdk::method(name = "echo_log_struct")]
+    fn echo_log_struct(&self, arg0: (u64, puya_sdk::String)) -> (u64, puya_sdk::String);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct TypedAbiCallGreeterAbiMarker;
+impl TypedAbiCallGreeterAbi for TypedAbiCallGreeterAbiMarker {}
+

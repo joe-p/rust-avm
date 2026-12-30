@@ -87,7 +87,7 @@ impl SubscriptionStreakGate {
         let _service: Service =
             AbiCall::new(
                 AppId(akita_app_list_subscriptions_id(self.akita_dao().value())),
-                SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
+                SUBSCRIPTIONS_GET_SERVICE_SELECTOR(),
             )
             .args((info.merchant, info.serviceID))
             .submit_ret();

@@ -34,7 +34,7 @@ impl HyperSwapPlugin {
     fn call_hyper_swap_with_rekey<A: AbiCallArgs>(
         &self,
         app_id: AppId,
-        selector: &[u8; 4],
+        selector: puya_sdk::Bytes,
         sender: Address,
         rekey: Address,
         args: A,
@@ -72,7 +72,7 @@ impl HyperSwapPlugin {
             .sender(sender)
             .begin_group()
             .call(
-                AbiCall::new(app_id, SEL_HYPER_SWAP_OFFER)
+                AbiCall::new(app_id, SEL_HYPER_SWAP_OFFER())
                     .args((root, leaves, participantsRoot, participantLeaves, expiration))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
@@ -96,7 +96,7 @@ impl HyperSwapPlugin {
             .sender(sender)
             .begin_group()
             .call(
-                AbiCall::new(app_id, SEL_HYPER_SWAP_ACCEPT)
+                AbiCall::new(app_id, SEL_HYPER_SWAP_ACCEPT())
                     .args((id, proof, terms))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
@@ -125,7 +125,7 @@ impl HyperSwapPlugin {
                 .sender(sender)
                 .begin_group()
                 .call(
-                    AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW)
+                    AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW())
                         .args((id, receiver, amount, proof))
                         .sender(sender)
                         .rekey_to(rekey),
@@ -141,7 +141,7 @@ impl HyperSwapPlugin {
                     .sender(sender)
                     .begin_group()
                     .call(
-                        AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_OPT_IN)
+                        AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_OPT_IN())
                             .args((asset,))
                             .sender(sender),
                     )
@@ -152,7 +152,7 @@ impl HyperSwapPlugin {
                 .begin_group()
                 .next(AbiAssetTransfer::new(AssetId(asset), hyper_swap_addr, amount).sender(sender))
                 .call(
-                    AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW_ASA)
+                    AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW_ASA())
                         .args((id, receiver, asset, amount, proof))
                         .sender(sender)
                         .rekey_to(rekey),
@@ -176,7 +176,7 @@ impl HyperSwapPlugin {
         let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         self.call_hyper_swap_with_rekey(
             app_id,
-            SEL_HYPER_SWAP_DISBURSE,
+            SEL_HYPER_SWAP_DISBURSE(),
             sender,
             rekey_address(rekeyBack, wallet),
             (id, receiverWallet, receiver, asset, amount),
@@ -195,7 +195,7 @@ impl HyperSwapPlugin {
         let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         self.call_hyper_swap_with_rekey(
             app_id,
-            SEL_HYPER_SWAP_CANCEL,
+            SEL_HYPER_SWAP_CANCEL(),
             sender,
             rekey_address(rekeyBack, wallet),
             (id, proof),
@@ -217,7 +217,7 @@ impl HyperSwapPlugin {
         let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         self.call_hyper_swap_with_rekey(
             app_id,
-            SEL_HYPER_SWAP_WITHDRAW,
+            SEL_HYPER_SWAP_WITHDRAW(),
             sender,
             rekey_address(rekeyBack, wallet),
             (id, receiver, asset, amount, proof),

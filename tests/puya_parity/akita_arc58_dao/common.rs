@@ -835,70 +835,149 @@ pub struct SocialClaimDropped {
 // Cross-contract method selectors
 // ============================================================================
 
-pub const SEL_VALIDATE_ACTIONS: &[u8; 4] =
-    puya_sdk::selector!("validateActions(uint64,(uint8,byte[])[])void");
-pub const SEL_STAKING_GET_INFO: &[u8; 4] =
-    puya_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
-pub const SEL_STAKING_GET_TOTALS: &[u8; 4] =
-    puya_sdk::selector!("getTotals(uint64[])(uint64,uint64,uint64)[]");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_VALIDATE_ACTIONS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<AkitaArc58DaoCommonAbiMarker as AkitaArc58DaoCommonAbi>::validate_actions)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_STAKING_GET_INFO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_info)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_STAKING_GET_TOTALS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_totals)
+}
 
-pub const SEL_ARC58_ADD_PLUGIN: &[u8; 4] = puya_sdk::selector!(
-    "arc58_addPlugin(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void"
-);
-pub const SEL_ARC58_ADD_NAMED_PLUGIN: &[u8; 4] = puya_sdk::selector!(
-    "arc58_addNamedPlugin(string,uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void"
-);
-pub const SEL_ARC58_ADD_ALLOWANCES: &[u8; 4] =
-    puya_sdk::selector!("arc58_addAllowances(string,(uint64,uint8,uint64,uint64,uint64,bool)[])void");
-pub const SEL_ARC58_REMOVE_ALLOWANCES: &[u8; 4] =
-    puya_sdk::selector!("arc58_removeAllowances(string,uint64[])void");
-pub const SEL_ARC58_GET_NAMED_PLUGIN_KEY: &[u8; 4] =
-    puya_sdk::selector!("arc58_getNamedPluginKey(string)(uint64,address,string)");
-pub const SEL_ARC58_REMOVE_NAMED_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_removeNamedPlugin(string)void");
-pub const SEL_ARC58_REMOVE_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_removePlugin(uint64,address,string)void");
-pub const SEL_ARC58_NEW_ESCROW: &[u8; 4] =
-    puya_sdk::selector!("arc58_newEscrow(string,address)uint64");
-pub const SEL_ARC58_TOGGLE_ESCROW_LOCK: &[u8; 4] =
-    puya_sdk::selector!("arc58_toggleEscrowLock(string)(uint64,address,bool)");
-pub const SEL_ARC58_RECLAIM: &[u8; 4] =
-    puya_sdk::selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
-pub const SEL_ARC58_DELETE_ESCROW: &[u8; 4] =
-    puya_sdk::selector!("arc58_deleteEscrow(string)void");
-pub const SEL_ARC58_CHANGE_ADMIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_changeAdmin(address)void");
-pub const SEL_ARC58_ADD_EXECUTION_KEY: &[u8; 4] =
-    puya_sdk::selector!("arc58_addExecutionKey(byte[32],byte[32][],uint64,uint64)void");
-pub const SEL_ARC58_REMOVE_EXECUTION_KEY: &[u8; 4] =
-    puya_sdk::selector!("arc58_removeExecutionKey(byte[32])void");
-pub const SEL_ARC58_GET_EXECUTIONS: &[u8; 4] =
-    puya_sdk::selector!("arc58_getExecutions(byte[32][])(byte[32][],uint64,uint64)[]");
-pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = puya_sdk::selector!(
-    "arc58_getPlugins((uint64,address,string)[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
-);
-pub const SEL_ARC58_GET_NAMED_PLUGINS: &[u8; 4] = puya_sdk::selector!(
-    "arc58_getNamedPlugins(string[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
-);
-pub const SEL_ARC58_GET_ESCROWS: &[u8; 4] =
-    puya_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
-pub const SEL_ARC58_GET_ALLOWANCES: &[u8; 4] = puya_sdk::selector!(
-    "arc58_getAllowances(string,uint64[])(uint8,uint64,uint64,uint64,uint64,uint64,uint64,bool)[]"
-);
-pub const SEL_ARC58_REKEY_TO: &[u8; 4] = puya_sdk::selector!("arc58_rekeyTo(address,bool)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_ADD_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_add_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_ADD_NAMED_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_add_named_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_ADD_ALLOWANCES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_add_allowances)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REMOVE_ALLOWANCES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_remove_allowances)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_NAMED_PLUGIN_KEY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_named_plugin_key)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REMOVE_NAMED_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_remove_named_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REMOVE_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_remove_plugin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_NEW_ESCROW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_new_escrow)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_TOGGLE_ESCROW_LOCK() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_toggle_escrow_lock)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_RECLAIM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_reclaim)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_DELETE_ESCROW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_delete_escrow)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_CHANGE_ADMIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_change_admin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_ADD_EXECUTION_KEY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_add_execution_key)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REMOVE_EXECUTION_KEY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_remove_execution_key)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_EXECUTIONS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_executions)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_PLUGINS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_plugins)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_NAMED_PLUGINS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_named_plugins)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_ESCROWS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_escrows)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_GET_ALLOWANCES() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_allowances)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REKEY_TO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to)
+}
 
-pub const SEL_FACTORY_COST: &[u8; 4] = puya_sdk::selector!("cost()uint64");
-pub const SEL_FACTORY_NEW_ACCOUNT: &[u8; 4] = puya_sdk::selector!(
-    "newAccount(pay,address,address,string,address,byte[32],string,bool,uint64,uint64[],(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)[])uint64"
-);
-pub const SEL_FACTORY_UPDATE_WALLET: &[u8; 4] =
-    puya_sdk::selector!("updateWallet(uint64)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_FACTORY_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_FACTORY_NEW_ACCOUNT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::new_account)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_FACTORY_UPDATE_WALLET() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<FactoryAbiMarker as FactoryAbi>::update_wallet)
+}
 
-pub const SEL_WELCOME_SEND_TO_ANYONE: &[u8; 4] = puya_sdk::selector!(
-    "sendToAnyone(uint64,bool,address,string,byte[32],bool,uint64,uint64,uint64)uint64"
-);
-pub const SEL_PAY_PAY: &[u8; 4] =
-    puya_sdk::selector!("pay(uint64,bool,(address,uint64,uint64)[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_WELCOME_SEND_TO_ANYONE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<WelcomeAbiMarker as WelcomeAbi>::send_to_anyone)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_PAY_PAY() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<PayAbiMarker as PayAbi>::pay)
+}
 
 // ============================================================================
 // Shared helpers (`utils/functions.ts`)
@@ -978,3 +1057,117 @@ pub fn percentage_of(a: u64, b: u64) -> u64 {
     puya_sdk::logged_assert!(a < b, "errIpoa");
     wide_ratio(a, DIVISOR, b)
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaArc58DaoCommonAbi {
+    #[puya_sdk::method(name = "validateActions")]
+    fn validate_actions(&self, arg0: u64, arg1: puya_sdk::DynamicArray<(u8, puya_sdk::Bytes)>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaArc58DaoCommonAbiMarker;
+impl AkitaArc58DaoCommonAbi for AkitaArc58DaoCommonAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_addPlugin")]
+    fn arc58_add_plugin(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::String, arg3: bool, arg4: u8, arg5: u64, arg6: u64, arg7: puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64)>, arg8: bool, arg9: bool, arg10: bool, arg11: bool, arg12: bool);
+    #[puya_sdk::method(name = "arc58_addNamedPlugin")]
+    fn arc58_add_named_plugin(&self, arg0: puya_sdk::String, arg1: u64, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: bool, arg5: u8, arg6: u64, arg7: u64, arg8: puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64)>, arg9: bool, arg10: bool, arg11: bool, arg12: bool, arg13: bool);
+    #[puya_sdk::method(name = "arc58_addAllowances")]
+    fn arc58_add_allowances(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<(u64, u8, u64, u64, u64, bool)>);
+    #[puya_sdk::method(name = "arc58_removeAllowances")]
+    fn arc58_remove_allowances(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<u64>);
+    #[puya_sdk::method(name = "arc58_getNamedPluginKey")]
+    fn arc58_get_named_plugin_key(&self, arg0: puya_sdk::String) -> (u64, puya_sdk::Address, puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_removeNamedPlugin")]
+    fn arc58_remove_named_plugin(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_removePlugin")]
+    fn arc58_remove_plugin(&self, arg0: u64, arg1: puya_sdk::Address, arg2: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_newEscrow")]
+    fn arc58_new_escrow(&self, arg0: puya_sdk::String, arg1: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "arc58_toggleEscrowLock")]
+    fn arc58_toggle_escrow_lock(&self, arg0: puya_sdk::String) -> (u64, puya_sdk::Address, bool);
+    #[puya_sdk::method(name = "arc58_reclaim")]
+    fn arc58_reclaim(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<(u64, u64, bool)>);
+    #[puya_sdk::method(name = "arc58_deleteEscrow")]
+    fn arc58_delete_escrow(&self, arg0: puya_sdk::String);
+    #[puya_sdk::method(name = "arc58_changeAdmin")]
+    fn arc58_change_admin(&self, arg0: puya_sdk::Address);
+    #[puya_sdk::method(name = "arc58_addExecutionKey")]
+    fn arc58_add_execution_key(&self, arg0: puya_sdk::FixedBytes<32>, arg1: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg2: u64, arg3: u64);
+    #[puya_sdk::method(name = "arc58_removeExecutionKey")]
+    fn arc58_remove_execution_key(&self, arg0: puya_sdk::FixedBytes<32>);
+    #[puya_sdk::method(name = "arc58_getExecutions")]
+    fn arc58_get_executions(&self, arg0: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>) -> puya_sdk::DynamicArray<(puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, u64, u64)>;
+    #[puya_sdk::method(name = "arc58_getPlugins")]
+    fn arc58_get_plugins(&self, arg0: puya_sdk::DynamicArray<(u64, puya_sdk::Address, puya_sdk::String)>) -> puya_sdk::DynamicArray<(u64, u8, u64, u64, puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64, u64)>, bool, bool, bool, bool, bool, u64, u64)>;
+    #[puya_sdk::method(name = "arc58_getNamedPlugins")]
+    fn arc58_get_named_plugins(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, u8, u64, u64, puya_sdk::DynamicArray<(puya_sdk::FixedBytes<4>, u64, u64)>, bool, bool, bool, bool, bool, u64, u64)>;
+    #[puya_sdk::method(name = "arc58_getEscrows")]
+    fn arc58_get_escrows(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, puya_sdk::Address, bool)>;
+    #[puya_sdk::method(name = "arc58_getAllowances")]
+    fn arc58_get_allowances(&self, arg0: puya_sdk::String, arg1: puya_sdk::DynamicArray<u64>) -> puya_sdk::DynamicArray<(u8, u64, u64, u64, u64, u64, u64, bool)>;
+    #[puya_sdk::method(name = "arc58_rekeyTo")]
+    fn arc58_rekey_to(&self, arg0: puya_sdk::Address, arg1: bool);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait FactoryAbi {
+    #[puya_sdk::method(name = "cost")]
+    fn cost(&self) -> u64;
+    #[puya_sdk::method(name = "newAccount")]
+    fn new_account(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::Address, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: puya_sdk::Address, arg5: puya_sdk::FixedBytes<32>, arg6: puya_sdk::String, arg7: bool, arg8: u64, arg9: puya_sdk::DynamicArray<u64>, arg10: puya_sdk::DynamicArray<PluginInstall>) -> u64;
+    #[puya_sdk::method(name = "updateWallet")]
+    fn update_wallet(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct FactoryAbiMarker;
+impl FactoryAbi for FactoryAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait PayAbi {
+    #[puya_sdk::method(name = "pay")]
+    fn pay(&self, arg0: u64, arg1: bool, arg2: puya_sdk::DynamicArray<(puya_sdk::Address, u64, u64)>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct PayAbiMarker;
+impl PayAbi for PayAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait StakingAbi {
+    #[puya_sdk::method(name = "getInfo")]
+    fn get_info(&self, arg0: puya_sdk::Address, arg1: (u64, u8)) -> (u64, u64, u64, u64);
+    #[puya_sdk::method(name = "getTotals")]
+    fn get_totals(&self, arg0: puya_sdk::DynamicArray<u64>) -> puya_sdk::DynamicArray<(u64, u64, u64)>;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct StakingAbiMarker;
+impl StakingAbi for StakingAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait WelcomeAbi {
+    #[puya_sdk::method(name = "sendToAnyone")]
+    fn send_to_anyone(&self, arg0: u64, arg1: bool, arg2: puya_sdk::Address, arg3: puya_sdk::String, arg4: puya_sdk::FixedBytes<32>, arg5: bool, arg6: u64, arg7: u64, arg8: u64) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct WelcomeAbiMarker;
+impl WelcomeAbi for WelcomeAbiMarker {}
+

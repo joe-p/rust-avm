@@ -21,8 +21,16 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 puya_sdk::compile_contract!(pub struct Escrow = "escrow");
 
-const ESCROW_REKEY_SELECTOR: &[u8; 4] = selector!("rekey(address)void");
-const ESCROW_DELETE_SELECTOR: &[u8; 4] = selector!("delete()void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ESCROW_REKEY_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowAbiMarker as EscrowAbi>::rekey)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn ESCROW_DELETE_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowAbiMarker as EscrowAbi>::delete)
+}
 
 #[puya_sdk::contract(
     name = "EscrowFactory",
@@ -71,8 +79,7 @@ impl EscrowFactory {
         } else {
             global::caller_application_address()
         };
-        AbiCall::new(newEscrow, ESCROW_REKEY_SELECTOR)
-            .args((rekeyTo,))
+        __puya_client_EscrowAbi::rekey(newEscrow, rekeyTo)
             .submit();
 
         newEscrow.0
@@ -133,7 +140,7 @@ impl EscrowFactory {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_on_completion(OnCompletion::DeleteApplication);
         itxn::field_application_id(AppId(id));
-        itxn::field_application_args(Bytes::from_slice(ESCROW_DELETE_SELECTOR));
+        itxn::field_application_args(ESCROW_DELETE_SELECTOR());
         itxn::field_fee(0);
         itxn::submit();
 
@@ -221,3 +228,20 @@ impl EscrowFactory {
         apps
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait EscrowAbi {
+    #[puya_sdk::method(name = "rekey")]
+    fn rekey(&self, arg0: puya_sdk::Address);
+    #[puya_sdk::method(name = "delete")]
+    fn delete(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct EscrowAbiMarker;
+impl EscrowAbi for EscrowAbiMarker {}
+

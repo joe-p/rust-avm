@@ -14,8 +14,8 @@ impl ContractTwo {
 
     #[method]
     pub fn test(&self) -> bool {
-        Bytes::from_slice(puya_sdk::selector!("some_method()uint64"))
-            == Bytes::from_slice(puya_sdk::selector!("some_method()uint64"))
+        puya_sdk::arc4::method_selector(<TestCasesArc4SignatureTwoAbiMarker as TestCasesArc4SignatureTwoAbi>::some_method)
+            == puya_sdk::arc4::method_selector(<TestCasesArc4SignatureTwoAbiMarker as TestCasesArc4SignatureTwoAbi>::some_method)
     }
 
     #[method(resource_encoding = "index")]
@@ -70,3 +70,18 @@ impl ContractTwo {
 fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait TestCasesArc4SignatureTwoAbi {
+    #[puya_sdk::method(name = "some_method")]
+    fn some_method(&self) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct TestCasesArc4SignatureTwoAbiMarker;
+impl TestCasesArc4SignatureTwoAbi for TestCasesArc4SignatureTwoAbiMarker {}
+

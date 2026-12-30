@@ -436,14 +436,18 @@ pub fn gate_ctx(p: Principal) -> (Address, u64, Address) {
 // EscrowFactory legacy wallet lookup
 // ============================================================================
 
-pub const ESCROW_GET_SELECTOR: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn ESCROW_GET_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<EscrowAbiMarker as EscrowAbi>::get)
+}
 
 pub fn legacy_wallet_of(akita_dao: u64, address: Address) -> u64 {
     let escrow_factory = get_other_app_list(akita_dao).escrow;
     let wallet_factory = get_akita_app_list(akita_dao).wallet;
 
     begin_app_call(None, escrow_factory, None);
-    app_arg_bytes(Bytes::from_slice(ESCROW_GET_SELECTOR));
+    app_arg_bytes(ESCROW_GET_SELECTOR());
     app_arg(address);
     itxn::submit();
     let data: Bytes = arc4::abi_return::<Bytes>();
@@ -489,8 +493,8 @@ pub fn next_app_call(sender: Option<Address>, app_id: u64, rekey_to: Option<Addr
 }
 
 #[inline(always)]
-pub fn app_selector(sel: &[u8; 4]) {
-    itxn::field_application_args(Bytes::from_slice(sel));
+pub fn app_selector(sel: impl puya_sdk::arc4::IntoAbiSelector) {
+    itxn::field_application_args(sel.into_abi_selector());
 }
 
 #[inline(always)]
@@ -663,3 +667,18 @@ pub trait BaseRewards {
         rewards_mbr(title, note)
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait EscrowAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: puya_sdk::Address) -> puya_sdk::Bytes;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct EscrowAbiMarker;
+impl EscrowAbi for EscrowAbiMarker {}
+

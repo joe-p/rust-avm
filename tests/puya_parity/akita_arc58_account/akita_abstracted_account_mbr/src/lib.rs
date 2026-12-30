@@ -36,7 +36,7 @@ impl AbstractedAccountMBR {
         let mut names = DynamicArray::<String>::new();
         names.push(escrow);
         let escrow_infos: DynamicArray<EscrowInfo> =
-            AbiCall::new(AppId(appId), SELECTOR_GET_ESCROWS)
+            AbiCall::new(AppId(appId), SELECTOR_GET_ESCROWS())
                 .args((names,))
                 .submit_ret::<DynamicArray<EscrowInfo>>();
         let first = escrow_infos.get(0);

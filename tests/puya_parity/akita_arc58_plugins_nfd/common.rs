@@ -304,36 +304,87 @@ pub trait NfdInstance {
 // Selectors retained for outer-transaction checks
 // ============================================================================
 
-pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] =
-    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_ARC58_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
+}
 
-pub const SEL_INF_NETWORK_OPEN: &[u8; 4] =
-    puya_sdk::selector!("open(pay,txn,uint64,uint64,byte[32],uint64)byte[32]");
-pub const SEL_INF_NETWORK_OPEN_POOLED: &[u8; 4] =
-    puya_sdk::selector!("openPooled(pay,uint64,uint64,uint64,byte[32],(address,uint64),uint64)byte[32]");
-pub const SEL_INF_NETWORK_SET_PAYMENT_ASSET: &[u8; 4] =
-    puya_sdk::selector!("setPaymentAsset(pay,uint64,bool)void");
-pub const SEL_INF_NETWORK_SET_SETTINGS: &[u8; 4] =
-    puya_sdk::selector!("setSettings((uint64,uint64,bool))void");
-pub const SEL_INF_NETWORK_SET_PROVIDER_STATUS: &[u8; 4] =
-    puya_sdk::selector!("setProviderStatus(uint64,uint64)void");
-pub const SEL_INF_NETWORK_SLASH: &[u8; 4] = puya_sdk::selector!("slash(uint64,uint64,address)void");
-pub const SEL_INF_NETWORK_SET_ADMIN: &[u8; 4] = puya_sdk::selector!("setAdmin(address)void");
-pub const SEL_HYPER_SWAP_OFFER: &[u8; 4] =
-    puya_sdk::selector!("offer(pay,byte[32],uint64,byte[32],uint64,uint64)void");
-pub const SEL_HYPER_SWAP_ACCEPT: &[u8; 4] =
-    puya_sdk::selector!("accept(pay,uint64,byte[32][],byte[32])void");
-pub const SEL_HYPER_SWAP_ESCROW: &[u8; 4] =
-    puya_sdk::selector!("escrow(pay,uint64,address,uint64,byte[32][])void");
-pub const SEL_HYPER_SWAP_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
-pub const SEL_HYPER_SWAP_ESCROW_ASA: &[u8; 4] =
-    puya_sdk::selector!("escrowAsa(pay,axfer,uint64,address,uint64,uint64,byte[32][])void");
-pub const SEL_HYPER_SWAP_DISBURSE: &[u8; 4] =
-    puya_sdk::selector!("disburse(uint64,uint64,address,uint64,uint64)void");
-pub const SEL_HYPER_SWAP_CANCEL: &[u8; 4] =
-    puya_sdk::selector!("cancel(uint64,byte[32][])void");
-pub const SEL_HYPER_SWAP_WITHDRAW: &[u8; 4] =
-    puya_sdk::selector!("withdraw(uint64,address,uint64,uint64,byte[32][])void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_OPEN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::open)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_OPEN_POOLED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::open_pooled)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_SET_PAYMENT_ASSET() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::set_payment_asset)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_SET_SETTINGS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::set_settings)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_SET_PROVIDER_STATUS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::set_provider_status)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_SLASH() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::slash)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_INF_NETWORK_SET_ADMIN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<InfNetworkAbiMarker as InfNetworkAbi>::set_admin)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_OFFER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::offer)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_ACCEPT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::accept)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_ESCROW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::escrow)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_OPT_IN() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::opt_in)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_ESCROW_ASA() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::escrow_asa)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_DISBURSE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::disburse)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_CANCEL() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::cancel)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SEL_HYPER_SWAP_WITHDRAW() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<HyperSwapAbiMarker as HyperSwapAbi>::withdraw)
+}
 
 // ============================================================================
 // Wallet / plugin helpers
@@ -413,7 +464,7 @@ pub fn grant_context(wallet: AppId) -> GrantContext {
     let rekey = puya_sdk::gtxn::AppCallTxn::from_group_index(index);
     puya_sdk::logged_assert!(
         rekey.app_id() == wallet
-            && rekey.app_args(0) == Bytes::from_slice(SEL_ARC58_REKEY_TO_PLUGIN)
+            && rekey.app_args(0) == SEL_ARC58_REKEY_TO_PLUGIN()
             && rekey.app_args(1).as_u64() == global::current_application_id().0,
         "errGctx"
     );
@@ -549,3 +600,66 @@ pub fn hyper_swap_mbr() -> HyperSwapMBRData {
         },
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc58Abi {
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc58AbiMarker;
+impl Arc58Abi for Arc58AbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait HyperSwapAbi {
+    #[puya_sdk::method(name = "offer")]
+    fn offer(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::FixedBytes<32>, arg2: u64, arg3: puya_sdk::FixedBytes<32>, arg4: u64, arg5: u64);
+    #[puya_sdk::method(name = "accept")]
+    fn accept(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg3: puya_sdk::FixedBytes<32>);
+    #[puya_sdk::method(name = "escrow")]
+    fn escrow(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::Address, arg3: u64, arg4: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>);
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "escrowAsa")]
+    fn escrow_asa(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: puya_sdk::Address, arg4: u64, arg5: u64, arg6: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>);
+    #[puya_sdk::method(name = "disburse")]
+    fn disburse(&self, arg0: u64, arg1: u64, arg2: puya_sdk::Address, arg3: u64, arg4: u64);
+    #[puya_sdk::method(name = "cancel")]
+    fn cancel(&self, arg0: u64, arg1: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>);
+    #[puya_sdk::method(name = "withdraw")]
+    fn withdraw(&self, arg0: u64, arg1: puya_sdk::Address, arg2: u64, arg3: u64, arg4: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct HyperSwapAbiMarker;
+impl HyperSwapAbi for HyperSwapAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait InfNetworkAbi {
+    #[puya_sdk::method(name = "open")]
+    fn open(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::Transaction, arg2: u64, arg3: u64, arg4: puya_sdk::FixedBytes<32>, arg5: u64) -> puya_sdk::FixedBytes<32>;
+    #[puya_sdk::method(name = "openPooled")]
+    fn open_pooled(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: u64, arg4: puya_sdk::FixedBytes<32>, arg5: (puya_sdk::Address, u64), arg6: u64) -> puya_sdk::FixedBytes<32>;
+    #[puya_sdk::method(name = "setPaymentAsset")]
+    fn set_payment_asset(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: bool);
+    #[puya_sdk::method(name = "setSettings")]
+    fn set_settings(&self, arg0: (u64, u64, bool));
+    #[puya_sdk::method(name = "setProviderStatus")]
+    fn set_provider_status(&self, arg0: u64, arg1: u64);
+    #[puya_sdk::method(name = "slash")]
+    fn slash(&self, arg0: u64, arg1: u64, arg2: puya_sdk::Address);
+    #[puya_sdk::method(name = "setAdmin")]
+    fn set_admin(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct InfNetworkAbiMarker;
+impl InfNetworkAbi for InfNetworkAbiMarker {}
+

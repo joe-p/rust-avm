@@ -336,7 +336,7 @@ impl RaffleFactory {
         let dao = self.akita_dao().get();
         let sellerReferrer = principal_of(dao, wallet).referrer;
         logged_assert!(
-            prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(selector!("transfer(address)void"))
+            prizeBoxTransferTxn.app_args(0) == puya_sdk::arc4::method_selector(<AkitaRaffleFactoryAbiMarker as AkitaRaffleFactoryAbi>::transfer)
                 && prizeBoxTransferTxn.on_completion() == OnCompletion::NoOp as u64,
             "errBmpt"
         );
@@ -362,7 +362,7 @@ impl RaffleFactory {
             weightsListCount,
             sellerReferrer,
         );
-        AbiCall::new(AppId(prizeBoxId), selector!("transfer(address)void")).args((app_address_of(raffleApp.0),)).submit();
+        __puya_client_AkitaRaffleFactoryAbi::transfer(AppId(prizeBoxId), app_address_of(raffleApp.0)).submit();
         raffleApp.0
     }
 
@@ -407,3 +407,18 @@ impl FactoryBase for RaffleFactory {}
 impl FeeGeneratorBase for RaffleFactory {}
 impl AkitaBase for RaffleFactory {}
 impl RaffleFactoryBase for RaffleFactory {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaRaffleFactoryAbi {
+    #[puya_sdk::method(name = "transfer")]
+    fn transfer(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaRaffleFactoryAbiMarker;
+impl AkitaRaffleFactoryAbi for AkitaRaffleFactoryAbiMarker {}
+

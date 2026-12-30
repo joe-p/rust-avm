@@ -742,17 +742,56 @@ pub trait XGovRegistryInterface {
 // Cross-contract method selectors
 // ============================================================================
 
-pub const IS_PROPOSAL_SELECTOR: &[u8; 4] = puya_sdk::selector!("is_proposal(uint64)void");
-pub const REVIEW_SELECTOR: &[u8; 4] = puya_sdk::selector!("review(bool)void");
-pub const VOTE_SELECTOR: &[u8; 4] = puya_sdk::selector!("vote(address,uint64,uint64)string");
-pub const UNASSIGN_ABSENTEES_SELECTOR: &[u8; 4] =
-    puya_sdk::selector!("unassign_absentees(address[])string");
-pub const FUND_SELECTOR: &[u8; 4] = puya_sdk::selector!("fund()string");
-pub const FINALIZE_SELECTOR: &[u8; 4] = puya_sdk::selector!("finalize()string");
-pub const DROP_SELECTOR: &[u8; 4] = puya_sdk::selector!("drop()string");
-pub const SUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = puya_sdk::selector!("subscribe_xgov(address,pay)void");
-pub const UNSUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = puya_sdk::selector!("unsubscribe_xgov()void");
-pub const PROPOSAL_CREATE_SELECTOR: &[u8; 4] = puya_sdk::selector!("create(address)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn IS_PROPOSAL_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::is_proposal)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn REVIEW_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::review)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn VOTE_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::vote)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn UNASSIGN_ABSENTEES_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::unassign_absentees)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn FUND_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::fund)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn FINALIZE_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::finalize)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn DROP_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::drop)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn SUBSCRIBE_XGOV_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::subscribe_xgov)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn UNSUBSCRIBE_XGOV_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<XgovCommonAbiMarker as XgovCommonAbi>::unsubscribe_xgov)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+pub fn PROPOSAL_CREATE_SELECTOR() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<ProposalAbiMarker as ProposalAbi>::create)
+}
 
 /// The Proposal port's clear-state program (base64 `CoEBQw==` from the artifact).
 pub const PROPOSAL_CLEAR_STATE_PROGRAM: [u8; 4] = [0x0a, 0x81, 0x01, 0x43];
@@ -903,3 +942,45 @@ pub struct NewProposal {
     pub proposer: Address,
     pub round: u64,
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait ProposalAbi {
+    #[puya_sdk::method(name = "create")]
+    fn create(&self, arg0: puya_sdk::Address);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct ProposalAbiMarker;
+impl ProposalAbi for ProposalAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait XgovCommonAbi {
+    #[puya_sdk::method(name = "is_proposal")]
+    fn is_proposal(&self, arg0: u64);
+    #[puya_sdk::method(name = "review")]
+    fn review(&self, arg0: bool);
+    #[puya_sdk::method(name = "vote")]
+    fn vote(&self, arg0: puya_sdk::Address, arg1: u64, arg2: u64) -> puya_sdk::String;
+    #[puya_sdk::method(name = "unassign_absentees")]
+    fn unassign_absentees(&self, arg0: puya_sdk::DynamicArray<puya_sdk::Address>) -> puya_sdk::String;
+    #[puya_sdk::method(name = "fund")]
+    fn fund(&self) -> puya_sdk::String;
+    #[puya_sdk::method(name = "finalize")]
+    fn finalize(&self) -> puya_sdk::String;
+    #[puya_sdk::method(name = "drop")]
+    fn drop(&self) -> puya_sdk::String;
+    #[puya_sdk::method(name = "subscribe_xgov")]
+    fn subscribe_xgov(&self, arg0: puya_sdk::Address, arg1: puya_sdk::gtxn::PaymentTxn);
+    #[puya_sdk::method(name = "unsubscribe_xgov")]
+    fn unsubscribe_xgov(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct XgovCommonAbiMarker;
+impl XgovCommonAbi for XgovCommonAbiMarker {}
+

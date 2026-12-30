@@ -47,8 +47,7 @@ impl SocialModeratorGate {
     fn moderator_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
         let moderation = social_app_list_moderation_id(self.akita_dao().value());
         let (exists, last_active): (bool, u64) =
-            AbiCall::new(AppId(moderation), MODERATOR_META_SELECTOR)
-                .args((user,))
+            common::__puya_client_AkitaGatesBCommonAbi::moderator_meta(AppId(moderation), user)
                 .submit_ret();
 
         if !exists {

@@ -30,16 +30,31 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const SUBSCRIPTIONS_NEW_SERVICE_COST: &[u8; 4] =
-    puya_sdk::selector!("newServiceCost(uint64,uint64)uint64");
-const SUBSCRIPTIONS_NEW_SERVICE: &[u8; 4] =
-    puya_sdk::selector!("newService(pay,uint64,uint64,uint64,uint64,uint64,address,string,byte[36],uint8,byte[3],uint64)uint64");
-const SUBSCRIPTIONS_ACTIVATE_SERVICE: &[u8; 4] =
-    puya_sdk::selector!("activateService()void");
-const SUBSCRIPTIONS_SHUTDOWN_SERVICE: &[u8; 4] =
-    puya_sdk::selector!("shutdownService(uint64)void");
-const SUBSCRIPTIONS_GET_SUBSCRIPTION: &[u8; 4] =
-    puya_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SUBSCRIPTIONS_NEW_SERVICE_COST() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::new_service_cost)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SUBSCRIPTIONS_NEW_SERVICE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::new_service)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SUBSCRIPTIONS_ACTIVATE_SERVICE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::activate_service)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SUBSCRIPTIONS_SHUTDOWN_SERVICE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::shutdown_service)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SUBSCRIPTIONS_GET_SUBSCRIPTION() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::get_subscription)
+}
 
 #[puya_sdk::contract(
     name = "SubscriptionGuildConsensus",
@@ -97,7 +112,7 @@ impl SubscriptionGuildConsensus {
     }
 
     fn service_cost(&self) -> u64 {
-        AbiCall::new(self.subscriptions.value(), SUBSCRIPTIONS_NEW_SERVICE_COST)
+        AbiCall::new(self.subscriptions.value(), SUBSCRIPTIONS_NEW_SERVICE_COST())
             .args((0u64, 0u64))
             .submit_ret::<u64>()
     }
@@ -175,7 +190,7 @@ impl SubscriptionGuildConsensus {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(subscriptions);
         itxn::field_fee(0);
-        itxn::field_application_args(Bytes::from_slice(SUBSCRIPTIONS_NEW_SERVICE));
+        itxn::field_application_args(SUBSCRIPTIONS_NEW_SERVICE());
         itxn::field_application_args(offering.interval.arc4_encode());
         itxn::field_application_args(none.arc4_encode());
         itxn::field_application_args(offering.amount.arc4_encode());
@@ -191,7 +206,7 @@ impl SubscriptionGuildConsensus {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(subscriptions);
-        itxn::field_application_args(Bytes::from_slice(SUBSCRIPTIONS_ACTIVATE_SERVICE));
+        itxn::field_application_args(SUBSCRIPTIONS_ACTIVATE_SERVICE());
         itxn::field_fee(0);
         itxn::submit();
         arc4::abi_return_at::<u64>(1)
@@ -261,7 +276,7 @@ impl SubscriptionGuildConsensus {
 
     fn paid_service(&self, account: Address, subscriptionID: u64, openedAt: u64) -> u64 {
         let sub: SubscriptionInfoWithExistence =
-            AbiCall::new(self.subscriptions.value(), SUBSCRIPTIONS_GET_SUBSCRIPTION)
+            AbiCall::new(self.subscriptions.value(), SUBSCRIPTIONS_GET_SUBSCRIPTION())
                 .args((SubscriptionKey {
                     address: account,
                     id: subscriptionID,
@@ -458,7 +473,7 @@ impl SubscriptionGuildConsensus {
         self.offering_count.set(self.offering_count.value() - 1);
         AbiCall::new(
             self.subscriptions.value(),
-            SUBSCRIPTIONS_SHUTDOWN_SERVICE,
+            SUBSCRIPTIONS_SHUTDOWN_SERVICE(),
         )
         .args((serviceID,))
         .submit();
@@ -719,3 +734,26 @@ impl SubscriptionGuildConsensus {
 }
 
 impl GuildConsensusBase for SubscriptionGuildConsensus {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait SubscriptionsAbi {
+    #[puya_sdk::method(name = "newServiceCost")]
+    fn new_service_cost(&self, arg0: u64, arg1: u64) -> u64;
+    #[puya_sdk::method(name = "newService")]
+    fn new_service(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64, arg6: puya_sdk::Address, arg7: puya_sdk::String, arg8: puya_sdk::FixedBytes<36>, arg9: u8, arg10: puya_sdk::FixedBytes<3>, arg11: u64) -> u64;
+    #[puya_sdk::method(name = "activateService")]
+    fn activate_service(&self);
+    #[puya_sdk::method(name = "shutdownService")]
+    fn shutdown_service(&self, arg0: u64);
+    #[puya_sdk::method(name = "getSubscription")]
+    fn get_subscription(&self, arg0: (puya_sdk::Address, u64)) -> (bool, puya_sdk::Address, u64, u64, u64, u64, u64, u64, u64, u64, u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct SubscriptionsAbiMarker;
+impl SubscriptionsAbi for SubscriptionsAbiMarker {}
+

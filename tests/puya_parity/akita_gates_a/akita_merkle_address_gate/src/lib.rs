@@ -84,7 +84,7 @@ impl MerkleAddressGate {
             caller.as_bytes(),
         )));
         let meta = akita_app_list_meta_merkles_id(self.akita_dao().value());
-        AbiCall::new(AppId(meta), META_VERIFY_SELECTOR)
+        AbiCall::new(AppId(meta), META_VERIFY_SELECTOR())
             .args((
                 info.creator,
                 info.name,

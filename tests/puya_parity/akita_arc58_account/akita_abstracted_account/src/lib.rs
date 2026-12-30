@@ -259,7 +259,7 @@ impl AbstractedAccount {
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(factory);
             itxn::field_sender(controlled);
-            itxn::field_application_args(Bytes::from_slice(SELECTOR_ESCROW_FACTORY_NEW));
+            itxn::field_application_args(SELECTOR_ESCROW_FACTORY_NEW());
             itxn::field_fee(0);
             itxn::submit();
             let new_id = arc4::abi_return::<u64>();
@@ -352,7 +352,7 @@ impl AbstractedAccount {
             && txn.application_id() == global::current_application_id()
             && txn.num_app_args() == 1
             && txn.on_completion() == OnCompletion::NoOp as u64
-            && txn.app_args(0) == Bytes::from_slice(SELECTOR_VERIFY_AUTH)
+            && txn.app_args(0) == SELECTOR_VERIFY_AUTH()
     }
 
     fn assert_rekeys_back(&self) {
@@ -889,7 +889,7 @@ impl AbstractedAccount {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(factory);
-        itxn::field_application_args(Bytes::from_slice(SELECTOR_ESCROW_FACTORY_REGISTER));
+        itxn::field_application_args(SELECTOR_ESCROW_FACTORY_REGISTER());
         arg(app);
         itxn::field_fee(0);
         itxn::submit();
@@ -1354,9 +1354,8 @@ impl AbstractedAccount {
             let factory = self.escrow_factory.value();
             let mut factoryRefund = NEW_COST_FOR_ARC58;
 
-            let onRecord: bool = AbiCall::new(factory, SELECTOR_ESCROW_FACTORY_EXISTS)
-                .args((address,))
-                .submit_ret::<bool>();
+            let onRecord: bool = common::__puya_client_SelectorEscrowFactoryAbi::exists(factory, address)
+                .submit_ret();
             if !onRecord {
                 let controlled = self.controlled_address.value();
                 itxn::begin();
@@ -1368,17 +1367,14 @@ impl AbstractedAccount {
                 itxn::next();
                 itxn::field_type_enum(TxnType::ApplicationCall);
                 itxn::field_application_id(factory);
-                itxn::field_application_args(Bytes::from_slice(
-                    SELECTOR_ESCROW_FACTORY_REGISTER,
-                ));
+                itxn::field_application_args(SELECTOR_ESCROW_FACTORY_REGISTER());
                 arg(id);
                 itxn::field_fee(0);
                 itxn::submit();
                 factoryRefund += ARC58_WALLET_IDS_BY_ACCOUNTS_MBR;
             }
 
-            AbiCall::new(factory, SELECTOR_ESCROW_FACTORY_DELETE)
-                .args((id,))
+            common::__puya_client_SelectorEscrowFactoryAbi::delete(factory, id)
                 .submit();
             self._refund_mbr_to_controlled(factoryRefund);
         }

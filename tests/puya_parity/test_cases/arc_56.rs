@@ -107,7 +107,7 @@ impl Contract {
             bar: UInt8::from_u64(42),
         });
         arc4::emit_raw(
-            puya_sdk::selector!("Anonymous(string,(byte[],uint8))"),
+            puya_sdk::intrinsics::arc28_event_selector::<Anonymous>(),
             (
                 String::from_str("hello"),
                 SharedStruct {
@@ -122,7 +122,7 @@ impl Contract {
     pub fn conditional_emit(&self, should_emit: bool) {
         if should_emit {
             arc4::emit_raw(
-                puya_sdk::selector!("Anonymous2((uint64,uint64),(byte[],uint8))"),
+                puya_sdk::intrinsics::arc28_event_selector::<Anonymous2>(),
                 (
                     EventOnly {
                         x: UInt64::from_u64(42),
@@ -169,6 +169,18 @@ impl Contract {
         assert(h == 42);
         assert(i == 1234);
     }
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Anonymous {
+    f0: String,
+    f1: (DynamicBytes, u8),
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Anonymous2 {
+    f0: (u64, u64),
+    f1: (DynamicBytes, u8),
 }
 
 #[panic_handler]

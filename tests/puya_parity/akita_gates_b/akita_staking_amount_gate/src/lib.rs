@@ -60,19 +60,19 @@ impl StakingAmountGate {
         let app_id = akita_app_list_staking_id(self.akita_dao().value());
 
         if r#type.as_u64() == STAKING_TYPE_HEARTBEAT as u64 {
-            staked = AbiCall::new(AppId(app_id), STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR)
+            staked = AbiCall::new(AppId(app_id), STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR())
                 .args((user, asset, include_escrowed))
                 .submit_ret();
         } else {
             let info: (u64, u64, u64, u64) =
-                AbiCall::new(AppId(app_id), STAKING_GET_INFO_SELECTOR_FIXED)
+                AbiCall::new(AppId(app_id), STAKING_GET_INFO_SELECTOR_FIXED())
                     .args((user, (asset, r#type)))
                     .submit_ret();
             let mut amount_staked = info.0;
 
             if r#type.as_u64() == STAKING_TYPE_SOFT as u64 && amount_staked > 0 {
                 let (_valid, balance): (bool, u64) =
-                    AbiCall::new(AppId(app_id), STAKING_SOFT_CHECK_SELECTOR)
+                    AbiCall::new(AppId(app_id), STAKING_SOFT_CHECK_SELECTOR())
                         .args((user, asset))
                         .submit_ret();
                 if balance < amount_staked {

@@ -781,7 +781,7 @@ pub fn at_rest_principal_of(
 // --- Legacy registry helpers ----------------------------------------------------------------
 
 pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
-    let data: Bytes = AbiCall::new(AppId(escrow_factory), selector!("get(address)byte[]")).args((address,)).submit_ret();
+    let data: Bytes = __puya_client_AkitaRaffleCollectibleCommonAbi::get(AppId(escrow_factory), address).submit_ret();
     if data.len() != 8 {
         return 0;
     }
@@ -849,7 +849,7 @@ pub fn gate_check(gate_idx: u64, dao: u64, caller: Address, id: u64) -> bool {
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
-            == Bytes::from_slice(selector!("mustCheck(address,uint64,byte[][])void"))
+            == puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::must_check)
         && gate_txn.app_args(1) == caller.as_bytes()
         && gate_txn.app_args(2) == Bytes::from_u64(id)
 }
@@ -860,9 +860,7 @@ pub fn gate_check_ctx(gate_idx: u64, dao: u64, ctx: GateCtx, id: u64) -> bool {
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
-            == Bytes::from_slice(selector!(
-                "mustCheckFor((address,uint64,address),uint64,byte[][])void"
-            ))
+            == puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::must_check_for)
         && gate_txn.app_args(1) == ctx.arc4_encode()
         && gate_txn.app_args(2) == Bytes::from_u64(id)
 }
@@ -903,7 +901,7 @@ fn abi_rewards_opt_in(rewards_app: u64, payment_amount: u64, asset: u64) {
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(selector!("optIn(pay,uint64)void")));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::opt_in));
     itxn::field_application_args(asset.arc4_encode());
     itxn::field_fee(0);
     itxn::submit();
@@ -926,9 +924,7 @@ fn abi_create_instant_disbursement(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::create_instant_disbursement));
     itxn::field_application_args(time_to_unlock.arc4_encode());
     itxn::field_application_args(expiration.arc4_encode());
     itxn::field_application_args(allocations.arc4_encode());
@@ -967,9 +963,7 @@ fn abi_create_instant_asa_disbursement(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(rewards_app));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "createInstantAsaDisbursement(pay,axfer,uint64,uint64,(address,uint64)[],address)uint64"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::create_instant_asa_disbursement));
     itxn::field_application_args(time_to_unlock.arc4_encode());
     itxn::field_application_args(expiration.arc4_encode());
     itxn::field_application_args(allocations.arc4_encode());
@@ -1071,7 +1065,7 @@ pub fn get_escrow_id(dao: u64, name: String) -> u64 {
     let wallet_id = get_akita_dao_wallet_id(dao);
     let mut names = Array::<String>::new();
     names.push(name);
-    let infos: Array<(u64, Address, bool)> = AbiCall::new(AppId(wallet_id), selector!("arc58_getEscrows(string[])(uint64,address,bool)[]")).args((names,)).submit_ret();
+    let infos: Array<(u64, Address, bool)> = __puya_client_AkitaRaffleCollectibleCommonAbi::arc58_get_escrows(AppId(wallet_id), names).submit_ret();
     let info = infos.get(0);
     puya_sdk::logged_assert!(info.0 != 0, "errNesc");
     info.0
@@ -1099,9 +1093,7 @@ pub fn opt_akita_escrow_in_and_send(
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(wallet_id));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::arc58_rekey_to_plugin));
     itxn::field_application_args(revenue_manager.arc4_encode());
     itxn::field_application_args(CALLER_TYPE_GLOBAL.arc4_encode());
     itxn::field_application_args(escrow.name.arc4_encode());
@@ -1122,9 +1114,7 @@ pub fn opt_akita_escrow_in_and_send(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(revenue_manager));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "optIn(uint64,bool,uint64[],pay)void"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::opt_in_2));
     itxn::field_application_args(wallet_id.arc4_encode());
     itxn::field_application_args(true.arc4_encode());
     itxn::field_application_args(assets.arc4_encode());
@@ -1134,9 +1124,7 @@ pub fn opt_akita_escrow_in_and_send(
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(AppId(wallet_id));
-    itxn::field_application_args(Bytes::from_slice(selector!(
-        "arc58_verifyAuthAddress()void"
-    )));
+    itxn::field_application_args(puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::arc58_verify_auth_address));
     itxn::field_fee(0);
 
     // 5. optional asset transfer to the escrow
@@ -1406,7 +1394,7 @@ pub fn impact_range(impact: u64, min: u64, max: u64) -> u64 {
 
 pub fn get_user_impact(dao: u64, account: Address) -> u64 {
     let impact_app = get_social_app_list(dao).impact;
-    AbiCall::new(AppId(impact_app), selector!("getUserImpact(address)uint64")).args((account,)).submit_ret::<u64>()
+    AbiCall::new(AppId(impact_app), puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::get_user_impact)).args((account,)).submit_ret::<u64>()
 }
 
 pub fn royalties(dao: u64, asset: AssetId, name: String, proof: Array<FixedBytes<32>>) -> u64 {
@@ -1415,7 +1403,7 @@ pub fn royalties(dao: u64, asset: AssetId, name: String, proof: Array<FixedBytes
     }
     let meta = get_akita_app_list(dao).metaMerkles;
     let leaf = intrinsics::sha256(intrinsics::sha256(Bytes::from_u64(asset.0)));
-    let royalty_string: String = AbiCall::new(AppId(meta), selector!("verifiedMustRead(address,string,byte[32],byte[32][],uint64,string)string")).args(( asset.creator(), name, FixedBytes::<32>::from_bytes(leaf), proof, 1u64, String::from_str("royalty"), )).submit_ret();
+    let royalty_string: String = __puya_client_AkitaRaffleCollectibleCommonAbi::verified_must_read(AppId(meta), asset.creator(), name, FixedBytes::<32>::from_bytes(leaf), proof, 1u64, String::from_str("royalty")).submit_ret();
     let mut creator_royalty: u64 = 0;
     let raw = royalty_string.as_bytes();
     if raw.len() > 0 {
@@ -1890,7 +1878,7 @@ pub trait FactoryBase: FactoryState {
                 && txn.num_app_args() == 3
                 && txn.on_completion() == OnCompletion::NoOp as u64
                 && txn.app_args(0)
-                    == Bytes::from_slice(selector!("initBoxedContract(string,uint64)void"))
+                    == puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::init_boxed_contract)
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
@@ -2018,3 +2006,42 @@ pub trait RaffleBase {
         AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
     }
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait AkitaRaffleCollectibleCommonAbi {
+    #[puya_sdk::method(name = "get")]
+    fn get(&self, arg0: puya_sdk::Address) -> puya_sdk::Bytes;
+    #[puya_sdk::method(name = "mustCheck")]
+    fn must_check(&self, arg0: puya_sdk::Address, arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+    #[puya_sdk::method(name = "mustCheckFor")]
+    fn must_check_for(&self, arg0: (puya_sdk::Address, u64, puya_sdk::Address), arg1: u64, arg2: puya_sdk::DynamicArray<puya_sdk::Bytes>);
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64);
+    #[puya_sdk::method(name = "createInstantDisbursement")]
+    fn create_instant_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>, arg4: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "createInstantAsaDisbursement")]
+    fn create_instant_asa_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: u64, arg4: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>, arg5: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "arc58_getEscrows")]
+    fn arc58_get_escrows(&self, arg0: puya_sdk::DynamicArray<puya_sdk::String>) -> puya_sdk::DynamicArray<(u64, puya_sdk::Address, bool)>;
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
+    fn arc58_rekey_to_plugin(&self, arg0: u64, arg1: u64, arg2: puya_sdk::String, arg3: puya_sdk::DynamicArray<u64>, arg4: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "optIn")]
+    fn opt_in_2(&self, arg0: u64, arg1: bool, arg2: puya_sdk::DynamicArray<u64>, arg3: puya_sdk::gtxn::PaymentTxn);
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
+    fn arc58_verify_auth_address(&self);
+    #[puya_sdk::method(name = "getUserImpact")]
+    fn get_user_impact(&self, arg0: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "verifiedMustRead")]
+    fn verified_must_read(&self, arg0: puya_sdk::Address, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64, arg5: puya_sdk::String) -> puya_sdk::String;
+    #[puya_sdk::method(name = "initBoxedContract")]
+    fn init_boxed_contract(&self, arg0: puya_sdk::String, arg1: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct AkitaRaffleCollectibleCommonAbiMarker;
+impl AkitaRaffleCollectibleCommonAbi for AkitaRaffleCollectibleCommonAbiMarker {}
+

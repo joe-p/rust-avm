@@ -162,14 +162,14 @@ impl Guild {
     }
 
     fn validateSettings(&self, settings: GuildProposalSettings) {
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VALIDATE_SETTINGS)
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VALIDATE_SETTINGS())
             .args((settings,))
             .submit();
     }
 
     fn validateWallet(&self, wallet: AppId) {
         logged_assert!(wallet.0 > 0, "errGwlk");
-        let admin: Address = AbiCall::new(wallet, SEL_ACCOUNT_GET_ADMIN).submit_ret::<Address>();
+        let admin: Address = AbiCall::new(wallet, SEL_ACCOUNT_GET_ADMIN()).submit_ret::<Address>();
         logged_assert!(
             admin == global::current_application_address(),
             "errGwlk"
@@ -307,7 +307,7 @@ impl Guild {
             return;
         }
         self.pay(treasury, global::asset_opt_in_min_balance());
-        AbiCall::new(self.wallet.get(), SEL_ACCOUNT_REKEY_TO)
+        AbiCall::new(self.wallet.get(), SEL_ACCOUNT_REKEY_TO())
             .args((global::current_application_address(), false))
             .submit();
         let wallet = self.wallet.get();
@@ -392,7 +392,7 @@ impl Guild {
     }
 
     fn consensusActionMbr(&self, data: Bytes) -> u64 {
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_ACTION_MBR)
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_ACTION_MBR())
             .args((data,))
             .submit_ret::<u64>()
     }
@@ -806,7 +806,7 @@ impl Guild {
     }
 
     fn governancePower(&self, account: Address, evidence: Bytes, requiredThrough: u64) -> u64 {
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_PROPOSAL_POWER)
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_PROPOSAL_POWER())
             .args((account, evidence, requiredThrough))
             .submit_ret::<u64>()
     }
@@ -882,7 +882,7 @@ impl Guild {
         if !partial {
             self.requireWallet();
         }
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VALIDATE_ACTIVATION).submit();
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VALIDATE_ACTIVATION()).submit();
         self.state.set(arc4::UInt8::from_u64(if partial {
             GUILD_STATE_PARTIALLY_INITIALIZED
         } else {
@@ -956,7 +956,7 @@ impl Guild {
 
         let wallet = self.wallet.get();
         if !plugin.name.is_empty() {
-            AbiCall::new(wallet, SEL_ACCOUNT_ADD_NAMED_PLUGIN)
+            AbiCall::new(wallet, SEL_ACCOUNT_ADD_NAMED_PLUGIN())
                 .args((
                     plugin.name,
                     plugin.plugin,
@@ -975,7 +975,7 @@ impl Guild {
                 ))
                 .submit();
         } else {
-            AbiCall::new(wallet, SEL_ACCOUNT_ADD_PLUGIN)
+            AbiCall::new(wallet, SEL_ACCOUNT_ADD_PLUGIN())
                 .args((
                     plugin.plugin,
                     plugin.caller,
@@ -995,7 +995,7 @@ impl Guild {
         }
 
         if !plugin.escrow.is_empty() && plugin.allowances.len() > 0 {
-            AbiCall::new(wallet, SEL_ACCOUNT_ADD_ALLOWANCES)
+            AbiCall::new(wallet, SEL_ACCOUNT_ADD_ALLOWANCES())
                 .args((plugin.escrow, plugin.allowances))
                 .submit();
         }
@@ -1005,7 +1005,7 @@ impl Guild {
         logged_assert!(self.plugin_set_locked.get() == 0, "errGplk");
         let wallet = self.wallet.get();
         if !data.name.is_empty() {
-            let key: WalletPluginKey = AbiCall::new(wallet, SEL_ACCOUNT_GET_NAMED_PLUGIN_KEY)
+            let key: WalletPluginKey = AbiCall::new(wallet, SEL_ACCOUNT_GET_NAMED_PLUGIN_KEY())
                 .args((data.name,))
                 .submit_ret::<WalletPluginKey>();
             logged_assert!(
@@ -1024,11 +1024,11 @@ impl Guild {
             self.forwardFee(self.pluginMbr(data.escrow));
         }
         if !data.name.is_empty() {
-            AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_NAMED_PLUGIN)
+            AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_NAMED_PLUGIN())
                 .args((data.name,))
                 .submit();
         } else {
-            AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_PLUGIN)
+            AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_PLUGIN())
                 .args((data.plugin, data.caller, data.escrow))
                 .submit();
         }
@@ -1038,7 +1038,7 @@ impl Guild {
         logged_assert!(!self.wallet.exists(), "errGwst");
         let walletFactory = self.wallet_factory.get();
         let cost = self.setupCost();
-        let walletID: u64 = AbiCall::new(walletFactory, SEL_ACCOUNT_FACTORY_NEW_ACCOUNT)
+        let walletID: u64 = AbiCall::new(walletFactory, SEL_ACCOUNT_FACTORY_NEW_ACCOUNT())
             .txns((AbiPayment::new(walletFactory.address(), cost),))
             .args((
                 global::zero_address(),
@@ -1067,7 +1067,7 @@ impl Guild {
 
     #[puya_sdk::method(readonly)]
     pub fn consensusConfigurationMbr(&self, config: Bytes) -> u64 {
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_CONFIGURATION_MBR)
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_CONFIGURATION_MBR())
             .args((config,))
             .submit_ret::<u64>()
     }
@@ -1083,7 +1083,7 @@ impl Guild {
         );
         let before = global::current_application_address().balance();
         let consensus = self.consensus.get();
-        AbiCall::new(consensus, SEL_CONSENSUS_CONFIGURE)
+        AbiCall::new(consensus, SEL_CONSENSUS_CONFIGURE())
             .txns((AbiPayment::new(consensus.address(), amount),))
             .args((config,))
             .submit();
@@ -1474,9 +1474,9 @@ impl Guild {
             minimumApprovals: cost.minimumApprovals,
         };
         let consensus = self.consensus.get();
-        let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR)
+        let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR())
             .submit_ret::<u64>();
-        AbiCall::new(consensus, SEL_CONSENSUS_OPEN_PROPOSAL)
+        AbiCall::new(consensus, SEL_CONSENSUS_OPEN_PROPOSAL())
             .txns((AbiPayment::new(consensus.address(), ballotMbr),))
             .args((
                 proposalID,
@@ -1541,14 +1541,14 @@ impl Guild {
             );
         }
         let consensus = self.consensus.get();
-        AbiCall::new(consensus, SEL_CONSENSUS_VOTE)
+        AbiCall::new(consensus, SEL_CONSENSUS_VOTE())
             .txns((AbiPayment::new(consensus.address(), cost),))
             .args((tx::sender(), proposalID, vote, evidence))
             .submit();
     }
 
     fn nextVoteCost(&self, proposalID: u64, voter: Address) -> u64 {
-        let voted: bool = AbiCall::new(self.consensus.get(), SEL_CONSENSUS_HAS_VOTED)
+        let voted: bool = AbiCall::new(self.consensus.get(), SEL_CONSENSUS_HAS_VOTED())
             .args((proposalID, voter))
             .submit_ret::<bool>();
         if voted { 0 } else { GUILD_VOTE_MBR }
@@ -1563,7 +1563,7 @@ impl Guild {
             "errGpst"
         );
         let result: GuildConsensusResult =
-            AbiCall::new(self.consensus.get(), SEL_CONSENSUS_RESOLVE_PROPOSAL)
+            AbiCall::new(self.consensus.get(), SEL_CONSENSUS_RESOLVE_PROPOSAL())
                 .args((proposalID,))
                 .submit_ret::<GuildConsensusResult>();
         if result.approved {
@@ -1592,7 +1592,7 @@ impl Guild {
         );
         let before = global::current_application_address().balance();
         let remaining: u64 =
-            AbiCall::new(self.consensus.get(), SEL_CONSENSUS_CLEANUP_BALLOT)
+            AbiCall::new(self.consensus.get(), SEL_CONSENSUS_CLEANUP_BALLOT())
                 .args((proposalID, voters))
                 .submit_ret::<u64>();
         let after = global::current_application_address().balance();
@@ -1673,7 +1673,7 @@ impl Guild {
                 }
                 GUILD_ACTION_EXECUTE_PLUGIN => {
                     let execution = arc4::decode::<GuildProposalExecution>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_ADD_EXECUTION_KEY)
+                    AbiCall::new(wallet, SEL_ACCOUNT_ADD_EXECUTION_KEY())
                         .args((
                             execution.executionKey,
                             execution.groups,
@@ -1691,7 +1691,7 @@ impl Guild {
                         let _ = self.executions.delete(key);
                         self.refund(funder, GUILD_EXECUTION_MBR);
                     } else {
-                        AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_EXECUTION_KEY)
+                        AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_EXECUTION_KEY())
                             .args((action.executionKey,))
                             .submit();
                     }
@@ -1748,37 +1748,37 @@ impl Guild {
                 }
                 GUILD_ACTION_ADD_ALLOWANCES => {
                     let action = arc4::decode::<GuildProposalAddAllowances>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_ADD_ALLOWANCES)
+                    AbiCall::new(wallet, SEL_ACCOUNT_ADD_ALLOWANCES())
                         .args((action.escrow, action.allowances))
                         .submit();
                 }
                 GUILD_ACTION_REMOVE_ALLOWANCES => {
                     let action = arc4::decode::<GuildProposalRemoveAllowances>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_ALLOWANCES)
+                    AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_ALLOWANCES())
                         .args((action.escrow, action.assets))
                         .submit();
                 }
                 GUILD_ACTION_NEW_ESCROW => {
                     let action = arc4::decode::<GuildProposalNewEscrow>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_NEW_ESCROW)
+                    AbiCall::new(wallet, SEL_ACCOUNT_NEW_ESCROW())
                         .args((action.escrow, action.address))
                         .submit();
                 }
                 GUILD_ACTION_TOGGLE_ESCROW_LOCK => {
                     let action = arc4::decode::<GuildProposalToggleEscrowLock>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_TOGGLE_ESCROW_LOCK)
+                    AbiCall::new(wallet, SEL_ACCOUNT_TOGGLE_ESCROW_LOCK())
                         .args((action.escrow,))
                         .submit();
                 }
                 GUILD_ACTION_RECLAIM => {
                     let action = arc4::decode::<GuildProposalReclaim>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_RECLAIM)
+                    AbiCall::new(wallet, SEL_ACCOUNT_RECLAIM())
                         .args((action.escrow, action.reclaims))
                         .submit();
                 }
                 GUILD_ACTION_DELETE_ESCROW => {
                     let action = arc4::decode::<GuildProposalDeleteEscrow>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_DELETE_ESCROW)
+                    AbiCall::new(wallet, SEL_ACCOUNT_DELETE_ESCROW())
                         .args((action.escrow,))
                         .submit();
                 }
@@ -1797,7 +1797,7 @@ impl Guild {
                 GUILD_ACTION_CONSENSUS => {
                     let amount = self.consensusActionMbr(data);
                     let consensus = self.consensus.get();
-                    AbiCall::new(consensus, SEL_CONSENSUS_APPLY_ACTION)
+                    AbiCall::new(consensus, SEL_CONSENSUS_APPLY_ACTION())
                         .txns((AbiPayment::new(consensus.address(), amount),))
                         .args((proposalID, data))
                         .submit();
@@ -1817,13 +1817,13 @@ impl Guild {
                         self.wallet_factory.exists(),
                         "errGwlf"
                     );
-                    AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_UPDATE_WALLET)
+                    AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_UPDATE_WALLET())
                         .args((self.wallet.get().0,))
                         .submit();
                 }
                 GUILD_ACTION_CHANGE_ADMIN => {
                     let action = arc4::decode::<GuildProposalChangeAdmin>(data);
-                    AbiCall::new(wallet, SEL_ACCOUNT_CHANGE_ADMIN)
+                    AbiCall::new(wallet, SEL_ACCOUNT_CHANGE_ADMIN())
                         .args((action.admin,))
                         .submit();
                     let _ = self.wallet.delete();
@@ -1976,14 +1976,14 @@ impl Guild {
 
     #[puya_sdk::method(readonly)]
     pub fn setupCost(&self) -> u64 {
-        AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_COST)
+        AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_COST())
             .submit_ret::<u64>()
     }
 
     #[puya_sdk::method(readonly)]
     pub fn proposalCost(&self, actions: DynamicArray<(u8, Bytes)>) -> GuildProposalCostInfo {
         let consensus = self.consensus.get();
-        let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR)
+        let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR())
             .submit_ret::<u64>();
         let mut mbr: u64 = self.proposalMbr(actions) + ballotMbr;
         let mut info = GuildProposalCostInfo {
@@ -2080,7 +2080,7 @@ impl Guild {
 
     #[puya_sdk::method(readonly)]
     pub fn getBallot(&self, proposalID: u64) -> GuildConsensusBallot {
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_GET_BALLOT)
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_GET_BALLOT())
             .args((proposalID,))
             .submit_ret::<GuildConsensusBallot>()
     }
@@ -2107,7 +2107,7 @@ impl Guild {
 
     #[puya_sdk::method(readonly)]
     pub fn voteMbr(&self) -> u64 {
-        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VOTE_MBR).submit_ret::<u64>()
+        AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VOTE_MBR()).submit_ret::<u64>()
     }
 
     #[puya_sdk::method(readonly)]

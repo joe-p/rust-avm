@@ -21,22 +21,46 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const GET_VALIDATOR_CONFIG: &[u8; 4] = selector!(
-    "getValidatorConfig(uint64)(uint64,address,address,uint64,uint8,address,uint64[4],uint64,uint64,uint64,uint32,uint32,address,uint64,uint64,uint8,uint64,uint64)"
-);
-const GET_VALIDATOR_STATE: &[u8; 4] =
-    selector!("getValidatorState(uint64)(uint16,uint64,uint64,uint64)");
-const GET_VALIDATOR_OWNER_AND_MANAGER: &[u8; 4] =
-    selector!("getValidatorOwnerAndManager(uint64)(address,address)");
-const GET_POOL_APP_ID: &[u8; 4] = selector!("getPoolAppId(uint64,uint64)uint64");
-const SET_TOKEN_PAYOUT_RATIO: &[u8; 4] =
-    selector!("setTokenPayoutRatio(uint64)(uint64[24],uint64)");
-const PROXIED_SET_TOKEN_PAYOUT_RATIO: &[u8; 4] =
-    selector!("proxiedSetTokenPayoutRatio((uint64,uint64,uint64))(uint64[24],uint64)");
-const STAKE_UPDATED_VIA_REWARDS: &[u8; 4] =
-    selector!("stakeUpdatedViaRewards((uint64,uint64,uint64),uint64,uint64,uint64,uint64)void");
-const STAKE_REMOVED: &[u8; 4] =
-    selector!("stakeRemoved((uint64,uint64,uint64),address,uint64,uint64,bool)void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GET_VALIDATOR_CONFIG() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::get_validator_config)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GET_VALIDATOR_STATE() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::get_validator_state)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GET_VALIDATOR_OWNER_AND_MANAGER() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::get_validator_owner_and_manager)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn GET_POOL_APP_ID() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::get_pool_app_id)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn SET_TOKEN_PAYOUT_RATIO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::set_token_payout_ratio)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn PROXIED_SET_TOKEN_PAYOUT_RATIO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::proxied_set_token_payout_ratio)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKE_UPDATED_VIA_REWARDS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::stake_updated_via_rewards)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn STAKE_REMOVED() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<StakingPoolAbiMarker as StakingPoolAbi>::stake_removed)
+}
 
 #[puya_sdk::contract]
 pub struct StakingPool {
@@ -380,23 +404,23 @@ impl StakingPool {
         let mut our_pool_pct_of_whole = 0;
         if is_token_eligible {
             let ratio: PoolTokenPayoutRatio = if pool_id == 1 {
-                AbiCall::new(validator_app, SET_TOKEN_PAYOUT_RATIO)
+                AbiCall::new(validator_app, SET_TOKEN_PAYOUT_RATIO())
                     .args((validator_id,))
                     .submit_ret::<PoolTokenPayoutRatio>()
             } else {
-                let pool_one_app: u64 = AbiCall::new(validator_app, GET_POOL_APP_ID)
+                let pool_one_app: u64 = AbiCall::new(validator_app, GET_POOL_APP_ID())
                     .args((validator_id, 1u64))
                     .submit_ret::<u64>();
                 pool_one_address = AppId(pool_one_app).address();
                 // ask pool 1 to call the validator, which only accepts this call from pool 1
-                AbiCall::new(AppId(pool_one_app), PROXIED_SET_TOKEN_PAYOUT_RATIO)
+                AbiCall::new(AppId(pool_one_app), PROXIED_SET_TOKEN_PAYOUT_RATIO())
                     .args((self.pool_key(),))
                     .submit_ret::<PoolTokenPayoutRatio>()
             };
             our_pool_pct_of_whole = ratio.pool_pct_of_whole.get(pool_id - 1);
         }
 
-        let validator_state: ValidatorCurState = AbiCall::new(validator_app, GET_VALIDATOR_STATE)
+        let validator_state: ValidatorCurState = AbiCall::new(validator_app, GET_VALIDATOR_STATE())
             .args((validator_id,))
             .submit_ret::<ValidatorCurState>();
 
@@ -605,7 +629,7 @@ impl StakingPool {
             .set(self.reward_accumulator.get() + increased_stake);
 
         // Tell the validator contract about the new stake
-        begin_app_call(validator_app.0, STAKE_UPDATED_VIA_REWARDS);
+        begin_app_call(validator_app.0, STAKE_UPDATED_VIA_REWARDS());
         arg(self.pool_key());
         arg(increased_stake);
         arg(token_reward_paid_out);
@@ -664,7 +688,7 @@ impl StakingPool {
     pub fn link_to_nfd(&self, nfd_app_id: u64, nfd_name: String) {
         assert(self.is_owner_or_manager_caller());
 
-        begin_app_call(template_var::<u64>("nfdRegistryAppId"), b"verify_nfd_addr");
+        begin_app_call(template_var::<u64>("nfdRegistryAppId"), puya_sdk::Bytes::from_str("verify_nfd_addr"));
         itxn::field_application_args(nfd_name.as_bytes());
         itxn::field_application_args(Bytes::from_u64(nfd_app_id));
         itxn::field_application_args(global::current_application_address().as_bytes());
@@ -687,13 +711,13 @@ impl StakingPool {
         assert(pool_key.pool_id != 1);
 
         let validator_app = self.creating_validator_contract_app_id.get();
-        let caller_pool_app_id: u64 = AbiCall::new(validator_app, GET_POOL_APP_ID)
+        let caller_pool_app_id: u64 = AbiCall::new(validator_app, GET_POOL_APP_ID())
             .args((pool_key.id, pool_key.pool_id))
             .submit_ret::<u64>();
         assert(caller_pool_app_id == pool_key.pool_app_id);
         assert(tx::sender() == AppId(pool_key.pool_app_id).address());
 
-        AbiCall::new(validator_app, SET_TOKEN_PAYOUT_RATIO)
+        AbiCall::new(validator_app, SET_TOKEN_PAYOUT_RATIO())
             .args((self.validator_id.get(),))
             .submit_ret::<PoolTokenPayoutRatio>()
     }
@@ -709,7 +733,7 @@ impl StakingPool {
     fn validator_config(&self) -> ValidatorConfig {
         AbiCall::new(
             self.creating_validator_contract_app_id.get(),
-            GET_VALIDATOR_CONFIG,
+            GET_VALIDATOR_CONFIG(),
         )
         .args((self.validator_id.get(),))
         .submit_ret::<ValidatorConfig>()
@@ -718,7 +742,7 @@ impl StakingPool {
     fn is_owner_or_manager_caller(&self) -> bool {
         let (owner, manager): (Address, Address) = AbiCall::new(
             self.creating_validator_contract_app_id.get(),
-            GET_VALIDATOR_OWNER_AND_MANAGER,
+            GET_VALIDATOR_OWNER_AND_MANAGER(),
         )
         .args((self.validator_id.get(),))
         .submit_ret::<(Address, Address)>();
@@ -743,7 +767,7 @@ impl StakingPool {
     ) {
         begin_app_call(
             self.creating_validator_contract_app_id.get().0,
-            STAKE_REMOVED,
+            STAKE_REMOVED(),
         );
         arg(self.pool_key());
         arg(staker);
@@ -850,3 +874,32 @@ fn send_payment(receiver: Address, amount: u64, note: Bytes) {
     itxn::field_fee(0);
     itxn::submit();
 }
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait StakingPoolAbi {
+    #[puya_sdk::method(name = "getValidatorConfig")]
+    fn get_validator_config(&self, arg0: u64) -> ValidatorConfig;
+    #[puya_sdk::method(name = "getValidatorState")]
+    fn get_validator_state(&self, arg0: u64) -> (u16, u64, u64, u64);
+    #[puya_sdk::method(name = "getValidatorOwnerAndManager")]
+    fn get_validator_owner_and_manager(&self, arg0: u64) -> (puya_sdk::Address, puya_sdk::Address);
+    #[puya_sdk::method(name = "getPoolAppId")]
+    fn get_pool_app_id(&self, arg0: u64, arg1: u64) -> u64;
+    #[puya_sdk::method(name = "setTokenPayoutRatio")]
+    fn set_token_payout_ratio(&self, arg0: u64) -> (puya_sdk::FixedArray<u64, 24>, u64);
+    #[puya_sdk::method(name = "proxiedSetTokenPayoutRatio")]
+    fn proxied_set_token_payout_ratio(&self, arg0: (u64, u64, u64)) -> (puya_sdk::FixedArray<u64, 24>, u64);
+    #[puya_sdk::method(name = "stakeUpdatedViaRewards")]
+    fn stake_updated_via_rewards(&self, arg0: (u64, u64, u64), arg1: u64, arg2: u64, arg3: u64, arg4: u64);
+    #[puya_sdk::method(name = "stakeRemoved")]
+    fn stake_removed(&self, arg0: (u64, u64, u64), arg1: puya_sdk::Address, arg2: u64, arg3: u64, arg4: bool);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct StakingPoolAbiMarker;
+impl StakingPoolAbi for StakingPoolAbiMarker {}
+

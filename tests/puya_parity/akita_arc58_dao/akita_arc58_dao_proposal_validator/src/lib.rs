@@ -141,7 +141,7 @@ impl AkitaDAOProposalValidator {
                     logged_assert!(self.namedPluginExists(wallet, a.name), "errNplg");
                     let key: PluginKey = AbiCall::new(
                         AppId(wallet),
-                        SEL_ARC58_GET_NAMED_PLUGIN_KEY,
+                        SEL_ARC58_GET_NAMED_PLUGIN_KEY(),
                     )
                     .args((a.name,))
                     .submit_ret();
@@ -300,7 +300,7 @@ impl AkitaDAOProposalValidator {
     fn pluginExists(&self, wallet: u64, key: PluginKey) -> bool {
         let mut keys = Array::<PluginKey>::new();
         keys.push(key);
-        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_PLUGINS)
+        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_PLUGINS())
             .args((keys,))
             .submit_ret();
         infos.get(0).11 != 0
@@ -309,7 +309,7 @@ impl AkitaDAOProposalValidator {
     fn getPlugin(&self, wallet: u64, key: PluginKey) -> PluginInfo {
         let mut keys = Array::<PluginKey>::new();
         keys.push(key);
-        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_PLUGINS)
+        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_PLUGINS())
             .args((keys,))
             .submit_ret();
         infos.get(0)
@@ -318,7 +318,7 @@ impl AkitaDAOProposalValidator {
     fn namedPluginExists(&self, wallet: u64, name: String) -> bool {
         let mut names = Array::<String>::new();
         names.push(name);
-        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_NAMED_PLUGINS)
+        let infos: Array<PluginInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_NAMED_PLUGINS())
             .args((names,))
             .submit_ret();
         infos.get(0).11 != 0
@@ -327,7 +327,7 @@ impl AkitaDAOProposalValidator {
     fn escrowExists(&self, wallet: u64, escrow: String) -> bool {
         let mut escrows = Array::<String>::new();
         escrows.push(escrow);
-        let infos: Array<EscrowInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_ESCROWS)
+        let infos: Array<EscrowInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_ESCROWS())
             .args((escrows,))
             .submit_ret();
         infos.get(0).1 != Address::zero()
@@ -335,7 +335,7 @@ impl AkitaDAOProposalValidator {
 
     fn allowanceCheck(&self, wallet: u64, escrow: String, assets: Array<u64>) -> (bool, bool) {
         let info: Array<AllowanceInfo> =
-            AbiCall::new(AppId(wallet), SEL_ARC58_GET_ALLOWANCES)
+            AbiCall::new(AppId(wallet), SEL_ARC58_GET_ALLOWANCES())
                 .args((escrow, assets))
                 .submit_ret();
         let mut anyExist = false;
@@ -356,7 +356,7 @@ impl AkitaDAOProposalValidator {
     fn executionExists(&self, wallet: u64, lease: FixedBytes<32>) -> bool {
         let mut leases = Array::<FixedBytes<32>>::new();
         leases.push(lease);
-        let infos: Array<ExecutionInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_EXECUTIONS)
+        let infos: Array<ExecutionInfo> = AbiCall::new(AppId(wallet), SEL_ARC58_GET_EXECUTIONS())
             .args((leases,))
             .submit_ret();
         infos.get(0).0.len() > 0

@@ -23,30 +23,81 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
-const REWARDS_CREATE_DISBURSEMENT: &[u8; 4] =
-    selector!("createDisbursement(pay,string,uint64,uint64,string,address)uint64");
-const REWARDS_LEGACY_CREATE_DISBURSEMENT: &[u8; 4] =
-    selector!("createDisbursement(pay,string,uint64,uint64,string)uint64");
-const REWARDS_EDIT_DISBURSEMENT: &[u8; 4] =
-    selector!("editDisbursement(uint64,string,uint64,uint64,string)void");
-const REWARDS_CREATE_USER_ALLOCATIONS: &[u8; 4] =
-    selector!("createUserAllocations(pay,uint64,(address,uint64)[])void");
-const REWARDS_CREATE_ASA_USER_ALLOCATIONS: &[u8; 4] =
-    selector!("createAsaUserAllocations(axfer,uint64,(address,uint64)[])void");
-const REWARDS_FINALIZE_DISBURSEMENT: &[u8; 4] = selector!("finalizeDisbursement(uint64)void");
-const REWARDS_CREATE_INSTANT_DISBURSEMENT: &[u8; 4] =
-    selector!("createInstantDisbursement(pay,uint64,uint64,(address,uint64)[])uint64");
-const REWARDS_CREATE_INSTANT_ASA_DISBURSEMENT: &[u8; 4] =
-    selector!("createInstantAsaDisbursement(pay,axfer,uint64,uint64,(address,uint64)[])uint64");
-const REWARDS_CLAIM_REWARDS: &[u8; 4] = selector!("claimRewards((uint64,uint64)[])void");
-const REWARDS_RECLAIM_REWARDS: &[u8; 4] =
-    selector!("reclaimRewards(uint64,(address,uint64)[])void");
-const REWARDS_WITHDRAW_MBR_CREDITS: &[u8; 4] =
-    selector!("withdrawMbrCredits(uint64,uint64)void");
-const REWARDS_CLOSE_DISBURSEMENT: &[u8; 4] = selector!("closeDisbursement(uint64)void");
-const INBOX_CLAIM: &[u8; 4] = selector!("arc59_claim(uint64)void");
-const INBOX_REJECT: &[u8; 4] = selector!("arc59_reject(uint64)void");
-const INBOX_CLAIM_ALGO: &[u8; 4] = selector!("arc59_claimAlgo()void");
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CREATE_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_LEGACY_CREATE_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsLegacyAbiMarker as RewardsLegacyAbi>::create_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_EDIT_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::edit_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CREATE_USER_ALLOCATIONS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_user_allocations)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CREATE_ASA_USER_ALLOCATIONS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_asa_user_allocations)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_FINALIZE_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::finalize_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CREATE_INSTANT_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_instant_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CREATE_INSTANT_ASA_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::create_instant_asa_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CLAIM_REWARDS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::claim_rewards)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_RECLAIM_REWARDS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::reclaim_rewards)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_WITHDRAW_MBR_CREDITS() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::withdraw_mbr_credits)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn REWARDS_CLOSE_DISBURSEMENT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<RewardsAbiMarker as RewardsAbi>::close_disbursement)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn INBOX_CLAIM() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc59InboxAbiMarker as Arc59InboxAbi>::arc59_claim)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn INBOX_REJECT() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc59InboxAbiMarker as Arc59InboxAbi>::arc59_reject)
+}
+#[inline(always)]
+#[allow(non_snake_case)]
+fn INBOX_CLAIM_ALGO() -> puya_sdk::Bytes {
+    puya_sdk::arc4::method_selector(<Arc59InboxAbiMarker as Arc59InboxAbi>::arc59_claim_algo)
+}
 
 #[puya_sdk::contract]
 pub struct RewardsPlugin {
@@ -107,7 +158,7 @@ impl RewardsPlugin {
             None,
         );
         next_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_CREATE_DISBURSEMENT);
+        app_selector(REWARDS_CREATE_DISBURSEMENT());
         app_arg(title);
         app_arg(timeToUnlock);
         app_arg(expiration);
@@ -140,7 +191,7 @@ impl RewardsPlugin {
             None,
         );
         next_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_LEGACY_CREATE_DISBURSEMENT);
+        app_selector(REWARDS_LEGACY_CREATE_DISBURSEMENT());
         app_arg(title);
         app_arg(timeToUnlock);
         app_arg(expiration);
@@ -165,7 +216,7 @@ impl RewardsPlugin {
         let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_EDIT_DISBURSEMENT);
+        app_selector(REWARDS_EDIT_DISBURSEMENT());
         app_arg(id);
         app_arg(title);
         app_arg(timeToUnlock);
@@ -189,7 +240,7 @@ impl RewardsPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), rewardsAddr, sum, None);
         next_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_CREATE_USER_ALLOCATIONS);
+        app_selector(REWARDS_CREATE_USER_ALLOCATIONS());
         app_arg(id);
         app_arg(allocations);
         submit();
@@ -211,7 +262,7 @@ impl RewardsPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_asset_transfer(Some(sender), assetID, rewardsAddr, sum, None);
         next_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_CREATE_ASA_USER_ALLOCATIONS);
+        app_selector(REWARDS_CREATE_ASA_USER_ALLOCATIONS());
         app_arg(id);
         app_arg(allocations);
         submit();
@@ -223,7 +274,7 @@ impl RewardsPlugin {
         let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_FINALIZE_DISBURSEMENT);
+        app_selector(REWARDS_FINALIZE_DISBURSEMENT());
         app_arg(id);
         submit();
     }
@@ -247,7 +298,7 @@ impl RewardsPlugin {
 
         begin_payment(Some(sender), rewardsAddr, mbrAmount + sum, None);
         next_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_CREATE_INSTANT_DISBURSEMENT);
+        app_selector(REWARDS_CREATE_INSTANT_DISBURSEMENT());
         app_arg(timeToUnlock);
         app_arg(expiration);
         app_arg(allocations);
@@ -276,7 +327,7 @@ impl RewardsPlugin {
         begin_payment(Some(sender), rewardsAddr, mbrAmount, None);
         next_asset_transfer(Some(sender), assetID, rewardsAddr, sum, None);
         next_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_CREATE_INSTANT_ASA_DISBURSEMENT);
+        app_selector(REWARDS_CREATE_INSTANT_ASA_DISBURSEMENT());
         app_arg(timeToUnlock);
         app_arg(expiration);
         app_arg(allocations);
@@ -295,7 +346,7 @@ impl RewardsPlugin {
         let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_CLAIM_REWARDS);
+        app_selector(REWARDS_CLAIM_REWARDS());
         app_arg(rewards);
         submit();
     }
@@ -312,7 +363,7 @@ impl RewardsPlugin {
         let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
-        app_selector(REWARDS_RECLAIM_REWARDS);
+        app_selector(REWARDS_RECLAIM_REWARDS());
         app_arg(id);
         app_arg(reclaims);
         submit();
@@ -330,7 +381,7 @@ impl RewardsPlugin {
         puya_sdk::logged_assert!(legacy != 0, "errRwap");
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), legacy, Some(rekeyTo));
-        app_selector(REWARDS_CLAIM_REWARDS);
+        app_selector(REWARDS_CLAIM_REWARDS());
         app_arg(rewards);
         submit();
     }
@@ -348,7 +399,7 @@ impl RewardsPlugin {
         puya_sdk::logged_assert!(legacy != 0, "errRwap");
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), legacy, Some(rekeyTo));
-        app_selector(REWARDS_RECLAIM_REWARDS);
+        app_selector(REWARDS_RECLAIM_REWARDS());
         app_arg(id);
         app_arg(reclaims);
         submit();
@@ -367,7 +418,7 @@ impl RewardsPlugin {
         self.assert_known_rewards(rewardsApp);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsApp, Some(rekeyTo));
-        app_selector(REWARDS_WITHDRAW_MBR_CREDITS);
+        app_selector(REWARDS_WITHDRAW_MBR_CREDITS());
         app_arg(id);
         app_arg(amount);
         submit();
@@ -385,7 +436,7 @@ impl RewardsPlugin {
         self.assert_known_rewards(rewardsApp);
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsApp, Some(rekeyTo));
-        app_selector(REWARDS_CLOSE_DISBURSEMENT);
+        app_selector(REWARDS_CLOSE_DISBURSEMENT());
         app_arg(id);
         submit();
     }
@@ -400,7 +451,7 @@ impl RewardsPlugin {
         let inbox = self.inbox_router.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), inbox, Some(rekeyTo));
-        app_selector(INBOX_CLAIM);
+        app_selector(INBOX_CLAIM());
         app_arg(asset);
         submit();
     }
@@ -411,7 +462,7 @@ impl RewardsPlugin {
         let inbox = self.inbox_router.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), inbox, Some(rekeyTo));
-        app_selector(INBOX_REJECT);
+        app_selector(INBOX_REJECT());
         app_arg(asset);
         submit();
     }
@@ -422,7 +473,7 @@ impl RewardsPlugin {
         let inbox = self.inbox_router.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), inbox, Some(rekeyTo));
-        app_selector(INBOX_CLAIM_ALGO);
+        app_selector(INBOX_CLAIM_ALGO());
         submit();
     }
 
@@ -430,3 +481,64 @@ impl RewardsPlugin {
 
 impl AkitaBase for RewardsPlugin {}
 impl BaseRewards for RewardsPlugin {}
+
+// ============================================================================
+// ABI traits inferred from method signatures (`arc4::method_selector`)
+// ============================================================================
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait Arc59InboxAbi {
+    #[puya_sdk::method(name = "arc59_claim")]
+    fn arc59_claim(&self, arg0: u64);
+    #[puya_sdk::method(name = "arc59_reject")]
+    fn arc59_reject(&self, arg0: u64);
+    #[puya_sdk::method(name = "arc59_claimAlgo")]
+    fn arc59_claim_algo(&self);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct Arc59InboxAbiMarker;
+impl Arc59InboxAbi for Arc59InboxAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait RewardsAbi {
+    #[puya_sdk::method(name = "createDisbursement")]
+    fn create_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: u64, arg3: u64, arg4: puya_sdk::String, arg5: puya_sdk::Address) -> u64;
+    #[puya_sdk::method(name = "editDisbursement")]
+    fn edit_disbursement(&self, arg0: u64, arg1: puya_sdk::String, arg2: u64, arg3: u64, arg4: puya_sdk::String);
+    #[puya_sdk::method(name = "createUserAllocations")]
+    fn create_user_allocations(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>);
+    #[puya_sdk::method(name = "createAsaUserAllocations")]
+    fn create_asa_user_allocations(&self, arg0: puya_sdk::gtxn::AssetTransferTxn, arg1: u64, arg2: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>);
+    #[puya_sdk::method(name = "finalizeDisbursement")]
+    fn finalize_disbursement(&self, arg0: u64);
+    #[puya_sdk::method(name = "createInstantDisbursement")]
+    fn create_instant_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: u64, arg2: u64, arg3: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>) -> u64;
+    #[puya_sdk::method(name = "createInstantAsaDisbursement")]
+    fn create_instant_asa_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::gtxn::AssetTransferTxn, arg2: u64, arg3: u64, arg4: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>) -> u64;
+    #[puya_sdk::method(name = "claimRewards")]
+    fn claim_rewards(&self, arg0: puya_sdk::DynamicArray<(u64, u64)>);
+    #[puya_sdk::method(name = "reclaimRewards")]
+    fn reclaim_rewards(&self, arg0: u64, arg1: puya_sdk::DynamicArray<(puya_sdk::Address, u64)>);
+    #[puya_sdk::method(name = "withdrawMbrCredits")]
+    fn withdraw_mbr_credits(&self, arg0: u64, arg1: u64);
+    #[puya_sdk::method(name = "closeDisbursement")]
+    fn close_disbursement(&self, arg0: u64);
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct RewardsAbiMarker;
+impl RewardsAbi for RewardsAbiMarker {}
+
+#[allow(dead_code, non_snake_case)]
+#[puya_sdk::contract]
+pub trait RewardsLegacyAbi {
+    #[puya_sdk::method(name = "createDisbursement")]
+    fn create_disbursement(&self, arg0: puya_sdk::gtxn::PaymentTxn, arg1: puya_sdk::String, arg2: u64, arg3: u64, arg4: puya_sdk::String) -> u64;
+}
+
+#[allow(dead_code, non_camel_case_types)]
+struct RewardsLegacyAbiMarker;
+impl RewardsLegacyAbi for RewardsLegacyAbiMarker {}
+
