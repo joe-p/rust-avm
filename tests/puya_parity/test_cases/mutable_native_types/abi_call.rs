@@ -1,31 +1,31 @@
 #![no_std]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{
     AppId, Arc4Codec, Array, Bytes, FixedArray, OnCompletion, String, TxnType, assert, itxn,
     size_of, tx,
 };
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedStruct {
     pub a: u64,
     pub b: u64,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NestedStruct {
     pub fixed: FixedStruct,
     pub c: u64,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct DynamicStruct {
     pub a: u64,
@@ -37,8 +37,8 @@ pub struct DynamicStruct {
 
 type FixedStruct3 = FixedArray<FixedStruct, 3>;
 
-const CALL_ME_APPROVAL: &[u8] = avm_macros::base64!("C4EBQw==");
-const CALL_ME_CLEAR: &[u8] = avm_macros::base64!("C4EBQw==");
+const CALL_ME_APPROVAL: &[u8] = puya_macros::base64!("C4EBQw==");
+const CALL_ME_CLEAR: &[u8] = puya_macros::base64!("C4EBQw==");
 
 #[inline(always)]
 fn create_call_me() -> AppId {
@@ -58,17 +58,17 @@ fn delete_call_me(app: AppId) {
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(app);
     itxn::field_on_completion(OnCompletion::DeleteApplication);
-    itxn::field_application_args(Bytes::from_slice(avm_macros::selector!("delete()void")));
+    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!("delete()void")));
     itxn::field_fee(0);
     itxn::submit();
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct TestAbiCall;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl TestAbiCall {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_fixed_struct(&self) {
         let app = create_call_me();
         let n = tx::num_app_args();
@@ -76,13 +76,13 @@ impl TestAbiCall {
         let s1 = FixedStruct { a: n + 1, b: n + 2 };
         AbiCall::new(
             app,
-            avm_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
+            puya_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
         )
         .args((s1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            avm_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
+            puya_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
         )
         .submit_ret::<FixedStruct>();
         assert(r1 == s1);
@@ -90,13 +90,13 @@ impl TestAbiCall {
         let s2 = FixedStruct { a: n + 2, b: n + 3 };
         AbiCall::new(
             app,
-            avm_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
+            puya_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
         )
         .args((s2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            avm_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
+            puya_macros::selector!("fixed_struct_ret()(uint64,uint64)"),
         )
         .submit_ret::<FixedStruct>();
         assert(r2 == s2);
@@ -104,7 +104,7 @@ impl TestAbiCall {
         delete_call_me(app);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_nested_struct(&self) {
         let app = create_call_me();
         let n = tx::num_app_args();
@@ -115,13 +115,13 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            avm_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
+            puya_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
         )
         .args((s1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            avm_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
+            puya_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
         )
         .submit_ret::<NestedStruct>();
         assert(r1 == s1);
@@ -132,13 +132,13 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            avm_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
+            puya_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
         )
         .args((s2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            avm_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
+            puya_macros::selector!("nested_struct_ret()((uint64,uint64),uint64)"),
         )
         .submit_ret::<NestedStruct>();
         assert(r2 == s2);
@@ -146,7 +146,7 @@ impl TestAbiCall {
         delete_call_me(app);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_dynamic_struct(&self) {
         let app = create_call_me();
         let n = tx::num_app_args();
@@ -163,7 +163,7 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            avm_macros::selector!(
+            puya_macros::selector!(
                 "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
             ),
         )
@@ -171,7 +171,7 @@ impl TestAbiCall {
         .submit();
         let r1 = AbiCall::new(
             app,
-            avm_macros::selector!(
+            puya_macros::selector!(
                 "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
             ),
         )
@@ -189,7 +189,7 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            avm_macros::selector!(
+            puya_macros::selector!(
                 "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
             ),
         )
@@ -197,7 +197,7 @@ impl TestAbiCall {
         .submit();
         let r2 = AbiCall::new(
             app,
-            avm_macros::selector!(
+            puya_macros::selector!(
                 "dynamic_struct_ret()(uint64,uint64,byte[],string,(uint64,uint64)[])"
             ),
         )
@@ -207,7 +207,7 @@ impl TestAbiCall {
         delete_call_me(app);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_fixed_array(&self) {
         let app = create_call_me();
         let n = tx::num_app_args();
@@ -216,13 +216,13 @@ impl TestAbiCall {
         let arr1 = FixedStruct3::full(fs1);
         AbiCall::new(
             app,
-            avm_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
+            puya_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
         )
         .args((arr1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            avm_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
+            puya_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
         )
         .submit_ret::<FixedStruct3>();
         assert(r1 == arr1);
@@ -231,13 +231,13 @@ impl TestAbiCall {
         let arr2 = FixedStruct3::full(fs2);
         AbiCall::new(
             app,
-            avm_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
+            puya_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
         )
         .args((arr2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            avm_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
+            puya_macros::selector!("fixed_arr_ret()(uint64,uint64)[3]"),
         )
         .submit_ret::<FixedStruct3>();
         assert(r2 == arr2);
@@ -245,7 +245,7 @@ impl TestAbiCall {
         delete_call_me(app);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_native_array(&self) {
         let app = create_call_me();
         let n = tx::num_app_args();
@@ -257,13 +257,13 @@ impl TestAbiCall {
         arr1.push(fs1);
         AbiCall::new(
             app,
-            avm_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
+            puya_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
         )
         .args((arr1,))
         .submit();
         let r1 = AbiCall::new(
             app,
-            avm_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
+            puya_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
         )
         .submit_ret::<Array<FixedStruct>>();
         assert(r1 == arr1);
@@ -275,13 +275,13 @@ impl TestAbiCall {
         arr2.push(fs2);
         AbiCall::new(
             app,
-            avm_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
+            puya_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
         )
         .args((arr2,))
         .submit();
         let r2 = AbiCall::new(
             app,
-            avm_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
+            puya_macros::selector!("native_arr_ret()(uint64,uint64)[]"),
         )
         .submit_ret::<Array<FixedStruct>>();
         assert(r2 == arr2);
@@ -289,21 +289,21 @@ impl TestAbiCall {
         delete_call_me(app);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_log(&self) {
         let app = create_call_me();
 
         let fs = FixedStruct::arc4_default();
         AbiCall::new(
             app,
-            avm_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
+            puya_macros::selector!("fixed_struct_arg((uint64,uint64))void"),
         )
         .args((fs,))
         .submit();
         let ns = NestedStruct::arc4_default();
         AbiCall::new(
             app,
-            avm_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
+            puya_macros::selector!("nested_struct_arg(((uint64,uint64),uint64))void"),
         )
         .args((ns,))
         .submit();
@@ -316,7 +316,7 @@ impl TestAbiCall {
         };
         AbiCall::new(
             app,
-            avm_macros::selector!(
+            puya_macros::selector!(
                 "dynamic_struct_arg((uint64,uint64,byte[],string,(uint64,uint64)[]))void"
             ),
         )
@@ -325,19 +325,19 @@ impl TestAbiCall {
         let fa = FixedStruct3::arc4_default();
         AbiCall::new(
             app,
-            avm_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
+            puya_macros::selector!("fixed_arr_arg((uint64,uint64)[3])void"),
         )
         .args((fa,))
         .submit();
         let na = Array::<FixedStruct>::new();
         AbiCall::new(
             app,
-            avm_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
+            puya_macros::selector!("native_arr_arg((uint64,uint64)[])void"),
         )
         .args((na,))
         .submit();
 
-        AbiCall::new(app, avm_macros::selector!("log_it()void")).submit();
+        AbiCall::new(app, puya_macros::selector!("log_it()void")).submit();
         assert(itxn::num_logs() == 5);
         assert(itxn::log(0) == Bytes::bzero(size_of::<FixedStruct>()));
         assert(itxn::log(1) == Bytes::bzero(size_of::<NestedStruct>()));

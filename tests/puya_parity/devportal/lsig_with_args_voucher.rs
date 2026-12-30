@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{Address, Arc4Codec, TxnType, crypto, global, tx};
+use puya_sdk::{Address, Arc4Codec, TxnType, crypto, global, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct Voucher {
     pub recipient: Address,
@@ -15,7 +15,7 @@ pub struct Voucher {
     pub expires_at: u64,
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 pub fn voucher_redeem(voucher: Voucher) -> bool {
     tx::type_enum() == TxnType::Payment as u64
         && tx::receiver() == voucher.recipient

@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt64, UInt512};
-use avm_sdk::{
+use puya_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt64, UInt512};
+use puya_sdk::{
     Address, Bytes, DynamicArray, ImmutableArray, StaticArray, String, BigUInt,
     arc4_struct, assert, contract, method, tx,
 };
@@ -163,5 +163,5 @@ impl TestContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

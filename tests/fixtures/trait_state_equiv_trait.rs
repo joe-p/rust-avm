@@ -3,7 +3,7 @@
 //! Trait-state side of the trait-vs-direct-field equivalence pair. Must produce identical ARC-56,
 //! approval/clear TEAL, and assembled bytecode to `trait_state_equiv_direct.rs`.
 
-use avm_sdk::{
+use puya_sdk::{
     Address,
     Box,
     BoxMap,
@@ -42,7 +42,7 @@ impl EquivBaseState for InheritanceEquiv {}
 
 #[contract(name = "InheritanceEquiv")]
 impl InheritanceEquiv {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.version().set(1);
         self.counter_seed();
@@ -88,5 +88,5 @@ impl InheritanceEquiv {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

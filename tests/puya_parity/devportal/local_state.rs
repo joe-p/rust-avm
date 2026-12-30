@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, Bytes, LocalState, assert, global, tx};
+use puya_sdk::{Address, AppId, AssetId, Bytes, LocalState, assert, global, tx};
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct LocalStorage {
     local_int: LocalState<u64>,
     local_bytes: LocalState<Bytes>,
@@ -16,9 +16,9 @@ fn read_local_int_plus_1(state: LocalState<u64>, account: Address) -> u64 {
     state.value(account) + 1
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl LocalStorage {
-    #[avm_sdk::method(allow_actions = ["OptIn"])]
+    #[puya_sdk::method(allow_actions = ["OptIn"])]
     pub fn opt_in(&self) {
         let sender = tx::sender();
         self.local_int.set(sender, 10);
@@ -29,12 +29,12 @@ impl LocalStorage {
         self.local_account.set(sender, global::zero_address());
     }
 
-    #[avm_sdk::method(resource_encoding = "index")]
+    #[puya_sdk::method(resource_encoding = "index")]
     pub fn contains_local_data(&self, for_account: Address) -> bool {
         self.local_int.exists(for_account)
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn contains_local_data_example(&self, for_account: Address) -> bool {
@@ -47,21 +47,21 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn get_item_local_data(&self, for_account: Address) -> u64 {
         self.local_int.value(for_account)
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn get_local_data_with_default_int(&self, for_account: Address) -> u64 {
         self.local_int.get_or(for_account, 0)
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn maybe_local_data(&self, for_account: Address) -> (u64, bool) {
@@ -72,7 +72,7 @@ impl LocalStorage {
         (result, exists)
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn get_item_local_data_example(&self, for_account: Address) -> bool {
@@ -85,7 +85,7 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn get_local_data_with_default(&self, for_account: Address) -> bool {
@@ -106,7 +106,7 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn maybe_local_data_example(&self, for_account: Address) -> bool {
@@ -116,12 +116,12 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(resource_encoding = "index")]
+    #[puya_sdk::method(resource_encoding = "index")]
     pub fn set_local_int(&self, for_account: Address, value: u64) {
         self.local_int.set(for_account, value);
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn set_local_data_example(
@@ -146,12 +146,12 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(resource_encoding = "index")]
+    #[puya_sdk::method(resource_encoding = "index")]
     pub fn delete_local_data(&self, for_account: Address) {
         self.local_int.delete(for_account);
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn delete_local_data_example(&self, for_account: Address) -> bool {
@@ -164,7 +164,7 @@ impl LocalStorage {
         true
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index"
     )]
     pub fn pass_proxy_to_subroutine(&self, for_account: Address) -> u64 {
@@ -174,5 +174,5 @@ impl LocalStorage {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

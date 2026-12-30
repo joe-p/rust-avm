@@ -4,8 +4,8 @@
 
 #![allow(dead_code)]
 
-use avm_sdk::arc4;
-use avm_sdk::{Address, Bytes, FixedArray, FixedBytes, GlobalState, String, assert, intrinsics};
+use puya_sdk::arc4;
+use puya_sdk::{Address, Bytes, FixedArray, FixedBytes, GlobalState, String, assert, intrinsics};
 
 // ============================================================================
 // ABI type aliases
@@ -365,23 +365,23 @@ pub const ERR_MISSING_PROPOSAL_APPROVAL_PROGRAM: &str = "Missing proposal approv
 // Shared ARC-4 structs (`common/abi_types.py`)
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct CommitteeMember {
     pub address: Address,
     pub voting_power: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct CouncilVote {
     pub address: Address,
     pub block: bool,
 }
 
-pub type CouncilVotingBox = avm_sdk::DynamicArray<CouncilVote>;
+pub type CouncilVotingBox = puya_sdk::DynamicArray<CouncilVote>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ProposalTypedGlobalState {
     pub proposer: Address,
@@ -407,7 +407,7 @@ pub struct ProposalTypedGlobalState {
     pub nulls: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct TypedGlobalState {
     pub paused_registry: bool,
@@ -441,7 +441,7 @@ pub struct TypedGlobalState {
     pub committee_last_anchor: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct XGovRegistryConfig {
     pub xgov_fee: u64,
@@ -460,7 +460,7 @@ pub struct XGovRegistryConfig {
     pub committee_grace_period: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct XGovSubscribeRequestBoxValue {
     pub xgov_addr: Address,
@@ -468,7 +468,7 @@ pub struct XGovSubscribeRequestBoxValue {
     pub relation_type: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ProposerBoxValue {
     pub active_proposal: bool,
@@ -476,7 +476,7 @@ pub struct ProposerBoxValue {
     pub kyc_expiring: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct XGovBoxValue {
     pub voting_address: Address,
@@ -485,7 +485,7 @@ pub struct XGovBoxValue {
     pub subscription_round: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct VotingState {
     pub quorum_voters: arc4::UInt32,
@@ -509,7 +509,7 @@ pub struct VotingState {
 // reference `config.py` declarations.
 // ============================================================================
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait XgovRegistryConfigState {
     // Role-Based Access Control (RBAC)
     fn xgov_council(&self) -> GlobalState<Address>;
@@ -568,119 +568,119 @@ pub trait XgovRegistryConfigState {
 // XGovRegistryInterface (puyapy `smart_contracts/interfaces/xgov_registry.py`)
 //
 // Shared contract-trait definition for registry implementations and mocks. The
-// `#[avm_sdk::contract]` macro supplies default stubs, dispatch, selectors and ARC-56
+// `#[puya_sdk::contract]` macro supplies default stubs, dispatch, selectors and ARC-56
 // metadata; contracts override custom behavior in a normal trait impl and are discovered
-// dispatch with `#[avm_sdk::contract]`.
+// dispatch with `#[puya_sdk::contract]`.
 // ============================================================================
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait XGovRegistryInterface {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     fn create(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn init_proposal_contract(&self, size: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn load_proposal_contract(&self, offset: u64, data: Bytes);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn delete_proposal_contract_box(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn pause_registry(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn pause_proposals(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn resume_registry(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn resume_proposals(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_xgov_manager(&self, manager: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_payor(&self, payor: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_xgov_council(&self, council: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_xgov_subscriber(&self, subscriber: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_kyc_provider(&self, provider: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_committee_manager(&self, manager: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_xgov_daemon(&self, xgov_daemon: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn config_xgov_registry(&self, config: XGovRegistryConfig);
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(allow_actions = ["UpdateApplication"])]
     fn update_xgov_registry(&self);
 
-    #[avm_sdk::method]
-    fn subscribe_xgov(&self, voting_address: Address, payment: avm_sdk::gtxn::PaymentTransaction);
+    #[puya_sdk::method]
+    fn subscribe_xgov(&self, voting_address: Address, payment: puya_sdk::gtxn::PaymentTransaction);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn unsubscribe_xgov(&self);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn unsubscribe_absentee(&self, xgov_address: Address);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn approve_subscribe_xgov(&self, request_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn reject_subscribe_xgov(&self, request_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn request_subscribe_xgov(
         &self,
         xgov_address: Address,
         owner_address: Address,
         relation_type: u64,
-        payment: avm_sdk::gtxn::PaymentTransaction,
+        payment: puya_sdk::gtxn::PaymentTransaction,
     );
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn request_unsubscribe_xgov(
         &self,
         xgov_address: Address,
         owner_address: Address,
         relation_type: u64,
-        payment: avm_sdk::gtxn::PaymentTransaction,
+        payment: puya_sdk::gtxn::PaymentTransaction,
     );
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn approve_unsubscribe_xgov(&self, request_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn reject_unsubscribe_xgov(&self, request_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_voting_account(&self, xgov_address: Address, voting_address: Address);
 
-    #[avm_sdk::method]
-    fn subscribe_proposer(&self, payment: avm_sdk::gtxn::PaymentTransaction);
+    #[puya_sdk::method]
+    fn subscribe_proposer(&self, payment: puya_sdk::gtxn::PaymentTransaction);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn set_proposer_kyc(&self, proposer: Address, kyc_status: bool, kyc_expiring: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn declare_committee(&self, committee_id: Bytes32, size: u64, votes: u64);
 
-    #[avm_sdk::method]
-    fn open_proposal(&self, payment: avm_sdk::gtxn::PaymentTransaction) -> u64;
+    #[puya_sdk::method]
+    fn open_proposal(&self, payment: puya_sdk::gtxn::PaymentTransaction) -> u64;
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn vote_proposal(
         &self,
         proposal_id: u64,
@@ -689,52 +689,52 @@ pub trait XGovRegistryInterface {
         rejection_votes: u64,
     );
 
-    #[avm_sdk::method]
-    fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: avm_sdk::Array<Address>);
+    #[puya_sdk::method]
+    fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: puya_sdk::Array<Address>);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn pay_grant_proposal(&self, proposal_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn finalize_proposal(&self, proposal_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn drop_proposal(&self, proposal_id: u64);
 
-    #[avm_sdk::method]
-    fn deposit_funds(&self, payment: avm_sdk::gtxn::PaymentTransaction);
+    #[puya_sdk::method]
+    fn deposit_funds(&self, payment: puya_sdk::gtxn::PaymentTransaction);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn withdraw_funds(&self, amount: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn withdraw_available_funds(&self, amount: u64);
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn get_available_funds(&self) -> u64;
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn get_state(&self) -> TypedGlobalState;
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn get_xgov_box(&self, xgov_address: Address) -> ((Address, u64, u64, u64), bool);
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn get_proposer_box(&self, proposer_address: Address) -> ((bool, bool, u64), bool);
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn get_request_box(&self, request_id: u64) -> ((Address, Address, u64), bool);
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn get_request_unsubscribe_box(&self, request_id: u64) -> ((Address, Address, u64), bool);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn is_proposal(&self, proposal_id: u64);
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn create_empty_proposal(&self, proposer: Address) -> u64;
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn op_up(&self);
 }
 
@@ -742,17 +742,17 @@ pub trait XGovRegistryInterface {
 // Cross-contract method selectors
 // ============================================================================
 
-pub const IS_PROPOSAL_SELECTOR: &[u8; 4] = avm_sdk::selector!("is_proposal(uint64)void");
-pub const REVIEW_SELECTOR: &[u8; 4] = avm_sdk::selector!("review(bool)void");
-pub const VOTE_SELECTOR: &[u8; 4] = avm_sdk::selector!("vote(address,uint64,uint64)string");
+pub const IS_PROPOSAL_SELECTOR: &[u8; 4] = puya_sdk::selector!("is_proposal(uint64)void");
+pub const REVIEW_SELECTOR: &[u8; 4] = puya_sdk::selector!("review(bool)void");
+pub const VOTE_SELECTOR: &[u8; 4] = puya_sdk::selector!("vote(address,uint64,uint64)string");
 pub const UNASSIGN_ABSENTEES_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("unassign_absentees(address[])string");
-pub const FUND_SELECTOR: &[u8; 4] = avm_sdk::selector!("fund()string");
-pub const FINALIZE_SELECTOR: &[u8; 4] = avm_sdk::selector!("finalize()string");
-pub const DROP_SELECTOR: &[u8; 4] = avm_sdk::selector!("drop()string");
-pub const SUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = avm_sdk::selector!("subscribe_xgov(address,pay)void");
-pub const UNSUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = avm_sdk::selector!("unsubscribe_xgov()void");
-pub const PROPOSAL_CREATE_SELECTOR: &[u8; 4] = avm_sdk::selector!("create(address)void");
+    puya_sdk::selector!("unassign_absentees(address[])string");
+pub const FUND_SELECTOR: &[u8; 4] = puya_sdk::selector!("fund()string");
+pub const FINALIZE_SELECTOR: &[u8; 4] = puya_sdk::selector!("finalize()string");
+pub const DROP_SELECTOR: &[u8; 4] = puya_sdk::selector!("drop()string");
+pub const SUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = puya_sdk::selector!("subscribe_xgov(address,pay)void");
+pub const UNSUBSCRIBE_XGOV_SELECTOR: &[u8; 4] = puya_sdk::selector!("unsubscribe_xgov()void");
+pub const PROPOSAL_CREATE_SELECTOR: &[u8; 4] = puya_sdk::selector!("create(address)void");
 
 /// The Proposal port's clear-state program (base64 `CoEBQw==` from the artifact).
 pub const PROPOSAL_CLEAR_STATE_PROGRAM: [u8; 4] = [0x0a, 0x81, 0x01, 0x43];
@@ -787,7 +787,7 @@ pub fn error_string(msg: &str) -> String {
     arc4::arc65_error(msg)
 }
 
-pub use avm_sdk::arc4::{arc65_error_tail, is_arc65_error};
+pub use puya_sdk::arc4::{arc65_error_tail, is_arc65_error};
 
 // ============================================================================
 // ARC-28 events (`common/abi_types.py`)
@@ -797,7 +797,7 @@ pub use avm_sdk::arc4::{arc65_error_tail, is_arc65_error};
 // emission: contracts only list events their methods declare or emit.
 
 /// The Proposal has been opened.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Opened {
     pub funding_type: arc4::UInt8,
@@ -807,7 +807,7 @@ pub struct Opened {
 }
 
 /// The Proposal has been submitted for voting.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Submitted {
     pub vote_opening: u64,
@@ -818,7 +818,7 @@ pub struct Submitted {
 }
 
 /// A vote has been cast on the Proposal.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Vote {
     pub xgov: Address,
@@ -835,7 +835,7 @@ pub struct Vote {
 }
 
 /// The vote has been scrutinized.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Scrutiny {
     pub approved: bool,
@@ -844,7 +844,7 @@ pub struct Scrutiny {
 }
 
 /// The xGov Council has reviewed the Proposal.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Review {
     pub veto: bool,
@@ -852,7 +852,7 @@ pub struct Review {
 }
 
 /// An xGov subscribed (either through self-onboarding or managed onboarding).
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct XGovSubscribed {
     pub xgov: Address,
@@ -861,7 +861,7 @@ pub struct XGovSubscribed {
 }
 
 /// An xGov unsubscribed (either through self-onboarding or managed onboarding).
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct XGovUnsubscribed {
     pub xgov: Address,
@@ -869,7 +869,7 @@ pub struct XGovUnsubscribed {
 }
 
 /// A Proposer subscribed.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ProposerSubscribed {
     pub proposer: Address,
@@ -877,7 +877,7 @@ pub struct ProposerSubscribed {
 }
 
 /// A Proposer KYC status update.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ProposerKYC {
     pub proposer: Address,
@@ -886,7 +886,7 @@ pub struct ProposerKYC {
 }
 
 /// A new xGov Committee has been elected.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NewCommittee {
     pub committee_id: Bytes32,
@@ -896,7 +896,7 @@ pub struct NewCommittee {
 }
 
 /// A new Proposal has been opened.
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NewProposal {
     pub proposal_id: u64,

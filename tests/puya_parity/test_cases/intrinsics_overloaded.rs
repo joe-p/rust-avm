@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, GlobalState, assert, contract, init, intrinsics, ops};
+use puya_sdk::{Bytes, GlobalState, assert, contract, init, intrinsics, ops};
 
 #[contract]
 pub struct Overloaded {
@@ -28,5 +28,5 @@ impl Overloaded {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

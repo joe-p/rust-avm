@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, UInt8};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, UInt8};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, BoxMap, Bytes, String, global, logged_assert,
 };
 
@@ -17,12 +17,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const CheckArgsBytesLength: u64 = 17;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "StakingPowerGate",
 )]
 #[allow(non_snake_case)]
@@ -34,12 +34,12 @@ pub struct StakingPowerGate {
 impl AkitaBaseState for StakingPowerGate {}
 impl GateBaseState for StakingPowerGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "StakingPowerGate",
 )]
 #[allow(non_snake_case)]
 impl StakingPowerGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape()
@@ -56,18 +56,18 @@ impl StakingPowerGate {
         compare_op(user_power, op, power)
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         StakingPowerGateRegistryMBR
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(args.len() == CheckArgsBytesLength, "errIarg");
         logged_assert!(
@@ -84,14 +84,14 @@ impl StakingPowerGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == 0, "errIarg");
         let info = self.registry.get(registryID);
         self.staking_power_gate(caller, info.op, info.asset, info.power)
     }
 
-    #[avm_sdk::method(name = "getRegistrationShape", readonly)]
+    #[puya_sdk::method(name = "getRegistrationShape", readonly)]
     pub fn get_registration_shape(
         &self,
         shape: StakingPowerGateRegistryInfo,
@@ -99,7 +99,7 @@ impl StakingPowerGate {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }

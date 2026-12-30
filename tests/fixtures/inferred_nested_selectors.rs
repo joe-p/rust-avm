@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, FixedBytes, arc4, arc4_struct, contract, event, method};
+use puya_sdk::{Bytes, FixedBytes, arc4, arc4_struct, contract, event, method};
 
 pub type Tag4 = FixedBytes<4>;
 
@@ -48,5 +48,5 @@ impl InferredSelectors {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

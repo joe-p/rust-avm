@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::gtxn::PaymentTxn;
-use avm_sdk::{Address, BoxMap, assert, contract, global, method, tx};
+use puya_sdk::gtxn::PaymentTxn;
+use puya_sdk::{Address, BoxMap, assert, contract, global, method, tx};
 
 const BOX_MBR_BASE: u64 = 2_500;
 const BOX_MBR_PER_BYTE: u64 = 400;
@@ -49,5 +49,5 @@ impl ReferenceBox {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

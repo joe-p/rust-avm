@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::gtxn::{Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::gtxn::{Transaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Array, Arc4Codec, BoxRef, Bytes, FixedBytes, GlobalState, OnCompletion, String,
     TxnType, assert, global, intrinsics, itxn, selector, tx,
 };
@@ -16,7 +16,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const FACTORY_LOAD_CHUNK_SIZE: u64 = 2032;
@@ -62,14 +62,14 @@ pub type ProposalDetails = (
 );
 pub type ProposalUpgradeApp = (u64, FixedBytes<32>, Array<FixedBytes<32>>, u64, u64);
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct EscrowConfig {
     pub name: String,
     pub app: AppId,
 }
 
-#[avm_sdk::contract(name = "UpdateAkitaDAOPlugin")]
+#[puya_sdk::contract(name = "UpdateAkitaDAOPlugin")]
 pub struct UpdateAkitaDAOPlugin {
     version: GlobalState<String>,
     #[state(name = "akitaDAO")]
@@ -82,7 +82,7 @@ pub struct UpdateAkitaDAOPlugin {
     boxed_contract: BoxRef,
 }
 
-#[avm_sdk::contract(name = "UpdateAkitaDAOPlugin")]
+#[puya_sdk::contract(name = "UpdateAkitaDAOPlugin")]
 impl UpdateAkitaDAOPlugin {
     fn get_akita_dao_wallet(&self) -> AppId {
         akita_dao_wallet(self.akita_dao.value())
@@ -100,8 +100,8 @@ impl UpdateAkitaDAOPlugin {
     fn require_upgrade_execution(&self, wallet: AppId, target: u64) -> Address {
         let sender = get_spending_account(wallet);
         let dao_wallet = self.get_akita_dao_wallet();
-        avm_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
-        avm_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
+        puya_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
+        puya_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
 
         let mut lease = tx::lease();
         let mut rekey_sender = tx::sender();
@@ -125,7 +125,7 @@ impl UpdateAkitaDAOPlugin {
             }
             i += 1;
         }
-        avm_sdk::logged_assert!(found, "errNupx");
+        puya_sdk::logged_assert!(found, "errNupx");
 
         let read_proposal = tx::note() == Bytes::from_slice(UPGRADE_BINDING_NOTE_PROPOSAL);
         let (admin, _) = intrinsics::app_global_get_ex_bytes(
@@ -142,8 +142,8 @@ impl UpdateAkitaDAOPlugin {
             return sender;
         }
 
-        avm_sdk::logged_assert!(lease != Bytes::bzero(32), "errNupx");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(lease != Bytes::bzero(32), "errNupx");
+        puya_sdk::logged_assert!(
             rekey_type == CALLER_TYPE_GLOBAL && rekey_escrow == Bytes::from_slice(&[0, 0]),
             "errNupx"
         );
@@ -155,7 +155,7 @@ impl UpdateAkitaDAOPlugin {
         });
         let infos = arc58_get_plugins(dao_wallet, keys);
         let grant = infos.get(0);
-        avm_sdk::logged_assert!(grant.useExecutionKey, "errNupx");
+        puya_sdk::logged_assert!(grant.useExecutionKey, "errNupx");
 
         let lease32 = FixedBytes::<32>::from_bytes_unchecked(lease);
         if read_proposal {
@@ -178,14 +178,14 @@ impl UpdateAkitaDAOPlugin {
             itxn::submit();
             let proposal = arc4::abi_return::<ProposalDetails>();
 
-            avm_sdk::logged_assert!(execution.1 < proposal.7.len(), "errNupx");
+            puya_sdk::logged_assert!(execution.1 < proposal.7.len(), "errNupx");
             let action = proposal.7.get(execution.1);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 action.0 == PROPOSAL_ACTION_TYPE_UPGRADE_APP,
                 "errNupx"
             );
             let upgrade = arc4::decode::<ProposalUpgradeApp>(action.1);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 upgrade.0 == target && upgrade.1 == lease32 && upgrade.4 >= global::round(),
                 "errNupx"
             );
@@ -200,7 +200,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::field_fee(0);
             itxn::submit();
             let authorized = arc4::abi_return::<bool>();
-            avm_sdk::logged_assert!(authorized, "errNupx");
+            puya_sdk::logged_assert!(authorized, "errNupx");
         }
         sender
     }
@@ -208,8 +208,8 @@ impl UpdateAkitaDAOPlugin {
     fn require_terminal_update(&self, wallet: AppId) {
         let sender = get_spending_account(wallet);
         let dao_wallet = self.get_akita_dao_wallet();
-        avm_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
-        avm_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
+        puya_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
+        puya_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
 
         let mut found = false;
         let mut i: u64 = tx::group_index() + 1;
@@ -227,13 +227,13 @@ impl UpdateAkitaDAOPlugin {
             }
             i += 1;
         }
-        avm_sdk::logged_assert!(found, "errNupx");
+        puya_sdk::logged_assert!(found, "errNupx");
     }
 
     fn program_pages(&self, approval_size: u64, clear_size: u64) -> u64 {
         let pages =
             (approval_size + clear_size + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE;
-        avm_sdk::logged_assert!(pages <= MAX_PROGRAM_TOTAL_PAGES, "errPtlg");
+        puya_sdk::logged_assert!(pages <= MAX_PROGRAM_TOTAL_PAGES, "errPtlg");
         pages
     }
 
@@ -251,7 +251,7 @@ impl UpdateAkitaDAOPlugin {
 
     fn boxed_program_size(&self, key: Bytes) -> u64 {
         let (size, exists) = intrinsics::box_len(key);
-        avm_sdk::logged_assert!(exists, "errCnst");
+        puya_sdk::logged_assert!(exists, "errCnst");
         size
     }
 
@@ -338,7 +338,7 @@ impl UpdateAkitaDAOPlugin {
 
     fn require_preceding_load(&self) {
         let txn = Transaction(tx::group_index() - 1);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             txn.type_enum() == TxnType::ApplicationCall as u64
                 && txn.app_id() == global::current_application_id()
                 && txn.num_app_args() == 4
@@ -349,21 +349,21 @@ impl UpdateAkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId, clearProgram: Bytes) {
         self.version.set(version);
         self.akita_dao.set(akitaDAO);
         self.clear_program.set(clearProgram);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setClearProgram(&self, wallet: AppId, rekeyBack: bool, clearProgram: Bytes) {
         self.require_terminal_update(wallet);
         self.clear_program.set(clearProgram);
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initBoxedContract(&self, wallet: AppId, version: String, size: u64) {
         self.require_terminal_update(wallet);
         self.child_contract_version.set(version);
@@ -374,16 +374,16 @@ impl UpdateAkitaDAOPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn loadBoxedContract(&self, wallet: AppId, offset: u64, data: Bytes) {
         let sender = get_spending_account(wallet);
         let dao_wallet = self.get_akita_dao_wallet();
-        avm_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
-        avm_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
+        puya_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
+        puya_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
 
         let expected_previous_calls: u64 = offset / 2026;
         let txn = Transaction(tx::group_index() - expected_previous_calls - 1);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             txn.type_enum() == TxnType::ApplicationCall as u64
                 && txn.app_id() == global::current_application_id()
                 && txn.num_app_args() == 4
@@ -392,28 +392,28 @@ impl UpdateAkitaDAOPlugin {
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
-        avm_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
+        puya_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
         self.boxed_contract.replace(offset, data);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteBoxedContract(&self, wallet: AppId, rekeyBack: bool) {
         let sender = get_spending_account(wallet);
         let dao_wallet = self.get_akita_dao_wallet();
-        avm_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
-        avm_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
+        puya_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
+        puya_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
         self.boxed_contract.delete();
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateApp(&self, wallet: AppId, rekeyBack: bool, appId: AppId) {
         let sender = self.require_upgrade_execution(wallet, appId.0);
         self.require_preceding_load();
         self.push_update(sender, wallet, rekeyBack, appId, 0, 0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateAppWithSchema(
         &self,
         wallet: AppId,
@@ -434,7 +434,7 @@ impl UpdateAkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateAkitaDaoAppIDForApp(
         &self,
         wallet: AppId,
@@ -454,7 +454,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateAkitaDaoEscrowForApp(
         &self,
         wallet: AppId,
@@ -474,7 +474,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateRevocation(&self, wallet: AppId, rekeyBack: bool, app: AppId) {
         let appId = akita_app_list_u64(self.akita_dao.value(), 11);
         let sender = self.require_upgrade_execution(wallet, appId);
@@ -489,11 +489,11 @@ impl UpdateAkitaDAOPlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateFactoryChildContract(&self, wallet: AppId, rekeyBack: bool, factoryAppId: AppId) {
         let sender = self.require_upgrade_execution(wallet, factoryAppId.0);
         self.require_preceding_load();
-        avm_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
+        puya_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
         let contract_size = self.boxed_contract.length();
         let version = self.child_contract_version.value();
 

@@ -5,9 +5,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiPayment;
-use avm_sdk::gtxn::{AssetTransferTransaction, ApplicationCallTransaction, PaymentTransaction};
-use avm_sdk::{
+use puya_sdk::arc4::AbiPayment;
+use puya_sdk::gtxn::{AssetTransferTransaction, ApplicationCallTransaction, PaymentTransaction};
+use puya_sdk::{
     Address,
     AppId,
     AssetId,
@@ -28,10 +28,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocial",
     state_totals(global_bytes = 56, global_uints = 8)
 )]
@@ -139,9 +139,9 @@ impl AkitaSocial {
             } else {
                 true
             };
-            avm_sdk::logged_assert!(ok, "errLref");
+            puya_sdk::logged_assert!(ok, "errLref");
         } else {
-            avm_sdk::logged_assert!(false, "errLref");
+            puya_sdk::logged_assert!(false, "errLref");
         }
     }
 
@@ -163,7 +163,7 @@ impl AkitaSocial {
             let default_id = self.meta.get(tx::sender()).defaultPayWallID;
             self.paywall.exists(default_id)
         };
-        avm_sdk::logged_assert!(ok, "errIpwl");
+        puya_sdk::logged_assert!(ok, "errIpwl");
     }
 
     #[inline(always)]
@@ -192,35 +192,35 @@ impl AkitaSocial {
         let ref_bytes: Bytes32;
         match ty {
             REF_TYPE_POST => {
-                avm_sdk::logged_assert!(ref_.len() == 32, "errIrfl");
+                puya_sdk::logged_assert!(ref_.len() == 32, "errIrfl");
                 ref_bytes = FixedBytes::<32>::from_bytes(ref_);
             }
             REF_TYPE_ASSET => {
-                avm_sdk::logged_assert!(ref_.len() == 8, "errIrfl");
+                puya_sdk::logged_assert!(ref_.len() == 8, "errIrfl");
                 let asset = AssetId(intrinsics::btoi(ref_));
-                avm_sdk::logged_assert!(asset.total() > 0, "errIast");
+                puya_sdk::logged_assert!(asset.total() > 0, "errIast");
                 ref_bytes = FixedBytes::<32>::from_bytes(ref_.concat(Bytes::bzero(24)));
                 creator = asset.creator();
             }
             REF_TYPE_ADDRESS => {
-                avm_sdk::logged_assert!(ref_.len() == 32, "errIrfl");
+                puya_sdk::logged_assert!(ref_.len() == 32, "errIrfl");
                 ref_bytes = FixedBytes::<32>::from_bytes(ref_);
                 creator = Address::from_bytes(ref_bytes.as_bytes());
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     ref_.extract_from(8) != Bytes::bzero(24)
                         || ref_.extract(0, 8) == Bytes::bzero(8),
                     "errRsrf"
                 );
             }
             REF_TYPE_APP => {
-                avm_sdk::logged_assert!(ref_.len() == 8, "errIrfl");
+                puya_sdk::logged_assert!(ref_.len() == 8, "errIrfl");
                 let app = AppId(intrinsics::btoi(ref_));
-                avm_sdk::logged_assert!(app.approval_program().len() > 0, "errIapp");
+                puya_sdk::logged_assert!(app.approval_program().len() > 0, "errIapp");
                 ref_bytes = FixedBytes::<32>::from_bytes(ref_.concat(Bytes::bzero(24)));
                 creator = app.creator();
             }
             _ => {
-                avm_sdk::logged_assert!(self.ref_types.exists(ty), "errNrtp");
+                puya_sdk::logged_assert!(self.ref_types.exists(ty), "errNrtp");
                 ref_bytes = FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
                     intrinsics::itob(ty).concat(ref_),
                 ));
@@ -230,15 +230,15 @@ impl AkitaSocial {
     }
 
     fn load_post_with_access_check(&self, ref_: Bytes32) -> Address {
-        avm_sdk::logged_assert!(!is_banned(self.dao(), tx::sender()), "errBand");
-        avm_sdk::logged_assert!(self.posts.exists(ref_), "errNpst");
+        puya_sdk::logged_assert!(!is_banned(self.dao(), tx::sender()), "errBand");
+        puya_sdk::logged_assert!(self.posts.exists(ref_), "errNpst");
         let creator = self.posts.get(ref_).creator;
-        avm_sdk::logged_assert!(!is_blocked(self.dao(), creator, tx::sender()), "errBlkd");
+        puya_sdk::logged_assert!(!is_blocked(self.dao(), creator, tx::sender()), "errBlkd");
         creator
     }
 
     fn compute_post_key(&self, timestamp: u64, nonce: FixedBytes<24>) -> Bytes32 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() - timestamp <= MAX_TIMESTAMP_DRIFT,
             "errTsol"
         );
@@ -253,7 +253,7 @@ impl AkitaSocial {
     fn resolve_parent_context(&self, ty: u64, ref_: Bytes) -> (Bytes32, u64, u64) {
         let (ref_bytes, fallback) = self.to_bytes32(ty, ref_);
         if ty == REF_TYPE_POST {
-            avm_sdk::logged_assert!(self.posts.exists(ref_bytes), "errNpst");
+            puya_sdk::logged_assert!(self.posts.exists(ref_bytes), "errNpst");
         }
         let added_mbr = self.create_empty_post_if_necessary(ref_bytes, fallback);
         let post = self.posts.get(ref_bytes);
@@ -277,8 +277,8 @@ impl AkitaSocial {
         cid: CID,
     ) -> (Bytes, u64, bool, u64, u8, Bytes32) {
         let post = self.posts.get(amendment);
-        avm_sdk::logged_assert!(post.creator == tx::sender(), "errNedt");
-        avm_sdk::logged_assert!(!Self::is_amended(post.r#ref, post.postType), "errEamd");
+        puya_sdk::logged_assert!(post.creator == tx::sender(), "errNedt");
+        puya_sdk::logged_assert!(!Self::is_amended(post.r#ref, post.postType), "errEamd");
         let edit_key = FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
             tx::sender()
                 .as_bytes()
@@ -306,10 +306,10 @@ impl AkitaSocial {
         amendment: Bytes32,
         cid: CID,
     ) -> (Bytes32, u64, u64, bool, u64, Bytes32) {
-        avm_sdk::logged_assert!(self.posts.exists(amendment), "errNrpl");
+        puya_sdk::logged_assert!(self.posts.exists(amendment), "errNrpl");
         let (ref_, gate_id, use_pay_wall, pay_wall_id, post_type, edit_key) =
             self.verify_edit_amendment(amendment, cid);
-        avm_sdk::logged_assert!(Self::is_reply(post_type), "errNarp");
+        puya_sdk::logged_assert!(Self::is_reply(post_type), "errNarp");
         let parent_post_ref =
             FixedBytes::<32>::from_bytes_unchecked(ref_.extract(36, 32));
         let parent = self.posts.get(parent_post_ref);
@@ -476,7 +476,7 @@ impl AkitaSocial {
     }
 
     fn update_streak(&self, account: Address) {
-        avm_sdk::logged_assert!(self.meta.exists(account), "errNmta");
+        puya_sdk::logged_assert!(self.meta.exists(account), "errNmta");
         let mut m = self.meta.get(account);
         let old_last_active = m.lastActive;
         let this_window_start = global::latest_timestamp()
@@ -566,7 +566,7 @@ impl AkitaSocial {
         referrer: Address,
         legacy: bool,
     ) {
-        avm_sdk::logged_assert!(!is_banned(self.dao(), tx::sender()), "errBand");
+        puya_sdk::logged_assert!(!is_banned(self.dao(), tx::sender()), "errBand");
         self.assert_pay_wall(use_pay_wall, pay_wall_id);
 
         let is_edit_post = post_type == POST_TYPE_EDIT_POST;
@@ -582,7 +582,7 @@ impl AkitaSocial {
 
         self.update_streak(tx::sender());
         let impact = self.get_user_impact(tx::sender());
-        avm_sdk::logged_assert!(!self.posts.exists(post_key), "errEpst");
+        puya_sdk::logged_assert!(!self.posts.exists(post_key), "errEpst");
 
         let post_ref = if is_edit_post {
             cid.as_bytes().concat(amendment_of)
@@ -627,10 +627,10 @@ impl AkitaSocial {
         referrer: Address,
         legacy: bool,
     ) {
-        avm_sdk::logged_assert!(!is_banned(self.dao(), tx::sender()), "errBand");
+        puya_sdk::logged_assert!(!is_banned(self.dao(), tx::sender()), "errBand");
         self.assert_pay_wall(use_pay_wall, pay_wall_id);
         let creator = self.posts.get(parent_ref).creator;
-        avm_sdk::logged_assert!(!is_blocked(self.dao(), creator, tx::sender()), "errBlkd");
+        puya_sdk::logged_assert!(!is_blocked(self.dao(), creator, tx::sender()), "errBlkd");
 
         self.update_streak(tx::sender());
 
@@ -648,7 +648,7 @@ impl AkitaSocial {
         }
         self.validate_post_payment(mbr_payment, cid, is_edit_reply, extra, legacy_terms_);
 
-        avm_sdk::logged_assert!(!self.posts.exists(reply_key), "errEpst");
+        puya_sdk::logged_assert!(!self.posts.exists(reply_key), "errEpst");
 
         let reply_ref = if is_edit_reply {
             cid.as_bytes()
@@ -690,16 +690,16 @@ impl AkitaSocial {
         legacy: bool,
     ) {
         let creator = self.load_post_with_access_check(ref_);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.vote_records.exists(self.vote_key(tx::sender(), ref_))
                 && !self.votelist.exists(self.legacy_vote_key(tx::sender(), ref_)),
             "errAvot"
         );
-        avm_sdk::logged_assert!(tx::sender() != creator, "errSvot");
-        avm_sdk::logged_assert!(!is_up || self.wall_gate_id(ref_, creator) == 0, "errHgte");
+        puya_sdk::logged_assert!(tx::sender() != creator, "errSvot");
+        puya_sdk::logged_assert!(!is_up || self.wall_gate_id(ref_, creator) == 0, "errHgte");
 
         let sender_is_automated = self.meta.get(tx::sender()).automated;
-        avm_sdk::logged_assert!(!sender_is_automated, "errAuto");
+        puya_sdk::logged_assert!(!sender_is_automated, "errAuto");
 
         self.update_streak(tx::sender());
         let mut extra = 0u64;
@@ -724,7 +724,7 @@ impl AkitaSocial {
             0
         };
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbr_payment.receiver() == global::current_application_address()
                 && mbr_payment.amount() == mbr_needed + extra + sponsor,
             "errIpay"
@@ -749,10 +749,10 @@ impl AkitaSocial {
     ) {
         let creator = self.load_post_with_access_check(ref_);
         let (bal, _) = intrinsics::asset_holding_balance(tx::sender(), AssetId(nft));
-        avm_sdk::logged_assert!(bal > 0, "errNont");
+        puya_sdk::logged_assert!(bal > 0, "errNont");
 
         let record_key = self.reaction_key(tx::sender(), ref_, nft);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.reaction_records.exists(record_key)
                 && !self
                     .reactionlist
@@ -804,7 +804,7 @@ impl AkitaSocial {
         } else {
             react_fee
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tip.asset_sender() == global::zero_address()
                 && tip.asset_receiver() == global::current_application_address()
                 && tip.xfer_asset() == AssetId(akta)
@@ -833,7 +833,7 @@ impl AkitaSocial {
         if legacy_terms_ {
             amount -= MIN_POSTS_MBR - LEGACY_MIN_POSTS_MBR;
         }
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbr_payment.receiver() == global::current_application_address()
                 && mbr_payment.amount() == amount,
             "errIpay"
@@ -858,7 +858,7 @@ impl AkitaSocial {
         } else {
             m.reactions + reactionlist
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbr_payment.receiver() == global::current_application_address()
                 && mbr_payment.amount()
                     == mbr_amount + extra + sponsor_cost(mbr_payment.sender(), tx::sender()),
@@ -887,7 +887,7 @@ impl AkitaSocial {
 
     fn assert_principal_not_banned(&self, principal: Address) {
         if principal != tx::sender() {
-            avm_sdk::logged_assert!(!is_banned(self.dao(), principal), "errBand");
+            puya_sdk::logged_assert!(!is_banned(self.dao(), principal), "errBand");
         }
     }
 
@@ -901,10 +901,10 @@ impl AkitaSocial {
         referrer: Address,
         legacy: bool,
     ) {
-        avm_sdk::logged_assert!(self.posts.exists(amendment), "errNpst");
+        puya_sdk::logged_assert!(self.posts.exists(amendment), "errNpst");
         let (_, gate_id, use_pay_wall, pay_wall_id, post_type, edit_key) =
             self.verify_edit_amendment(amendment, cid);
-        avm_sdk::logged_assert!(!Self::is_reply(post_type), "errIsrp");
+        puya_sdk::logged_assert!(!Self::is_reply(post_type), "errIsrp");
         self.validate_tip(tip, TIP_ACTION_POST);
         self.create_post(
             edit_key,
@@ -939,7 +939,7 @@ impl AkitaSocial {
     ) {
         let reply_key = self.compute_post_key(timestamp, nonce);
         let (ref_bytes, added_mbr, post_gate_id) = self.resolve_parent_context(ty, ref_);
-        avm_sdk::logged_assert!(post_gate_id == 0, "errHgte");
+        puya_sdk::logged_assert!(post_gate_id == 0, "errHgte");
         self.validate_tip(tip, TIP_ACTION_REACT);
         self.create_reply(
             reply_key,
@@ -970,7 +970,7 @@ impl AkitaSocial {
     ) {
         let (parent_post_ref, og_post_gate_id, gate_id, use_pay_wall, pay_wall_id, edit_key) =
             self.prepare_reply_edit(amendment, cid);
-        avm_sdk::logged_assert!(og_post_gate_id == 0, "errHgte");
+        puya_sdk::logged_assert!(og_post_gate_id == 0, "errHgte");
         self.validate_tip(tip, TIP_ACTION_REACT);
         self.create_reply(
             edit_key,
@@ -1001,7 +1001,7 @@ impl AkitaSocial {
     ) {
         let (ref_bytes, mut creator) = self.to_bytes32(ty, ref_);
         if ty == REF_TYPE_POST {
-            avm_sdk::logged_assert!(self.posts.exists(ref_bytes), "errNpst");
+            puya_sdk::logged_assert!(self.posts.exists(ref_bytes), "errNpst");
             creator = self.posts.get(ref_bytes).creator;
         }
         let legacy_terms_ = self.legacy_terms(legacy);
@@ -1038,7 +1038,7 @@ impl AkitaSocial {
             let _ = self.vote_records.delete(key);
         } else {
             let legacy_key = self.legacy_vote_key(tx::sender(), ref_);
-            avm_sdk::logged_assert!(self.votelist.exists(legacy_key), "errNvot");
+            puya_sdk::logged_assert!(self.votelist.exists(legacy_key), "errNvot");
             self.assert_legacy_ref(ref_);
             let record = self.votelist.get(legacy_key);
             impact = record.impact;
@@ -1073,7 +1073,7 @@ impl AkitaSocial {
         legacy: bool,
     ) {
         let (ref_bytes, added_mbr, post_gate_id) = self.resolve_parent_context(ty, ref_);
-        avm_sdk::logged_assert!(post_gate_id == 0, "errHgte");
+        puya_sdk::logged_assert!(post_gate_id == 0, "errHgte");
         self.validate_tip(tip, TIP_ACTION_REACT);
         self.create_reaction(mbr_payment, added_mbr, ref_bytes, nft, referrer, legacy);
     }
@@ -1087,9 +1087,9 @@ impl AkitaSocial {
         akita_nft: u64,
         wallet: u64,
     ) -> u64 {
-        avm_sdk::logged_assert!(!self.meta.exists(tx::sender()), "errEmta");
+        puya_sdk::logged_assert!(!self.meta.exists(tx::sender()), "errEmta");
         let m = mbr_data(0, 0, 0);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbr_payment.receiver() == global::current_application_address()
                 && mbr_payment.amount() == m.meta + IMPACT_META_MBR,
             "errIpay"
@@ -1124,8 +1124,8 @@ impl AkitaSocial {
         akita_nft: u64,
         default_pay_wall_id: u64,
     ) {
-        avm_sdk::logged_assert!(self.meta.exists(tx::sender()), "errNmta");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.meta.exists(tx::sender()), "errNmta");
+        puya_sdk::logged_assert!(
             default_pay_wall_id == 0 || self.paywall.exists(default_pay_wall_id),
             "errNpwl"
         );
@@ -1147,27 +1147,27 @@ impl AkitaSocial {
 
 impl AkitaBaseState for AkitaSocial {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocial",
 )]
 impl AkitaSocial {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init_state(&mut self) {
         self.pay_wall_id.set(1);
         self.ref_type_counter.set(BUILT_IN_REF_TYPE_COUNT);
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, akitaDAOEscrow: EscrowConfig) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
         self.akita_dao_escrow.set(akitaDAOEscrow);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn init(&self) {
         let akta = get_akita_assets(self.dao()).0;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !global::current_application_address().is_opted_in_asset(AssetId(akta)),
             "errAopt"
         );
@@ -1178,7 +1178,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn post(
         &self,
@@ -1212,7 +1212,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "post")]
+    #[puya_sdk::method(name = "post")]
     #[allow(clippy::too_many_arguments)]
     pub fn legacy_post(
         &self,
@@ -1243,7 +1243,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editPost(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1266,7 +1266,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "editPost")]
+    #[puya_sdk::method(name = "editPost")]
     pub fn legacy_edit_post(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1286,7 +1286,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn gatedReply(
         &self,
@@ -1308,7 +1308,7 @@ impl AkitaSocial {
         self.assert_principal_not_banned(p.principal);
         let reply_key = self.compute_post_key(timestamp, nonce);
         let (ref_bytes, added_mbr, post_gate_id) = self.resolve_parent_context(r#type, r#ref);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check_ctx(gateTxn, self.dao(), p.gate_ctx(), post_gate_id),
             "errFgte"
         );
@@ -1330,7 +1330,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "gatedReply")]
+    #[puya_sdk::method(name = "gatedReply")]
     #[allow(clippy::too_many_arguments)]
     pub fn legacy_gated_reply(
         &self,
@@ -1349,7 +1349,7 @@ impl AkitaSocial {
     ) {
         let reply_key = self.compute_post_key(timestamp, nonce);
         let (ref_bytes, added_mbr, post_gate_id) = self.resolve_parent_context(r#type, r#ref);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check(gateTxn, self.dao(), tx::sender(), post_gate_id),
             "errFgte"
         );
@@ -1371,7 +1371,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn reply(
         &self,
@@ -1407,7 +1407,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "reply")]
+    #[puya_sdk::method(name = "reply")]
     #[allow(clippy::too_many_arguments)]
     pub fn legacy_reply(
         &self,
@@ -1440,7 +1440,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gatedEditReply(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1455,7 +1455,7 @@ impl AkitaSocial {
         self.assert_principal_not_banned(p.principal);
         let (parent_post_ref, og_post_gate_id, gate_id, use_pay_wall, pay_wall_id, edit_key) =
             self.prepare_reply_edit(amendment, cid);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check_ctx(gateTxn, self.dao(), p.gate_ctx(), og_post_gate_id),
             "errFgte"
         );
@@ -1477,7 +1477,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "gatedEditReply")]
+    #[puya_sdk::method(name = "gatedEditReply")]
     pub fn legacy_gated_edit_reply(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1489,7 +1489,7 @@ impl AkitaSocial {
     ) {
         let (parent_post_ref, og_post_gate_id, gate_id, use_pay_wall, pay_wall_id, edit_key) =
             self.prepare_reply_edit(amendment, cid);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check(gateTxn, self.dao(), tx::sender(), og_post_gate_id),
             "errFgte"
         );
@@ -1511,7 +1511,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editReply(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1534,7 +1534,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "editReply")]
+    #[puya_sdk::method(name = "editReply")]
     pub fn legacy_edit_reply(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1554,7 +1554,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn vote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1577,7 +1577,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "vote")]
+    #[puya_sdk::method(name = "vote")]
     pub fn legacy_vote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1597,7 +1597,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editVote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1610,7 +1610,7 @@ impl AkitaSocial {
         self.edit_vote_impl(mbrPayment, tip, r#ref, flip, p.referrer, false);
     }
 
-    #[avm_sdk::method(name = "editVote")]
+    #[puya_sdk::method(name = "editVote")]
     pub fn legacy_edit_vote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1628,7 +1628,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gatedReact(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1642,7 +1642,7 @@ impl AkitaSocial {
         let p = principal_of(self.dao(), wallet);
         self.assert_principal_not_banned(p.principal);
         let (ref_bytes, added_mbr, post_gate_id) = self.resolve_parent_context(r#type, r#ref);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check_ctx(gateTxn, self.dao(), p.gate_ctx(), post_gate_id),
             "errFgte"
         );
@@ -1657,7 +1657,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "gatedReact")]
+    #[puya_sdk::method(name = "gatedReact")]
     pub fn legacy_gated_react(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1668,7 +1668,7 @@ impl AkitaSocial {
         NFT: u64,
     ) {
         let (ref_bytes, added_mbr, post_gate_id) = self.resolve_parent_context(r#type, r#ref);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check(gateTxn, self.dao(), tx::sender(), post_gate_id),
             "errFgte"
         );
@@ -1683,7 +1683,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn react(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1706,7 +1706,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "react")]
+    #[puya_sdk::method(name = "react")]
     pub fn legacy_react(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1726,7 +1726,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteReaction(&self, r#ref: Bytes32, NFT: u64) {
         let record_key = self.reaction_key(tx::sender(), r#ref, NFT);
         let mut refund = REACTION_RECORD_MBR;
@@ -1734,7 +1734,7 @@ impl AkitaSocial {
             let _ = self.reaction_records.delete(record_key);
         } else {
             let legacy_key = self.legacy_reaction_key(tx::sender(), r#ref, NFT);
-            avm_sdk::logged_assert!(self.reactionlist.exists(legacy_key), "errArct");
+            puya_sdk::logged_assert!(self.reactionlist.exists(legacy_key), "errArct");
             self.assert_legacy_ref(r#ref);
             let _ = self.reactionlist.delete(legacy_key);
             refund = REACTIONLIST_MBR;
@@ -1755,7 +1755,7 @@ impl AkitaSocial {
         AbiPayment::new(receiver, amount).submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setPostModeration(
         &self,
         r#ref: Bytes32,
@@ -1763,18 +1763,18 @@ impl AkitaSocial {
         moderatorFlags: u64,
     ) {
         let moderation = get_social_app_list(self.dao()).3;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == AppId(moderation).address(),
             "errNmdx"
         );
-        avm_sdk::logged_assert!(self.posts.exists(r#ref), "errNpst");
+        puya_sdk::logged_assert!(self.posts.exists(r#ref), "errNpst");
         let mut p = self.posts.get(r#ref);
         p.againstContentPolicy = againstContentPolicy;
         p.moderatorFlags = moderatorFlags;
         self.posts.set(r#ref, p);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initMeta(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1787,7 +1787,7 @@ impl AkitaSocial {
     ) -> u64 {
         let p = principal_of(self.dao(), wallet);
         self.assert_principal_not_banned(p.principal);
-        avm_sdk::logged_assert!(user == tx::sender(), "errNsme");
+        puya_sdk::logged_assert!(user == tx::sender(), "errNsme");
         self.init_meta_impl(
             mbrPayment,
             automated,
@@ -1798,7 +1798,7 @@ impl AkitaSocial {
         )
     }
 
-    #[avm_sdk::method(name = "initMeta")]
+    #[puya_sdk::method(name = "initMeta")]
     pub fn legacy_init_meta(
         &self,
         mbrPayment: PaymentTransaction,
@@ -1808,7 +1808,7 @@ impl AkitaSocial {
         NFD: u64,
         akitaNFT: u64,
     ) -> u64 {
-        avm_sdk::logged_assert!(user == tx::sender(), "errNsme");
+        puya_sdk::logged_assert!(user == tx::sender(), "errNsme");
         let wallet = legacy_wallet_of(self.dao(), tx::sender());
         self.init_meta_impl(
             mbrPayment,
@@ -1820,18 +1820,18 @@ impl AkitaSocial {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setMetaWallet(&self, wallet: u64) {
         let p = principal_of(self.dao(), wallet);
-        avm_sdk::logged_assert!(self.meta.exists(tx::sender()), "errNmta");
+        puya_sdk::logged_assert!(self.meta.exists(tx::sender()), "errNmta");
         let mut m = self.meta.get(tx::sender());
         m.wallet = p.wallet;
         self.meta.set(tx::sender(), m);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createPayWall(&self, mbrPayment: PaymentTransaction, payWall: ViewPayWallValue) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address()
                 && mbrPayment.amount() == pay_wall_mbr_value(payWall),
             "errIpay"
@@ -1842,7 +1842,7 @@ impl AkitaSocial {
         id
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn updateMeta(
         &self,
@@ -1860,7 +1860,7 @@ impl AkitaSocial {
         } else {
             0
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address()
                 && mbrPayment.amount() == wall_mbr,
             "errIpay"
@@ -1875,7 +1875,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method(name = "updateMeta")]
+    #[puya_sdk::method(name = "updateMeta")]
     pub fn legacy_update_meta(
         &self,
         followGateID: u64,
@@ -1895,7 +1895,7 @@ impl AkitaSocial {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateFollowerMeta(
         &self,
         address: Address,
@@ -1903,25 +1903,25 @@ impl AkitaSocial {
         newFollowerCount: u64,
     ) {
         let graph = get_social_app_list(self.dao()).1;
-        avm_sdk::logged_assert!(tx::sender() == AppId(graph).address(), "errNgrf");
+        puya_sdk::logged_assert!(tx::sender() == AppId(graph).address(), "errNgrf");
         let mut m = self.meta.get(address);
         m.followerIndex = newFollowerIndex;
         m.followerCount = newFollowerCount;
         self.meta.set(address, m);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn registerRefType(
         &self,
         mbrPayment: PaymentTransaction,
         name: String,
         schema: Bytes,
     ) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address()
                 && mbrPayment.amount() == mbr_data(0, name.len(), schema.len()).refTypes,
             "errIpay"
@@ -1932,49 +1932,49 @@ impl AkitaSocial {
         id
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getSocialImpactInputs(&self, user: Address) -> SocialImpactInputs {
         self.read_social_impact_inputs(user)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getMetaExists(&self, user: Address) -> bool {
         self.meta.exists(user)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getMeta(&self, user: Address) -> MetaValue {
         self.meta.get(user)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getPostExists(&self, r#ref: Bytes32) -> bool {
         self.posts.exists(r#ref)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getVotesExist(&self, r#ref: Bytes32) -> bool {
         self.votes.exists(r#ref)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getPost(&self, r#ref: Bytes32) -> PostValue {
-        avm_sdk::logged_assert!(self.posts.exists(r#ref), "errNpst");
+        puya_sdk::logged_assert!(self.posts.exists(r#ref), "errNpst");
         self.posts.get(r#ref)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getVote(&self, account: Address, r#ref: Bytes32) -> VoteListValue {
         let key = self.vote_key(account, r#ref);
         if self.vote_records.exists(key) {
             return self.vote_records.get(key);
         }
         let legacy_key = self.legacy_vote_key(account, r#ref);
-        avm_sdk::logged_assert!(self.votelist.exists(legacy_key), "errNvot");
+        puya_sdk::logged_assert!(self.votelist.exists(legacy_key), "errNvot");
         self.votelist.get(legacy_key)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getVotes(
         &self,
         keys: DynamicArray<(Address, Bytes32)>,
@@ -2000,7 +2000,7 @@ impl AkitaSocial {
         out
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getReactionExists(&self, r#ref: Bytes32, NFT: u64) -> bool {
         self.reactions.exists(ReactionsKey {
             r#ref: r#ref,
@@ -2008,17 +2008,17 @@ impl AkitaSocial {
         })
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
         mbr_data(r#ref.len(), refTypeName.len(), refTypeSchema.len())
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn payWallMbr(&self, paywall: ViewPayWallValue) -> u64 {
         pay_wall_mbr_value(paywall)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn checkTipMbrRequirements(
         &self,
         akitaDAO: u64,
@@ -2028,9 +2028,9 @@ impl AkitaSocial {
         check_tip_mbr_requirements(akitaDAO, creator, wallet)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );

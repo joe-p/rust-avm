@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, Bytes, GlobalState, String, assert};
+use puya_sdk::{Address, AppId, AssetId, Bytes, GlobalState, String, assert};
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct AppStateContract {
     global_int_full: GlobalState<u64>,
     global_int_simplified: GlobalState<u64>,
@@ -30,9 +30,9 @@ fn read_global_bytes(key: String) -> Bytes {
     GlobalState::<Bytes>::from_bytes_key(key.as_bytes()).value()
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl AppStateContract {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.global_int_full.set(55);
         self.global_int_simplified.set(33);
@@ -43,7 +43,7 @@ impl AppStateContract {
         self.global_bool_simplified.set(true);
     }
 
-    #[avm_sdk::approval]
+    #[puya_sdk::approval]
     pub fn approval_program(&mut self) -> bool {
         assert(self.global_int_simplified.value() == 33);
         assert(self.global_int_full.exists());
@@ -98,5 +98,5 @@ impl AppStateContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

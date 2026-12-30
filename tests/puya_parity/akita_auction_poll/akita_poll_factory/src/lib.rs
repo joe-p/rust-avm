@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiPayment};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     AppId, Arc4Create, Bytes, OnCompletion, String, TxnType, global, itxn, tx,
 };
 
@@ -15,12 +15,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-avm_sdk::compile_contract!(pub struct Poll = "poll");
+puya_sdk::compile_contract!(pub struct Poll = "poll");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "PollFactory",
     state_totals(global_bytes = 56, global_uints = 8)
 )]
@@ -33,11 +33,11 @@ impl AkitaBaseState for PollFactory {}
 impl FeeGeneratorState for PollFactory {}
 impl FactoryState for PollFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "PollFactory",
 )]
 impl PollFactory {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -51,7 +51,7 @@ impl PollFactory {
         self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
-    #[avm_sdk::method(name = "new")]
+    #[puya_sdk::method(name = "new")]
     pub fn new_poll(
         &self,
         payment: PaymentTransaction,
@@ -59,16 +59,16 @@ impl PollFactory {
         endTime: u64,
         maxSelected: u64,
         question: String,
-        options: avm_sdk::Array<String>,
+        options: puya_sdk::Array<String>,
         gateID: u64,
     ) -> u64 {
         let cost = self.new_poll_cost();
         assert_plain_payment(payment);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == cost + sponsor_cost(payment.sender(), tx::sender()),
             "errIpay"
         );
@@ -105,9 +105,9 @@ impl PollFactory {
         mint.0
     }
 
-    #[avm_sdk::method(name = "deletePoll")]
+    #[puya_sdk::method(name = "deletePoll")]
     pub fn delete_poll(&self, appId: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == global::current_application_address(),
             "errNapl"
         );
@@ -144,7 +144,7 @@ impl PollFactory {
         }
     }
 
-    #[avm_sdk::method(name = "newPollCost", readonly)]
+    #[puya_sdk::method(name = "newPollCost", readonly)]
     pub fn new_poll_cost(&self) -> u64 {
         program_pages_mbr(Poll::EXTRA_PROGRAM_PAGES)
             + GLOBAL_STATE_KEY_UINT_COST * Poll::GLOBAL_UINTS

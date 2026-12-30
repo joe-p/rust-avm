@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::Address;
-use avm_sdk::{approval, assert, clear, tx};
+use puya_sdk::arc4::Address;
+use puya_sdk::{approval, assert, clear, tx};
 
 #[approval]
 pub fn approval() -> u64 {
@@ -12,7 +12,7 @@ pub fn approval() -> u64 {
     assert(b == c);
     assert(
         Address::default()
-            == avm_sdk::address!("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ"),
+            == puya_sdk::address!("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ"),
     );
     1
 }
@@ -24,5 +24,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

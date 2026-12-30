@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Bytes, FixedArray, GlobalState, ImmutableArray, ImmutableFixedArray, ReferenceArray, StateBox,
     String, BigUInt, arc4, arc4_struct, assert, contract, log_val, method, selector, tx,
 };

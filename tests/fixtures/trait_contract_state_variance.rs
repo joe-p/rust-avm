@@ -3,7 +3,7 @@
 //! Generic contract-trait variance fixture: a generic state getter instantiated with `AppId` (varying
 //! the storage value type from `u64`) alongside a `BoxRef` getter in the same trait.
 
-use avm_sdk::{AppId, BoxRef, Bytes, GlobalState, contract};
+use puya_sdk::{AppId, BoxRef, Bytes, GlobalState, contract};
 
 #[contract]
 pub trait GenericAppState<T> {
@@ -49,5 +49,5 @@ impl GenericAppOps for TraitStateVariance {}
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

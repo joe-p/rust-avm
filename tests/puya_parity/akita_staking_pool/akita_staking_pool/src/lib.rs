@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment, Arc4Codec};
-use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment, Arc4Codec};
+use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
+use puya_sdk::{
     Address,
     AppId,
     AssetId,
@@ -34,13 +34,13 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const SEL_ADD_REWARD: &[u8; 4] =
     selector!("addReward(pay,(uint64,uint8,uint64,uint64,uint64,uint64))void");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "StakingPool",
 )]
 pub struct StakingPool {
@@ -107,7 +107,7 @@ pub struct StakingPool {
 impl AkitaBaseState for StakingPool {}
 impl FeeGeneratorState for StakingPool {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "StakingPool",
 )]
 impl StakingPool {
@@ -1163,7 +1163,7 @@ impl StakingPool {
     // Life cycle methods
     // ========================================================================
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         title: String,
@@ -1205,7 +1205,7 @@ impl StakingPool {
         self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn init(&self, akitaRoyalty: u64) {
         logged_assert!(
             global::caller_application_address() == global::creator_address(),
@@ -1214,7 +1214,7 @@ impl StakingPool {
         self.akita_royalty.set(akitaRoyalty);
     }
 
-    #[avm_sdk::method(allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(allow_actions = ["DeleteApplication"])]
     pub fn delete(&self, caller: Address) {
         logged_assert!(
             tx::sender() == global::creator_address(),
@@ -1245,7 +1245,7 @@ impl StakingPool {
     // Pool methods
     // ========================================================================
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         let mut optin_mbr = global::asset_opt_in_min_balance();
@@ -1282,7 +1282,7 @@ impl StakingPool {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeOutAsset(&self, asset: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         self.assertDraftOrEnded();
@@ -1298,7 +1298,7 @@ impl StakingPool {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addReward(&self, payment: PaymentTxn, reward: AddRewardParams) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         let is_algo = tx::application_args(0) == Bytes::from_slice(SEL_ADD_REWARD);
@@ -1334,7 +1334,7 @@ impl StakingPool {
         self.assertAlgoReservesCovered();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addRewardAsa(
         &self,
         payment: PaymentTxn,
@@ -1359,7 +1359,7 @@ impl StakingPool {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn assignBudget(&self, rewardID: u64, amount: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
@@ -1371,7 +1371,7 @@ impl StakingPool {
         self.creditBudget(rewardID, asset, amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdrawReward(&self, rewardID: u64, amount: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
@@ -1385,7 +1385,7 @@ impl StakingPool {
         self.payOut(self.creator.value(), reward.asset, amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeReward(&self, rewardID: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
@@ -1408,7 +1408,7 @@ impl StakingPool {
         self.payOut(receiver, 0, amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalize(
         &self,
         signupTimestamp: u64,
@@ -1449,7 +1449,7 @@ impl StakingPool {
         self.status.set(arc4::UInt8::from_u64(POOL_STATUS_FINAL as u64));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn endPool(&self) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         logged_assert!(
@@ -1461,7 +1461,7 @@ impl StakingPool {
             .set(global::latest_timestamp() + END_POOL_GRACE_PERIOD);
     }
 
-    #[avm_sdk::method(name = "gatedEnter")]
+    #[puya_sdk::method(name = "gatedEnter")]
     pub fn hintedGatedEnter(
         &self,
         payment: PaymentTxn,
@@ -1486,7 +1486,7 @@ impl StakingPool {
         );
     }
 
-    #[avm_sdk::method(name = "gatedEnter")]
+    #[puya_sdk::method(name = "gatedEnter")]
     pub fn gatedEnter(
         &self,
         payment: PaymentTxn,
@@ -1510,7 +1510,7 @@ impl StakingPool {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn enter(&self, payment: PaymentTxn, entries: DynamicArray<StakeEntry>) {
         logged_assert!(self.gate_id.value() == 0, "errGist");
         self.createPoolEntries(
@@ -1523,7 +1523,7 @@ impl StakingPool {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn removeEntry(&self, address: Address, asset: u64) {
         self.assertNoOpenRound();
         logged_assert!(
@@ -1592,7 +1592,7 @@ impl StakingPool {
         AbiPayment::new(receiver, refund).submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn startDisbursement(&self, rewardID: u64) {
         logged_assert!(self.isLive(), "errPnlv");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
@@ -1620,7 +1620,7 @@ impl StakingPool {
         self.assertAlgoReservesCovered();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn raffle(&self, rewardID: u64) {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
         let mut reward = self.rewards.get(rewardID);
@@ -1687,7 +1687,7 @@ impl StakingPool {
         self.rewards.set(rewardID, reward);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn disburseRewards(&self, rewardID: u64, iterationAmount: u64) {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
         let reward = self.rewards.get(rewardID);
@@ -1724,7 +1724,7 @@ impl StakingPool {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeDistribution(&self, rewardID: u64) {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
         let reward = self.rewards.get(rewardID);
@@ -1737,7 +1737,7 @@ impl StakingPool {
         self.assertAlgoReservesCovered();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn abortRound(&self, rewardID: u64, mode: u64) {
         let dao = self.akita_dao().value();
         let dao_wallet = get_akita_dao_wallet(dao);
@@ -1790,7 +1790,7 @@ impl StakingPool {
         self.closeRound(rewardID);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn reclaimRound(
         &self,
         disbursementID: u64,
@@ -1838,7 +1838,7 @@ impl StakingPool {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn check(&self, address: Address, asset: u64) -> ObjectC3416591 {
         self.assertNoOpenRound();
         let key = EntryKey { address, asset };
@@ -1846,7 +1846,7 @@ impl StakingPool {
         self.checkByID(id, 0)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gateCheck(&self, address: Address, asset: u64) {
         logged_assert!(self.gate_id.value() != 0, "errGins");
         self.assertNoOpenRound();
@@ -1901,7 +1901,7 @@ impl StakingPool {
     // Read only methods
     // ========================================================================
 
-    #[avm_sdk::method(readonly, name = "enterCost")]
+    #[puya_sdk::method(readonly, name = "enterCost")]
     pub fn hintedEnterCost(
         &self,
         address: Address,
@@ -1915,7 +1915,7 @@ impl StakingPool {
         self.exactEnterCost(address, entries, args, wallet)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn enterCost(
         &self,
         address: Address,
@@ -1924,7 +1924,7 @@ impl StakingPool {
         self.legacyEnterCost(address, entries)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn optInCost(&self, asset: u64) -> u64 {
         let escrow = self.akita_dao_escrow().value();
         let count = split_opt_in_count(
@@ -1936,7 +1936,7 @@ impl StakingPool {
             + (rewards_mbr(WINNER_COUNT_CAP) * 2)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn addRewardCost(&self, winnerCount: u64, asset: u64) -> u64 {
         rewards_mbr(winnerCount)
             + POOL_UINT64_BOXMAP_MBR
@@ -1947,22 +1947,22 @@ impl StakingPool {
             }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getRewardBudget(&self, rewardID: u64) -> u64 {
         self.budgetOf(rewardID)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getFreeFunds(&self, asset: u64) -> u64 {
         self.freeFunds(asset)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getOpenRounds(&self) -> u64 {
         self.openRounds()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn signUpsOpen(&self) -> bool {
         let latest = global::latest_timestamp();
         let end = self.end_timestamp.value();
@@ -1974,7 +1974,7 @@ impl StakingPool {
                 || (self.allow_late_signups.value() && latest >= start))
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isLive(&self) -> bool {
         let latest = global::latest_timestamp();
         let start = self.start_timestamp.value();
@@ -1984,12 +1984,12 @@ impl StakingPool {
             && (latest <= end || end == 0)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isEntered(&self, address: Address) -> bool {
         self.uniques.exists(address)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getStoredPrincipal(&self, address: Address) -> StoredPrincipal {
         if !self.principals.exists(address) {
             return StoredPrincipal {
@@ -2000,7 +2000,7 @@ impl StakingPool {
         self.principals.get(address)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getState(&self) -> StakingPoolState {
         StakingPoolState {
             status: self.status.value().as_u64() as u8,
@@ -2020,7 +2020,7 @@ impl StakingPool {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn mbr(&self, winningTickets: u64) -> StakingPoolMBRData {
         StakingPoolMBRData {
             entries: POOL_ENTRIES_BASE_MBR,

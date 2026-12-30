@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, AbiCall, UInt8};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, UInt8};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, BoxMap, Bytes, String, global, logged_assert,
 };
 
@@ -17,13 +17,13 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const RegisterByteLength: u64 = 49;
 const CheckArgsByteLength: u64 = 40;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SubscriptionStreakGate",
 )]
 #[allow(non_snake_case)]
@@ -35,12 +35,12 @@ pub struct SubscriptionStreakGate {
 impl AkitaBaseState for SubscriptionStreakGate {}
 impl GateBaseState for SubscriptionStreakGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SubscriptionStreakGate",
 )]
 #[allow(non_snake_case)]
 impl SubscriptionStreakGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape()
@@ -55,18 +55,18 @@ impl SubscriptionStreakGate {
         compare_op(sub.streak, op, streak)
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         SubscriptionStreakGateRegistryMBR
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(args.len() == RegisterByteLength, "errIarg");
         logged_assert!(
@@ -97,7 +97,7 @@ impl SubscriptionStreakGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == CheckArgsByteLength, "errIarg");
         logged_assert!(self.registry.exists(registryID), "errIrga");
@@ -118,7 +118,7 @@ impl SubscriptionStreakGate {
         self.streak_passes(sub, info.op, info.streak)
     }
 
-    #[avm_sdk::method(name = "checkFor")]
+    #[puya_sdk::method(name = "checkFor")]
     pub fn check_for(&self, ctx: GateCtx, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == CheckArgsByteLength, "errIarg");
         logged_assert!(self.registry.exists(registryID), "errIrga");
@@ -139,7 +139,7 @@ impl SubscriptionStreakGate {
         self.streak_passes(sub, info.op, info.streak)
     }
 
-    #[avm_sdk::method(name = "getRegistrationShape", readonly)]
+    #[puya_sdk::method(name = "getRegistrationShape", readonly)]
     pub fn get_registration_shape(
         &self,
         shape: SubscriptionStreakGateRegistryInfo,
@@ -147,7 +147,7 @@ impl SubscriptionStreakGate {
         shape
     }
 
-    #[avm_sdk::method(name = "getCheckShape", readonly)]
+    #[puya_sdk::method(name = "getCheckShape", readonly)]
     pub fn get_check_shape(
         &self,
         shape: SubscriptionGateCheckParams,
@@ -155,7 +155,7 @@ impl SubscriptionStreakGate {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }

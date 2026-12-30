@@ -3,8 +3,8 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCallArgs, Arc4Codec};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCallArgs, Arc4Codec};
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, OnCompletion, String,
     TxnType, global, intrinsics, itxn, tx,
 };
@@ -69,7 +69,7 @@ pub const PROPOSAL_STATUS_DRAFT: u8 = 0;
 // ARC-4 structs / aliases
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AuctionMBRData {
     pub bids: u64,
@@ -78,7 +78,7 @@ pub struct AuctionMBRData {
     pub locations: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct RaffleMBRData {
     pub entries: u64,
@@ -106,163 +106,163 @@ pub type GovernanceParticipation = (u64, u64, u64);
 // ============================================================================
 
 pub const SEL_GATE_MUST_CHECK: &[u8; 4] =
-    avm_sdk::selector!("mustCheck(address,uint64,byte[][])void");
+    puya_sdk::selector!("mustCheck(address,uint64,byte[][])void");
 pub const SEL_GATE_MUST_CHECK_FOR: &[u8; 4] =
-    avm_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
+    puya_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
 
-pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = avm_sdk::selector!("transfer(address)void");
-pub const SEL_ESCROW_GET: &[u8; 4] = avm_sdk::selector!("get(address)byte[]");
+pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = puya_sdk::selector!("transfer(address)void");
+pub const SEL_ESCROW_GET: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
 
 // Poll / PollFactory / PollPlugin
 pub const SEL_POLL_FACTORY_NEW_POLL_COST: &[u8; 4] =
-    avm_sdk::selector!("newPollCost()uint64");
+    puya_sdk::selector!("newPollCost()uint64");
 pub const SEL_POLL_FACTORY_NEW: &[u8; 4] =
-    avm_sdk::selector!("new(pay,uint8,uint64,uint64,string,string[],uint64)uint64");
-pub const SEL_POLL_DELETE_BOXES: &[u8; 4] = avm_sdk::selector!("deleteBoxes(address[])void");
-pub const SEL_POLL_GATED_VOTE: &[u8; 4] = avm_sdk::selector!("gatedVote(pay,appl,uint64[])void");
-pub const SEL_POLL_VOTE: &[u8; 4] = avm_sdk::selector!("vote(pay,uint64[])void");
+    puya_sdk::selector!("new(pay,uint8,uint64,uint64,string,string[],uint64)uint64");
+pub const SEL_POLL_DELETE_BOXES: &[u8; 4] = puya_sdk::selector!("deleteBoxes(address[])void");
+pub const SEL_POLL_GATED_VOTE: &[u8; 4] = puya_sdk::selector!("gatedVote(pay,appl,uint64[])void");
+pub const SEL_POLL_VOTE: &[u8; 4] = puya_sdk::selector!("vote(pay,uint64[])void");
 
 // Auction / AuctionFactory / AuctionPlugin
 pub const SEL_AUCTION_FACTORY_OPT_IN_COST: &[u8; 4] =
-    avm_sdk::selector!("optInCost(uint64)uint64");
-pub const SEL_AUCTION_FACTORY_OPT_IN: &[u8; 4] = avm_sdk::selector!("optIn(pay,uint64)void");
+    puya_sdk::selector!("optInCost(uint64)uint64");
+pub const SEL_AUCTION_FACTORY_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
 pub const SEL_AUCTION_FACTORY_NEW_AUCTION_COST: &[u8; 4] =
-    avm_sdk::selector!("newAuctionCost(bool,uint64,uint64,uint64)uint64");
-pub const SEL_AUCTION_FACTORY_NEW_AUCTION: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("newAuctionCost(bool,uint64,uint64,uint64)uint64");
+pub const SEL_AUCTION_FACTORY_NEW_AUCTION: &[u8; 4] = puya_sdk::selector!(
     "newAuction(pay,axfer,string,byte[32][],uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,uint64,uint64)uint64"
 );
-pub const SEL_AUCTION_FACTORY_NEW_PRIZE_BOX_AUCTION: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_AUCTION_FACTORY_NEW_PRIZE_BOX_AUCTION: &[u8; 4] = puya_sdk::selector!(
     "newPrizeBoxAuction(appl,pay,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,uint64,uint64)uint64"
 );
 pub const SEL_AUCTION_FACTORY_DELETE_AUCTION_APP: &[u8; 4] =
-    avm_sdk::selector!("deleteAuctionApp(uint64)void");
+    puya_sdk::selector!("deleteAuctionApp(uint64)void");
 pub const SEL_AUCTION_FACTORY_CANCEL_AUCTION: &[u8; 4] =
-    avm_sdk::selector!("cancelAuction(uint64)void");
+    puya_sdk::selector!("cancelAuction(uint64)void");
 
-pub const SEL_AUCTION_MBR: &[u8; 4] = avm_sdk::selector!("mbr()(uint64,uint64,uint64,uint64)");
-pub const SEL_AUCTION_HAS_BID: &[u8; 4] = avm_sdk::selector!("hasBid(address)bool");
-pub const SEL_AUCTION_BID: &[u8; 4] = avm_sdk::selector!("bid(pay,address)void");
+pub const SEL_AUCTION_MBR: &[u8; 4] = puya_sdk::selector!("mbr()(uint64,uint64,uint64,uint64)");
+pub const SEL_AUCTION_HAS_BID: &[u8; 4] = puya_sdk::selector!("hasBid(address)bool");
+pub const SEL_AUCTION_BID: &[u8; 4] = puya_sdk::selector!("bid(pay,address)void");
 pub const SEL_AUCTION_GATED_BID_LEGACY: &[u8; 4] =
-    avm_sdk::selector!("gatedBid(pay,appl,address)void");
+    puya_sdk::selector!("gatedBid(pay,appl,address)void");
 pub const SEL_AUCTION_GATED_BID_PRINCIPAL: &[u8; 4] =
-    avm_sdk::selector!("gatedBid(pay,appl,address,uint64)void");
-pub const SEL_AUCTION_BID_ASA: &[u8; 4] = avm_sdk::selector!("bidAsa(pay,axfer,address)void");
+    puya_sdk::selector!("gatedBid(pay,appl,address,uint64)void");
+pub const SEL_AUCTION_BID_ASA: &[u8; 4] = puya_sdk::selector!("bidAsa(pay,axfer,address)void");
 pub const SEL_AUCTION_GATED_BID_ASA_LEGACY: &[u8; 4] =
-    avm_sdk::selector!("gatedBidAsa(pay,axfer,appl,address)void");
+    puya_sdk::selector!("gatedBidAsa(pay,axfer,appl,address)void");
 pub const SEL_AUCTION_GATED_BID_ASA_PRINCIPAL: &[u8; 4] =
-    avm_sdk::selector!("gatedBidAsa(pay,axfer,appl,address,uint64)void");
+    puya_sdk::selector!("gatedBidAsa(pay,axfer,appl,address,uint64)void");
 pub const SEL_AUCTION_CLEAR_WEIGHTS_BOXES: &[u8; 4] =
-    avm_sdk::selector!("clearWeightsBoxes(uint64)uint64");
-pub const SEL_AUCTION_REFUND_BID: &[u8; 4] = avm_sdk::selector!("refundBid(uint64)void");
-pub const SEL_AUCTION_REFUND_MBR: &[u8; 4] = avm_sdk::selector!("refundMBR(uint64)void");
-pub const SEL_AUCTION_CLAIM_PRIZE: &[u8; 4] = avm_sdk::selector!("claimPrize()void");
+    puya_sdk::selector!("clearWeightsBoxes(uint64)uint64");
+pub const SEL_AUCTION_REFUND_BID: &[u8; 4] = puya_sdk::selector!("refundBid(uint64)void");
+pub const SEL_AUCTION_REFUND_MBR: &[u8; 4] = puya_sdk::selector!("refundMBR(uint64)void");
+pub const SEL_AUCTION_CLAIM_PRIZE: &[u8; 4] = puya_sdk::selector!("claimPrize()void");
 pub const SEL_AUCTION_CLAIM_RAFFLE_PRIZE: &[u8; 4] =
-    avm_sdk::selector!("claimRafflePrize()void");
-pub const SEL_AUCTION_RAFFLE: &[u8; 4] = avm_sdk::selector!("raffle()void");
-pub const SEL_AUCTION_FIND_WINNER: &[u8; 4] = avm_sdk::selector!("findWinner(uint64)void");
+    puya_sdk::selector!("claimRafflePrize()void");
+pub const SEL_AUCTION_RAFFLE: &[u8; 4] = puya_sdk::selector!("raffle()void");
+pub const SEL_AUCTION_FIND_WINNER: &[u8; 4] = puya_sdk::selector!("findWinner(uint64)void");
 
 // Marketplace / Listing / MarketplacePlugin
 pub const SEL_MARKETPLACE_OPT_IN_PRIZE: &[u8; 4] =
-    avm_sdk::selector!("optInPrize(pay,uint64)void");
+    puya_sdk::selector!("optInPrize(pay,uint64)void");
 pub const SEL_MARKETPLACE_OPT_IN_COST: &[u8; 4] =
-    avm_sdk::selector!("optInCost(uint64)uint64");
-pub const SEL_MARKETPLACE_OPT_IN: &[u8; 4] = avm_sdk::selector!("optIn(pay,uint64)void");
+    puya_sdk::selector!("optInCost(uint64)uint64");
+pub const SEL_MARKETPLACE_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
 pub const SEL_MARKETPLACE_LIST_COST: &[u8; 4] =
-    avm_sdk::selector!("listCost(uint64,uint64,bool)uint64");
-pub const SEL_MARKETPLACE_LIST: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("listCost(uint64,uint64,bool)uint64");
+pub const SEL_MARKETPLACE_LIST: &[u8; 4] = puya_sdk::selector!(
     "list(pay,axfer,uint64,uint64,uint64,address,uint64,address,string,byte[32][],uint64,uint64)uint64"
 );
-pub const SEL_MARKETPLACE_LIST_PRIZE_BOX: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_MARKETPLACE_LIST_PRIZE_BOX: &[u8; 4] = puya_sdk::selector!(
     "listPrizeBox(appl,pay,uint64,uint64,uint64,address,uint64,address,uint64)uint64"
 );
 pub const SEL_MARKETPLACE_GATED_PURCHASE: &[u8; 4] =
-    avm_sdk::selector!("gatedPurchase(pay,appl,uint64,address,uint64)void");
+    puya_sdk::selector!("gatedPurchase(pay,appl,uint64,address,uint64)void");
 pub const SEL_MARKETPLACE_GATED_PURCHASE_ASA: &[u8; 4] =
-    avm_sdk::selector!("gatedPurchaseAsa(axfer,appl,uint64,address,uint64)void");
+    puya_sdk::selector!("gatedPurchaseAsa(axfer,appl,uint64,address,uint64)void");
 pub const SEL_MARKETPLACE_PURCHASE: &[u8; 4] =
-    avm_sdk::selector!("purchase(pay,uint64,address)void");
+    puya_sdk::selector!("purchase(pay,uint64,address)void");
 pub const SEL_MARKETPLACE_PURCHASE_ASA: &[u8; 4] =
-    avm_sdk::selector!("purchaseAsa(axfer,uint64,address)void");
-pub const SEL_MARKETPLACE_DELIST: &[u8; 4] = avm_sdk::selector!("delist(uint64)void");
+    puya_sdk::selector!("purchaseAsa(axfer,uint64,address)void");
+pub const SEL_MARKETPLACE_DELIST: &[u8; 4] = puya_sdk::selector!("delist(uint64)void");
 pub const SEL_LISTING_CHANGE_PRICE: &[u8; 4] =
-    avm_sdk::selector!("changePrice(uint64)void");
+    puya_sdk::selector!("changePrice(uint64)void");
 
 // Raffle / RaffleFactory / RafflePlugin
 pub const SEL_RAFFLE_FACTORY_OPT_IN_COST: &[u8; 4] =
-    avm_sdk::selector!("optInCost(uint64)uint64");
-pub const SEL_RAFFLE_FACTORY_OPT_IN: &[u8; 4] = avm_sdk::selector!("optIn(pay,uint64)void");
+    puya_sdk::selector!("optInCost(uint64)uint64");
+pub const SEL_RAFFLE_FACTORY_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
 pub const SEL_RAFFLE_FACTORY_NEW_RAFFLE_COST: &[u8; 4] =
-    avm_sdk::selector!("newRaffleCost(bool,uint64,uint64,uint64)uint64");
-pub const SEL_RAFFLE_FACTORY_NEW_RAFFLE: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("newRaffleCost(bool,uint64,uint64,uint64)uint64");
+pub const SEL_RAFFLE_FACTORY_NEW_RAFFLE: &[u8; 4] = puya_sdk::selector!(
     "newRaffle(pay,axfer,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,string,byte[32][],uint64,uint64)uint64"
 );
-pub const SEL_RAFFLE_FACTORY_NEW_PRIZE_BOX_RAFFLE: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_RAFFLE_FACTORY_NEW_PRIZE_BOX_RAFFLE: &[u8; 4] = puya_sdk::selector!(
     "newPrizeBoxRaffle(appl,pay,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,uint64,uint64)uint64"
 );
 pub const SEL_RAFFLE_FACTORY_DELETE_RAFFLE: &[u8; 4] =
-    avm_sdk::selector!("deleteRaffle(uint64)void");
+    puya_sdk::selector!("deleteRaffle(uint64)void");
 
-pub const SEL_RAFFLE_MBR: &[u8; 4] = avm_sdk::selector!("mbr()(uint64,uint64,uint64)");
-pub const SEL_RAFFLE_ENTER: &[u8; 4] = avm_sdk::selector!("enter(pay,address)void");
+pub const SEL_RAFFLE_MBR: &[u8; 4] = puya_sdk::selector!("mbr()(uint64,uint64,uint64)");
+pub const SEL_RAFFLE_ENTER: &[u8; 4] = puya_sdk::selector!("enter(pay,address)void");
 pub const SEL_RAFFLE_GATED_ENTER_LEGACY: &[u8; 4] =
-    avm_sdk::selector!("gatedEnter(appl,pay,address)void");
+    puya_sdk::selector!("gatedEnter(appl,pay,address)void");
 pub const SEL_RAFFLE_GATED_ENTER_PRINCIPAL: &[u8; 4] =
-    avm_sdk::selector!("gatedEnter(appl,pay,address,uint64)void");
+    puya_sdk::selector!("gatedEnter(appl,pay,address,uint64)void");
 pub const SEL_RAFFLE_ENTER_ASA: &[u8; 4] =
-    avm_sdk::selector!("enterAsa(pay,axfer,address)void");
+    puya_sdk::selector!("enterAsa(pay,axfer,address)void");
 pub const SEL_RAFFLE_GATED_ENTER_ASA_LEGACY: &[u8; 4] =
-    avm_sdk::selector!("gatedEnterAsa(appl,pay,axfer,address)void");
+    puya_sdk::selector!("gatedEnterAsa(appl,pay,axfer,address)void");
 pub const SEL_RAFFLE_GATED_ENTER_ASA_PRINCIPAL: &[u8; 4] =
-    avm_sdk::selector!("gatedEnterAsa(appl,pay,axfer,address,uint64)void");
-pub const SEL_RAFFLE_ADD: &[u8; 4] = avm_sdk::selector!("add(pay)void");
+    puya_sdk::selector!("gatedEnterAsa(appl,pay,axfer,address,uint64)void");
+pub const SEL_RAFFLE_ADD: &[u8; 4] = puya_sdk::selector!("add(pay)void");
 pub const SEL_RAFFLE_GATED_ADD_LEGACY: &[u8; 4] =
-    avm_sdk::selector!("gatedAdd(appl,pay)void");
+    puya_sdk::selector!("gatedAdd(appl,pay)void");
 pub const SEL_RAFFLE_GATED_ADD_PRINCIPAL: &[u8; 4] =
-    avm_sdk::selector!("gatedAdd(appl,pay,uint64)void");
-pub const SEL_RAFFLE_ADD_ASA: &[u8; 4] = avm_sdk::selector!("addAsa(axfer)void");
+    puya_sdk::selector!("gatedAdd(appl,pay,uint64)void");
+pub const SEL_RAFFLE_ADD_ASA: &[u8; 4] = puya_sdk::selector!("addAsa(axfer)void");
 pub const SEL_RAFFLE_GATED_ADD_ASA_LEGACY: &[u8; 4] =
-    avm_sdk::selector!("gatedAddAsa(appl,axfer)void");
+    puya_sdk::selector!("gatedAddAsa(appl,axfer)void");
 pub const SEL_RAFFLE_GATED_ADD_ASA_PRINCIPAL: &[u8; 4] =
-    avm_sdk::selector!("gatedAddAsa(appl,axfer,uint64)void");
+    puya_sdk::selector!("gatedAddAsa(appl,axfer,uint64)void");
 pub const SEL_RAFFLE_SET_MIN_ENTRIES: &[u8; 4] =
-    avm_sdk::selector!("setMinEntries(uint64)void");
-pub const SEL_RAFFLE_RAFFLE: &[u8; 4] = avm_sdk::selector!("raffle()void");
-pub const SEL_RAFFLE_FIND_WINNER: &[u8; 4] = avm_sdk::selector!("findWinner(uint64)void");
+    puya_sdk::selector!("setMinEntries(uint64)void");
+pub const SEL_RAFFLE_RAFFLE: &[u8; 4] = puya_sdk::selector!("raffle()void");
+pub const SEL_RAFFLE_FIND_WINNER: &[u8; 4] = puya_sdk::selector!("findWinner(uint64)void");
 pub const SEL_RAFFLE_CLAIM_RAFFLE_PRIZE: &[u8; 4] =
-    avm_sdk::selector!("claimRafflePrize()void");
-pub const SEL_RAFFLE_REFUND_MBR: &[u8; 4] = avm_sdk::selector!("refundMBR(uint64)void");
+    puya_sdk::selector!("claimRafflePrize()void");
+pub const SEL_RAFFLE_REFUND_MBR: &[u8; 4] = puya_sdk::selector!("refundMBR(uint64)void");
 pub const SEL_RAFFLE_CLEAR_WEIGHTS_BOXES: &[u8; 4] =
-    avm_sdk::selector!("clearWeightsBoxes()uint64");
+    puya_sdk::selector!("clearWeightsBoxes()uint64");
 
 // AkitaDAO / DAO plugin
 pub const SEL_DAO_SETUP: &[u8; 4] =
-    avm_sdk::selector!("setup(string,byte[32])uint64");
-pub const SEL_DAO_PROPOSAL_COST: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("setup(string,byte[32])uint64");
+pub const SEL_DAO_PROPOSAL_COST: &[u8; 4] = puya_sdk::selector!(
     "proposalCost((uint8,byte[])[])(uint64,uint64,uint64,uint64,uint64,uint64,uint64)"
 );
 pub const SEL_DAO_NEW_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("newProposal(pay,byte[36],(uint8,byte[])[])uint64");
-pub const SEL_DAO_GET_PROPOSAL: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("newProposal(pay,byte[36],(uint8,byte[])[])uint64");
+pub const SEL_DAO_GET_PROPOSAL: &[u8; 4] = puya_sdk::selector!(
     "getProposal(uint64)(uint8,byte[36],(uint64,uint64,uint64),address,uint64,uint64,uint64,(uint8,byte[])[])"
 );
 pub const SEL_DAO_EDIT_PROPOSAL_WITH_PAYMENT: &[u8; 4] =
-    avm_sdk::selector!("editProposalWithPayment(pay,uint64,byte[36],(uint8,byte[])[])void");
+    puya_sdk::selector!("editProposalWithPayment(pay,uint64,byte[36],(uint8,byte[])[])void");
 pub const SEL_DAO_EDIT_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("editProposal(uint64,byte[36],(uint8,byte[])[])void");
+    puya_sdk::selector!("editProposal(uint64,byte[36],(uint8,byte[])[])void");
 pub const SEL_DAO_SUBMIT_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("submitProposal(uint64)void");
+    puya_sdk::selector!("submitProposal(uint64)void");
 pub const SEL_DAO_GET_GOVERNANCE_PARTICIPATION: &[u8; 4] =
-    avm_sdk::selector!("getGovernanceParticipation(address)(uint64,uint64,uint64)");
+    puya_sdk::selector!("getGovernanceParticipation(address)(uint64,uint64,uint64)");
 pub const SEL_DAO_VOTE_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("voteProposal(pay,uint64,uint8)void");
+    puya_sdk::selector!("voteProposal(pay,uint64,uint8)void");
 pub const SEL_DAO_FINALIZE_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("finalizeProposal(uint64)void");
+    puya_sdk::selector!("finalizeProposal(uint64)void");
 pub const SEL_DAO_EXECUTE_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("executeProposal(uint64)void");
+    puya_sdk::selector!("executeProposal(uint64)void");
 pub const SEL_DAO_DELETE_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("deleteProposal(uint64)void");
+    puya_sdk::selector!("deleteProposal(uint64)void");
 pub const SEL_DAO_CANCEL_PROPOSAL: &[u8; 4] =
-    avm_sdk::selector!("cancelProposal(uint64)void");
+    puya_sdk::selector!("cancelProposal(uint64)void");
 
 // ============================================================================
 // Global-state / app-list helpers
@@ -321,7 +321,7 @@ pub fn get_akita_dao_wallet(akita_dao: AppId) -> AppId {
 pub fn get_prize_box_owner(akita_dao: AppId, prize_box: AppId) -> Address {
     let prize_box_creator = prize_box.creator();
     let expected_creator = AppId(akita_app_prize_box(akita_dao)).address();
-    avm_sdk::assert_msg(prize_box_creator == expected_creator, "errNapb");
+    puya_sdk::assert_msg(prize_box_creator == expected_creator, "errNapb");
     let owner = app_global_bytes_ignoring_existence(prize_box, KEY_PRIZE_BOX_OWNER);
     Address::from_bytes_unchecked(owner)
 }
@@ -346,7 +346,7 @@ pub fn get_spending_account(wallet: AppId) -> Address {
 #[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         sender.auth_address() == global::current_application_address(),
         "errNath"
     );
@@ -422,15 +422,15 @@ fn wallet_controls_live(wallet: u64, controlled: Address, spender: Address) -> b
 }
 
 pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Principal {
-    avm_sdk::logged_assert!(is_genuine_wallet(wallet.0, wallet_factory), "errHnwl");
+    puya_sdk::logged_assert!(is_genuine_wallet(wallet.0, wallet_factory), "errHnwl");
 
     let (spending_bytes, spending_exists) = app_global_bytes_ex(wallet, KEY_SPENDING_ADDRESS);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         spending_exists && spending_bytes.len() == 32,
         "errHnbd"
     );
     let spender = Address::from_bytes_unchecked(spending_bytes);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         spender.auth_address() == global::current_application_address(),
         "errNath"
     );
@@ -443,13 +443,13 @@ pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Principal {
     if hint == 0 {
         return plain_principal(spender);
     }
-    avm_sdk::logged_assert!(is_genuine_wallet(hint, wallet_factory), "errHnwl");
-    avm_sdk::logged_assert!(caller_app != 0, "errHtop");
+    puya_sdk::logged_assert!(is_genuine_wallet(hint, wallet_factory), "errHnwl");
+    puya_sdk::logged_assert!(caller_app != 0, "errHtop");
 
     let mut via_plugin = false;
     if caller_app != hint {
         let (spending, exists) = app_global_bytes_ex(AppId(hint), KEY_SPENDING_ADDRESS);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             exists
                 && spending.len() == 32
                 && spending == spender.as_bytes()
@@ -461,7 +461,7 @@ pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Principal {
 
     let (controlled_bytes, controlled_exists) =
         app_global_bytes_ex(AppId(hint), KEY_CONTROLLED_ADDRESS);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         controlled_exists && controlled_bytes.len() == 32,
         "errIwlt"
     );
@@ -534,7 +534,7 @@ pub fn legacy_origin_or(wallet_id: u64, or: Address) -> Address {
         return or;
     }
     let (controlled_bytes, exists) = app_global_bytes_ex(AppId(wallet_id), KEY_CONTROLLED_ADDRESS);
-    avm_sdk::logged_assert!(exists && controlled_bytes.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(exists && controlled_bytes.len() == 32, "errIwlt");
     let origin = Address::from_bytes_unchecked(controlled_bytes);
     let wallet_address = AppId(wallet_id).address();
     if origin != wallet_address
@@ -794,7 +794,7 @@ pub fn gate_selector(principal_abi: bool) -> &'static [u8; 4] {
 /// auction, marketplace, poll and raffle plugins in this group. Each plugin keeps its own
 /// `factory` field directly because the storage key differs (`auction_factory`,
 /// `factory`, `poll_factory`, `raffle_factory`).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -805,17 +805,17 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet(self.akita_dao().value()).address(),
             "errNdao"
         );
         self.akita_dao().set(AppId(akitaDAO));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn opUp(&self) {}
 }

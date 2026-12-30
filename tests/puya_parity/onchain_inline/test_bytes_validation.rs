@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, Arc4Codec, Bytes, approval, clear, tx};
+use puya_sdk::{Address, Arc4Codec, Bytes, approval, clear, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

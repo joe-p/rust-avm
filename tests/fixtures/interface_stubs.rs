@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, Bytes, GlobalState, contract};
+use puya_sdk::{Address, Bytes, GlobalState, contract};
 
 #[contract]
 pub trait CounterInterface {
@@ -36,7 +36,7 @@ pub struct ViaStub {
 
 #[contract]
 impl ViaStub {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.counter.set(0);
     }
@@ -57,5 +57,5 @@ impl ExtraInterface for ViaStub {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

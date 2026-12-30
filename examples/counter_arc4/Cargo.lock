@@ -3,19 +3,19 @@
 version = 4
 
 [[package]]
-name = "avm-macros"
-version = "0.1.0"
-
-[[package]]
-name = "avm-sdk"
-version = "0.1.0"
-dependencies = [
- "avm-macros",
-]
-
-[[package]]
 name = "counter_arc4"
 version = "0.1.0"
 dependencies = [
- "avm-sdk",
+ "puya-sdk",
+]
+
+[[package]]
+name = "puya-macros"
+version = "0.1.0"
+
+[[package]]
+name = "puya-sdk"
+version = "0.1.0"
+dependencies = [
+ "puya-macros",
 ]

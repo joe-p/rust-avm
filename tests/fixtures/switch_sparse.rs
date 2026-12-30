@@ -25,7 +25,7 @@ fn match_one_only(x: u64) -> u64 {
     }
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub fn approval() -> u64 {
     sparse_match(1000) + match_one_only(2)
 }

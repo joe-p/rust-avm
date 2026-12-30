@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{Byte, DynamicBytes, UInt8};
-use avm_sdk::{Bytes, approval, assert, clear, tx};
+use puya_sdk::arc4::{Byte, DynamicBytes, UInt8};
+use puya_sdk::{Bytes, approval, assert, clear, tx};
 
 #[approval]
 pub fn approval() -> u64 {
@@ -45,5 +45,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -3,8 +3,8 @@
 
 #![no_std]
 
-use avm_sdk::arc4::{AbiCall, AbiPayment};
-use avm_sdk::{Address, AppId, Bytes, global, intrinsics};
+use puya_sdk::arc4::{AbiCall, AbiPayment};
+use puya_sdk::{Address, AppId, Bytes, global, intrinsics};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,15 +12,15 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct XGovSubscriberAppMock {}
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl XGovSubscriberAppMock {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn subscribe_xgov(&self, app_id: u64, voting_address: Address) {
         let (xgov_fee, _xgov_min_balance_exists) =
             intrinsics::app_global_get_ex_u64(app_id, Bytes::from_slice(GS_KEY_XGOV_FEE));
@@ -31,7 +31,7 @@ impl XGovSubscriberAppMock {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unsubscribe_xgov(&self, app_id: u64) {
         AbiCall::new(AppId(app_id), UNSUBSCRIBE_XGOV_SELECTOR)
             .exact_fee(global::min_txn_fee() * 2)

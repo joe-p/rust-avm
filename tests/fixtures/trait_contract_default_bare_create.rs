@@ -4,7 +4,7 @@
 //! report `has_create = false` so the shell's default bare-create branch (NoOp create with no
 //! app args) remains available alongside trait dispatch. `#[init]` seeds the storage key.
 
-use avm_sdk::{GlobalState, contract};
+use puya_sdk::{GlobalState, contract};
 
 #[contract]
 pub trait DefaultCreateOps {
@@ -23,7 +23,7 @@ impl DefaultCreateOps for DefaultBareCreate {}
 
 #[contract(name = "DefaultBareCreate")]
 impl DefaultBareCreate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.value().set(7);
     }
@@ -31,5 +31,5 @@ impl DefaultBareCreate {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

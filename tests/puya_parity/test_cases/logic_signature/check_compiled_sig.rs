@@ -1,21 +1,21 @@
 #![no_std]
 
-use avm_sdk::{assert, tx};
+use puya_sdk::{assert, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct CheckCompiledSig;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl CheckCompiledSig {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn check_sig_with_logic_sig_only_op_compiles(&self) {
         // Compile-time folded LogicSig address (`SHA-512/256("Program" || bytecode)`).
-        let sig_addr = avm_macros::logicsig_address!("0b810143");
+        let sig_addr = puya_macros::logicsig_address!("0b810143");
         assert(tx::sender() == sig_addr);
     }
 }

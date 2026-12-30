@@ -7,7 +7,7 @@
 //! trait methods plus explicit contract methods. Both trait-impl overrides (`OpsExtraOps::tag`)
 //! and inherent `#[method]` overrides (`ping`) take precedence over trait defaults.
 
-use avm_sdk::{GlobalState, contract};
+use puya_sdk::{GlobalState, contract};
 
 #[contract]
 pub trait UnifiedBaseState {
@@ -63,7 +63,7 @@ impl UnifiedOps for UnifiedContract {}
 
 #[contract(name = "UnifiedContract")]
 impl UnifiedContract {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.version().set(0);
     }
@@ -82,5 +82,5 @@ impl UnifiedContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

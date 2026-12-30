@@ -1,18 +1,18 @@
 #![no_std]
 
-use avm_sdk::{assert, crypto, global, tx};
+use puya_sdk::{assert, crypto, global, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct Issue434;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl Issue434 {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn method(&self, c: u64) {
         while global::opcode_budget() > 350 {
             assert(crypto::sha3_256(tx::sender().as_bytes()) != tx::sender().as_bytes());

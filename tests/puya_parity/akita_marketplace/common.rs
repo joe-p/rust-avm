@@ -1,11 +1,11 @@
 //! Shared constants, ARC-4 types and helpers for the Akita marketplace/meta/sunset port group.
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{
     AssetTransferTransaction, PaymentTransaction, Transaction, TransactionBase,
 };
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, BigUInt, Box, Bytes, FixedBytes, GlobalState,
     OnCompletion, String, TxnType, assert, crypto, global, intrinsics, itxn, ops, tx,
 };
@@ -152,97 +152,97 @@ pub const SUNSET_CLEAR_PROGRAM: &[u8] = &[0x0d, 0x81, 0x01, 0x43];
 pub const LISTING_CLEAR_PROGRAM: &[u8] = &[0x0b, 0x81, 0x01, 0x43];
 
 // ARC-4 / ABI selectors used by cross-contract calls.
-pub const SEL_ESCROW_FACTORY_GET: &[u8; 4] = avm_sdk::selector!("get(address)byte[]");
-pub const SEL_ESCROW_FACTORY_DELETE: &[u8; 4] = avm_sdk::selector!("delete(uint64)void");
+pub const SEL_ESCROW_FACTORY_GET: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
+pub const SEL_ESCROW_FACTORY_DELETE: &[u8; 4] = puya_sdk::selector!("delete(uint64)void");
 pub const SEL_ARC58_RECLAIM: &[u8; 4] =
-    avm_sdk::selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
-pub const SEL_ABSTRACTED_ACCOUNT_UPDATE: &[u8; 4] = avm_sdk::selector!("update(string)void");
-pub const SEL_SUNSET_DELETE: &[u8; 4] = avm_sdk::selector!("delete(address)void");
-pub const SEL_SUNSET_DELETE_BOXES: &[u8; 4] = avm_sdk::selector!("deleteBoxes(byte[][])void");
-pub const SEL_SUNSET_CLOSE_OUT: &[u8; 4] = avm_sdk::selector!("closeOut((address,uint64)[])void");
-pub const SEL_SUNSET_DELETE_ASSETS: &[u8; 4] = avm_sdk::selector!("deleteAssets(uint64[])void");
+    puya_sdk::selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
+pub const SEL_ABSTRACTED_ACCOUNT_UPDATE: &[u8; 4] = puya_sdk::selector!("update(string)void");
+pub const SEL_SUNSET_DELETE: &[u8; 4] = puya_sdk::selector!("delete(address)void");
+pub const SEL_SUNSET_DELETE_BOXES: &[u8; 4] = puya_sdk::selector!("deleteBoxes(byte[][])void");
+pub const SEL_SUNSET_CLOSE_OUT: &[u8; 4] = puya_sdk::selector!("closeOut((address,uint64)[])void");
+pub const SEL_SUNSET_DELETE_ASSETS: &[u8; 4] = puya_sdk::selector!("deleteAssets(uint64[])void");
 pub const SEL_SUNSET_DELETE_ESCROWS: &[u8; 4] =
-    avm_sdk::selector!("deleteEscrows(uint64,uint64[])void");
-pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = avm_sdk::selector!("transfer(address)void");
+    puya_sdk::selector!("deleteEscrows(uint64,uint64[])void");
+pub const SEL_PRIZE_BOX_TRANSFER: &[u8; 4] = puya_sdk::selector!("transfer(address)void");
 pub const SEL_REWARDS_CREATE_INSTANT: &[u8; 4] =
-    avm_sdk::selector!("createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64");
-pub const SEL_REWARDS_CREATE_INSTANT_ASA: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64");
+pub const SEL_REWARDS_CREATE_INSTANT_ASA: &[u8; 4] = puya_sdk::selector!(
     "createInstantAsaDisbursement(pay,axfer,uint64,uint64,(address,uint64)[],address)uint64"
 );
-pub const SEL_REWARDS_OPT_IN: &[u8; 4] = avm_sdk::selector!("optIn(pay,uint64)void");
-pub const SEL_META_VERIFIED_MUST_READ: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_REWARDS_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
+pub const SEL_META_VERIFIED_MUST_READ: &[u8; 4] = puya_sdk::selector!(
     "verifiedMustRead(address,string,byte[32],byte[32][],uint64,string)string"
 );
 pub const SEL_SOCIAL_GET_USER_IMPACT: &[u8; 4] =
-    avm_sdk::selector!("getUserImpact(address)uint64");
-pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("getUserImpact(address)uint64");
+pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = puya_sdk::selector!(
     "arc58_getPlugins((uint64,address,string)[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
 );
 pub const SEL_ARC58_GET_ESCROWS: &[u8; 4] =
-    avm_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
-pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
+pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] = puya_sdk::selector!(
     "arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void"
 );
 pub const SEL_REVENUE_MANAGER_OPT_IN: &[u8; 4] =
-    avm_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
+    puya_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
 pub const SEL_ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] =
-    avm_sdk::selector!("arc58_verifyAuthAddress()void");
+    puya_sdk::selector!("arc58_verifyAuthAddress()void");
 pub const SEL_GATE_MUST_CHECK: &[u8; 4] =
-    avm_sdk::selector!("mustCheck(address,uint64,byte[][])void");
+    puya_sdk::selector!("mustCheck(address,uint64,byte[][])void");
 pub const SEL_GATE_MUST_CHECK_FOR: &[u8; 4] =
-    avm_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
-pub const SEL_LISTING_PURCHASE: &[u8; 4] = avm_sdk::selector!("purchase(pay,address,address)void");
+    puya_sdk::selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
+pub const SEL_LISTING_PURCHASE: &[u8; 4] = puya_sdk::selector!("purchase(pay,address,address)void");
 pub const SEL_LISTING_PURCHASE_ASA: &[u8; 4] =
-    avm_sdk::selector!("purchaseAsa(axfer,address,address)void");
-pub const SEL_LISTING_DELIST: &[u8; 4] = avm_sdk::selector!("delist(address)void");
-pub const SEL_LISTING_OPTIN: &[u8; 4] = avm_sdk::selector!("optin(pay,uint64)void");
-pub const SEL_LISTING_CREATE: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("purchaseAsa(axfer,address,address)void");
+pub const SEL_LISTING_DELIST: &[u8; 4] = puya_sdk::selector!("delist(address)void");
+pub const SEL_LISTING_OPTIN: &[u8; 4] = puya_sdk::selector!("optin(pay,uint64)void");
+pub const SEL_LISTING_CREATE: &[u8; 4] = puya_sdk::selector!(
     "create(uint64,bool,uint64,uint64,uint64,address,(address,uint64),address,uint64,uint64,address,string,uint64,(string,uint64),uint64,address,uint64)void"
 );
 pub const SEL_FACTORY_INIT_BOXED: &[u8; 4] =
-    avm_sdk::selector!("initBoxedContract(string,uint64)void");
+    puya_sdk::selector!("initBoxedContract(string,uint64)void");
 
 pub const SELECTOR_DELETE_STRING: &[u8; 4] = SEL_SUNSET_DELETE;
 
 // ---------------------------------------------------------------------------
 // ARC-4 structs
 // ---------------------------------------------------------------------------
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowConfig {
     pub name: String,
     pub app: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FunderInfo {
     pub account: Address,
     pub amount: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct TypesValue {
     pub schema: String,
     pub description: String,
 }
 
-#[avm_sdk::packed]
+#[puya_sdk::packed]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct RootValue {
     pub root: FixedBytes<32>,
     pub r#type: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MetaRecordValue {
     pub revision: u64,
     pub data: Bytes,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MetaRecordInfo {
     pub exists: bool,
@@ -250,7 +250,7 @@ pub struct MetaRecordInfo {
     pub size: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MetaRecordRead {
     pub exists: bool,
@@ -258,7 +258,7 @@ pub struct MetaRecordRead {
     pub data: Bytes,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NFTFees {
     pub marketplace_sale_percentage_min: u64,
@@ -278,14 +278,14 @@ pub struct NFTFees {
     pub raffle_composable_percentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct WalletFees {
     pub create_fee: u64,
     pub referrer_percentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AkitaAppList {
     pub staking: u64,
@@ -302,7 +302,7 @@ pub struct AkitaAppList {
     pub wallet: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AkitaSocialAppList {
     pub social: u64,
@@ -311,7 +311,7 @@ pub struct AkitaSocialAppList {
     pub moderation: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginAppList {
     pub optin: u64,
@@ -328,7 +328,7 @@ pub struct PluginAppList {
     pub reserved_8: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginKey {
     pub plugin: u64,
@@ -336,7 +336,7 @@ pub struct PluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MethodInfo {
     pub selector: FixedBytes<4>,
@@ -344,7 +344,7 @@ pub struct MethodInfo {
     pub last_called: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginInfo {
     pub escrow: u64,
@@ -404,7 +404,7 @@ pub fn key(s: &[u8]) -> Bytes {
 
 pub fn calc_percent_checked(a: u64, p: u64) -> u64 {
     if p > DIVISOR {
-        avm_sdk::logged_err!("errIpct");
+        puya_sdk::logged_err!("errIpct");
     }
     let (hi, lo) = ops::mulw(a, p);
     let (q_hi, q_lo, _, _) = ops::divmodw(hi, lo, 0, DIVISOR);
@@ -597,13 +597,13 @@ pub fn resolve_principal_ctx(
     }
     if !is_genuine_wallet(hint, wallet_factory) {
         if strict {
-            avm_sdk::logged_err!("errHnwl");
+            puya_sdk::logged_err!("errHnwl");
         }
         return plain_principal(sender);
     }
     if caller_app == 0 {
         if strict {
-            avm_sdk::logged_err!("errHtop");
+            puya_sdk::logged_err!("errHtop");
         }
         return plain_principal(sender);
     }
@@ -617,7 +617,7 @@ pub fn resolve_principal_ctx(
             && sender != caller_addr)
         {
             if strict {
-                avm_sdk::logged_err!("errHnbd");
+                puya_sdk::logged_err!("errHnbd");
             }
             return plain_principal(sender);
         }
@@ -627,7 +627,7 @@ pub fn resolve_principal_ctx(
         intrinsics::app_global_get_ex_bytes(hint, key(ACCOUNT_KEY_CONTROLLED_ADDRESS));
     if !(controlled_exists && controlled_bytes.len() == 32) {
         if strict {
-            avm_sdk::logged_err!("errIwlt");
+            puya_sdk::logged_err!("errIwlt");
         }
         return plain_principal(sender);
     }
@@ -698,7 +698,7 @@ pub fn get_origin_account(wallet_id: u64) -> Address {
         key(ACCOUNT_KEY_CONTROLLED_ADDRESS),
     );
     if !(exists && raw.len() == 32) {
-        avm_sdk::logged_err!("errIwlt");
+        puya_sdk::logged_err!("errIwlt");
     }
     Address::from_bytes_unchecked(raw)
 }
@@ -742,7 +742,7 @@ pub fn legacy_seller_referrer(akita_dao: u64) -> Address {
 
 #[inline(always)]
 pub fn gate_check(
-    gate_txn: avm_sdk::gtxn::ApplicationCallTransaction,
+    gate_txn: puya_sdk::gtxn::ApplicationCallTransaction,
     akita_dao: u64,
     caller: Address,
     id: u64,
@@ -757,7 +757,7 @@ pub fn gate_check(
 
 #[inline(always)]
 pub fn gate_check_ctx(
-    gate_txn: avm_sdk::gtxn::ApplicationCallTransaction,
+    gate_txn: puya_sdk::gtxn::ApplicationCallTransaction,
     akita_dao: u64,
     ctx: (Address, u64, Address),
     id: u64,
@@ -773,7 +773,7 @@ pub fn gate_check_ctx(
 #[inline(always)]
 pub fn get_prize_box_owner(akita_dao: u64, prize_box: u64) -> Address {
     if AppId(prize_box).creator() != AppId(get_akita_app_list(akita_dao).prize_box).address() {
-        avm_sdk::logged_err!("errNapb");
+        puya_sdk::logged_err!("errNapb");
     }
     let (raw, _) = intrinsics::app_global_get_ex_bytes(prize_box, key(PRIZE_BOX_KEY_OWNER));
     Address::from_bytes_unchecked(raw)
@@ -835,7 +835,7 @@ pub fn create_instant_disbursement(
     reclaim_to: Address,
 ) -> (u64, u64) {
     if asset == 0 && close_out {
-        avm_sdk::logged_err!("errNcca");
+        puya_sdk::logged_err!("errNcca");
     }
     let rewards_app = get_akita_app_list(akita_dao).rewards;
     let rewards_addr = app_address(rewards_app);
@@ -955,7 +955,7 @@ pub fn royalties(akita_dao: u64, asset: u64, name: String, proof: Array<FixedByt
 pub fn program_pages(approval_size: u64, clear_size: u64) -> u64 {
     let pages = (approval_size + clear_size + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE;
     if pages > MAX_PROGRAM_TOTAL_PAGES {
-        avm_sdk::logged_err!("errPtlg");
+        puya_sdk::logged_err!("errPtlg");
     }
     pages
 }
@@ -976,7 +976,7 @@ pub fn program_pages_mbr(extra_pages: u64) -> u64 {
 pub fn boxed_program_size(box_key: Bytes) -> u64 {
     let (size, exists) = intrinsics::box_len(box_key);
     if !exists {
-        avm_sdk::logged_err!("errCnst");
+        puya_sdk::logged_err!("errCnst");
     }
     size
 }
@@ -1003,29 +1003,29 @@ pub fn boxed_program_chunk(box_key: Bytes, index: u64) -> Bytes {
 #[inline(always)]
 pub fn assert_safe_payment(txn: PaymentTransaction, sender: Address) {
     if txn.sender() != sender {
-        avm_sdk::logged_err!("errIpms");
+        puya_sdk::logged_err!("errIpms");
     }
     if txn.close_remainder_to() != global::zero_address() {
-        avm_sdk::logged_err!("errNcls");
+        puya_sdk::logged_err!("errNcls");
     }
     if txn.rekey_to() != global::zero_address() {
-        avm_sdk::logged_err!("errNrky");
+        puya_sdk::logged_err!("errNrky");
     }
 }
 
 #[inline(always)]
 pub fn assert_safe_asset_transfer(txn: AssetTransferTransaction, sender: Address) {
     if txn.sender() != sender {
-        avm_sdk::logged_err!("errIpms");
+        puya_sdk::logged_err!("errIpms");
     }
     if txn.asset_sender() != global::zero_address() {
-        avm_sdk::logged_err!("errNclw");
+        puya_sdk::logged_err!("errNclw");
     }
     if txn.asset_close_to() != global::zero_address() {
-        avm_sdk::logged_err!("errNcls");
+        puya_sdk::logged_err!("errNcls");
     }
     if txn.rekey_to() != global::zero_address() {
-        avm_sdk::logged_err!("errNrky");
+        puya_sdk::logged_err!("errNrky");
     }
 }
 
@@ -1035,7 +1035,7 @@ pub fn assert_safe_asset_transfer(txn: AssetTransferTransaction, sender: Address
 #[inline(always)]
 pub fn meta_record_key(account: Address, k: Bytes) -> Bytes {
     if !(k.len() > 0 && k.len() <= META_MAX_RECORD_KEY_BYTES) {
-        avm_sdk::logged_err!("errMkey");
+        puya_sdk::logged_err!("errMkey");
     }
     account.as_bytes().concat(k)
 }
@@ -1045,7 +1045,7 @@ pub fn meta_data_key(name: String, k: String) -> Bytes {
     let name_b = name.as_bytes();
     let key_b = k.as_bytes();
     if !(name_b.len() + key_b.len() < META_MAX_RECORD_KEY_BYTES) {
-        avm_sdk::logged_err!("errKtl");
+        puya_sdk::logged_err!("errKtl");
     }
     let len_byte = Bytes::from_slice(&[name_b.len() as u8]);
     len_byte.concat(name_b).concat(key_b)
@@ -1197,7 +1197,7 @@ pub fn assert_listing_payment(
     legacy_payment: bool,
 ) -> u64 {
     if payment.receiver() != global::current_application_address() {
-        avm_sdk::logged_err!("errIpay");
+        puya_sdk::logged_err!("errIpay");
     }
     if payment.amount() == cost.total {
         return 0;
@@ -1208,13 +1208,13 @@ pub fn assert_listing_payment(
         && cost.create_mbr > LEGACY_LISTING_CREATE_MBR
         && payment.amount() == cost.total - float)
     {
-        avm_sdk::logged_err!("errIpay");
+        puya_sdk::logged_err!("errIpay");
     }
     let self_addr = global::current_application_address();
     if !(self_addr.balance() - self_addr.min_balance()
         >= cost.total + LEGACY_FLOAT_RESERVE)
     {
-        avm_sdk::logged_err!("errLflt");
+        puya_sdk::logged_err!("errLflt");
     }
     float
 }
@@ -1227,7 +1227,7 @@ pub fn get_escrow_by_name(akita_dao: u64, name: String) -> u64 {
         AbiCall::new(AppId(wallet), SEL_ARC58_GET_ESCROWS).args((names,)).submit_ret::<Array<(u64, Address, bool)>>();
     let info = infos.get(0);
     if info.0 == 0 {
-        avm_sdk::logged_err!("errNesc");
+        puya_sdk::logged_err!("errNesc");
     }
     info.0
 }
@@ -1242,7 +1242,7 @@ pub fn opt_akita_escrow_in_and_send(
     let revenue_manager = get_plugin_app_list(akita_dao).revenue_manager;
     let escrow_id = get_escrow_by_name(akita_dao, escrow.name);
     if escrow_id != escrow.app {
-        avm_sdk::logged_err!("errWesc");
+        puya_sdk::logged_err!("errWesc");
     }
     let escrow_addr = app_address(escrow.app);
     let opt_in_count = split_opt_in_count(akita_dao, escrow_addr, asset);
@@ -1303,10 +1303,10 @@ pub fn opt_akita_escrow_in_and_send(
 pub fn sunset_auth() {
     let caller = tx::sender();
     let authorized = caller == global::creator_address()
-        || caller == avm_sdk::template_var::<Address>("SUNSET_CALLER");
+        || caller == puya_sdk::template_var::<Address>("SUNSET_CALLER");
     if !authorized {
-        avm_sdk::log(Bytes::from_str("ERR:errNdao"));
-        avm_sdk::abort();
+        puya_sdk::log(Bytes::from_str("ERR:errNdao"));
+        puya_sdk::abort();
     }
 }
 
@@ -1368,8 +1368,8 @@ pub fn itxn_reclaim_wallet_escrows(wallet: u64, reclaims: Array<(String, u64, u6
 // ---------------------------------------------------------------------------
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`) shared by all contracts
-/// in this group through `#[avm_sdk::contract]` state traits.
-#[avm_sdk::contract]
+/// in this group through `#[puya_sdk::contract]` state traits.
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -1381,7 +1381,7 @@ pub trait AkitaBaseState {
 
 /// Fee-generator base storage (`utils/base-contracts/fee-generator.ts`): adds the Akita DAO
 /// escrow configuration to the classic Akita base storage.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the Akita DAO escrow configuration
     #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
@@ -1390,7 +1390,7 @@ pub trait FeeGeneratorState: AkitaBaseState {
 
 /// `FactoryContract` storage (`utils/base-contracts/factory.ts`): child contract version and boxed
 /// approval program, composed with the fee-generator base state.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FactoryState: FeeGeneratorState {
     /// the current version of the child contract
     #[state(name = "childContractVersion")]
@@ -1403,59 +1403,59 @@ pub trait FactoryState: FeeGeneratorState {
 
 /// Classic Akita base methods used by `Listing` (which has no `update` /
 /// `updateAkitaDAOEscrow` ABI methods).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
         if tx::sender() != dao_wallet_address(self.akita_dao().value()) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
 
 /// Fee-generator base methods shared by `Meta` (factory contracts use `FactoryBase`).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    #[puya_sdk::method(name = "updateAkitaDAOEscrow")]
     fn update_akita_dao_escrow(&self, config: EscrowConfig) {
         if tx::sender() != dao_wallet_address(self.akita_dao().value()) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.akita_dao_escrow().set(config);
     }
 
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
         let dao = self.akita_dao().value();
         if tx::sender() != dao_wallet_address(dao) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         let updatePlugin = get_plugin_app_list(dao).update;
         if global::caller_application_id().0 != updatePlugin {
-            avm_sdk::logged_err!("errIupg");
+            puya_sdk::logged_err!("errIupg");
         }
         self.version().set(newVersion);
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
         if tx::sender() != dao_wallet_address(self.akita_dao().value()) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
 
 /// Shared factory base methods and helpers (`utils/base-contracts/factory.ts`), with method
 /// declaration order matching the reference ARC-56 factory ABI order.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FactoryBase: FactoryState {
     /// Chunk `index` (0..3) of the boxed child approval program; empty past the end.
     fn child_approval_chunk(&self, index: u64) -> Bytes {
@@ -1500,7 +1500,7 @@ pub trait FactoryBase: FactoryState {
         refund
     }
 
-    #[avm_sdk::method(name = "initBoxedContract")]
+    #[puya_sdk::method(name = "initBoxedContract")]
     fn init_boxed_contract(&self, version: String, size: u64) {
         let daoWalletId = get_dao_wallet_id(self.akita_dao().value());
         let authorized = if daoWalletId == 0 {
@@ -1509,7 +1509,7 @@ pub trait FactoryBase: FactoryState {
             tx::sender() == AppId(daoWalletId).address()
         };
         if !authorized {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.child_contract_version().set(version);
         if !self.boxed_contract().exists() {
@@ -1519,7 +1519,7 @@ pub trait FactoryBase: FactoryState {
         }
     }
 
-    #[avm_sdk::method(name = "loadBoxedContract")]
+    #[puya_sdk::method(name = "loadBoxedContract")]
     fn load_boxed_contract(&self, offset: u64, data: Bytes) {
         let expectedPreviousCalls = offset / 2032;
         let idx = tx::group_index() - expectedPreviousCalls - 1;
@@ -1531,23 +1531,23 @@ pub trait FactoryBase: FactoryState {
             && txn.app_args(0) == Bytes::from_slice(SEL_FACTORY_INIT_BOXED)
             && txn.sender() == tx::sender())
         {
-            avm_sdk::logged_err!("errIcor");
+            puya_sdk::logged_err!("errIcor");
         }
         if !self.boxed_contract().exists() {
-            avm_sdk::logged_err!("errCnst");
+            puya_sdk::logged_err!("errCnst");
         }
         self.boxed_contract().replace(offset, data);
     }
 
-    #[avm_sdk::method(name = "deleteBoxedContract")]
+    #[puya_sdk::method(name = "deleteBoxedContract")]
     fn delete_boxed_contract(&self) {
         if tx::sender() != dao_wallet_address(self.akita_dao().value()) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.boxed_contract().delete();
     }
 
-    #[avm_sdk::method(name = "optIn")]
+    #[puya_sdk::method(name = "optIn")]
     fn opt_in(&self, payment: PaymentTransaction, asset: u64) {
         let escrow = self.akita_dao_escrow().value();
         let count = split_opt_in_count(
@@ -1556,10 +1556,10 @@ pub trait FactoryBase: FactoryState {
             asset,
         );
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpmr");
+            puya_sdk::logged_err!("errIpmr");
         }
         if payment.amount() != global::asset_opt_in_min_balance() * (1 + count) {
-            avm_sdk::logged_err!("errIpma");
+            puya_sdk::logged_err!("errIpma");
         }
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetTransfer);
@@ -1573,7 +1573,7 @@ pub trait FactoryBase: FactoryState {
         }
     }
 
-    #[avm_sdk::method(name = "optInCost", readonly)]
+    #[puya_sdk::method(name = "optInCost", readonly)]
     fn opt_in_cost(&self, asset: u64) -> u64 {
         let count = split_opt_in_count(
             self.akita_dao().value(),
@@ -1583,52 +1583,52 @@ pub trait FactoryBase: FactoryState {
         global::asset_opt_in_min_balance() * (1 + count)
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    #[puya_sdk::method(name = "updateAkitaDAOEscrow")]
     fn update_akita_dao_escrow(&self, config: EscrowConfig) {
         if tx::sender() != dao_wallet_address(self.akita_dao().value()) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.akita_dao_escrow().set(config);
     }
 
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
         let dao = self.akita_dao().value();
         if tx::sender() != dao_wallet_address(dao) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         let updatePlugin = get_plugin_app_list(dao).update;
         if global::caller_application_id().0 != updatePlugin {
-            avm_sdk::logged_err!("errIupg");
+            puya_sdk::logged_err!("errIupg");
         }
         self.version().set(newVersion);
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
         if tx::sender() != dao_wallet_address(self.akita_dao().value()) {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
 
 /// `optin` flow shared by `Listing` and `Auction`.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait ContractWithOptIn {
-    #[avm_sdk::method(name = "optin")]
+    #[puya_sdk::method(name = "optin")]
     fn optin(&self, payment: PaymentTransaction, asset: u64) {
         if tx::sender() != global::creator_address() {
-            avm_sdk::logged_err!("errForb");
+            puya_sdk::logged_err!("errForb");
         }
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpmr");
+            puya_sdk::logged_err!("errIpmr");
         }
         if payment.amount() != global::asset_opt_in_min_balance() {
-            avm_sdk::logged_err!("errIpma");
+            puya_sdk::logged_err!("errIpma");
         }
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetTransfer);

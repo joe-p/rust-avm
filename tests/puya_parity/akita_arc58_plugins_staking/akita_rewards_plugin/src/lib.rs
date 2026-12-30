@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{
+use puya_sdk::{
     Address,
     AppId,
     Array,
@@ -20,7 +20,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const REWARDS_CREATE_DISBURSEMENT: &[u8; 4] =
@@ -48,7 +48,7 @@ const INBOX_CLAIM: &[u8; 4] = selector!("arc59_claim(uint64)void");
 const INBOX_REJECT: &[u8; 4] = selector!("arc59_reject(uint64)void");
 const INBOX_CLAIM_ALGO: &[u8; 4] = selector!("arc59_claimAlgo()void");
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct RewardsPlugin {
     #[state(name = "legacyRewards")]
     legacy_rewards: GlobalState<u64>,
@@ -58,9 +58,9 @@ pub struct RewardsPlugin {
 
 impl AkitaBaseState for RewardsPlugin {}
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl RewardsPlugin {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -75,7 +75,7 @@ impl RewardsPlugin {
     }
 
     fn assert_known_rewards(&self, rewardsApp: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             rewardsApp != 0
                 && (rewardsApp == get_akita_app_list(self.akita_dao().get()).rewards
                     || rewardsApp == self.legacy_rewards.get()),
@@ -83,7 +83,7 @@ impl RewardsPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createDisbursement(
         &self,
         wallet: u64,
@@ -117,7 +117,7 @@ impl RewardsPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method(name = "createDisbursement")]
+    #[puya_sdk::method(name = "createDisbursement")]
     pub fn legacyCreateDisbursement(
         &self,
         wallet: u64,
@@ -149,7 +149,7 @@ impl RewardsPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn editDisbursement(
         &self,
@@ -174,7 +174,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createUserAllocations(
         &self,
         wallet: u64,
@@ -195,7 +195,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createAsaUserAllocations(
         &self,
         wallet: u64,
@@ -217,7 +217,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeDisbursement(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
         let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
@@ -228,7 +228,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createInstantDisbursement(
         &self,
         wallet: u64,
@@ -255,7 +255,7 @@ impl RewardsPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createInstantAsaDisbursement(
         &self,
         wallet: u64,
@@ -284,7 +284,7 @@ impl RewardsPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimRewards(
         &self,
         wallet: u64,
@@ -300,7 +300,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn reclaimRewards(
         &self,
         wallet: u64,
@@ -318,7 +318,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimLegacyRewards(
         &self,
         wallet: u64,
@@ -327,7 +327,7 @@ impl RewardsPlugin {
     ) {
         let sender = get_controlled_spending_account(wallet);
         let legacy = self.legacy_rewards.get();
-        avm_sdk::logged_assert!(legacy != 0, "errRwap");
+        puya_sdk::logged_assert!(legacy != 0, "errRwap");
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), legacy, Some(rekeyTo));
         app_selector(REWARDS_CLAIM_REWARDS);
@@ -335,7 +335,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn reclaimLegacyRewards(
         &self,
         wallet: u64,
@@ -345,7 +345,7 @@ impl RewardsPlugin {
     ) {
         let sender = get_controlled_spending_account(wallet);
         let legacy = self.legacy_rewards.get();
-        avm_sdk::logged_assert!(legacy != 0, "errRwap");
+        puya_sdk::logged_assert!(legacy != 0, "errRwap");
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), legacy, Some(rekeyTo));
         app_selector(REWARDS_RECLAIM_REWARDS);
@@ -354,7 +354,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdrawMbrCredits(
         &self,
         wallet: u64,
@@ -373,7 +373,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeDisbursement(
         &self,
         wallet: u64,
@@ -390,7 +390,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimInbox(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         if !sender.is_opted_in_asset(AssetId(asset)) {
@@ -405,7 +405,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn rejectInbox(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         let inbox = self.inbox_router.get();
@@ -416,7 +416,7 @@ impl RewardsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimInboxAlgo(&self, wallet: u64, rekeyBack: bool) {
         let sender = get_controlled_spending_account(wallet);
         let inbox = self.inbox_router.get();

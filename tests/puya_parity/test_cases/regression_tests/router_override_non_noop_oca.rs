@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{contract, method};
+use puya_sdk::{contract, method};
 
 #[contract]
 pub struct RouterOverrideNonNoOpOCA;
@@ -8,7 +8,7 @@ pub struct RouterOverrideNonNoOpOCA;
 #[contract]
 impl RouterOverrideNonNoOpOCA {
     pub fn approval_program(&mut self) -> bool {
-        self.__avm_abi_router()
+        self.__puya_abi_router()
     }
 
     #[method]
@@ -25,5 +25,5 @@ impl RouterOverrideNonNoOpOCA {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

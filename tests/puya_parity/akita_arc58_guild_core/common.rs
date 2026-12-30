@@ -4,8 +4,8 @@
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, OnCompletion,
     String, TxnType, arc4, assert, global, intrinsics, itxn, logged_assert, selector, tx,
 };
@@ -205,7 +205,7 @@ pub const PAYER_RECORD_MBR: u64 = 28_500;
 // ARC-4 structs (stable fields/order)
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildProposalSettings {
     pub fee: u64,
@@ -216,7 +216,7 @@ pub struct GuildProposalSettings {
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildProposalSettingsConfig {
     pub upgradeApp: GuildProposalSettings,
@@ -230,14 +230,14 @@ pub struct GuildProposalSettingsConfig {
     pub updateGuild: GuildProposalSettings,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildBaseConfig {
     pub proposalActionLimit: u64,
     pub proposalSettings: GuildProposalSettingsConfig,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildProposal {
     pub status: u8,
@@ -253,7 +253,7 @@ pub struct GuildProposal {
     pub actions: DynamicArray<(u8, Bytes)>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildConsensusRequirements {
     pub participation: u64,
@@ -261,7 +261,7 @@ pub struct GuildConsensusRequirements {
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildVoteTotals {
     pub approvals: u64,
@@ -269,7 +269,7 @@ pub struct GuildVoteTotals {
     pub abstains: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildConsensusBallot {
     pub resolved: bool,
@@ -281,7 +281,7 @@ pub struct GuildConsensusBallot {
     pub votes: GuildVoteTotals,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildConsensusResult {
     pub approved: bool,
@@ -291,21 +291,21 @@ pub struct GuildConsensusResult {
     pub eligiblePower: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildExecutionMetadata {
     pub proposalID: u64,
     pub index: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildPluginKey {
     pub plugin: u64,
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildProposalCostInfo {
     pub total: u64,
@@ -320,27 +320,27 @@ pub struct GuildProposalCostInfo {
 }
 
 // Factory / shared structs
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowConfig {
     pub name: String,
     pub app: AppId,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildDeployment {
     pub guild: AppId,
     pub consensus: AppId,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildFees {
     pub createFee: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AkitaAppList {
     pub staking: u64,
@@ -357,7 +357,7 @@ pub struct AkitaAppList {
     pub wallet: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginAppList {
     pub optin: u64,
@@ -365,7 +365,7 @@ pub struct PluginAppList {
     pub update: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct WalletPluginKey {
     pub plugin: u64,
@@ -373,14 +373,14 @@ pub struct WalletPluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MethodRestriction {
     pub selector: FixedBytes<4>,
     pub cooldown: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AddAllowanceInfo {
     pub asset: u64,
@@ -391,7 +391,7 @@ pub struct AddAllowanceInfo {
     pub useRounds: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowReclaim {
     pub asset: u64,
@@ -399,7 +399,7 @@ pub struct EscrowReclaim {
     pub closeOut: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginInstall {
     pub plugin: u64,
@@ -418,7 +418,7 @@ pub struct PluginInstall {
 }
 
 // Internal proposal action payloads (decoded from opaque action data bytes)
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalUpgradeApp {
     pub app: u64,
@@ -428,7 +428,7 @@ pub struct GuildProposalUpgradeApp {
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalAddPlugin {
     pub plugin: u64,
@@ -451,7 +451,7 @@ pub struct GuildProposalAddPlugin {
     pub allowances: DynamicArray<AddAllowanceInfo>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalAddNamedPlugin {
     pub name: String,
@@ -475,7 +475,7 @@ pub struct GuildProposalAddNamedPlugin {
     pub allowances: DynamicArray<AddAllowanceInfo>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalExecution {
     pub plugin: u64,
@@ -486,13 +486,13 @@ pub struct GuildProposalExecution {
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalRemoveExecution {
     pub executionKey: FixedBytes<32>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalRemovePlugin {
     pub plugin: u64,
@@ -500,7 +500,7 @@ pub struct GuildProposalRemovePlugin {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalRemoveNamedPlugin {
     pub name: String,
@@ -509,67 +509,67 @@ pub struct GuildProposalRemoveNamedPlugin {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalAddAllowances {
     pub escrow: String,
     pub allowances: DynamicArray<AddAllowanceInfo>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalRemoveAllowances {
     pub escrow: String,
     pub assets: DynamicArray<u64>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalNewEscrow {
     pub escrow: String,
     pub address: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalToggleEscrowLock {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalReclaim {
     pub escrow: String,
     pub reclaims: DynamicArray<EscrowReclaim>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalDeleteEscrow {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalSetSettings {
     pub actionType: u8,
     pub settings: GuildProposalSettings,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalSetActionLimit {
     pub limit: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalNewWallet {
     pub nickname: String,
     pub salt: FixedBytes<32>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalSetPluginSettings {
     pub plugin: u64,
@@ -577,20 +577,20 @@ pub struct GuildProposalSetPluginSettings {
     pub settings: GuildProposalSettings,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalConsensusActionSettings {
     pub code: u64,
     pub settings: GuildProposalSettings,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalChangeAdmin {
     pub admin: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalSetFeeAsset {
     pub asset: u64,
@@ -674,7 +674,7 @@ pub const SEL_CREATE_GUILD: &[u8; 4] = selector!(
 // Local SDK intrinsic stubs / helpers
 // ============================================================================
 
-#[avm_sdk::intrinsic("global_group_id")]
+#[puya_sdk::intrinsic("global_group_id")]
 pub fn global_group_id() -> Bytes {
     unreachable!()
 }
@@ -700,7 +700,7 @@ pub fn inner_asset_transfer(asset: AssetId, receiver: Address, amount: u64) {
 
 pub fn can_receive(receiver: Address, amount: u64) -> bool {
     let (_, funded) = intrinsics::acct_params_balance(receiver);
-    funded || amount >= avm_sdk::global::min_balance()
+    funded || amount >= puya_sdk::global::min_balance()
 }
 
 pub fn payer_record_key(record: Bytes) -> Bytes {
@@ -733,7 +733,7 @@ pub fn release_payer(record: Bytes, owner: Address) -> Address {
 // ============================================================================
 
 /// `AkitaBaseContract` storage: shared by Akita contracts through a state trait.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -744,21 +744,21 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseFeeGeneratorContract` storage: Akita base plus the configured fee escrow.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
     fn akita_dao_escrow(&self) -> GlobalState<EscrowConfig>;
 }
 
 /// `GuildProgramRegistry` storage: shared by guild factory contracts.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait ProgramRegistryState {
     #[state(key_prefix = "p")]
     fn programs(&self) -> BoxMap<String, Bytes>;
 }
 
 /// Shared program-registry helpers and ABI methods.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait ProgramRegistryBase: ProgramRegistryState {
     fn validate_program_name(&self, name: String) {
         logged_assert!(
@@ -837,7 +837,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
         }
     }
 
-    #[avm_sdk::method(name = "loadProgram")]
+    #[puya_sdk::method(name = "loadProgram")]
     fn load_program(&self, offset: u64, data: Bytes) {
         logged_assert!(
             offset % PROGRAM_UPLOAD_CHUNK_SIZE == 0,
@@ -867,13 +867,13 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
         self.programs().box_at(name).replace(offset, data);
     }
 
-    #[avm_sdk::method(name = "programMbr", readonly)]
+    #[puya_sdk::method(name = "programMbr", readonly)]
     fn program_mbr(&self, programName: String, size: u64) -> u64 {
         self.validate_program_name(programName);
         2_500 + 400 * (1 + programName.as_bytes().len() + size)
     }
 
-    #[avm_sdk::method(name = "programFunding", readonly)]
+    #[puya_sdk::method(name = "programFunding", readonly)]
     fn program_funding(&self, programName: String, size: u64) -> u64 {
         let requested = self.program_mbr(programName, size);
         if !self.programs().exists(programName) {
@@ -889,9 +889,9 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
 }
 
 /// `AkitaBaseFeeGeneratorContract` methods: fee escrow update shared with guild factory.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    #[puya_sdk::method(name = "updateAkitaDAOEscrow")]
     fn update_akita_dao_escrow(&self, config: EscrowConfig) {
         logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
@@ -902,7 +902,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
 }
 
 /// `AkitaBaseContract` / `UpgradeableAkitaBaseContract` methods.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     fn get_akita_dao_wallet(&self) -> AppId {
         let (walletID, _) = intrinsics::app_global_get_ex_u64(
@@ -912,7 +912,7 @@ pub trait AkitaBase: AkitaBaseState {
         AppId(walletID)
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
         logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
@@ -930,7 +930,7 @@ pub trait AkitaBase: AkitaBaseState {
         self.version().set(newVersion);
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: AppId) {
         logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
@@ -939,6 +939,6 @@ pub trait AkitaBase: AkitaBaseState {
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }

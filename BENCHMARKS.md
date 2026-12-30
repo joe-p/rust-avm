@@ -1,6 +1,6 @@
-# Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)
+# Frontend Parity Benchmarks: `puya-rs` (Rust → MIR) vs. Puya `O2` (Python → AWST)
 
-- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)
+- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`puya-rs`) vs. Python → AWST (Puya `O2`)
 - **Contracts tracked:** 445
 - **Contracts with Puya `out_O2` baseline:** 296
 - **Contracts with another baseline (listed separately):** 102
@@ -11,7 +11,7 @@
 
 The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1), not Puya `O2`, so they are listed separately from the Puya `O2` table below.
 
-| Contract ID | Category | Puya-TS (@algorandfoundation/puya-ts 1.3.1) Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
+| Contract ID | Category | Puya-TS (@algorandfoundation/puya-ts 1.3.1) Bytes | `puya-rs` Bytes | Byte Delta | `algod` |
 |---|---|---:|---:|---:|---|
 | `akita_social` | akita | 11693 B | 15166 B | +3473 (+29.7%) | OK |
 | `akita_arc58_dao` | akita | 10866 B | 12875 B | +2009 (+18.5%) | OK |
@@ -113,7 +113,7 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 
 The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `O2`, so they are listed separately from the Puya `O2` table below.
 
-| Contract ID | Category | Puya (legacy AVM v10 artifacts) Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
+| Contract ID | Category | Puya (legacy AVM v10 artifacts) Bytes | `puya-rs` Bytes | Byte Delta | `algod` |
 |---|---|---:|---:|---:|---|
 | `xgov_subscriber_app_mock` | xgov | 157 B | 156 B | -1 (-0.6%) | OK |
 | `xgov_council` | xgov | 620 B | 611 B | -9 (-1.5%) | OK |
@@ -125,14 +125,14 @@ The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `
 
 The baseline of these contracts uses TEALScript, not Puya `O2`, so they are listed separately from the Puya `O2` table below.
 
-| Contract ID | Category | TEALScript Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
+| Contract ID | Category | TEALScript Bytes | `puya-rs` Bytes | Byte Delta | `algod` |
 |---|---|---:|---:|---:|---|
 | `reti_staking_pool` | reti | 4573 B | 3945 B | -628 (-13.7%) | OK |
 | `reti_validator_registry` | reti | 6327 B | 5015 B | -1312 (-20.7%) | OK |
 
 ## Per-Contract Comparison
 
-| Contract ID | Category | Puya `O2` Bytes | `rust-avm` Bytes | Byte Delta | `algod` |
+| Contract ID | Category | Puya `O2` Bytes | `puya-rs` Bytes | Byte Delta | `algod` |
 |---|---|---:|---:|---:|---|
 | `awst_native_array` | awst | 93 B | 434 B | +341 (+366.7%) | OK |
 | `arrays_static_size` | arrays | 1206 B | 1470 B | +264 (+21.9%) | OK |

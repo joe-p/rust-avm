@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, BoxMap, BoxRef, Bytes, DynamicArray, GlobalState, OpUpFeeSource, String, TxnType, arc4,
     assert, crypto, ensure_budget, ensure_budget_with_fee_source, global, gtxn, itxn, log, tx,
 };
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 pub type VoteIndexArray = DynamicArray<arc4::UInt8>;
@@ -18,7 +18,7 @@ const BOX_FLAT_MIN_BALANCE: u64 = 2500;
 const BOX_BYTE_MIN_BALANCE: u64 = 400;
 const ASSET_MIN_BALANCE: u64 = 100_000;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct VotingPreconditions {
     pub is_voting_open: arc4::UInt64,
@@ -27,7 +27,7 @@ pub struct VotingPreconditions {
     pub current_time: arc4::UInt64,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct VotingRoundApp {
     is_bootstrapped: GlobalState<bool>,
     voter_count: GlobalState<u64>,
@@ -57,15 +57,15 @@ fn itoa(i: u64) -> String {
     itoa(i / radix).concat(String::from_bytes_unchecked(digits.extract(i % radix, 1)))
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl VotingRoundApp {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.is_bootstrapped.set(false);
         self.voter_count.set(0);
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &mut self,
         vote_id: String,
@@ -90,7 +90,7 @@ impl VotingRoundApp {
         self.store_option_counts(option_counts);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bootstrap(&mut self, fund_min_bal_req: gtxn::PaymentTransaction) {
         assert(!self.is_bootstrapped.value());
         self.is_bootstrapped.set(true);
@@ -108,7 +108,7 @@ impl VotingRoundApp {
         assert(self.tally_box.create(tally_box_size));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn close(&mut self) {
         ensure_budget_with_fee_source(20_000, OpUpFeeSource::GroupCredit);
         assert(!self.close_time.exists());
@@ -174,7 +174,7 @@ impl VotingRoundApp {
         self.nft_asset_id.set(itxn::created_asset_id().0);
     }
 
-    #[avm_sdk::method(readonly = true)]
+    #[puya_sdk::method(readonly = true)]
     pub fn get_preconditions(&self, signature: Bytes) -> VotingPreconditions {
         VotingPreconditions {
             is_voting_open: arc4::UInt64::from_u64(if self.voting_open() { 1 } else { 0 }),
@@ -188,7 +188,7 @@ impl VotingRoundApp {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn vote(
         &mut self,
         fund_min_bal_req: gtxn::PaymentTransaction,

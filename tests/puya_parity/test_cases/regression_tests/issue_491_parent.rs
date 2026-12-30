@@ -1,20 +1,20 @@
 #![no_std]
 
-use avm_sdk::GlobalState;
+use puya_sdk::GlobalState;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct Parent {
     is_initialised: GlobalState<bool>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl Parent {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.is_initialised.set(false);
     }

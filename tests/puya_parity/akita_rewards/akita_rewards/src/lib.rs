@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
+use puya_sdk::{
     Address,
     AppId,
     Array,
@@ -26,10 +26,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Rewards",
 )]
 pub struct Rewards {
@@ -51,11 +51,11 @@ pub struct Rewards {
 
 impl AkitaBaseState for Rewards {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Rewards",
 )]
 impl Rewards {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.disbursement_id.set(1);
     }
@@ -81,7 +81,7 @@ impl Rewards {
 
     fn useMbrCredit(&self, id: u64, amount: u64) {
         let field = self.disbursements.box_at(id).field_mbrCredits();
-        avm_sdk::logged_assert!(field.get() >= amount, "errImbr");
+        puya_sdk::logged_assert!(field.get() >= amount, "errImbr");
         field.set(field.get() - amount);
     }
 
@@ -92,7 +92,7 @@ impl Rewards {
 
     /// `0` = no unlock delay; otherwise it must not be in the past.
     fn assertValidUnlock(&self, timeToUnlock: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             timeToUnlock >= global::latest_timestamp() || timeToUnlock == 0,
             "errIdut"
         );
@@ -100,7 +100,7 @@ impl Rewards {
 
     /// `0` = never expires; otherwise at least a minute in the future.
     fn assertValidExpiration(&self, expiration: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             expiration >= global::latest_timestamp() + 60 || expiration == 0,
             "errIdxt"
         );
@@ -136,25 +136,25 @@ impl Rewards {
     /// Grouped asset transfer into this app from the caller: no clawback source, no rekey, and a
     /// close-out (if any) only to this app.
     fn assertInboundAssetTransfer(&self, assetXfer: AssetTransferTxn, amount: u64) {
-        avm_sdk::logged_assert!(assetXfer.sender() == tx::sender(), "errIxfr");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(assetXfer.sender() == tx::sender(), "errIxfr");
+        puya_sdk::logged_assert!(
             assetXfer.asset_sender() == global::zero_address(),
             "errIxfr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             assetXfer.rekey_to() == global::zero_address(),
             "errIxfr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             assetXfer.asset_close_to() == global::zero_address()
                 || assetXfer.asset_close_to() == global::current_application_address(),
             "errIcto"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
             "errIxfr"
         );
-        avm_sdk::logged_assert!(assetXfer.asset_amount() == amount, "errIxfr");
+        puya_sdk::logged_assert!(assetXfer.asset_amount() == amount, "errIxfr");
     }
 
     /// Deletes a disbursement with no outstanding allocations and returns the MBR its box held plus
@@ -176,7 +176,7 @@ impl Rewards {
         allocations: Array<UserAllocation>,
         reclaimTo: Address,
     ) -> (u64, u64, u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             allocations.len() > 0,
             "errDbma"
         );
@@ -237,11 +237,11 @@ impl Rewards {
         // Anyone may fund the storage. Any surplus becomes MBR credit, which returns to whoever paid.
         let sponsor = self.sponsor(id, mbrPayment.sender());
         assert_plain_payment(mbrPayment);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.amount() >= mbrAmount + sponsor,
             "errIpay"
         );
@@ -268,7 +268,7 @@ impl Rewards {
 
     // LIFE CYCLE METHODS ---------------------------------------------------------------------------
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(AppId(akitaDAO));
@@ -276,38 +276,38 @@ impl Rewards {
 
     // REWARDS METHODS ------------------------------------------------------------------------------
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn fundMbrCredits(&self, id: u64, payment: PaymentTxn) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(
             self.disbursements.box_at(id).field_creator().get() == tx::sender(),
             "errYncr"
         );
         let record = self.disbursements.box_key(id);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.sender() == payer_of(record, tx::sender()),
             "errIpyr"
         );
         assert_plain_payment(payment);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(payment.amount() > 0, "errIpay");
+        puya_sdk::logged_assert!(payment.amount() > 0, "errIpay");
 
         self.addMbrCredit(id, payment.amount());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdrawMbrCredits(&self, id: u64, amount: u64) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(
             self.disbursements.box_at(id).field_creator().get() == tx::sender(),
             "errYncr"
         );
-        avm_sdk::logged_assert!(amount > 0, "errImbr");
+        puya_sdk::logged_assert!(amount > 0, "errImbr");
         let credits = self.disbursements.box_at(id).field_mbrCredits();
-        avm_sdk::logged_assert!(credits.get() >= amount, "errImbr");
+        puya_sdk::logged_assert!(credits.get() >= amount, "errImbr");
         credits.set(credits.get() - amount);
 
         // credits go back to whoever funded the disbursement (the creator, unless someone else paid)
@@ -321,7 +321,7 @@ impl Rewards {
     }
 
     /// Opens a draft disbursement; allocations follow in batches, then `finalizeDisbursement`.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createDisbursement(
         &self,
         mbrPayment: PaymentTxn,
@@ -342,7 +342,7 @@ impl Rewards {
     }
 
     /// The pre-reclaim-target selector: `createDisbursement` with no reclaim target.
-    #[avm_sdk::method(name = "createDisbursement")]
+    #[puya_sdk::method(name = "createDisbursement")]
     pub fn legacyCreateDisbursement(
         &self,
         mbrPayment: PaymentTxn,
@@ -361,7 +361,7 @@ impl Rewards {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editDisbursement(
         &self,
         id: u64,
@@ -370,11 +370,11 @@ impl Rewards {
         expiration: u64,
         note: String,
     ) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
 
         let d = self.disbursements.get(id);
-        avm_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
-        avm_sdk::logged_assert!(d.finalized == false, "errDbaf");
+        puya_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
+        puya_sdk::logged_assert!(d.finalized == false, "errDbaf");
 
         // The box grows or shrinks with the strings; charge or release that MBR against the
         // creator's credits so this app never funds (or keeps) the difference.
@@ -383,7 +383,7 @@ impl Rewards {
         let mut newCredits = d.mbrCredits;
         if newMbr > oldMbr {
             let delta = newMbr - oldMbr;
-            avm_sdk::logged_assert!(newCredits >= delta, "errImbr");
+            puya_sdk::logged_assert!(newCredits >= delta, "errImbr");
             newCredits -= delta;
         } else if oldMbr > newMbr {
             newCredits += oldMbr - newMbr;
@@ -399,18 +399,18 @@ impl Rewards {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createUserAllocations(
         &self,
         payment: PaymentTxn,
         id: u64,
         allocations: Array<UserAllocation>,
     ) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
 
         let d = self.disbursements.get(id);
-        avm_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
-        avm_sdk::logged_assert!(!d.finalized, "errDbaf");
+        puya_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
+        puya_sdk::logged_assert!(!d.finalized, "errDbaf");
 
         let mut sum = 0u64;
         let mut newBoxes = 0u64;
@@ -433,18 +433,18 @@ impl Rewards {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createAsaUserAllocations(
         &self,
         assetXfer: AssetTransferTxn,
         id: u64,
         allocations: Array<UserAllocation>,
     ) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
 
         let d = self.disbursements.get(id);
-        avm_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
-        avm_sdk::logged_assert!(!d.finalized, "errDbaf");
+        puya_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
+        puya_sdk::logged_assert!(!d.finalized, "errDbaf");
 
         let asset = assetXfer.xfer_asset();
         let asset_id = asset.id();
@@ -472,7 +472,7 @@ impl Rewards {
 
     /// Creates and finalizes a multi-ASA disbursement funded by the `allocations.length + 1`
     /// transactions immediately before this call.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createAsaDisbursementFromGroup(
         &self,
         mbrPaymentIndex: u64,
@@ -484,13 +484,13 @@ impl Rewards {
         allocations: Array<UserAllocation>,
     ) -> u64 {
         let count = allocations.len();
-        avm_sdk::logged_assert!(count > 0, "errDbma");
-        avm_sdk::logged_assert!(tx::group_index() > count, "errIgix");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(count > 0, "errDbma");
+        puya_sdk::logged_assert!(tx::group_index() > count, "errIgix");
+        puya_sdk::logged_assert!(
             assetTransferStartIndex == tx::group_index() - count,
             "errIgix"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPaymentIndex == assetTransferStartIndex - 1,
             "errIgix"
         );
@@ -535,7 +535,7 @@ impl Rewards {
             let assetXfer =
                 AssetTransferTxn::from_group_index(assetTransferStartIndex + i);
             let (address, amount) = allocations.get(i);
-            avm_sdk::logged_assert!(amount > 0, "errDbem");
+            puya_sdk::logged_assert!(amount > 0, "errDbem");
             assert_bound_asset_transfer(
                 assetXfer,
                 tx::sender(),
@@ -554,11 +554,11 @@ impl Rewards {
 
         self.useMbrCredit(id, USER_ALLOCATION_MBR * newBoxes);
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.disbursements.box_at(id).field_amount().get() > 0,
             "errDbem"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.disbursements.box_at(id).field_allocations().get() > 0,
             "errDbma"
         );
@@ -568,17 +568,17 @@ impl Rewards {
         id
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeDisbursement(&self, id: u64) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
 
         let d = self.disbursements.get(id);
-        avm_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
-        avm_sdk::logged_assert!(!d.finalized, "errDbaf");
+        puya_sdk::logged_assert!(tx::sender() == d.creator, "errYncr");
+        puya_sdk::logged_assert!(!d.finalized, "errDbaf");
         self.assertValidUnlock(d.timeToUnlock);
         self.assertValidExpiration(d.expiration);
-        avm_sdk::logged_assert!(d.amount > 0, "errDbem");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(d.amount > 0, "errDbem");
+        puya_sdk::logged_assert!(
             d.allocations > 0,
             "errDbma"
         );
@@ -587,7 +587,7 @@ impl Rewards {
     }
 
     /// Instant ALGO disbursement.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createInstantDisbursement(
         &self,
         mbrPayment: PaymentTxn,
@@ -607,7 +607,7 @@ impl Rewards {
     }
 
     /// The pre-reclaim-target selector: `createInstantDisbursement` with no reclaim target.
-    #[avm_sdk::method(name = "createInstantDisbursement")]
+    #[puya_sdk::method(name = "createInstantDisbursement")]
     pub fn legacyCreateInstantDisbursement(
         &self,
         mbrPayment: PaymentTxn,
@@ -631,7 +631,7 @@ impl Rewards {
     }
 
     /// Instant ASA disbursement; same rules as `createInstantDisbursement`.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createInstantAsaDisbursement(
         &self,
         mbrPayment: PaymentTxn,
@@ -658,7 +658,7 @@ impl Rewards {
     }
 
     /// The pre-reclaim-target selector: `createInstantAsaDisbursement` with no reclaim target.
-    #[avm_sdk::method(name = "createInstantAsaDisbursement")]
+    #[puya_sdk::method(name = "createInstantAsaDisbursement")]
     pub fn legacyCreateInstantAsaDisbursement(
         &self,
         mbrPayment: PaymentTxn,
@@ -683,36 +683,36 @@ impl Rewards {
         id
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimRewards(&self, rewards: Array<ClaimDetails>) {
         let len = rewards.len();
         let mut i = 0u64;
         while i < len {
             let (rewardID, asset) = rewards.get(i);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.disbursements.exists(rewardID),
                 "errDbne"
             );
 
             let d = self.disbursements.get(rewardID);
-            avm_sdk::logged_assert!(d.finalized, "errDbnl");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(d.finalized, "errDbnl");
+            puya_sdk::logged_assert!(
                 d.timeToUnlock <= global::latest_timestamp(),
                 "errDblk"
             );
             // expiration 0 = never expires
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 d.expiration == 0 || d.expiration >= global::latest_timestamp(),
                 "errDblk"
             );
-            avm_sdk::logged_assert!(d.amount > d.distributed, "errDbfd");
+            puya_sdk::logged_assert!(d.amount > d.distributed, "errDbfd");
 
             let key = UserAllocationsKey {
                 address: tx::sender(),
                 asset,
                 disbursementID: rewardID,
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.user_allocations.exists(key),
                 "errAlne"
             );
@@ -747,15 +747,15 @@ impl Rewards {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn reclaimRewards(&self, id: u64, reclaims: Array<AllocationReclaimDetails>) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
         let d = self.disbursements.get(id);
 
-        avm_sdk::logged_assert!(d.creator == tx::sender(), "errYncr");
-        avm_sdk::logged_assert!(d.finalized, "errDbnl");
+        puya_sdk::logged_assert!(d.creator == tx::sender(), "errYncr");
+        puya_sdk::logged_assert!(d.finalized, "errDbnl");
         // a never-expiring (0) disbursement can never be reclaimed
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             d.expiration != 0 && d.expiration < global::latest_timestamp(),
             "errDbnx"
         );
@@ -769,7 +769,7 @@ impl Rewards {
                 asset,
                 disbursementID: id,
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.user_allocations.exists(key),
                 "errAlne"
             );
@@ -792,19 +792,19 @@ impl Rewards {
     }
 
     /// Permissionless sweep of an expired disbursement that has a reclaim target.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sweepExpired(&self, id: u64, reclaims: Array<AllocationReclaimDetails>) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
         let d = self.disbursements.get(id);
         let finalized = d.finalized;
         let expiration = d.expiration;
         let reclaimTo = d.reclaimTo;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             reclaimTo != global::zero_address(),
             "errDbns"
         );
-        avm_sdk::logged_assert!(finalized, "errDbnl");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(finalized, "errDbnl");
+        puya_sdk::logged_assert!(
             expiration != 0 && expiration < global::latest_timestamp(),
             "errDbnx"
         );
@@ -834,7 +834,7 @@ impl Rewards {
                 if asset == 0 {
                     algoAmount += userAllocation;
                 } else {
-                    avm_sdk::logged_assert!(
+                    puya_sdk::logged_assert!(
                         reclaimTo.is_opted_in_asset(AssetId(asset)),
                         "errRcoi"
                     );
@@ -865,12 +865,12 @@ impl Rewards {
 
     /// Deletes a disbursement with no outstanding allocations and refunds its box MBR and any
     /// remaining MBR credits to whoever funded it.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeDisbursement(&self, id: u64) {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
         let d = self.disbursements.get(id);
-        avm_sdk::logged_assert!(d.creator == tx::sender(), "errYncr");
-        avm_sdk::logged_assert!(d.allocations == 0, "errDbny");
+        puya_sdk::logged_assert!(d.creator == tx::sender(), "errYncr");
+        puya_sdk::logged_assert!(d.allocations == 0, "errDbny");
 
         let released = self.deleteDisbursement(id);
         let record = self.disbursements.box_key(id);
@@ -880,9 +880,9 @@ impl Rewards {
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn allocationMbrCreditShortfall(&self, id: u64, allocationCount: u64) -> u64 {
-        avm_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
+        puya_sdk::logged_assert!(self.disbursements.exists(id), "errDbne");
 
         let mbrAmount = USER_ALLOCATION_MBR * allocationCount;
         let credits = self.disbursements.box_at(id).field_mbrCredits().get();

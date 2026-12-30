@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{Arc4Codec, Bytes, assert, gtxn, lsig, tx};
+use puya_sdk::{Arc4Codec, Bytes, assert, gtxn, lsig, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 pub fn args_simple(
     mut arg0: u64,
     pay: gtxn::PaymentTransaction,

@@ -3,23 +3,23 @@
 //! sequences; the integration test asserts both contracts compile to identical TEAL.
 #![no_std]
 
-use avm_sdk::arc4::{
+use puya_sdk::arc4::{
     AbiApplicationCall, AbiAssetConfig, AbiAssetFreeze, AbiAssetTransfer, AbiCall,
     AbiKeyRegistration, AbiPayment, InnerTxnFee,
 };
-use avm_sdk::{Address, AppId, AssetId, Bytes, OnCompletion};
+use puya_sdk::{Address, AppId, AssetId, Bytes, OnCompletion};
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(avm_version = 12)]
+#[puya_sdk::contract(avm_version = 12)]
 pub struct AbiTxnBuilders;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl AbiTxnBuilders {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn payment(
         &self,
@@ -39,7 +39,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn asset_transfer(
         &self,
@@ -62,7 +62,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn asset_config(
         &self,
@@ -98,7 +98,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn asset_freeze(
         &self,
@@ -117,7 +117,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn key_registration(
         &self,
@@ -147,7 +147,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn application_call(
         &self,
@@ -177,7 +177,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn application_call_pages(&self) {
         AbiApplicationCall::create()
             .approval_program_pages((
@@ -192,7 +192,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn abi_call_fields(
         &self,
@@ -210,7 +210,7 @@ impl AbiTxnBuilders {
         asset_b: AssetId,
         other_app: AppId,
     ) {
-        let selector = avm_sdk::selector!("with_fields(uint64,address)void");
+        let selector = puya_sdk::selector!("with_fields(uint64,address)void");
         AbiCall::new(app_id, selector)
             .args((arg_value, arg_addr))
             .txns((AbiPayment::new(receiver, amount),))
@@ -230,9 +230,9 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn abi_call_pages(&self, app_id: AppId, sender: Address, account: Address) {
-        AbiCall::new(app_id, avm_sdk::selector!("pages()void"))
+        AbiCall::new(app_id, puya_sdk::selector!("pages()void"))
             .sender(sender)
             .approval_program_pages((
                 Bytes::from_slice(b"\x0a\x81"),
@@ -244,7 +244,7 @@ impl AbiTxnBuilders {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn abi_call_group_all_kinds(
         &self,
         app_id: AppId,
@@ -252,7 +252,7 @@ impl AbiTxnBuilders {
         asset: AssetId,
         other_app: AppId,
     ) {
-        AbiCall::new(app_id, avm_sdk::selector!("group_all()void"))
+        AbiCall::new(app_id, puya_sdk::selector!("group_all()void"))
             .txns((
                 AbiPayment::new(receiver, 100),
                 AbiAssetTransfer::new(asset, receiver, 5),

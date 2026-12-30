@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{Address, UInt8};
-use avm_sdk::{Bytes, String, BigUInt, assert, contract, method};
+use puya_sdk::arc4::{Address, UInt8};
+use puya_sdk::{Bytes, String, BigUInt, assert, contract, method};
 
 #[contract]
 pub struct TestContract;
@@ -41,5 +41,5 @@ impl TestContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

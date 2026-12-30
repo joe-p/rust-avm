@@ -1,17 +1,17 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, Array, Bytes, TxnType, assert, global, gtxn, itxn};
+use puya_sdk::{Address, AppId, Array, Bytes, TxnType, assert, global, gtxn, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn finish_staged_group(verifier: AppId) {
     itxn::next();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(verifier);
-    itxn::field_application_args(Bytes::from_slice(avm_macros::selector!("verify()void")));
+    itxn::field_application_args(Bytes::from_slice(puya_macros::selector!("verify()void")));
     itxn::field_fee(0);
 
     itxn::next();
@@ -22,12 +22,12 @@ fn finish_staged_group(verifier: AppId) {
     itxn::submit();
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct DynamicITxnGroup;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl DynamicITxnGroup {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_firstly(
         &self,
         addresses: Array<Address>,
@@ -58,7 +58,7 @@ impl DynamicITxnGroup {
         finish_staged_group(verifier);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_looply(
         &self,
         addresses: Array<Address>,
@@ -83,7 +83,7 @@ impl DynamicITxnGroup {
         finish_staged_group(verifier);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_firstly_abi_call(
         &self,
         addresses: Array<Address>,
@@ -114,7 +114,7 @@ impl DynamicITxnGroup {
         finish_staged_group(verifier);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_looply_abi_call(
         &self,
         addresses: Array<Address>,

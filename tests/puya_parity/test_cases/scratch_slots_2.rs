@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, assert, contract, scratch, tx};
+use puya_sdk::{Bytes, assert, contract, scratch, tx};
 
 const TWO: u64 = 2;
 const TWENTY: u64 = 20;
@@ -35,5 +35,5 @@ impl MyContract2 {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

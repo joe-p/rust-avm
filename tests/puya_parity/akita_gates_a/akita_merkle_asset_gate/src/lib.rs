@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, String, arc4, crypto, global,
     intrinsics, logged_assert,
 };
@@ -17,13 +17,13 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const MinRegisterArgsLength: u64 = 35;
 const MinCheckArgsLength: u64 = 12;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "MerkleAssetGate",
 )]
 #[allow(non_snake_case)]
@@ -35,31 +35,31 @@ pub struct MerkleAssetGate {
 impl AkitaBaseState for MerkleAssetGate {}
 impl GateBaseState for MerkleAssetGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "MerkleAssetGate",
 )]
 #[allow(non_snake_case)]
 impl MerkleAssetGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape().set(String::from_str("(address,string)"));
         self.check_shape().set(String::from_str("(uint64,byte[32][])"));
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         logged_assert!(args.len() >= MinRegisterArgsLength, "errIarg");
         MinMetaMerkleRegistryMBR + (BoxCostPerBox * (args.len() - 32))
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(args.len() >= MinRegisterArgsLength, "errIarg");
         logged_assert!(
@@ -74,7 +74,7 @@ impl MerkleAssetGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() >= MinCheckArgsLength, "errIarg");
         let params = arc4::decode::<MerkleAssetGateCheckParams>(args);
@@ -101,7 +101,7 @@ impl MerkleAssetGate {
             .submit_ret()
     }
 
-    #[avm_sdk::method(name = "getRegistrationShape")]
+    #[puya_sdk::method(name = "getRegistrationShape")]
     pub fn get_registration_shape(
         &self,
         shape: MerkleAssetGateRegistryInfo,
@@ -109,12 +109,12 @@ impl MerkleAssetGate {
         shape
     }
 
-    #[avm_sdk::method(name = "getCheckShape")]
+    #[puya_sdk::method(name = "getCheckShape")]
     pub fn get_check_shape(&self, shape: MerkleAssetGateCheckParams) -> MerkleAssetGateCheckParams {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }

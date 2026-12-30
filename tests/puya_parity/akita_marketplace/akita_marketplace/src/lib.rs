@@ -1,11 +1,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{
     ApplicationCallTransaction, AssetTransferTransaction, PaymentTransaction,
 };
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
     global, intrinsics, itxn, tx,
 };
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Marketplace",
     avm_version = "11",
     state_totals(global_bytes = 56, global_uints = 8)
@@ -34,7 +34,7 @@ impl AkitaBaseState for Marketplace {}
 impl FeeGeneratorState for Marketplace {}
 impl FactoryState for Marketplace {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Marketplace",
 )]
 impl Marketplace {
@@ -85,14 +85,14 @@ impl Marketplace {
 
     fn assertIsListing(&self, appId: u64) {
         if AppId(appId).creator() != global::current_application_address() {
-            avm_sdk::logged_err!("errNals");
+            puya_sdk::logged_err!("errNals");
         }
     }
 
     fn assertUngated(&self, appId: u64) {
         let gateID = intrinsics::app_global_get_ex_u64(appId, Bytes::from_slice(LISTING_KEY_GATE_ID)).0;
         if gateID != 0 {
-            avm_sdk::logged_err!("errHgte");
+            puya_sdk::logged_err!("errHgte");
         }
     }
 
@@ -105,7 +105,7 @@ impl Marketplace {
             gate_ctx(p),
             gateID,
         ) {
-            avm_sdk::logged_err!("errFgte");
+            puya_sdk::logged_err!("errFgte");
         }
     }
 
@@ -114,7 +114,7 @@ impl Marketplace {
         let origin = legacy_origin_or_txn_sender(wallet);
         let gateID = intrinsics::app_global_get_ex_u64(appId, Bytes::from_slice(LISTING_KEY_GATE_ID)).0;
         if !gate_check(gateTxn, self.akita_dao().value(), origin, gateID) {
-            avm_sdk::logged_err!("errFgte");
+            puya_sdk::logged_err!("errFgte");
         }
     }
 
@@ -146,10 +146,10 @@ impl Marketplace {
     fn assertBuyerAsaPayment(&self, assetXfer: AssetTransferTransaction, appId: u64) {
         assert_safe_asset_transfer(assetXfer, tx::sender());
         if assetXfer.asset_receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIxfr");
+            puya_sdk::logged_err!("errIxfr");
         }
         if assetXfer.asset_amount() == 0 {
-            avm_sdk::logged_err!("errIxfr");
+            puya_sdk::logged_err!("errIxfr");
         }
         let paymentAsset = intrinsics::app_global_get_ex_u64(
             appId,
@@ -157,14 +157,14 @@ impl Marketplace {
         )
         .0;
         if assetXfer.xfer_asset().id() != paymentAsset {
-            avm_sdk::logged_err!("errIxfr");
+            puya_sdk::logged_err!("errIxfr");
         }
     }
 
     fn assertBuyerPayment(&self, payment: PaymentTransaction) {
         assert_safe_payment(payment, tx::sender());
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
     }
 
@@ -213,7 +213,7 @@ impl Marketplace {
         minBefore: u64,
     ) {
         if self.isLegacyListing(appId) {
-            avm_sdk::logged_err!("errLgcy");
+            puya_sdk::logged_err!("errLgcy");
         }
         let funder = app_funder(appId);
         let float = self.listingFloat(appId);
@@ -332,20 +332,20 @@ impl Marketplace {
         maxCreatorRoyalty: u64,
     ) -> u64 {
         if price < LISTING_MINIMUM_PRICE {
-            avm_sdk::logged_err!("errPrlo");
+            puya_sdk::logged_err!("errPrlo");
         }
         if !self.boxed_contract().exists() {
-            avm_sdk::logged_err!("errCnst");
+            puya_sdk::logged_err!("errCnst");
         }
         assert_safe_asset_transfer(assetXfer, tx::sender());
         if assetXfer.asset_receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         if assetXfer.asset_amount() == 0 {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         if paymentAsset == assetXfer.xfer_asset().id() {
-            avm_sdk::logged_err!("errPbdl");
+            puya_sdk::logged_err!("errPbdl");
         }
         let isAlgoPayment = paymentAsset == 0;
         let cost = self.listingCost(assetXfer.xfer_asset().id(), paymentAsset, false);
@@ -357,7 +357,7 @@ impl Marketplace {
             proof,
         );
         if creatorRoyalty > maxCreatorRoyalty {
-            avm_sdk::logged_err!("errRamx");
+            puya_sdk::logged_err!("errRamx");
         }
         let funder = FunderInfo {
             account: payment.sender(),
@@ -413,24 +413,24 @@ impl Marketplace {
         legacyPayment: bool,
     ) -> u64 {
         if price < LISTING_MINIMUM_PRICE {
-            avm_sdk::logged_err!("errPrlo");
+            puya_sdk::logged_err!("errPrlo");
         }
         if !self.boxed_contract().exists() {
-            avm_sdk::logged_err!("errCnst");
+            puya_sdk::logged_err!("errCnst");
         }
         if !(prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER)
             && prizeBoxTransferTxn.on_completion() == 0)
         {
-            avm_sdk::logged_err!("errBmpt");
+            puya_sdk::logged_err!("errBmpt");
         }
         if prizeBoxTransferTxn.sender() != tx::sender() {
-            avm_sdk::logged_err!("errNpbo");
+            puya_sdk::logged_err!("errNpbo");
         }
         let prizeBoxId = prizeBoxTransferTxn.app_id().0;
         if get_prize_box_owner(self.akita_dao().value(), prizeBoxId)
             != global::current_application_address()
         {
-            avm_sdk::logged_err!("errNpbo");
+            puya_sdk::logged_err!("errNpbo");
         }
         let isAlgoPayment = paymentAsset == 0;
         let cost = self.listingCost(0, paymentAsset, true);
@@ -474,7 +474,7 @@ impl Marketplace {
         listingAppId
     }
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -488,13 +488,13 @@ impl Marketplace {
         self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
-    #[avm_sdk::method(name = "optInPrize")]
+    #[puya_sdk::method(name = "optInPrize")]
     pub fn optInPrize(&self, payment: PaymentTransaction, asset: u64) {
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         if payment.amount() != global::asset_opt_in_min_balance() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetTransfer);
@@ -505,7 +505,7 @@ impl Marketplace {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "list")]
+    #[puya_sdk::method(name = "list")]
     pub fn list(
         &self,
         payment: PaymentTransaction,
@@ -539,7 +539,7 @@ impl Marketplace {
         )
     }
 
-    #[avm_sdk::method(name = "list")]
+    #[puya_sdk::method(name = "list")]
     pub fn legacyList(
         &self,
         payment: PaymentTransaction,
@@ -571,7 +571,7 @@ impl Marketplace {
         )
     }
 
-    #[avm_sdk::method(name = "listPrizeBox")]
+    #[puya_sdk::method(name = "listPrizeBox")]
     pub fn listPrizeBox(
         &self,
         prizeBoxTransferTxn: ApplicationCallTransaction,
@@ -599,7 +599,7 @@ impl Marketplace {
         )
     }
 
-    #[avm_sdk::method(name = "listPrizeBox")]
+    #[puya_sdk::method(name = "listPrizeBox")]
     pub fn legacyListPrizeBox(
         &self,
         prizeBoxTransferTxn: ApplicationCallTransaction,
@@ -626,7 +626,7 @@ impl Marketplace {
         )
     }
 
-    #[avm_sdk::method(name = "gatedPurchase")]
+    #[puya_sdk::method(name = "gatedPurchase")]
     pub fn gatedPurchase(
         &self,
         payment: PaymentTransaction,
@@ -643,7 +643,7 @@ impl Marketplace {
         self.settleAlgo(payment, appId, marketplace, balanceBefore, minBefore);
     }
 
-    #[avm_sdk::method(name = "gatedPurchase")]
+    #[puya_sdk::method(name = "gatedPurchase")]
     pub fn legacyGatedPurchase(
         &self,
         payment: PaymentTransaction,
@@ -659,7 +659,7 @@ impl Marketplace {
         self.settleAlgo(payment, appId, marketplace, balanceBefore, minBefore);
     }
 
-    #[avm_sdk::method(name = "purchase")]
+    #[puya_sdk::method(name = "purchase")]
     pub fn purchase(&self, payment: PaymentTransaction, appId: u64, marketplace: Address) {
         let balanceBefore = global::current_application_address().balance();
         let minBefore = global::current_application_address().min_balance();
@@ -669,7 +669,7 @@ impl Marketplace {
         self.settleAlgo(payment, appId, marketplace, balanceBefore, minBefore);
     }
 
-    #[avm_sdk::method(name = "gatedPurchaseAsa")]
+    #[puya_sdk::method(name = "gatedPurchaseAsa")]
     pub fn gatedPurchaseAsa(
         &self,
         assetXfer: AssetTransferTransaction,
@@ -686,7 +686,7 @@ impl Marketplace {
         self.settleAsa(assetXfer, appId, marketplace, balanceBefore, minBefore);
     }
 
-    #[avm_sdk::method(name = "gatedPurchaseAsa")]
+    #[puya_sdk::method(name = "gatedPurchaseAsa")]
     pub fn legacyGatedPurchaseAsa(
         &self,
         assetXfer: AssetTransferTransaction,
@@ -702,7 +702,7 @@ impl Marketplace {
         self.settleAsa(assetXfer, appId, marketplace, balanceBefore, minBefore);
     }
 
-    #[avm_sdk::method(name = "purchaseAsa")]
+    #[puya_sdk::method(name = "purchaseAsa")]
     pub fn purchaseAsa(
         &self,
         assetXfer: AssetTransferTransaction,
@@ -717,7 +717,7 @@ impl Marketplace {
         self.settleAsa(assetXfer, appId, marketplace, balanceBefore, minBefore);
     }
 
-    #[avm_sdk::method(name = "delist")]
+    #[puya_sdk::method(name = "delist")]
     pub fn delist(&self, appId: u64) {
         let balanceBefore = global::current_application_address().balance();
         let minBefore = global::current_application_address().min_balance();
@@ -744,7 +744,7 @@ impl Marketplace {
         );
     }
 
-    #[avm_sdk::method(name = "listCost", readonly)]
+    #[puya_sdk::method(name = "listCost", readonly)]
     pub fn listCost(&self, prize: u64, paymentAsset: u64, isPrizeBox: bool) -> u64 {
         self.listingCost(prize, paymentAsset, isPrizeBox).total
     }

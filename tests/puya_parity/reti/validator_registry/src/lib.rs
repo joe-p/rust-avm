@@ -5,9 +5,9 @@
 
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiCall};
-use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall};
+use puya_sdk::gtxn::{PaymentTransaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Array, AssetId, BoxMap, BoxRef, Bytes, FixedArray, GlobalState, OnCompletion,
     RuntimeKey, StateBox, String, TxnType, assert, global, itxn, selector, template_var, tx,
 };
@@ -18,7 +18,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const POOL_CREATE_APPLICATION: &[u8; 4] =
@@ -50,7 +50,7 @@ const MBR_AMOUNTS: MbrAmounts = MbrAmounts {
     ),
 };
 
-#[avm_sdk::event(name = "retiOP_addedValidator")]
+#[puya_sdk::event(name = "retiOP_addedValidator")]
 #[derive(Copy, Clone)]
 pub struct AddedValidator {
     pub id: u64,
@@ -58,7 +58,7 @@ pub struct AddedValidator {
     pub manager: Address,
 }
 
-#[avm_sdk::event(name = "retiOP_validatorAddedPool")]
+#[puya_sdk::event(name = "retiOP_validatorAddedPool")]
 #[derive(Copy, Clone)]
 pub struct ValidatorAddedPool {
     pub id: u64,
@@ -66,7 +66,7 @@ pub struct ValidatorAddedPool {
     pub pool_app_id: u64,
 }
 
-#[avm_sdk::event(name = "retiOP_stakeAdded")]
+#[puya_sdk::event(name = "retiOP_stakeAdded")]
 #[derive(Copy, Clone)]
 pub struct StakeAdded {
     pub id: u64,
@@ -76,7 +76,7 @@ pub struct StakeAdded {
     pub amount_staked: u64,
 }
 
-#[avm_sdk::event(name = "retiOP_epochRewardUpdate")]
+#[puya_sdk::event(name = "retiOP_epochRewardUpdate")]
 #[derive(Copy, Clone)]
 pub struct EpochRewardUpdate {
     pub id: u64,
@@ -88,7 +88,7 @@ pub struct EpochRewardUpdate {
     pub reward_token_held_back: u64,
 }
 
-#[avm_sdk::event(name = "retiOP_stakeRemoved")]
+#[puya_sdk::event(name = "retiOP_stakeRemoved")]
 #[derive(Copy, Clone)]
 pub struct StakeRemoved {
     pub id: u64,
@@ -102,7 +102,7 @@ pub struct StakeRemoved {
 
 type StakerPools = FixedArray<ValidatorPoolKey, { MAX_POOLS_PER_STAKER as usize }>;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct ValidatorRegistry {
     #[state(key = "poolTemplateApprovalBytes")]
     staking_pool_approval_program: BoxRef,
@@ -125,9 +125,9 @@ pub struct ValidatorRegistry {
     staker_pool_set: BoxMap<Address, FixedArray<ValidatorPoolKey, 6>>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl ValidatorRegistry {
-    #[avm_sdk::method(name = "createApplication", create)]
+    #[puya_sdk::method(name = "createApplication", create)]
     pub fn create_application(&self) {
         self.staking_pool_initialized.set(arc4::Bool::new(false));
         self.num_validators.set(0);
@@ -135,36 +135,36 @@ impl ValidatorRegistry {
         self.total_algo_staked.set(0);
     }
 
-    #[avm_sdk::method(name = "initStakingContract")]
+    #[puya_sdk::method(name = "initStakingContract")]
     pub fn init_staking_contract(&self, approval_program_size: u64) {
         let _ = self
             .staking_pool_approval_program
             .create(approval_program_size);
     }
 
-    #[avm_sdk::method(name = "loadStakingContractData")]
+    #[puya_sdk::method(name = "loadStakingContractData")]
     pub fn load_staking_contract_data(&self, offset: u64, data: Bytes) {
         assert(!self.staking_pool_initialized.get().to_bool());
         self.staking_pool_approval_program.replace(offset, data);
     }
 
-    #[avm_sdk::method(name = "finalizeStakingContract")]
+    #[puya_sdk::method(name = "finalizeStakingContract")]
     pub fn finalize_staking_contract(&self) {
         self.staking_pool_initialized.set(arc4::Bool::new(true));
     }
 
     /// Dummy no-op call that can be used to pool-up resource references and opcode cost.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gas(&self) {}
 
     /// Returns the MBR amounts needed for various actions.
-    #[avm_sdk::method(name = "getMbrAmounts", readonly)]
+    #[puya_sdk::method(name = "getMbrAmounts", readonly)]
     pub fn get_mbr_amounts(&self) -> MbrAmounts {
         MBR_AMOUNTS
     }
 
     /// Returns the protocol constraints, so that UIs can limit validator configuration parameters.
-    #[avm_sdk::method(name = "getProtocolConstraints", readonly)]
+    #[puya_sdk::method(name = "getProtocolConstraints", readonly)]
     pub fn get_protocol_constraints(&self) -> Constraints {
         Constraints {
             epoch_payout_rounds_min: MIN_EPOCH_LENGTH,
@@ -181,22 +181,22 @@ impl ValidatorRegistry {
         }
     }
 
-    #[avm_sdk::method(name = "getNumValidators", readonly)]
+    #[puya_sdk::method(name = "getNumValidators", readonly)]
     pub fn get_num_validators(&self) -> u64 {
         self.num_validators.get()
     }
 
-    #[avm_sdk::method(name = "getValidatorConfig", readonly)]
+    #[puya_sdk::method(name = "getValidatorConfig", readonly)]
     pub fn get_validator_config(&self, validator_id: u64) -> ValidatorConfig {
         self.validator(validator_id).field_config().get()
     }
 
-    #[avm_sdk::method(name = "getValidatorState", readonly)]
+    #[puya_sdk::method(name = "getValidatorState", readonly)]
     pub fn get_validator_state(&self, validator_id: u64) -> ValidatorCurState {
         self.validator(validator_id).field_state().get()
     }
 
-    #[avm_sdk::method(name = "getValidatorOwnerAndManager", readonly)]
+    #[puya_sdk::method(name = "getValidatorOwnerAndManager", readonly)]
     pub fn get_validator_owner_and_manager(&self, validator_id: u64) -> (Address, Address) {
         let config = self.validator(validator_id).field_config();
         (config.field_owner().get(), config.field_manager().get())
@@ -204,7 +204,7 @@ impl ValidatorRegistry {
 
     /// Returns all pools of this validator. Not callable from other contracts because of the >1K
     /// return, but can be called w/ simulate which bumps log limits.
-    #[avm_sdk::method(name = "getPools", readonly)]
+    #[puya_sdk::method(name = "getPools", readonly)]
     pub fn get_pools(&self, validator_id: u64) -> Array<PoolInfo> {
         let mut ret_data = Array::new();
         let pools = self.validator(validator_id).field_pools().get();
@@ -221,14 +221,14 @@ impl ValidatorRegistry {
         ret_data
     }
 
-    #[avm_sdk::method(name = "getPoolAppId", readonly)]
+    #[puya_sdk::method(name = "getPoolAppId", readonly)]
     pub fn get_pool_app_id(&self, validator_id: u64, pool_id: u64) -> u64 {
         // pool id must be between 1 and number of pools for this validator
         assert(pool_id != 0 && pool_id <= MAX_POOLS);
         self.pool_app_id(validator_id, pool_id - 1)
     }
 
-    #[avm_sdk::method(name = "getPoolInfo", readonly)]
+    #[puya_sdk::method(name = "getPoolInfo", readonly)]
     pub fn get_pool_info(&self, pool_key: ValidatorPoolKey) -> PoolInfo {
         self.validator(pool_key.id)
             .field_pools()
@@ -237,7 +237,7 @@ impl ValidatorRegistry {
 
     /// Returns the maximum stake per pool for a given validator: its configured (or the protocol)
     /// maximum, but never above the validator's hard cap divided between its pools.
-    #[avm_sdk::method(name = "getCurMaxStakePerPool", readonly)]
+    #[puya_sdk::method(name = "getCurMaxStakePerPool", readonly)]
     pub fn get_cur_max_stake_per_pool(&self, validator_id: u64) -> u64 {
         let validator = self.validator(validator_id);
         let num_pools = validator.field_state().field_num_pools().get() as u64;
@@ -253,12 +253,12 @@ impl ValidatorRegistry {
     }
 
     /// Lets callers determine whether the 'AddStaker' MBR should be included w/ staking amount.
-    #[avm_sdk::method(name = "doesStakerNeedToPayMBR", readonly)]
+    #[puya_sdk::method(name = "doesStakerNeedToPayMBR", readonly)]
     pub fn does_staker_need_to_pay_mbr(&self, staker: Address) -> bool {
         !self.staker_pool_set.exists(staker)
     }
 
-    #[avm_sdk::method(name = "getStakedPoolsForAccount", readonly)]
+    #[puya_sdk::method(name = "getStakedPoolsForAccount", readonly)]
     pub fn get_staked_pools_for_account(&self, staker: Address) -> Array<ValidatorPoolKey> {
         let mut ret_data = Array::new();
         if !self.staker_pool_set.exists(staker) {
@@ -277,14 +277,14 @@ impl ValidatorRegistry {
     }
 
     /// Returns each pool's share of the validator's stake, as last snapshotted for token payouts.
-    #[avm_sdk::method(name = "getTokenPayoutRatio", readonly)]
+    #[puya_sdk::method(name = "getTokenPayoutRatio", readonly)]
     pub fn get_token_payout_ratio(&self, validator_id: u64) -> PoolTokenPayoutRatio {
         self.validator(validator_id)
             .field_token_payout_ratio()
             .get()
     }
 
-    #[avm_sdk::method(name = "getNodePoolAssignments", readonly)]
+    #[puya_sdk::method(name = "getNodePoolAssignments", readonly)]
     pub fn get_node_pool_assignments(&self, validator_id: u64) -> NodePoolAssignmentConfig {
         // the specified validator id doesn't exist
         assert(self.validator(validator_id).exists());
@@ -293,14 +293,14 @@ impl ValidatorRegistry {
             .get()
     }
 
-    #[avm_sdk::method(name = "getNFDRegistryID", readonly)]
+    #[puya_sdk::method(name = "getNFDRegistryID", readonly)]
     pub fn get_nfd_registry_id(&self) -> u64 {
         nfd_registry_app_id()
     }
 
     /// Adds a new validator, returning its id.
     /// Requires at least 10 ALGO as the transaction 'fee' to help dissuade spammed validator adds.
-    #[avm_sdk::method(name = "addValidator", events = ["AddedValidator"])]
+    #[puya_sdk::method(name = "addValidator", events = ["AddedValidator"])]
     pub fn add_validator(
         &self,
         mbr_payment: PaymentTransaction,
@@ -344,7 +344,7 @@ impl ValidatorRegistry {
     }
 
     /// [ ONLY OWNER CAN CHANGE ]
-    #[avm_sdk::method(name = "changeValidatorManager")]
+    #[puya_sdk::method(name = "changeValidatorManager")]
     pub fn change_validator_manager(&self, validator_id: u64, manager: Address) {
         self.caller_must_be_owner(validator_id);
         // needs to at least be valid address
@@ -356,7 +356,7 @@ impl ValidatorRegistry {
     }
 
     /// [ ONLY OWNER CAN CHANGE ]
-    #[avm_sdk::method(name = "changeValidatorSunsetInfo")]
+    #[puya_sdk::method(name = "changeValidatorSunsetInfo")]
     pub fn change_validator_sunset_info(
         &self,
         validator_id: u64,
@@ -370,7 +370,7 @@ impl ValidatorRegistry {
     }
 
     /// [ ONLY OWNER CAN CHANGE ]
-    #[avm_sdk::method(name = "changeValidatorNFD")]
+    #[puya_sdk::method(name = "changeValidatorNFD")]
     pub fn change_validator_nfd(&self, validator_id: u64, nfd_app_id: u64, _nfd_name: String) {
         self.caller_must_be_owner(validator_id);
         // provided NFD must be valid
@@ -384,7 +384,7 @@ impl ValidatorRegistry {
     }
 
     /// [ ONLY OWNER CAN CHANGE ]
-    #[avm_sdk::method(name = "changeValidatorCommissionAddress")]
+    #[puya_sdk::method(name = "changeValidatorCommissionAddress")]
     pub fn change_validator_commission_address(
         &self,
         validator_id: u64,
@@ -400,7 +400,7 @@ impl ValidatorRegistry {
 
     /// Changes the additional rewards (gating entry, additional token rewards) information.
     /// [ ONLY OWNER CAN CHANGE ]
-    #[avm_sdk::method(name = "changeValidatorRewardInfo")]
+    #[puya_sdk::method(name = "changeValidatorRewardInfo")]
     pub fn change_validator_reward_info(
         &self,
         validator_id: u64,
@@ -439,7 +439,7 @@ impl ValidatorRegistry {
     /// Creates a new pool for a validator, assigned to the given node, returning its key.
     /// The caller must pay the validator's MBR increase, and separately fund the pool itself.
     /// [ ONLY OWNER OR MANAGER CAN CALL ]
-    #[avm_sdk::method(name = "addPool", events = ["ValidatorAddedPool"])]
+    #[puya_sdk::method(name = "addPool", events = ["ValidatorAddedPool"])]
     pub fn add_pool(
         &self,
         mbr_payment: PaymentTransaction,
@@ -516,7 +516,7 @@ impl ValidatorRegistry {
 
     /// Adds stake to a validator, returning the key of the pool it was added to.
     /// `value_to_verify` is the asset or nfd id to check if the validator has gating to enter.
-    #[avm_sdk::method(name = "addStake", events = ["StakeAdded"])]
+    #[puya_sdk::method(name = "addStake", events = ["StakeAdded"])]
     pub fn add_stake(
         &self,
         staked_amount_payment: PaymentTransaction,
@@ -578,7 +578,7 @@ impl ValidatorRegistry {
     /// Called by pool 1 (ONLY) to calculate the ratios of stake in the pools for subsequent token
     /// payouts, so there's a stable snapshot of stake taken once per epoch. Other pools go through
     /// pool 1, so this may be called multiple times per epoch and then returns the current ratios.
-    #[avm_sdk::method(name = "setTokenPayoutRatio")]
+    #[puya_sdk::method(name = "setTokenPayoutRatio")]
     pub fn set_token_payout_ratio(&self, validator_id: u64) -> PoolTokenPayoutRatio {
         if self.is_token_payout_ratio_outdated(validator_id) {
             let validator = self.validator(validator_id);
@@ -605,7 +605,7 @@ impl ValidatorRegistry {
     }
 
     /// Called by staking pools to inform us that their total stake increased via rewards.
-    #[avm_sdk::method(name = "stakeUpdatedViaRewards", events = ["EpochRewardUpdate"])]
+    #[puya_sdk::method(name = "stakeUpdatedViaRewards", events = ["EpochRewardUpdate"])]
     pub fn stake_updated_via_rewards(
         &self,
         pool_key: ValidatorPoolKey,
@@ -646,7 +646,7 @@ impl ValidatorRegistry {
     /// Called by staking pools to inform us that stake was removed.
     /// `reward_removed` is the reward already paid out if called by pool 1, otherwise the reward TO
     /// pay out via pool 1.
-    #[avm_sdk::method(name = "stakeRemoved", events = ["StakeRemoved"])]
+    #[puya_sdk::method(name = "stakeRemoved", events = ["StakeRemoved"])]
     pub fn stake_removed(
         &self,
         pool_key: ValidatorPoolKey,
@@ -721,7 +721,7 @@ impl ValidatorRegistry {
     /// Finds the pool to add a staker's stake to, preferring pools they're already in.
     /// Returns the pool (id 0 if none has room), and whether the staker is new to this validator
     /// and new to the protocol.
-    #[avm_sdk::method(name = "findPoolForStaker", readonly)]
+    #[puya_sdk::method(name = "findPoolForStaker", readonly)]
     pub fn find_pool_for_staker(
         &self,
         validator_id: u64,
@@ -788,7 +788,7 @@ impl ValidatorRegistry {
 
     /// Moves a pool (in any node) to the specified node, forcing its account offline.
     /// [ ONLY OWNER OR MANAGER CAN CHANGE ]
-    #[avm_sdk::method(name = "movePoolToNode")]
+    #[puya_sdk::method(name = "movePoolToNode")]
     pub fn move_pool_to_node(&self, validator_id: u64, pool_app_id: u64, node_num: u64) {
         self.caller_must_be_owner_or_manager(validator_id);
 
@@ -821,13 +821,13 @@ impl ValidatorRegistry {
             src_node_idx += 1;
         }
         // couldn't find pool app id in nodes to move
-        avm_sdk::abort()
+        puya_sdk::abort()
     }
 
     /// Sends the reward tokens held in pool 1 (except those reserved for stakers) to `receiver`,
     /// returning the amount sent.
     /// [ ONLY OWNER CAN CALL ]
-    #[avm_sdk::method(name = "emptyTokenRewards")]
+    #[puya_sdk::method(name = "emptyTokenRewards")]
     pub fn empty_token_rewards(&self, validator_id: u64, receiver: Address) -> u64 {
         self.caller_must_be_owner(validator_id);
         let validator = self.validator(validator_id);
@@ -1081,7 +1081,7 @@ impl ValidatorRegistry {
             i += 1;
         }
         // no available space in specified node for this pool
-        avm_sdk::abort()
+        puya_sdk::abort()
     }
 
     /// Asserts that the sender meets the gating requirements specified by the validator.
@@ -1216,7 +1216,7 @@ fn is_address_in_nfd_ca_algo_list(nfd_app_id: u64, addr_to_find: Address) -> boo
 /// Maximum stake per validator, at which adding stake is completely blocked.
 fn max_allowed_stake() -> u64 {
     wide_ratio(
-        avm_sdk::crypto::online_stake(),
+        puya_sdk::crypto::online_stake(),
         MAX_VALIDATOR_HARD_PCT_OF_ONLINE_1DECIMAL,
         1000,
     )

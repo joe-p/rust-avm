@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTxn};
+use puya_sdk::{
     Address,
     AppId,
     Array,
@@ -27,10 +27,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "HyperSwap",
 )]
 pub struct HyperSwap {
@@ -53,7 +53,7 @@ pub struct HyperSwap {
 
 impl AkitaBaseState for HyperSwap {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "HyperSwap",
 )]
 impl HyperSwap {
@@ -133,9 +133,9 @@ impl HyperSwap {
         asset: u64,
         amount: u64,
     ) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
-        avm_sdk::logged_assert!(offer.state == STATE_DISBURSING, "errIste");
+        puya_sdk::logged_assert!(offer.state == STATE_DISBURSING, "errIste");
 
         let hash = crypto::sha256(crypto::sha256(
             from.as_bytes()
@@ -147,7 +147,7 @@ impl HyperSwap {
             id,
             hash: FixedBytes::<32>::from_bytes_unchecked(hash),
         };
-        avm_sdk::logged_assert!(self.hashes.exists(hashKey), "errLnes");
+        puya_sdk::logged_assert!(self.hashes.exists(hashKey), "errLnes");
 
         let hash_value = self.hashes.get(hashKey);
         let payor = hash_value.payor;
@@ -162,12 +162,12 @@ impl HyperSwap {
                 intrinsics::asset_holding_balance(receiver, AssetId(asset));
 
             if !is_opted_in {
-                avm_sdk::logged_assert!(receiverWallet != 0, "errRnoi");
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(receiverWallet != 0, "errRnoi");
+                puya_sdk::logged_assert!(
                     AppId(receiverWallet).address() == receiver,
                     "errRwmm"
                 );
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     refundAmount >= global::asset_opt_in_min_balance(),
                     "errRnoi"
                 );
@@ -182,7 +182,7 @@ impl HyperSwap {
                         FixedBytes::<4>::zero(),
                     ))
                     .submit_ret::<bool>();
-                avm_sdk::logged_assert!(can_opt_in, "errRnoi");
+                puya_sdk::logged_assert!(can_opt_in, "errRnoi");
 
                 arc58_opt_in_and_send(
                     self.akita_dao().value(),
@@ -212,14 +212,14 @@ impl HyperSwap {
         });
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
         self.offer_cursor.set(0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn offer(
         &self,
         payment: PaymentTxn,
@@ -229,9 +229,9 @@ impl HyperSwap {
         participantsLeaves: u64,
         expiration: u64,
     ) {
-        avm_sdk::logged_assert!(root != participantsRoot, "errBrot");
-        avm_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(root != participantsRoot, "errBrot");
+        puya_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
+        puya_sdk::logged_assert!(
             expiration - global::latest_timestamp() <= MAX_OFFER_DURATION,
             "errOtlg"
         );
@@ -242,11 +242,11 @@ impl HyperSwap {
             costs.offers + costs.participants + (metaMerklesCost * 2);
         let payor = payment.sender();
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == hyperSwapOfferMBRAmount,
             "errIpay"
         );
@@ -316,7 +316,7 @@ impl HyperSwap {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn accept(
         &self,
         mbrPayment: PaymentTxn,
@@ -324,17 +324,17 @@ impl HyperSwap {
         proof: Array<FixedBytes<32>>,
         terms: FixedBytes<32>,
     ) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
-        avm_sdk::logged_assert!(terms == self.terms(id), "errTmis");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(terms == self.terms(id), "errTmis");
         let offer = self.offers.get(id);
         let state = offer.state;
         let expiration = offer.expiration;
         let acceptances = offer.acceptances;
         let participantsLeaves = offer.participantsLeaves;
 
-        avm_sdk::logged_assert!(state == STATE_OFFERED, "errIste");
-        avm_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(state == STATE_OFFERED, "errIste");
+        puya_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
+        puya_sdk::logged_assert!(
             self.verify_leaf(
                 id,
                 true,
@@ -350,7 +350,7 @@ impl HyperSwap {
             id,
             address: tx::sender(),
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.participants.exists(senderParticipantKey),
             "errEacc"
         );
@@ -364,11 +364,11 @@ impl HyperSwap {
         });
 
         let costs = self.mbr_data();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.amount() == costs.participants,
             "errIpay"
         );
@@ -382,7 +382,7 @@ impl HyperSwap {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn escrow(
         &self,
         payment: PaymentTxn,
@@ -391,20 +391,20 @@ impl HyperSwap {
         amount: u64,
         proof: Array<FixedBytes<32>>,
     ) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
         let state = offer.state;
         let escrowed = offer.escrowed;
         let leaves = offer.leaves;
         let expiration = offer.expiration;
 
-        avm_sdk::logged_assert!(state == STATE_ESCROWING, "errIste");
-        avm_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
+        puya_sdk::logged_assert!(state == STATE_ESCROWING, "errIste");
+        puya_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
         let senderParticipantKey = ParticipantKey {
             id,
             address: tx::sender(),
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.participants.exists(senderParticipantKey),
             "errNprt"
         );
@@ -420,19 +420,19 @@ impl HyperSwap {
             id,
             hash: FixedBytes::<32>::from_bytes_unchecked(hash),
         };
-        avm_sdk::logged_assert!(!self.hashes.exists(hashKey), "errLaes");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(!self.hashes.exists(hashKey), "errLaes");
+        puya_sdk::logged_assert!(
             self.verify_leaf(id, false, hashKey.hash, proof),
             "errCvlf"
         );
 
         let costs = self.mbr_data();
         assert_plain_payment(payment);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == amount + costs.hashes,
             "errIpay"
         );
@@ -455,7 +455,7 @@ impl HyperSwap {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn escrowAsa(
         &self,
         mbrPayment: PaymentTxn,
@@ -466,20 +466,20 @@ impl HyperSwap {
         amount: u64,
         proof: Array<FixedBytes<32>>,
     ) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
         let state = offer.state;
         let escrowed = offer.escrowed;
         let leaves = offer.leaves;
         let expiration = offer.expiration;
 
-        avm_sdk::logged_assert!(state == STATE_ESCROWING, "errIste");
-        avm_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
+        puya_sdk::logged_assert!(state == STATE_ESCROWING, "errIste");
+        puya_sdk::logged_assert!(expiration > global::latest_timestamp(), "errOfex");
         let senderParticipantKey = ParticipantKey {
             id,
             address: tx::sender(),
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.participants.exists(senderParticipantKey),
             "errNprt"
         );
@@ -495,8 +495,8 @@ impl HyperSwap {
             id,
             hash: FixedBytes::<32>::from_bytes_unchecked(hash),
         };
-        avm_sdk::logged_assert!(!self.hashes.exists(hashKey), "errLaes");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(!self.hashes.exists(hashKey), "errLaes");
+        puya_sdk::logged_assert!(
             self.verify_leaf(id, false, hashKey.hash, proof),
             "errCvlf"
         );
@@ -507,19 +507,19 @@ impl HyperSwap {
             mbrAmount += global::asset_opt_in_min_balance();
         }
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(mbrPayment.amount() == mbrAmount, "errIpay");
+        puya_sdk::logged_assert!(mbrPayment.amount() == mbrAmount, "errIpay");
 
         assert_safe_asset_transfer(assetXfer, tx::sender());
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
             "errIxfr"
         );
-        avm_sdk::logged_assert!(assetXfer.xfer_asset().0 == asset, "errIxfr");
-        avm_sdk::logged_assert!(assetXfer.asset_amount() == amount, "errIxfr");
+        puya_sdk::logged_assert!(assetXfer.xfer_asset().0 == asset, "errIxfr");
+        puya_sdk::logged_assert!(assetXfer.asset_amount() == amount, "errIxfr");
 
         self.hashes.set(
             hashKey,
@@ -539,7 +539,7 @@ impl HyperSwap {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn disburse(
         &self,
         id: u64,
@@ -551,7 +551,7 @@ impl HyperSwap {
         self.release(id, tx::sender(), receiverWallet, receiver, asset, amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn disburseFrom(
         &self,
         id: u64,
@@ -564,16 +564,16 @@ impl HyperSwap {
         self.release(id, from, receiverWallet, receiver, asset, amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cancel(&self, id: u64, proof: Array<FixedBytes<32>>) {
         let _ = proof;
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
         let state = offer.state;
         let escrowed = offer.escrowed;
         let leaves = offer.leaves;
         let expiration = offer.expiration;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             state == STATE_OFFERED
                 || state == STATE_ESCROWING
                 || (state == STATE_DISBURSING
@@ -586,7 +586,7 @@ impl HyperSwap {
             id,
             address: tx::sender(),
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.participants.exists(senderParticipantKey),
             "errNacp"
         );
@@ -604,7 +604,7 @@ impl HyperSwap {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw(
         &self,
         id: u64,
@@ -617,7 +617,7 @@ impl HyperSwap {
         self.return_leaf(id, tx::sender(), receiver, asset, amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdrawFor(
         &self,
         id: u64,
@@ -637,12 +637,12 @@ impl HyperSwap {
         asset: u64,
         amount: u64,
     ) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
         let state = offer.state;
         let escrowed = offer.escrowed;
-        avm_sdk::logged_assert!(state == STATE_CANCELLED, "errIste");
-        avm_sdk::logged_assert!(escrowed > 0, "errNtwd");
+        puya_sdk::logged_assert!(state == STATE_CANCELLED, "errIste");
+        puya_sdk::logged_assert!(escrowed > 0, "errNtwd");
 
         let hash = crypto::sha256(crypto::sha256(
             from.as_bytes()
@@ -654,7 +654,7 @@ impl HyperSwap {
             id,
             hash: FixedBytes::<32>::from_bytes_unchecked(hash),
         };
-        avm_sdk::logged_assert!(self.hashes.exists(hashKey), "errLnes");
+        puya_sdk::logged_assert!(self.hashes.exists(hashKey), "errLnes");
 
         let hash_value = self.hashes.get(hashKey);
         let payor = hash_value.payor;
@@ -679,9 +679,9 @@ impl HyperSwap {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cleanupParticipant(&self, id: u64, participant: Address) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
         let state = offer.state;
         let expiration = offer.expiration;
@@ -694,13 +694,13 @@ impl HyperSwap {
         let is_expired = (state == STATE_OFFERED || state == STATE_ESCROWING)
             && expiration <= global::latest_timestamp()
             && escrowed == 0;
-        avm_sdk::logged_assert!(is_completed || is_expired, "errIste");
+        puya_sdk::logged_assert!(is_completed || is_expired, "errIste");
 
         let participantKey = ParticipantKey {
             id,
             address: participant,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.participants.exists(participantKey),
             "errNpfd"
         );
@@ -715,9 +715,9 @@ impl HyperSwap {
         self.refund_storage(refund.payor, participant, refund.amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cleanupOffer(&self, id: u64) {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         let offer = self.offers.get(id);
         let state = offer.state;
         let expiration = offer.expiration;
@@ -729,8 +729,8 @@ impl HyperSwap {
         let is_expired = (state == STATE_OFFERED || state == STATE_ESCROWING)
             && expiration <= global::latest_timestamp()
             && escrowed == 0;
-        avm_sdk::logged_assert!(is_completed || is_expired, "errIste");
-        avm_sdk::logged_assert!(acceptances == 0, "errPncl");
+        puya_sdk::logged_assert!(is_completed || is_expired, "errIste");
+        puya_sdk::logged_assert!(acceptances == 0, "errPncl");
 
         let refund = self.offer_refunds.get(id);
         let registry = self.offer_registry.get(id);
@@ -746,19 +746,19 @@ impl HyperSwap {
         AbiPayment::new(refund.payor, refund.amount).submit();
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn offerTerms(&self, id: u64) -> FixedBytes<32> {
-        avm_sdk::logged_assert!(self.offers.exists(id), "errNofr");
+        puya_sdk::logged_assert!(self.offers.exists(id), "errNofr");
         self.terms(id)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpmr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == global::asset_opt_in_min_balance(),
             "errIpma"
         );

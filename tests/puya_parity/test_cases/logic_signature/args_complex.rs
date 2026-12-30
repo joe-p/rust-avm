@@ -1,44 +1,44 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, Arc4Codec, Array, Bytes, DynamicBytes, FixedArray, String, BigUInt, arc4, assert,
     global, lsig,
 };
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct SimpleStruct {
     pub x: arc4::UInt64,
     pub y: arc4::UInt64,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct NestedStruct {
     pub header: arc4::UInt8,
     pub data: SimpleStruct,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct SimpleNamedTuple {
     pub a: arc4::UInt8,
     pub b: arc4::UInt64,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct OverwriteStruct {
     pub value: arc4::UInt8,
     pub dont_overwrite_me: arc4::Bool,
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 #[allow(clippy::too_many_arguments)]
 pub fn args_complex(
     mut arg0: u64,

@@ -4,10 +4,10 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, AssetId, BoxRef, Bytes, DynamicArray, FixedBytes, GlobalState, OnCompletion,
     String, TxnType, global, intrinsics, itxn, tx,
 };
@@ -18,10 +18,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AbstractedAccountFactory",
     state_totals(global_bytes = 56, global_uints = 8)
 )]
@@ -41,7 +41,7 @@ pub struct AbstractedAccountFactory {
     boxed_contract: BoxRef,
 }
 
-#[avm_sdk::contract(name = "AbstractedAccountFactory")]
+#[puya_sdk::contract(name = "AbstractedAccountFactory")]
 impl AbstractedAccountFactory {
     // ------------------------------------------------------------------------
     // Child program helpers (`utils/programs.ts` / `utils/base-contracts/factory.ts`)
@@ -49,7 +49,7 @@ impl AbstractedAccountFactory {
 
     fn boxed_program_size(&self) -> u64 {
         let (size, exists) = intrinsics::box_len(Bytes::from_slice(KEY_BOXED_CONTRACT));
-        avm_sdk::logged_assert!(exists, "errCnst");
+        puya_sdk::logged_assert!(exists, "errCnst");
         size
     }
 
@@ -163,8 +163,8 @@ impl AbstractedAccountFactory {
                 .args((names,))
                 .submit_ret::<DynamicArray<EscrowInfo>>();
         let first = infos.get(0);
-        avm_sdk::logged_assert!(first.id != 0, "errNesc");
-        avm_sdk::logged_assert!(first.id == escrow.app, "errWesc");
+        puya_sdk::logged_assert!(first.id != 0, "errNesc");
+        puya_sdk::logged_assert!(first.id == escrow.app, "errWesc");
 
         let optInCount = split_opt_in_count(dao, AppId(escrow.app).address(), AssetId(asset));
         let mbrAmount = global::asset_opt_in_min_balance() * optInCount;
@@ -227,7 +227,7 @@ impl AbstractedAccountFactory {
     // Lifecycle
     // ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         akitaDAO: u64,
@@ -249,16 +249,16 @@ impl AbstractedAccountFactory {
     // Factory methods
     // ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "updateRevocation")]
+    #[puya_sdk::method(name = "updateRevocation")]
     pub fn update_revocation(&self, app: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
         self.revocation.set(AppId(app));
     }
 
-    #[avm_sdk::method(name = "newAccount")]
+    #[puya_sdk::method(name = "newAccount")]
     #[allow(clippy::too_many_arguments)]
     pub fn new_account(
         &self,
@@ -288,11 +288,11 @@ impl AbstractedAccountFactory {
         let assetMBR = global::asset_opt_in_min_balance() * assets.len();
         let pluginMBR = self.plugin_install_cost(plugins);
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == childMBR + extraFunding + assetMBR + pluginMBR,
             "errIpay"
         );
@@ -311,7 +311,7 @@ impl AbstractedAccountFactory {
                 }
                 i += 1;
             }
-            avm_sdk::logged_assert!(proven, "errCnap");
+            puya_sdk::logged_assert!(proven, "errCnap");
         }
 
         let useSetup = bio != String::empty() || plugins.len() > 0 || assets.len() > 0;
@@ -480,7 +480,7 @@ impl AbstractedAccountFactory {
         walletID
     }
 
-    #[avm_sdk::method(name = "cost", readonly)]
+    #[puya_sdk::method(name = "cost", readonly)]
     pub fn cost(&self) -> u64 {
         let dao = self.akita_dao.value().0;
         self.child_pages_mbr(ABSTRACTED_ACCOUNT_CLEAR_LEN)
@@ -491,21 +491,21 @@ impl AbstractedAccountFactory {
             + get_wallet_fees(dao).createFee
     }
 
-    #[avm_sdk::method(name = "updateWallet")]
+    #[puya_sdk::method(name = "updateWallet")]
     pub fn update_wallet(&self, wallet: u64) {
         let (creator, exists) = intrinsics::app_params_creator(AppId(wallet));
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             exists && creator == global::current_application_address(),
             "errNwal"
         );
 
         let updateSettingsBytes = app_global_bytes_ignore_ex(wallet, KEY_UPDATE_SETTINGS);
         let settings = FactoryUpdateSettings::from_bytes_unchecked(updateSettingsBytes);
-        avm_sdk::logged_assert!(settings.allowed, "errFuna");
+        puya_sdk::logged_assert!(settings.allowed, "errFuna");
 
         if !settings.automatic {
             let adminBytes = app_global_bytes_ignore_ex(wallet, KEY_ADMIN);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 tx::sender() == Address::from_bytes_unchecked(adminBytes),
                 "errAdmn"
             );
@@ -539,10 +539,10 @@ impl AbstractedAccountFactory {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     pub fn op_up(&self) {}
 
-    #[avm_sdk::method(name = "initBoxedContract")]
+    #[puya_sdk::method(name = "initBoxedContract")]
     pub fn init_boxed_contract(&self, version: String, size: u64) {
         let daoWalletId = get_dao_wallet_id(self.akita_dao.value().0);
         let authorized = if daoWalletId == 0 {
@@ -550,7 +550,7 @@ impl AbstractedAccountFactory {
         } else {
             tx::sender() == AppId(daoWalletId).address()
         };
-        avm_sdk::logged_assert!(authorized, "errNdao");
+        puya_sdk::logged_assert!(authorized, "errNdao");
         self.child_contract_version.set(version);
         if !self.boxed_contract.exists() {
             let _ = self.boxed_contract.create(size);
@@ -559,13 +559,13 @@ impl AbstractedAccountFactory {
         }
     }
 
-    #[avm_sdk::method(name = "loadBoxedContract")]
+    #[puya_sdk::method(name = "loadBoxedContract")]
     pub fn load_boxed_contract(&self, offset: u64, data: Bytes) {
         let expectedPreviousCalls = offset / 2032;
         let txn = gtxn::Transaction::from_group_index(
             tx::group_index() - expectedPreviousCalls - 1,
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             txn.type_enum() == TxnType::ApplicationCall as u64
                 && txn.application_id() == global::current_application_id()
                 && txn.num_app_args() == 3
@@ -574,30 +574,30 @@ impl AbstractedAccountFactory {
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
-        avm_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
+        puya_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
         self.boxed_contract.replace(offset, data);
     }
 
-    #[avm_sdk::method(name = "deleteBoxedContract")]
+    #[puya_sdk::method(name = "deleteBoxedContract")]
     pub fn delete_boxed_contract(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
         let _ = self.boxed_contract.delete();
     }
 
-    #[avm_sdk::method(name = "optIn")]
+    #[puya_sdk::method(name = "optIn")]
     pub fn opt_in(&self, payment: PaymentTransaction, asset: u64) {
         let escrow = self.akita_dao_escrow.value();
         let dao = self.akita_dao.value().0;
         let count = split_opt_in_count(dao, AppId(escrow.app).address(), AssetId(asset));
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpmr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
             "errIpma"
         );
@@ -615,7 +615,7 @@ impl AbstractedAccountFactory {
         }
     }
 
-    #[avm_sdk::method(name = "optInCost", readonly)]
+    #[puya_sdk::method(name = "optInCost", readonly)]
     pub fn opt_in_cost(&self, asset: u64) -> u64 {
         let dao = self.akita_dao.value().0;
         let escrow = self.akita_dao_escrow.value();
@@ -623,33 +623,33 @@ impl AbstractedAccountFactory {
         global::asset_opt_in_min_balance() * (1 + count)
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
+    #[puya_sdk::method(name = "updateAkitaDAOEscrow")]
     pub fn update_akita_dao_escrow(&self, config: EscrowConfig) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
         self.akita_dao_escrow.set(config);
     }
 
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     pub fn update(&self, newVersion: String) {
         let dao = self.akita_dao.value().0;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
         let updatePlugin = get_plugin_app_update(dao);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 == updatePlugin,
             "errIupg"
         );
         self.version.set(newVersion);
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     pub fn update_akita_dao(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );

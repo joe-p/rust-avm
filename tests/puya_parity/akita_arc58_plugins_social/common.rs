@@ -3,9 +3,9 @@
 
 #![allow(dead_code, non_snake_case, non_camel_case_types)]
 
-use avm_sdk::arc4::{self, AbiCall, Arc4Codec};
-use avm_sdk::crypto;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, Arc4Codec};
+use puya_sdk::crypto;
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, String, TxnType,
     assert, global, intrinsics, itxn, selector, tx,
 };
@@ -217,7 +217,7 @@ pub const SEL_META_ADD_TYPE: &[u8; 4] = selector!("addType(pay,string,uint8[])vo
 // ARC-4 structs
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginKey {
     pub plugin: u64,
@@ -225,7 +225,7 @@ pub struct PluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct MethodInfo {
     pub selector: FixedBytes<4>,
@@ -233,7 +233,7 @@ pub struct MethodInfo {
     pub lastCalled: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginInfo {
     pub escrow: u64,
@@ -252,14 +252,14 @@ pub struct PluginInfo {
 
 pub type PayWallPayOption = (u8, u64, u64);
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ViewPayWallValue {
     pub userPayInfo: DynamicArray<PayWallPayOption>,
     pub agentPayInfo: DynamicArray<PayWallPayOption>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AkitaSocialMBRData {
     pub follows: u64,
@@ -277,7 +277,7 @@ pub struct AkitaSocialMBRData {
 }
 
 /// Reference `tipMBRInfo` struct. Has a field named `type`, so its codec is implemented manually.
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct tipMBRInfo {
     pub r#type: u8,
@@ -296,7 +296,7 @@ impl arc4::Arc4Codec for tipMBRInfo {
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        avm_sdk::assert(bytes.len() == 9);
+        puya_sdk::assert(bytes.len() == 9);
         Self {
             r#type: bytes.get_byte(0),
             arc58: bytes.extract_u64(1),
@@ -320,7 +320,7 @@ impl arc4::Arc4Codec for tipMBRInfo {
     }
 }
 
-impl avm_sdk::Packable for tipMBRInfo {
+impl puya_sdk::Packable for tipMBRInfo {
     const ENCODED_LEN: u64 = 9;
 
     #[inline(always)]
@@ -340,21 +340,21 @@ impl avm_sdk::Packable for tipMBRInfo {
 }
 
 // Revenue manager structs
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct WalletEscrowKey {
     pub wallet: u64,
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowAssetKey {
     pub escrow: Address,
     pub asset: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ManagedAssetKey {
     pub wallet: u64,
@@ -362,7 +362,7 @@ pub struct ManagedAssetKey {
     pub asset: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ReceiveEscrow {
     pub source: Address,
@@ -375,7 +375,7 @@ pub struct ReceiveEscrow {
     pub creationDate: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SplitRef {
     pub app: u64,
@@ -408,7 +408,7 @@ pub fn get_spending_account(wallet: AppId) -> Address {
 #[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         sender.auth_address() == global::current_application_address(),
         "errNath"
     );
@@ -474,14 +474,14 @@ pub fn wallet_controls_live(wallet: u64, controlled: Address, spender: Address) 
 }
 
 pub fn plugin_principal_full(wallet: AppId, wallet_factory: u64) -> (Address, u64, Address) {
-    avm_sdk::logged_assert!(is_genuine_wallet(wallet.0, wallet_factory), "errHnwl");
+    puya_sdk::logged_assert!(is_genuine_wallet(wallet.0, wallet_factory), "errHnwl");
     let (spending, spending_exists) = intrinsics::app_global_get_ex_bytes(
         wallet.0,
         Bytes::from_slice(KEY_SPENDING_ADDRESS),
     );
-    avm_sdk::logged_assert!(spending_exists && spending.len() == 32, "errHnbd");
+    puya_sdk::logged_assert!(spending_exists && spending.len() == 32, "errHnbd");
     let spender = Address::from_bytes_unchecked(spending);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         auth_addr_of(spender) == global::current_application_address(),
         "errNath"
     );
@@ -493,7 +493,7 @@ pub fn plugin_principal_full(wallet: AppId, wallet_factory: u64) -> (Address, u6
             hint,
             Bytes::from_slice(KEY_SPENDING_ADDRESS),
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             spending2_exists
                 && spending2.len() == 32
                 && spending2 == spender.as_bytes()
@@ -505,7 +505,7 @@ pub fn plugin_principal_full(wallet: AppId, wallet_factory: u64) -> (Address, u6
         hint,
         Bytes::from_slice(KEY_CONTROLLED_ADDRESS),
     );
-    avm_sdk::logged_assert!(controlled_exists && controlled_bytes.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(controlled_exists && controlled_bytes.len() == 32, "errIwlt");
     let controlled = Address::from_bytes_unchecked(controlled_bytes);
     let live = wallet_controls_live(hint, controlled, spender);
     let principal = if live { controlled } else { spender };
@@ -566,7 +566,7 @@ pub fn get_origin_account(wallet: AppId) -> Address {
         wallet.0,
         Bytes::from_slice(KEY_CONTROLLED_ADDRESS),
     );
-    avm_sdk::logged_assert!(exists && b.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(exists && b.len() == 32, "errIwlt");
     Address::from_bytes_unchecked(b)
 }
 
@@ -582,7 +582,7 @@ pub struct MetaRecordRead {
 }
 
 pub fn meta_record_key(account: Address, key: Bytes) -> Bytes {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         key.len() > 0 && key.len() <= MAX_RECORD_KEY_BYTES,
         "errMkey"
     );
@@ -606,7 +606,7 @@ pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> MetaRe
         };
     }
     let size = length - RECORD_HEADER_BYTES;
-    avm_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
+    puya_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
     let (value, _) = intrinsics::app_box_get(registry, name);
     let record = arc4::decode::<(u64, Bytes)>(value);
     MetaRecordRead {
@@ -653,9 +653,9 @@ pub struct GrantContext {
 
 pub fn grant_context(wallet: AppId) -> GrantContext {
     let index = get_rekey_index(wallet);
-    avm_sdk::logged_assert!(index < tx::group_index(), "errGctx");
-    let rekey = avm_sdk::gtxn::AppCallTxn::from_group_index(index);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(index < tx::group_index(), "errGctx");
+    let rekey = puya_sdk::gtxn::AppCallTxn::from_group_index(index);
+    puya_sdk::logged_assert!(
         rekey.app_id() == wallet
             && rekey.app_args(0) == Bytes::from_slice(SEL_REKEY_TO_PLUGIN)
             && intrinsics::btoi(rekey.app_args(1)) == global::current_application_id().0,
@@ -663,15 +663,15 @@ pub fn grant_context(wallet: AppId) -> GrantContext {
     );
     let (value, exists) =
         intrinsics::app_global_get_ex_bytes(wallet.0, Bytes::from_slice(KEY_CURRENT_PLUGIN));
-    avm_sdk::logged_assert!(exists, "errGctx");
+    puya_sdk::logged_assert!(exists, "errGctx");
     let key = arc4::decode::<PluginKey>(value);
-    avm_sdk::logged_assert!(key.plugin == global::current_application_id().0, "errGctx");
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(key.plugin == global::current_application_id().0, "errGctx");
+    puya_sdk::logged_assert!(
         get_spending_account(wallet).auth_address() == global::current_application_address(),
         "errGctx"
     );
     let start = grant_start(wallet, key.plugin, key.caller, key.escrow);
-    avm_sdk::logged_assert!(start != 0, "errGctx");
+    puya_sdk::logged_assert!(start != 0, "errGctx");
     GrantContext {
         key,
         start,
@@ -708,11 +708,11 @@ pub fn policy_body(wallet: AppId, grant: &GrantContext, registry: AppId) -> Byte
     let owner = policy_owner(wallet);
     let key = policy_record_key(grant.key.plugin, grant.key.caller, grant.key.escrow);
     let record = read_meta_record(registry, owner, key);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         record.exists && record.data.len() >= GRANT_POLICY_HEADER_BYTES,
         "errGpms"
     );
-    avm_sdk::logged_assert!(record.data.extract_u64(0) == grant.start, "errGpst");
+    puya_sdk::logged_assert!(record.data.extract_u64(0) == grant.start, "errGpst");
     record.data.extract_from(GRANT_POLICY_HEADER_BYTES)
 }
 
@@ -944,9 +944,9 @@ pub fn abi_return<T: Arc4Codec>() -> T {
 
 #[inline(always)]
 pub fn calc_percent(a: u64, p: u64) -> u64 {
-    avm_sdk::assert_msg(p <= DIVISOR, "errIpct");
-    let (hi, lo) = avm_sdk::ops::mulw(a, p);
-    let (q_hi, q_lo, _, _) = avm_sdk::ops::divmodw(hi, lo, 0, DIVISOR);
+    puya_sdk::assert_msg(p <= DIVISOR, "errIpct");
+    let (hi, lo) = puya_sdk::ops::mulw(a, p);
+    let (q_hi, q_lo, _, _) = puya_sdk::ops::divmodw(hi, lo, 0, DIVISOR);
     assert(q_hi == 0);
     q_lo
 }
@@ -967,7 +967,7 @@ pub fn get_escrow_info(wallet: AppId, escrow: String) -> EscrowInfo {
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by
 /// `RevenueManagerPlugin` and `AkitaSocialPlugin` through the state trait.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -978,17 +978,17 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet(self.akita_dao().get()).address(),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn opUp(&self) {}
 }

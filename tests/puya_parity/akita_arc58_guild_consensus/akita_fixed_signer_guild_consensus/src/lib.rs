@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiPayment};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address,
     AppId,
     Arc4Codec,
@@ -27,7 +27,7 @@ use avm_sdk::{
 mod common;
 use common::*;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Object75E64AB9 {
     pub weight: u64,
@@ -35,21 +35,21 @@ pub struct Object75E64AB9 {
     pub slot: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ObjectA760343E {
     pub account: Address,
     pub since: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ObjectA68503ED {
     pub weight: u64,
     pub until: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ObjectEEB10897 {
     pub epoch: u64,
@@ -58,14 +58,14 @@ pub struct ObjectEEB10897 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const ARC58_REKEY_TO_PLUGIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-const ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] = avm_sdk::selector!("arc58_verifyAuthAddress()void");
+    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
+const ARC58_VERIFY_AUTH_ADDRESS: &[u8; 4] = puya_sdk::selector!("arc58_verifyAuthAddress()void");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "FixedSignerGuildConsensus",
     avm_version = 13,
     state_totals(global_bytes = 8, global_uints = 12)
@@ -100,11 +100,11 @@ pub struct FixedSignerGuildConsensus {
 
 impl GuildConsensusState for FixedSignerGuildConsensus {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "FixedSignerGuildConsensus",
 )]
 impl FixedSignerGuildConsensus {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.active_ballots().set(0);
         self.activated().set(false);
@@ -127,7 +127,7 @@ impl FixedSignerGuildConsensus {
     }
 
     fn require_membership_mutable(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.membership_locked.value(),
             "errGmlk"
         );
@@ -145,9 +145,9 @@ impl FixedSignerGuildConsensus {
     }
 
     fn create_member(&self, account: Address, weight: u64) {
-        avm_sdk::logged_assert!(account != global::zero_address(), "errGmem");
-        avm_sdk::logged_assert!(weight > 0, "errGwgt");
-        avm_sdk::logged_assert!(!self.members.exists(account), "errGmex");
+        puya_sdk::logged_assert!(account != global::zero_address(), "errGmem");
+        puya_sdk::logged_assert!(weight > 0, "errGwgt");
+        puya_sdk::logged_assert!(!self.members.exists(account), "errGmex");
         let mut slot = 0u64;
         if !self.member_weights.exists() {
             let _ = self.member_weights.create(8);
@@ -160,7 +160,7 @@ impl FixedSignerGuildConsensus {
                 while slot < slots
                     && intrinsics::btoi(self.member_weights.extract(slot * 8, 8)) != 0
                 {
-                    avm_sdk::ensure_budget(300);
+                    puya_sdk::ensure_budget(300);
                     slot += 1;
                 }
             }
@@ -188,18 +188,18 @@ impl FixedSignerGuildConsensus {
 
     fn validate_member_batch(&self, mode: arc4::UInt8, members: Array<FixedSignerMember>) {
         let mode_code = mode.as_u64();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mode_code == WEIGHT_MODE_EQUAL || mode_code == WEIGHT_MODE_ASSIGNED,
             "errGwgt"
         );
         let len = members.len();
-        avm_sdk::logged_assert!(len > 0, "errGmem");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(len > 0, "errGmem");
+        puya_sdk::logged_assert!(
             self.member_count.value() + len <= MAX_FIXED_SIGNER_MEMBERS,
             "errGmlm"
         );
         if self.member_count.value() > 0 {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.weight_mode.value() == mode,
                 "errGtyp"
             );
@@ -207,21 +207,21 @@ impl FixedSignerGuildConsensus {
         let mut i = 0u64;
         while i < len {
             let member = members.get(i);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 member.account != global::zero_address(),
                 "errGmem"
             );
-            avm_sdk::logged_assert!(member.weight > 0, "errGwgt");
+            puya_sdk::logged_assert!(member.weight > 0, "errGwgt");
             if mode_code == WEIGHT_MODE_EQUAL {
-                avm_sdk::logged_assert!(member.weight == 1, "errGwgt");
+                puya_sdk::logged_assert!(member.weight == 1, "errGwgt");
             }
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 !self.members.exists(member.account),
                 "errGmex"
             );
             let mut j = 0u64;
             while j < i {
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     member.account != members.get(j).account,
                     "errGmex"
                 );
@@ -232,18 +232,18 @@ impl FixedSignerGuildConsensus {
     }
 
     fn validate_member_removal(&self, member: Address) {
-        avm_sdk::logged_assert!(self.members.exists(member), "errGmmi");
+        puya_sdk::logged_assert!(self.members.exists(member), "errGmmi");
         let remainingCount = self.member_count.value() - 1;
         let remainingAssignedPower = self.eligible_power.value() - self.members.get(member).weight;
-        avm_sdk::logged_assert!(remainingCount > 0, "errGthr");
+        puya_sdk::logged_assert!(remainingCount > 0, "errGthr");
         let mode = self.weight_mode.value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 remainingCount >= self.threshold.value(),
                 "errGthr"
             );
         } else if mode == WEIGHT_MODE_ASSIGNED {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 remainingAssignedPower >= self.threshold.value(),
                 "errGthr"
             );
@@ -251,21 +251,21 @@ impl FixedSignerGuildConsensus {
     }
 
     fn validate_member_weight(&self, member: Address, weight: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.weight_mode.value().as_u64() == WEIGHT_MODE_ASSIGNED && weight > 0,
             "errGwgt"
         );
-        avm_sdk::logged_assert!(self.members.exists(member), "errGmmi");
+        puya_sdk::logged_assert!(self.members.exists(member), "errGmmi");
         let eligiblePower =
             self.eligible_power.value() - self.members.get(member).weight + weight;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             eligiblePower >= self.threshold.value(),
             "errGthr"
         );
     }
 
     fn validate_threshold(&self, threshold: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             threshold > 0
                 && (self.member_count.value() == 0 || threshold <= self.total_member_power()),
             "errGthr"
@@ -274,11 +274,11 @@ impl FixedSignerGuildConsensus {
 
     fn validate_weight_mode(&self, mode: arc4::UInt8) {
         let m = mode.as_u64();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             m == WEIGHT_MODE_EQUAL || m == WEIGHT_MODE_ASSIGNED,
             "errGwgt"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.member_count.value() == 0 || self.threshold.value() <= self.power_for_mode(mode),
             "errGthr"
         );
@@ -322,7 +322,7 @@ impl FixedSignerGuildConsensus {
 
     fn validate_configuration(&self) {
         let eligible_power = self.total_member_power();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.member_count.value() > 0
                 && self.threshold.value() > 0
                 && self.threshold.value() <= eligible_power,
@@ -351,7 +351,7 @@ impl FixedSignerGuildConsensus {
         let size = self.member_weights.length();
         let mut offset = 0u64;
         while offset < size {
-            avm_sdk::ensure_budget(300);
+            puya_sdk::ensure_budget(300);
             let weight = intrinsics::btoi(self.member_weights.extract(offset, 8));
             if weight > maximum {
                 maximum = weight;
@@ -362,7 +362,7 @@ impl FixedSignerGuildConsensus {
     }
 
     fn snapshot_power(&self, account: Address, proposalID: u64, evidence: Bytes) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.member_snapshots.exists(proposalID),
             "errGmem"
         );
@@ -396,7 +396,7 @@ impl FixedSignerGuildConsensus {
             self.validate_configuration();
             return 0;
         }
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             code >= FIXED_SIGNER_ACTION_ADD_MEMBERS
                 && code <= FIXED_SIGNER_ACTION_SET_WEIGHT_MODE,
             "errGcac"
@@ -411,14 +411,14 @@ impl FixedSignerGuildConsensus {
         if code == FIXED_SIGNER_ACTION_REMOVE_MEMBER {
             let member =
                 <FixedSignerActionRemoveMember as Arc4Codec>::arc4_decode(payload).member;
-            avm_sdk::logged_assert!(member != global::zero_address(), "errGmem");
+            puya_sdk::logged_assert!(member != global::zero_address(), "errGmem");
             self.validate_member_removal(member);
             return 0;
         }
         if code == FIXED_SIGNER_ACTION_SET_MEMBER_WEIGHT {
             let action =
                 <FixedSignerActionSetMemberWeight as Arc4Codec>::arc4_decode(payload);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 action.member != global::zero_address(),
                 "errGmem"
             );
@@ -437,7 +437,7 @@ impl FixedSignerGuildConsensus {
             self.validate_weight_mode(mode);
             return 0;
         }
-        avm_sdk::logged_err!("errGcac");
+        puya_sdk::logged_err!("errGcac");
     }
 
     fn configure_members(
@@ -450,7 +450,7 @@ impl FixedSignerGuildConsensus {
         if self.member_count.value() == 0 {
             self.weight_mode.set(mode);
         }
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
                 self.guild().value().address(),
@@ -516,7 +516,7 @@ impl FixedSignerGuildConsensus {
 
     fn set_threshold(&self, threshold: u64, proposalID: u64) {
         self.validate_threshold(threshold);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             threshold <= self.threshold.value()
                 || threshold <= self.demonstrated_approvals(proposalID),
             "errGlko"
@@ -539,7 +539,7 @@ impl FixedSignerGuildConsensus {
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "memberAdditionMbr", readonly)]
+    #[puya_sdk::method(name = "memberAdditionMbr", readonly)]
     pub fn member_addition_mbr(&self, count: u64) -> u64 {
         (FIXED_SIGNER_MEMBER_MBR + FIXED_SIGNER_WEIGHT_SLOT_MBR) * count
             + (if self.member_weights.exists() {
@@ -549,12 +549,12 @@ impl FixedSignerGuildConsensus {
             })
     }
 
-    #[avm_sdk::method(name = "historyMbr", readonly)]
+    #[puya_sdk::method(name = "historyMbr", readonly)]
     pub fn history_mbr(&self) -> u64 {
         FIXED_SIGNER_HISTORY_MBR
     }
 
-    #[avm_sdk::method(name = "validateSettings", readonly)]
+    #[puya_sdk::method(name = "validateSettings", readonly)]
     pub fn validate_settings(&self, settings: GuildProposalSettings) {
         validate_settings_base(settings);
         if self.member_count.value() > 0 {
@@ -563,7 +563,7 @@ impl FixedSignerGuildConsensus {
             } else {
                 self.maximum_member_weight.value()
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 settings.power <= maximum
                     && settings.minimumApprovals <= self.total_member_power(),
                 "errGset"
@@ -571,17 +571,17 @@ impl FixedSignerGuildConsensus {
         }
     }
 
-    #[avm_sdk::method(name = "ballotMbr", readonly)]
+    #[puya_sdk::method(name = "ballotMbr", readonly)]
     pub fn ballot_mbr(&self) -> u64 {
         GUILD_CONSENSUS_BALLOT_MBR + FIXED_SIGNER_SNAPSHOT_MBR
     }
 
-    #[avm_sdk::method(name = "memberPowerAt", readonly)]
+    #[puya_sdk::method(name = "memberPowerAt", readonly)]
     pub fn member_power_at(&self, account: Address, proposalID: u64, evidence: Bytes) -> u64 {
         self.snapshot_power(account, proposalID, evidence)
     }
 
-    #[avm_sdk::method(name = "cleanupBallot")]
+    #[puya_sdk::method(name = "cleanupBallot")]
     pub fn cleanup_ballot(&self, proposalID: u64, voters: Array<Address>) -> u64 {
         self.require_guild();
         let remaining = cleanup_ballot_impl(
@@ -600,7 +600,7 @@ impl FixedSignerGuildConsensus {
 
     // CONSENSUS METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "validateActivation")]
+    #[puya_sdk::method(name = "validateActivation")]
     pub fn validate_activation(&self) {
         self.require_guild();
         self.validate_configuration();
@@ -608,7 +608,7 @@ impl FixedSignerGuildConsensus {
         self.activated().set(true);
     }
 
-    #[avm_sdk::method(name = "openProposal")]
+    #[puya_sdk::method(name = "openProposal")]
     pub fn open_proposal(
         &self,
         mbrPayment: PaymentTransaction,
@@ -638,7 +638,7 @@ impl FixedSignerGuildConsensus {
         self.active_ballots().set(self.active_ballots().value() + 1);
     }
 
-    #[avm_sdk::method(name = "resolveProposal")]
+    #[puya_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
         let result = resolve_ballot_impl(self.ballots(), proposalID);
@@ -646,7 +646,7 @@ impl FixedSignerGuildConsensus {
         result
     }
 
-    #[avm_sdk::method(name = "vote")]
+    #[puya_sdk::method(name = "vote")]
     pub fn vote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -664,14 +664,14 @@ impl FixedSignerGuildConsensus {
         );
     }
 
-    #[avm_sdk::method(name = "proposalPower", readonly)]
+    #[puya_sdk::method(name = "proposalPower", readonly)]
     pub fn proposal_power(&self, account: Address, evidence: Bytes, requiredThrough: u64) -> u64 {
         let _ = evidence;
         let _ = requiredThrough;
         self.member_power(account)
     }
 
-    #[avm_sdk::method(name = "usePlugin")]
+    #[puya_sdk::method(name = "usePlugin")]
     pub fn use_plugin(
         &self,
         plugin: u64,
@@ -680,8 +680,8 @@ impl FixedSignerGuildConsensus {
         fundsRequest: Array<(u64, u64)>,
         calls: Array<Array<Bytes>>,
     ) {
-        avm_sdk::logged_assert!(self.activated().value(), "errGact");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.activated().value(), "errGact");
+        puya_sdk::logged_assert!(
             self.member_power(tx::sender()) >= self.threshold.value(),
             "errGpwr"
         );
@@ -689,9 +689,9 @@ impl FixedSignerGuildConsensus {
             self.guild().value().0,
             Bytes::from_slice(GS_KEY_GUILD_WALLET),
         );
-        avm_sdk::logged_assert!(hasWallet, "errGwlr");
+        puya_sdk::logged_assert!(hasWallet, "errGwlr");
         let uses = calls;
-        avm_sdk::logged_assert!(uses.len() > 0, "errGacn");
+        puya_sdk::logged_assert!(uses.len() > 0, "errGacn");
 
         let wallet = AppId(walletID);
         let balanceBefore = global::current_application_address().balance();
@@ -736,11 +736,11 @@ impl FixedSignerGuildConsensus {
 
     // LIFE CYCLE METHODS ---------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, governanceConfig: Bytes) {
         let config =
             <FixedSignerConsensusConfig as Arc4Codec>::arc4_decode(governanceConfig);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             config.threshold > 0,
             "errGthr"
         );
@@ -752,14 +752,14 @@ impl FixedSignerGuildConsensus {
 
     // DRAFT CONFIGURATION --------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "configurationMbr", readonly)]
+    #[puya_sdk::method(name = "configurationMbr", readonly)]
     pub fn configuration_mbr(&self, config: Bytes) -> u64 {
         let configuration =
             <FixedSignerConsensusConfiguration as Arc4Codec>::arc4_decode(config);
         self.member_addition_mbr(configuration.members.len())
     }
 
-    #[avm_sdk::method(name = "configure")]
+    #[puya_sdk::method(name = "configure")]
     pub fn configure(&self, mbrPayment: PaymentTransaction, config: Bytes) {
         self.require_guild();
         self.require_membership_mutable();
@@ -770,16 +770,16 @@ impl FixedSignerGuildConsensus {
 
     // GOVERNED ADMINISTRATION ----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "consensusActionMbr", readonly)]
+    #[puya_sdk::method(name = "consensusActionMbr", readonly)]
     pub fn consensus_action_mbr(&self, data: Bytes) -> u64 {
         self.validate_consensus_action(data)
     }
 
-    #[avm_sdk::method(name = "applyConsensusAction")]
+    #[puya_sdk::method(name = "applyConsensusAction")]
     pub fn apply_consensus_action(&self, mbrPayment: PaymentTransaction, proposalID: u64, data: Bytes) {
         self.require_guild();
         let amount = self.validate_consensus_action(data);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
                 self.guild().value().address(),
@@ -813,7 +813,7 @@ impl FixedSignerGuildConsensus {
         } else if code == FIXED_SIGNER_ACTION_LOCK_MEMBERSHIP {
             self.lock_membership();
         } else {
-            avm_sdk::logged_err!("errGcac");
+            puya_sdk::logged_err!("errGcac");
         }
     }
 

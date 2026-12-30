@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Array, Arc4Codec, AssetId, Bytes, OnCompletion, TxnType, itxn, selector,
 };
 
@@ -13,7 +13,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const DELETE_SELECTOR: &[u8; 4] = selector!("delete(address)void");
@@ -23,10 +23,10 @@ const DELETE_ASSETS_SELECTOR: &[u8; 4] = selector!("deleteAssets(uint64[])void")
 
 pub type AssetCloseParams = (Address, AssetId);
 
-#[avm_sdk::contract(name = "SunsetPlugin")]
+#[puya_sdk::contract(name = "SunsetPlugin")]
 pub struct SunsetPlugin {}
 
-#[avm_sdk::contract(name = "SunsetPlugin")]
+#[puya_sdk::contract(name = "SunsetPlugin")]
 impl SunsetPlugin {
     fn call_sunset(
         &self,
@@ -49,7 +49,7 @@ impl SunsetPlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete(
         &self,
         wallet: AppId,
@@ -68,7 +68,7 @@ impl SunsetPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteBoxes(&self, wallet: AppId, rekeyBack: bool, appId: AppId, boxes: Array<Bytes>) {
         let sender = get_controlled_spending_account(wallet);
         self.call_sunset(
@@ -81,7 +81,7 @@ impl SunsetPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeOut(
         &self,
         wallet: AppId,
@@ -100,7 +100,7 @@ impl SunsetPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteAssets(&self, wallet: AppId, rekeyBack: bool, appId: AppId, assets: Array<AssetId>) {
         let sender = get_controlled_spending_account(wallet);
         self.call_sunset(

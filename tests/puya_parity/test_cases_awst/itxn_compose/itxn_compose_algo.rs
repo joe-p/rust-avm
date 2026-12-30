@@ -1,21 +1,21 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, Arc4Codec, Array, Bytes, String, TxnType, assert, global, gtxn, itxn};
+use puya_sdk::{Address, AppId, Arc4Codec, Array, Bytes, String, TxnType, assert, global, gtxn, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-const HELLO_APPROVAL: &[u8] = avm_macros::base64!("C4EBQw==");
-const HELLO_CLEAR: &[u8] = avm_macros::base64!("C4EBQw==");
+const HELLO_APPROVAL: &[u8] = puya_macros::base64!("C4EBQw==");
+const HELLO_CLEAR: &[u8] = puya_macros::base64!("C4EBQw==");
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct ItxnComposeAlgo;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl ItxnComposeAlgo {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn distribute(
         &self,
         addresses: Array<Address>,
@@ -46,7 +46,7 @@ impl ItxnComposeAlgo {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(verifier);
-        itxn::field_application_args(Bytes::from_slice(avm_macros::selector!("verify()void")));
+        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!("verify()void")));
         itxn::field_fee(0);
 
         itxn::next();
@@ -57,14 +57,14 @@ impl ItxnComposeAlgo {
         itxn::submit();
     }
 
-    #[avm_macros::method(name = "conditionalBegin")]
+    #[puya_macros::method(name = "conditionalBegin")]
     pub fn conditional_begin(&self, count: u64) {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_global_num_byte_slice(1);
         itxn::field_approval_program_pages(Bytes::from_slice(HELLO_APPROVAL));
         itxn::field_clear_state_program_pages(Bytes::from_slice(HELLO_CLEAR));
-        itxn::field_application_args(Bytes::from_slice(avm_macros::selector!(
+        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
             "helloCreate(string)void"
         )));
         itxn::field_application_args(String::from_str("Hi").arc4_encode());
@@ -77,7 +77,7 @@ impl ItxnComposeAlgo {
             itxn::begin_or_next(i == 0);
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(app_id);
-            itxn::field_application_args(Bytes::from_slice(avm_macros::selector!(
+            itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
                 "greet(string)string"
             )));
             itxn::field_application_args(String::from_str("ho").arc4_encode());

@@ -1,9 +1,0 @@
-[package]
-name = "avm-macros"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-description = "Proc-macros for Algorand AVM Rust contracts"
-
-[lib]
-proc-macro = true

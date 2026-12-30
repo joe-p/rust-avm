@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(unused_variables, non_upper_case_globals)]
 
-use avm_sdk::arc4::{self, AbiCall, UInt8};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, UInt8};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, BoxMap, Bytes, String, global, logged_assert,
 };
 
@@ -17,12 +17,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const RegisterByteLength: u64 = 41;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SocialFollowerIndexGate",
 )]
 #[allow(non_snake_case)]
@@ -34,12 +34,12 @@ pub struct SocialFollowerIndexGate {
 impl AkitaBaseState for SocialFollowerIndexGate {}
 impl GateBaseState for SocialFollowerIndexGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SocialFollowerIndexGate",
 )]
 #[allow(non_snake_case)]
 impl SocialFollowerIndexGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape()
@@ -70,19 +70,19 @@ impl SocialFollowerIndexGate {
         compare_op(index, op, value)
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
         self.registry_cursor().set(1);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         UserOperatorValueRegistryMBR
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(args.len() == RegisterByteLength, "errIarg");
         logged_assert!(
@@ -97,13 +97,13 @@ impl SocialFollowerIndexGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         let info = self.registry.get(registryID);
         self.follower_index_gate(info.user, caller, info.op, info.value)
     }
 
-    #[avm_sdk::method(name = "getRegistrationShape")]
+    #[puya_sdk::method(name = "getRegistrationShape")]
     pub fn get_registration_shape(
         &self,
         shape: SocialFollowerIndexGateRegistryInfo,
@@ -111,7 +111,7 @@ impl SocialFollowerIndexGate {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }

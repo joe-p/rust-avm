@@ -1,9 +1,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiPayment;
-use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::AbiPayment;
+use puya_sdk::gtxn::{PaymentTransaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, BigUInt, BoxMap, Bytes, FixedBytes, GlobalState, String,
     global, intrinsics, tx,
 };
@@ -14,10 +14,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(name = "Meta", avm_version = "13", autosalt = "false")]
+#[puya_sdk::contract(name = "Meta", avm_version = "13", autosalt = "false")]
 pub struct Meta {
     #[state(name = "typesID")]
     types_id: GlobalState<u64>,
@@ -39,7 +39,7 @@ impl AkitaBaseState for Meta {}
 impl FeeGeneratorState for Meta {}
 
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Meta",
 )]
 impl Meta {
@@ -51,15 +51,15 @@ impl Meta {
 
     fn hash(&self, a: Bytes, b: Bytes) -> Bytes {
         if BigUInt::from_bytes_unchecked(a).gt(BigUInt::from_bytes_unchecked(b)) {
-            avm_sdk::crypto::sha256(b.concat(a))
+            puya_sdk::crypto::sha256(b.concat(a))
         } else {
-            avm_sdk::crypto::sha256(a.concat(b))
+            puya_sdk::crypto::sha256(a.concat(b))
         }
     }
 
     fn recordKey(&self, account: Address, k: Bytes) -> Bytes {
         if !(k.len() > 0 && k.len() <= META_MAX_RECORD_KEY_BYTES) {
-            avm_sdk::logged_err!("errMkey");
+            puya_sdk::logged_err!("errMkey");
         }
         account.as_bytes().concat(k)
     }
@@ -68,7 +68,7 @@ impl Meta {
         let name_b = name.as_bytes();
         let key_b = k.as_bytes();
         if !(name_b.len() + key_b.len() < META_MAX_RECORD_KEY_BYTES) {
-            avm_sdk::logged_err!("errKtl");
+            puya_sdk::logged_err!("errKtl");
         }
         let len_byte = Bytes::from_slice(&[name_b.len() as u8]);
         len_byte.concat(name_b).concat(key_b)
@@ -105,7 +105,7 @@ impl Meta {
             && payment.close_remainder_to() == global::zero_address()
             && payment.rekey_to() == global::zero_address())
         {
-            avm_sdk::logged_err!("errMpmt");
+            puya_sdk::logged_err!("errMpmt");
         }
     }
 
@@ -130,11 +130,11 @@ impl Meta {
 
     fn requirePolicyWindow(&self, wallet: u64, k: Bytes) {
         if !self.isPolicyKey(k) {
-            avm_sdk::logged_err!("errMnpk");
+            puya_sdk::logged_err!("errMnpk");
         }
         let writer = self.policy_writer.value();
         if !(writer != 0 && global::caller_application_id().0 == writer) {
-            avm_sdk::logged_err!("errMpwr");
+            puya_sdk::logged_err!("errMpwr");
         }
         let (controlled, _) = intrinsics::app_global_get_ex_bytes(
             wallet,
@@ -152,11 +152,11 @@ impl Meta {
             && tx::sender().as_bytes() == controlled
             && tx::sender().as_bytes() == spending)
         {
-            avm_sdk::logged_err!("errMpwn");
+            puya_sdk::logged_err!("errMpwn");
         }
         let grant = PluginKey::arc4_decode_unchecked(current);
         if !(grant.plugin == writer && is_admin_approved(wallet, grant)) {
-            avm_sdk::logged_err!("errMpwn");
+            puya_sdk::logged_err!("errMpwn");
         }
     }
 
@@ -186,7 +186,7 @@ impl Meta {
             };
         }
         if info.size > META_MAX_INLINE_RECORD_BYTES {
-            avm_sdk::logged_err!("errMrsl");
+            puya_sdk::logged_err!("errMrsl");
         }
         let record = self.records.get(self.recordKey(account, k));
         MetaRecordRead {
@@ -212,14 +212,14 @@ impl Meta {
             && data2.len() <= META_MAX_RECORD_PART_BYTES
             && data3.len() <= META_MAX_FINAL_RECORD_PART_BYTES)
         {
-            avm_sdk::logged_err!("errMprt");
+            puya_sdk::logged_err!("errMprt");
         }
         let size = data0.len() + data1.len() + data2.len() + data3.len();
         if size + META_RECORD_ARGUMENT_BYTES + k.len() > META_MAX_APP_CALL_ARGUMENT_BYTES {
-            avm_sdk::logged_err!("errMvsz");
+            puya_sdk::logged_err!("errMvsz");
         }
         if expectedRevision != self.currentRecordRevision(id) {
-            avm_sdk::logged_err!("errMrev");
+            puya_sdk::logged_err!("errMrev");
         }
         let exists = self.records.exists(id);
         let mut previousCost = 0u64;
@@ -240,7 +240,7 @@ impl Meta {
             sponsor = sponsor_cost(payment.sender(), tx::sender());
         } else if due > 0 {
             if payment.sender() != payer_of(self.records.box_key(id), tx::sender()) {
-                avm_sdk::logged_err!("errIpyr");
+                puya_sdk::logged_err!("errIpyr");
             }
         }
         self.requireRecordPayment(payment, due + sponsor);
@@ -280,10 +280,10 @@ impl Meta {
     fn dropRecord(&self, k: Bytes, expectedRevision: u64) {
         let id = self.recordKey(tx::sender(), k);
         if !self.records.exists(id) {
-            avm_sdk::logged_err!("errMrnf");
+            puya_sdk::logged_err!("errMrnf");
         }
         if expectedRevision != self.currentRecordRevision(id) {
-            avm_sdk::logged_err!("errMrev");
+            puya_sdk::logged_err!("errMrev");
         }
         let refund = self.recordStorageCost(
             k,
@@ -294,20 +294,20 @@ impl Meta {
         self.releaseRecord(full, refund);
     }
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.types_id.set(0);
         self.type_fees.set(0);
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
         self.policy_writer.set(0);
-        avm_sdk::app_params::set_foreign_box_reads(true);
+        puya_sdk::app_params::set_foreign_box_reads(true);
     }
 
-    #[avm_sdk::method(name = "opUp", readonly)]
+    #[puya_sdk::method(name = "opUp", readonly)]
     pub fn opUp(&self) {}
 
-    #[avm_sdk::method(name = "addRoot")]
+    #[puya_sdk::method(name = "addRoot")]
     pub fn addRoot(
         &self,
         payment: PaymentTransaction,
@@ -316,25 +316,25 @@ impl Meta {
         r#type: u64,
     ) {
         if name.len() == 0 {
-            avm_sdk::logged_err!("errMnam");
+            puya_sdk::logged_err!("errMnam");
         }
         if name.as_bytes().len() > META_MAX_RECORD_KEY_BYTES {
-            avm_sdk::logged_err!("errNtl");
+            puya_sdk::logged_err!("errNtl");
         }
         if !self.types.exists(r#type) {
-            avm_sdk::logged_err!("errNtrt");
+            puya_sdk::logged_err!("errNtrt");
         }
         let rootKey = self.recordKey(tx::sender(), name.as_bytes());
         if self.roots.exists(rootKey) {
-            avm_sdk::logged_err!("errNtkn");
+            puya_sdk::logged_err!("errNtkn");
         }
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpmr");
+            puya_sdk::logged_err!("errIpmr");
         }
         if payment.amount()
             != self.rootCosts(name) + sponsor_cost(payment.sender(), tx::sender())
         {
-            avm_sdk::logged_err!("errIpma");
+            puya_sdk::logged_err!("errIpma");
         }
         self.roots.set(
             rootKey,
@@ -350,11 +350,11 @@ impl Meta {
         );
     }
 
-    #[avm_sdk::method(name = "deleteRoot")]
+    #[puya_sdk::method(name = "deleteRoot")]
     pub fn deleteRoot(&self, name: String) {
         let rootKey = self.recordKey(tx::sender(), name.as_bytes());
         if !self.roots.exists(rootKey) {
-            avm_sdk::logged_err!("errNnam");
+            puya_sdk::logged_err!("errNnam");
         }
         let full = self.roots.box_key(rootKey);
         self.roots.delete(rootKey);
@@ -362,11 +362,11 @@ impl Meta {
         self.releaseRecord(full, cost);
     }
 
-    #[avm_sdk::method(name = "updateRoot")]
+    #[puya_sdk::method(name = "updateRoot")]
     pub fn updateRoot(&self, name: String, newRoot: FixedBytes<32>) {
         let k = self.recordKey(tx::sender(), name.as_bytes());
         if !self.roots.exists(k) {
-            avm_sdk::logged_err!("errNnam");
+            puya_sdk::logged_err!("errNnam");
         }
         let old = self.roots.get(k);
         self.roots.set(
@@ -378,7 +378,7 @@ impl Meta {
         );
     }
 
-    #[avm_sdk::method(name = "addData")]
+    #[puya_sdk::method(name = "addData")]
     pub fn addData(
         &self,
         payment: PaymentTransaction,
@@ -387,38 +387,38 @@ impl Meta {
         value: String,
     ) {
         if name.len() == 0 {
-            avm_sdk::logged_err!("errMnam");
+            puya_sdk::logged_err!("errMnam");
         }
         if key.len() == 0 {
-            avm_sdk::logged_err!("errMkey");
+            puya_sdk::logged_err!("errMkey");
         }
         let rootKey = self.recordKey(tx::sender(), name.as_bytes());
         let keyBytes = key.as_bytes();
         if keyBytes.len() > META_MAX_DATA_KEY_LENGTH {
-            avm_sdk::logged_err!("errKtl");
+            puya_sdk::logged_err!("errKtl");
         }
         if !(name.as_bytes().len() + keyBytes.len() < META_MAX_RECORD_KEY_BYTES) {
-            avm_sdk::logged_err!("errKtl");
+            puya_sdk::logged_err!("errKtl");
         }
         let valueBytes = value.as_bytes();
         if valueBytes.len() > META_MAX_DATA_LENGTH {
-            avm_sdk::logged_err!("errDtl");
+            puya_sdk::logged_err!("errDtl");
         }
         if keyBytes.len() >= 2 && keyBytes.extract(0, 2) == Bytes::from_str("l.") {
-            avm_sdk::logged_err!("errRkp");
+            puya_sdk::logged_err!("errRkp");
         }
         if !self.roots.exists(rootKey) {
-            avm_sdk::logged_err!("errNrfd");
+            puya_sdk::logged_err!("errNrfd");
         }
         let recordKey = self.dataKey(name, key);
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpmr");
+            puya_sdk::logged_err!("errIpmr");
         }
         if payment.amount()
             != self.recordStorageCost(recordKey, valueBytes.len())
                 + sponsor_cost(payment.sender(), tx::sender())
         {
-            avm_sdk::logged_err!("errIpma");
+            puya_sdk::logged_err!("errIpma");
         }
         let id = self.recordKey(tx::sender(), recordKey);
         let mut previousPayer = tx::sender();
@@ -447,25 +447,25 @@ impl Meta {
         }
     }
 
-    #[avm_sdk::method(name = "deleteData")]
+    #[puya_sdk::method(name = "deleteData")]
     pub fn deleteData(&self, name: String, key: String) {
         let keyBytes = key.as_bytes();
         if keyBytes.len() >= 2 && keyBytes.extract(0, 2) == Bytes::from_str("l.") {
-            avm_sdk::logged_err!("errRkp");
+            puya_sdk::logged_err!("errRkp");
         }
         let recordKey = self.dataKey(name, key);
         if self.isPolicyKey(recordKey) {
-            avm_sdk::logged_err!("errMpky");
+            puya_sdk::logged_err!("errMpky");
         }
         let id = self.recordKey(tx::sender(), recordKey);
         if !self.records.exists(id) {
-            avm_sdk::logged_err!("errNdta");
+            puya_sdk::logged_err!("errNdta");
         }
         let rev = self.currentRecordRevision(id);
         self.dropRecord(recordKey, rev);
     }
 
-    #[avm_sdk::method(name = "verify")]
+    #[puya_sdk::method(name = "verify")]
     pub fn verify(
         &self,
         address: Address,
@@ -482,7 +482,7 @@ impl Meta {
         if r#type != 0 && treeType != r#type {
             return false;
         }
-        avm_sdk::ensure_budget(proof.len() * 50);
+        puya_sdk::ensure_budget(proof.len() * 50);
         let mut hash = leaf.as_bytes();
         let mut i = 0u64;
         while i < proof.len() {
@@ -492,7 +492,7 @@ impl Meta {
         hash == self.roots.get(rootKey).root.as_bytes()
     }
 
-    #[avm_sdk::method(name = "read", readonly)]
+    #[puya_sdk::method(name = "read", readonly)]
     pub fn read(&self, address: Address, name: String, key: String) -> String {
         let rootKey = self.recordKey(address, name.as_bytes());
         if key == String::from_str("l.type") {
@@ -501,12 +501,12 @@ impl Meta {
         }
         let record = self.readRecordInternal(address, self.dataKey(name, key));
         if !record.exists {
-            avm_sdk::logged_err!("errNdta");
+            puya_sdk::logged_err!("errNdta");
         }
         String::from_bytes_unchecked(record.data)
     }
 
-    #[avm_sdk::method(name = "verifiedRead")]
+    #[puya_sdk::method(name = "verifiedRead")]
     pub fn verifiedRead(
         &self,
         address: Address,
@@ -522,7 +522,7 @@ impl Meta {
         self.read(address, name, key)
     }
 
-    #[avm_sdk::method(name = "verifiedMustRead")]
+    #[puya_sdk::method(name = "verifiedMustRead")]
     pub fn verifiedMustRead(
         &self,
         address: Address,
@@ -533,12 +533,12 @@ impl Meta {
         key: String,
     ) -> String {
         if !self.verify(address, name, leaf, proof, r#type) {
-            avm_sdk::logged_err!("errFvri");
+            puya_sdk::logged_err!("errFvri");
         }
         self.read(address, name, key)
     }
 
-    #[avm_sdk::method(name = "addType")]
+    #[puya_sdk::method(name = "addType")]
     pub fn addType(
         &self,
         payment: PaymentTransaction,
@@ -546,13 +546,13 @@ impl Meta {
         schemaList: Array<u8>,
     ) {
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpmr");
+            puya_sdk::logged_err!("errIpmr");
         }
         if payment.amount() != META_TYPE_FEE {
-            avm_sdk::logged_err!("errIpma");
+            puya_sdk::logged_err!("errIpma");
         }
         if description.len() > 800 {
-            avm_sdk::logged_err!("errDtl");
+            puya_sdk::logged_err!("errDtl");
         }
         let mut schema = Bytes::from_str("(");
         let len = schemaList.len();
@@ -578,7 +578,7 @@ impl Meta {
                 30 => b"string",
                 40 => b"address",
                 _ => {
-                    avm_sdk::logged_err!("errMsch");
+                    puya_sdk::logged_err!("errMsch");
                     unreachable!()
                 }
             };
@@ -603,12 +603,12 @@ impl Meta {
             .set(self.type_fees.value() + META_TYPE_FEE - storage);
     }
 
-    #[avm_sdk::method(name = "collectTypeFees")]
+    #[puya_sdk::method(name = "collectTypeFees")]
     pub fn collectTypeFees(&self) -> u64 {
         let has = self.akita_dao_escrow().exists();
         let escrowApp = if has { self.akita_dao_escrow().value().app } else { 0 };
         if !(has && escrowApp != 0) {
-            avm_sdk::logged_err!("errNesc");
+            puya_sdk::logged_err!("errNesc");
         }
         let app = global::current_application_address();
         let balance = app.balance();
@@ -624,27 +624,27 @@ impl Meta {
         amount
     }
 
-    #[avm_sdk::method(name = "rootCosts", readonly)]
+    #[puya_sdk::method(name = "rootCosts", readonly)]
     pub fn rootCosts(&self, name: String) -> u64 {
         31_700 + 400 * name.as_bytes().len()
     }
 
-    #[avm_sdk::method(name = "dataCosts", readonly)]
+    #[puya_sdk::method(name = "dataCosts", readonly)]
     pub fn dataCosts(&self, name: String, key: String, value: String) -> u64 {
         self.recordStorageCost(self.dataKey(name, key), value.as_bytes().len())
     }
 
-    #[avm_sdk::method(name = "recordInfo", readonly)]
+    #[puya_sdk::method(name = "recordInfo", readonly)]
     pub fn recordInfo(&self, account: Address, key: Bytes) -> MetaRecordInfo {
         self.readRecordInfoInternal(account, key)
     }
 
-    #[avm_sdk::method(name = "readRecord", readonly)]
+    #[puya_sdk::method(name = "readRecord", readonly)]
     pub fn readRecord(&self, account: Address, key: Bytes) -> MetaRecordRead {
         self.readRecordInternal(account, key)
     }
 
-    #[avm_sdk::method(name = "readRecordSlice", readonly)]
+    #[puya_sdk::method(name = "readRecordSlice", readonly)]
     pub fn readRecordSlice(
         &self,
         account: Address,
@@ -655,16 +655,16 @@ impl Meta {
     ) -> Bytes {
         let info = self.readRecordInfoInternal(account, key);
         if !info.exists {
-            avm_sdk::logged_err!("errMrnf");
+            puya_sdk::logged_err!("errMrnf");
         }
         if info.revision != expectedRevision {
-            avm_sdk::logged_err!("errMrev");
+            puya_sdk::logged_err!("errMrev");
         }
         if !(length <= META_MAX_RECORD_CHUNK_BYTES
             && offset <= info.size
             && length <= info.size - offset)
         {
-            avm_sdk::logged_err!("errMrng");
+            puya_sdk::logged_err!("errMrng");
         }
         let id = self.recordKey(account, key);
         intrinsics::box_extract(
@@ -674,10 +674,10 @@ impl Meta {
         )
     }
 
-    #[avm_sdk::method(name = "recordCost", readonly)]
+    #[puya_sdk::method(name = "recordCost", readonly)]
     pub fn recordCost(&self, account: Address, key: Bytes, size: u64) -> u64 {
         if !(size + META_RECORD_ARGUMENT_BYTES + key.len() <= META_MAX_APP_CALL_ARGUMENT_BYTES) {
-            avm_sdk::logged_err!("errMvsz");
+            puya_sdk::logged_err!("errMvsz");
         }
         let id = self.recordKey(account, key);
         let next = self.recordStorageCost(key, size);
@@ -691,7 +691,7 @@ impl Meta {
         if next > previous { next - previous } else { 0 }
     }
 
-    #[avm_sdk::method(name = "setRecord")]
+    #[puya_sdk::method(name = "setRecord")]
     pub fn setRecord(
         &self,
         payment: PaymentTransaction,
@@ -703,36 +703,36 @@ impl Meta {
         expectedRevision: u64,
     ) -> u64 {
         if self.isPolicyKey(key) {
-            avm_sdk::logged_err!("errMpky");
+            puya_sdk::logged_err!("errMpky");
         }
         self.storeRecord(payment, key, data0, data1, data2, data3, expectedRevision)
     }
 
-    #[avm_sdk::method(name = "removeRecord")]
+    #[puya_sdk::method(name = "removeRecord")]
     pub fn removeRecord(&self, key: Bytes, expectedRevision: u64) -> u64 {
         if self.isPolicyKey(key) {
-            avm_sdk::logged_err!("errMpky");
+            puya_sdk::logged_err!("errMpky");
         }
         self.dropRecord(key, expectedRevision);
         0
     }
 
-    #[avm_sdk::method(name = "setPolicyWriter")]
+    #[puya_sdk::method(name = "setPolicyWriter")]
     pub fn setPolicyWriter(&self, writer: u64) {
         let dao = get_dao_wallet_id(self.akita_dao().value());
         let authorized = (self.policy_writer.value() == 0
             && tx::sender() == global::creator_address())
             || (dao != 0 && tx::sender() == AppId(dao).address());
         if !authorized {
-            avm_sdk::logged_err!("errNdao");
+            puya_sdk::logged_err!("errNdao");
         }
         if writer == 0 {
-            avm_sdk::logged_err!("errMpwr");
+            puya_sdk::logged_err!("errMpwr");
         }
         self.policy_writer.set(writer);
     }
 
-    #[avm_sdk::method(name = "setPolicy")]
+    #[puya_sdk::method(name = "setPolicy")]
     pub fn setPolicy(
         &self,
         payment: PaymentTransaction,
@@ -753,7 +753,7 @@ impl Meta {
         )
     }
 
-    #[avm_sdk::method(name = "removePolicy")]
+    #[puya_sdk::method(name = "removePolicy")]
     pub fn removePolicy(&self, wallet: u64, key: Bytes, expectedRevision: u64) -> u64 {
         self.requirePolicyWindow(wallet, key);
         self.dropRecord(key, expectedRevision);

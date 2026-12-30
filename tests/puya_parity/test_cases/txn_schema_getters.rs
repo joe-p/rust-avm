@@ -1,14 +1,14 @@
 #![no_std]
 
-use avm_sdk::gtxn::{AppCallTxn, AssetConfigTxn, AssetFreezeTxn, KeyRegTxn, Transaction};
-use avm_sdk::{assert, contract, global, tx};
+use puya_sdk::gtxn::{AppCallTxn, AssetConfigTxn, AssetFreezeTxn, KeyRegTxn, Transaction};
+use puya_sdk::{assert, contract, global, tx};
 
 #[contract(avm_version = 12)]
 pub struct TxnSchemaGetters;
 
 #[contract]
 impl TxnSchemaGetters {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn schema(&self) {
         assert(tx::global_num_uint() != 0);
         assert(tx::global_num_byte_slice() != 0);
@@ -16,7 +16,7 @@ impl TxnSchemaGetters {
         assert(tx::local_num_byte_slice() != 0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn current_fields(&self) {
         assert(tx::first_valid_time() != 0);
         assert(tx::type_bytes().to_bool());
@@ -58,7 +58,7 @@ impl TxnSchemaGetters {
         assert(tx::reject_version() != 0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn group_txn(&self, txn: Transaction) {
         assert(txn.amount() != 0);
         assert(txn.receiver().to_bool());
@@ -144,7 +144,7 @@ impl TxnSchemaGetters {
         assert(txn.clear_state_program_pages(0).to_bool());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn typed_aliases(
         &self,
         key: KeyRegTxn,
@@ -181,5 +181,5 @@ impl TxnSchemaGetters {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

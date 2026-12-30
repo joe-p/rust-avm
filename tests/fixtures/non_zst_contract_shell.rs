@@ -4,7 +4,7 @@
 //! makes the shell non-ZST, which backend trait-dispatch lowering rejects with a clear
 //! diagnostic instead of silently dropping shell data.
 
-use avm_sdk::contract;
+use puya_sdk::contract;
 
 #[contract]
 pub struct NonZstShell {
@@ -21,5 +21,5 @@ impl NonZstShell {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

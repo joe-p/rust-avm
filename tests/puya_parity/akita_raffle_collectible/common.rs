@@ -3,9 +3,9 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, AssetId, Box, Bytes, FixedBytes, GlobalState, OnCompletion,
     String, TxnType,
     assert, global, intrinsics, itxn, ops, selector, tx,
@@ -148,7 +148,7 @@ pub const ERR_HINT_PLUGIN_NOT_AUTH: &str = "errNath";
 // --- Public ARC-4 structs (ARC-56 schema) ---------------------------------------------------
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct BlockListKey {
     pub address: FixedBytes<16>,
@@ -156,7 +156,7 @@ pub struct BlockListKey {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ServicesKey {
     pub address: Address,
@@ -164,7 +164,7 @@ pub struct ServicesKey {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionKey {
     pub address: Address,
@@ -172,7 +172,7 @@ pub struct SubscriptionKey {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Service {
     pub status: u8,
@@ -190,7 +190,7 @@ pub struct Service {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionInfo {
     pub recipient: Address,
@@ -206,7 +206,7 @@ pub struct SubscriptionInfo {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionInfoWithExistence {
     pub exists: bool,
@@ -223,7 +223,7 @@ pub struct SubscriptionInfoWithExistence {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionInfoWithDetails {
     pub recipient: Address,
@@ -247,7 +247,7 @@ pub struct SubscriptionInfoWithDetails {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionPrincipal {
     pub wallet: u64,
@@ -255,7 +255,7 @@ pub struct SubscriptionPrincipal {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowConfig {
     pub name: String,
@@ -263,7 +263,7 @@ pub struct EscrowConfig {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GateCtx {
     pub principal: Address,
@@ -461,46 +461,46 @@ pub fn get_subscription_fees(dao: u64) -> SubscriptionFees {
 
 // --- Payment / transfer assertions ----------------------------------------------------------
 
-pub fn assert_plain_payment(txn: avm_sdk::gtxn::PaymentTxn) {
-    avm_sdk::logged_assert!(
+pub fn assert_plain_payment(txn: puya_sdk::gtxn::PaymentTxn) {
+    puya_sdk::logged_assert!(
         txn.close_remainder_to() == global::zero_address(),
         "errNcls"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.rekey_to() == global::zero_address(),
         "errNrky"
     );
 }
 
-pub fn assert_exact_payment(txn: avm_sdk::gtxn::PaymentTxn, receiver: Address, amount: u64) {
+pub fn assert_exact_payment(txn: puya_sdk::gtxn::PaymentTxn, receiver: Address, amount: u64) {
     assert_plain_payment(txn);
-    avm_sdk::logged_assert!(txn.receiver() == receiver, "errIpmr");
-    avm_sdk::logged_assert!(txn.amount() == amount, "errIpma");
+    puya_sdk::logged_assert!(txn.receiver() == receiver, "errIpmr");
+    puya_sdk::logged_assert!(txn.amount() == amount, "errIpma");
 }
 
-pub fn assert_safe_payment(txn: avm_sdk::gtxn::PaymentTxn, sender: Address) {
-    avm_sdk::logged_assert!(txn.sender() == sender, "errIpms");
-    avm_sdk::logged_assert!(
+pub fn assert_safe_payment(txn: puya_sdk::gtxn::PaymentTxn, sender: Address) {
+    puya_sdk::logged_assert!(txn.sender() == sender, "errIpms");
+    puya_sdk::logged_assert!(
         txn.close_remainder_to() == global::zero_address(),
         "errNcls"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.rekey_to() == global::zero_address(),
         "errNrky"
     );
 }
 
-pub fn assert_safe_asset_transfer(txn: avm_sdk::gtxn::AssetTransferTxn, sender: Address) {
-    avm_sdk::logged_assert!(txn.sender() == sender, "errIpms");
-    avm_sdk::logged_assert!(
+pub fn assert_safe_asset_transfer(txn: puya_sdk::gtxn::AssetTransferTxn, sender: Address) {
+    puya_sdk::logged_assert!(txn.sender() == sender, "errIpms");
+    puya_sdk::logged_assert!(
         txn.asset_sender() == global::zero_address(),
         "errNclw"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.asset_close_to() == global::zero_address(),
         "errNcls"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.rekey_to() == global::zero_address(),
         "errNrky"
     );
@@ -578,7 +578,7 @@ pub fn wallet_address_of(wallet: u64) -> Address {
 pub fn get_origin_account(wallet_id: u64) -> Address {
     let (raw, exists) =
         intrinsics::app_global_get_ex_bytes(wallet_id, Bytes::from_slice(WALLET_KEY_CONTROLLED_ADDRESS));
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         exists && raw.len() == 32,
         "errIwlt"
     );
@@ -636,13 +636,13 @@ fn resolve_principal_ctx(
     }
     if !is_genuine_wallet(hint, wallet_factory) {
         if strict {
-            avm_sdk::logged_err!("errHnwl");
+            puya_sdk::logged_err!("errHnwl");
         }
         return plain_principal(sender);
     }
     if caller_app == 0 {
         if strict {
-            avm_sdk::logged_err!("errHtop");
+            puya_sdk::logged_err!("errHtop");
         }
         return plain_principal(sender);
     }
@@ -658,7 +658,7 @@ fn resolve_principal_ctx(
             && sender != caller_addr)
         {
             if strict {
-                avm_sdk::logged_err!("errHnbd");
+                puya_sdk::logged_err!("errHnbd");
             }
             return plain_principal(sender);
         }
@@ -670,7 +670,7 @@ fn resolve_principal_ctx(
     );
     if !(controlled_exists && controlled_bytes.len() == 32) {
         if strict {
-            avm_sdk::logged_err!("errIwlt");
+            puya_sdk::logged_err!("errIwlt");
         }
         return plain_principal(sender);
     }
@@ -989,7 +989,7 @@ pub fn create_instant_disbursement(
     close_out: bool,
     reclaim_to: Address,
 ) -> (u64, u64) {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         asset != 0 || !close_out,
         "errNcca"
     );
@@ -1073,7 +1073,7 @@ pub fn get_escrow_id(dao: u64, name: String) -> u64 {
     names.push(name);
     let infos: Array<(u64, Address, bool)> = AbiCall::new(AppId(wallet_id), selector!("arc58_getEscrows(string[])(uint64,address,bool)[]")).args((names,)).submit_ret();
     let info = infos.get(0);
-    avm_sdk::logged_assert!(info.0 != 0, "errNesc");
+    puya_sdk::logged_assert!(info.0 != 0, "errNesc");
     info.0
 }
 
@@ -1086,7 +1086,7 @@ pub fn opt_akita_escrow_in_and_send(
     let wallet_id = get_akita_dao_wallet_id(dao);
     let revenue_manager = get_plugin_app_list(dao).revenueManager;
     let id = get_escrow_id(dao, escrow.name);
-    avm_sdk::logged_assert!(id == escrow.app, "errWesc");
+    puya_sdk::logged_assert!(id == escrow.app, "errWesc");
     let escrow_address = AppId(escrow.app).address();
     let opt_in_count = split_opt_in_count(escrow_address, asset);
     let mbr_amount = global::asset_opt_in_min_balance() * opt_in_count;
@@ -1281,7 +1281,7 @@ pub const ERR_PRIZE_SEIZABLE: &str = "errPszb";
 pub const ERR_BEACON_NOT_READY: &str = "errBnrd";
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EntryData {
     pub account: Address,
@@ -1289,7 +1289,7 @@ pub struct EntryData {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FindWinnerCursors {
     pub index: u64,
@@ -1297,7 +1297,7 @@ pub struct FindWinnerCursors {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct RaffleMBRData {
     pub entries: u64,
@@ -1306,7 +1306,7 @@ pub struct RaffleMBRData {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FunderInfo {
     pub account: Address,
@@ -1314,7 +1314,7 @@ pub struct FunderInfo {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct RaffleState {
     pub ticketAsset: u64,
@@ -1429,7 +1429,7 @@ pub fn royalties(dao: u64, asset: AssetId, name: String, proof: Array<FixedBytes
 
 pub fn get_prize_box_owner(dao: u64, prize_box: u64) -> Address {
     let expected_creator = app_address_of(get_akita_app_list(dao).prizeBox);
-    avm_sdk::logged_assert!(AppId(prize_box).creator() == expected_creator, "errNapb");
+    puya_sdk::logged_assert!(AppId(prize_box).creator() == expected_creator, "errNapb");
     let raw = app_global_bytes(prize_box, b"owner");
     Address::from_bytes(raw)
 }
@@ -1465,7 +1465,7 @@ pub fn released_refund(recorded: u64, balance_before: u64, min_before: u64, forw
 
 pub fn program_pages(approval_size: u64, clear_size: u64) -> u64 {
     let pages = (approval_size + clear_size + 2_048 - 1) / 2_048;
-    avm_sdk::logged_assert!(pages <= MAX_PROGRAM_TOTAL_PAGES, "errPtlg");
+    puya_sdk::logged_assert!(pages <= MAX_PROGRAM_TOTAL_PAGES, "errPtlg");
     pages
 }
 
@@ -1481,7 +1481,7 @@ pub fn program_pages_mbr(extra_pages: u64) -> u64 {
 
 pub fn boxed_program_size(box_key: Bytes) -> u64 {
     let (size, exists) = intrinsics::box_len(box_key);
-    avm_sdk::logged_assert!(exists, "errCnst");
+    puya_sdk::logged_assert!(exists, "errCnst");
     size
 }
 
@@ -1588,7 +1588,7 @@ pub const ERR_CV_BAD_SMART_ASA: &str = "errCvBs";
 pub const ERR_CV_BAD_PURGE: &str = "errCvBp";
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MbrDelta {
     pub sign: u8,
@@ -1596,7 +1596,7 @@ pub struct MbrDelta {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct WriteResult {
     pub revision: u64,
@@ -1605,7 +1605,7 @@ pub struct WriteResult {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct RemoveResult {
     pub removed: bool,
@@ -1614,7 +1614,7 @@ pub struct RemoveResult {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MainView {
     pub role: u8,
@@ -1622,7 +1622,7 @@ pub struct MainView {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct VariationWritten {
     pub asset: u64,
@@ -1636,7 +1636,7 @@ pub struct VariationWritten {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct VariationDeleted {
     pub asset: u64,
@@ -1649,7 +1649,7 @@ pub struct VariationDeleted {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MainChanged {
     pub asset: u64,
@@ -1661,7 +1661,7 @@ pub struct MainChanged {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PolicyChanged {
     pub asset: u64,
@@ -1674,7 +1674,7 @@ pub struct PolicyChanged {
 }
 
 #[allow(non_snake_case)]
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GrantChanged {
     pub holder: Address,
@@ -1734,7 +1734,7 @@ pub fn pcg32_init(initial_state: u64, incr: u64) -> u64 {
 }
 
 pub fn pcg64_init(seed: Bytes) -> (u64, u64) {
-    avm_sdk::logged_assert!(seed.len() == 16, "errIrsd");
+    puya_sdk::logged_assert!(seed.len() == 16, "errIrsd");
     (
         pcg32_init(seed.extract_u64(0), PCG_FIRST_INCREMENT),
         pcg32_init(seed.extract_u64(8), PCG_SECOND_INCREMENT),
@@ -1766,11 +1766,11 @@ pub fn pcg64_random_one(
         return (new_state, n);
     }
     if upper_bound != 0 {
-        avm_sdk::logged_assert!(upper_bound > 1, "errIrbd");
-        avm_sdk::logged_assert!(lower_bound < upper_bound - 1, "errIrbd");
+        puya_sdk::logged_assert!(upper_bound > 1, "errIrbd");
+        puya_sdk::logged_assert!(lower_bound < upper_bound - 1, "errIrbd");
         absolute_bound = upper_bound - lower_bound;
     } else {
-        avm_sdk::logged_assert!(lower_bound < u64::MAX, "errIrbd");
+        puya_sdk::logged_assert!(lower_bound < u64::MAX, "errIrbd");
         absolute_bound = ops::addw(!lower_bound, 1).1;
     }
     let threshold = pcg_u64_twos(absolute_bound) % absolute_bound;
@@ -1788,7 +1788,7 @@ pub fn pcg64_random_one(
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`version`, `akitaDAO`), composed with the fee-generator state.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -1799,7 +1799,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaFeeGeneratorContract` storage (`akitaDAOEscrow`); extends `AkitaBaseState`.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the Akita DAO escrow configuration
     #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
@@ -1808,7 +1808,7 @@ pub trait FeeGeneratorState: AkitaBaseState {
 
 /// `FactoryContract` storage (`childContractVersion`, `boxedContract`), extending the
 /// Akita base/fee-generator state.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FactoryState: FeeGeneratorState {
     /// the version of the child contract program
     #[state(name = "childContractVersion")]
@@ -1820,7 +1820,7 @@ pub trait FactoryState: FeeGeneratorState {
 }
 
 /// Shared factory program helpers and ABI methods.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FactoryBase: FactoryState {
     fn child_approval_chunk(&self, index: u64) -> Bytes {
         boxed_program_chunk(Bytes::from_slice(b"bc"), index)
@@ -1857,7 +1857,7 @@ pub trait FactoryBase: FactoryState {
         refund
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn initBoxedContract(&self, version: String, size: u64) {
         let dao = self.akita_dao().get();
         let (daoWalletId, _) = intrinsics::app_global_get_ex_u64(
@@ -1869,7 +1869,7 @@ pub trait FactoryBase: FactoryState {
         } else {
             tx::sender() == app_address_of(daoWalletId)
         };
-        avm_sdk::logged_assert!(allowed, "errNdao");
+        puya_sdk::logged_assert!(allowed, "errNdao");
         self.child_contract_version().set(version);
         if !self.boxed_contract().exists() {
             let _ = self.boxed_contract().create(size);
@@ -1878,13 +1878,13 @@ pub trait FactoryBase: FactoryState {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn loadBoxedContract(&self, offset: u64, data: Bytes) {
         let expectedPreviousCalls: u64 = offset / 2032;
         let txn = Transaction::from_group_index(
             tx::group_index() - expectedPreviousCalls - 1,
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             txn.type_enum() == TxnType::ApplicationCall as u64
                 && txn.app_id() == global::current_application_id()
                 && txn.num_app_args() == 3
@@ -1894,31 +1894,31 @@ pub trait FactoryBase: FactoryState {
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
-        avm_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
+        puya_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
         self.boxed_contract().replace(offset, data);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn deleteBoxedContract(&self) {
         let dao = self.akita_dao().get();
         let wallet = get_akita_dao_wallet_id(dao);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == app_address_of(wallet),
             "errNdao"
         );
         let _ = self.boxed_contract().delete();
     }
 
-    #[avm_sdk::method(name = "optIn")]
+    #[puya_sdk::method(name = "optIn")]
     fn optIn(&self, payment: PaymentTxn, asset: u64) {
         let dao = self.akita_dao().get();
         let escrow = self.akita_dao_escrow().get();
         let count = split_opt_in_count(app_address_of(escrow.app), asset);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpmr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
             "errIpma"
         );
@@ -1928,7 +1928,7 @@ pub trait FactoryBase: FactoryState {
         }
     }
 
-    #[avm_sdk::method(name = "optInCost", readonly = true)]
+    #[puya_sdk::method(name = "optInCost", readonly = true)]
     fn optInCost(&self, asset: u64) -> u64 {
         let dao = self.akita_dao().get();
         let escrow = self.akita_dao_escrow().get();
@@ -1938,13 +1938,13 @@ pub trait FactoryBase: FactoryState {
 }
 
 /// Fee-generator base methods; default bodies reach the shared state trait getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
         let dao = self.akita_dao().get();
         let wallet = get_akita_dao_wallet_id(dao);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == app_address_of(wallet),
             "errNdao"
         );
@@ -1953,42 +1953,42 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared state trait getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
         let dao = self.akita_dao().get();
         let wallet = get_akita_dao_wallet_id(dao);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == app_address_of(wallet),
             "errNdao"
         );
         let updatePlugin = get_plugin_app_list(dao).update;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 == updatePlugin,
             "errIupg"
         );
         self.version().set(newVersion);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
         let wallet = get_akita_dao_wallet_id(self.akita_dao().get());
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == app_address_of(wallet),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn opUp(&self) {}
 }
 
 /// `RaffleFactory` MBR metadata, ordered after the shared base methods on the factory.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait RaffleFactoryBase {
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn mbr(&self) -> RaffleMBRData {
         RaffleMBRData {
             entries: ENTRIES_MBR,
@@ -1999,19 +1999,19 @@ pub trait RaffleFactoryBase {
 }
 
 /// `Raffle` custom opt-in flow, ordered after the shared base methods.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait RaffleBase {
-    #[avm_sdk::method(name = "optin")]
+    #[puya_sdk::method(name = "optin")]
     fn optin(&self, payment: PaymentTxn, asset: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == global::creator_address(),
             "errForb"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpmr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == global::asset_opt_in_min_balance(),
             "errIpma"
         );

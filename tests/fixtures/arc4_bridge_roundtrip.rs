@@ -4,7 +4,7 @@
 //! argument echo must trigger Puya's `EncodeDecodePairElimination` so the decoded
 //! tuple is not re-encoded, while strict ABI validation (length checks) remains.
 
-use avm_sdk::{GlobalState, arc4_struct, contract, method};
+use puya_sdk::{GlobalState, arc4_struct, contract, method};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub struct BridgeTest {
 impl BridgeTest {
     #[method]
     pub fn log_pair(&self) {
-        avm_sdk::log(self.pair.value().to_bytes());
+        puya_sdk::log(self.pair.value().to_bytes());
     }
 
     #[method]
@@ -33,5 +33,5 @@ impl BridgeTest {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

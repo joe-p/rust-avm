@@ -3,9 +3,9 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::crypto;
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::crypto;
+use puya_sdk::{
     Address, AppId, Array, Arc4Codec, Bytes, FixedBytes, String, TxnType, assert, global, intrinsics,
     itxn, selector, tx,
 };
@@ -20,8 +20,8 @@ pub const REFERRER_KEY: &[u8] = b"referrer";
 pub const CURRENT_PLUGIN_KEY: &[u8] = b"current_plugin";
 pub const REKEY_INDEX_KEY: &[u8] = b"rekey_index";
 
-/// `global GroupID` (not yet exposed by avm-sdk's `global` module).
-#[avm_sdk::intrinsic("global_group_id")]
+/// `global GroupID` (not yet exposed by puya-sdk's `global` module).
+#[puya_sdk::intrinsic("global_group_id")]
 pub fn group_id() -> Bytes {
     unreachable!()
 }
@@ -40,7 +40,7 @@ pub fn get_spending_account(wallet: AppId) -> Address {
 #[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         sender.auth_address() == global::current_application_address(),
         "errNath"
     );
@@ -116,14 +116,14 @@ fn wallet_controls_live(wallet: u64, controlled: Address, spender: Address) -> b
 
 /// `pluginPrincipal(wallet, walletFactory).principal` (`utils/principal.ts`).
 pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Address {
-    avm_sdk::logged_assert!(is_genuine_wallet(wallet.0, wallet_factory), "errHnwl");
+    puya_sdk::logged_assert!(is_genuine_wallet(wallet.0, wallet_factory), "errHnwl");
     let (spending, spending_exists) = intrinsics::app_global_get_ex_bytes(
         wallet.0,
         Bytes::from_slice(SPENDING_ADDRESS_KEY),
     );
-    avm_sdk::logged_assert!(spending_exists && spending.len() == 32, "errHnbd");
+    puya_sdk::logged_assert!(spending_exists && spending.len() == 32, "errHnbd");
     let spender = Address::from_bytes_unchecked(spending);
-    avm_sdk::logged_assert!(auth_addr_of(spender) == global::current_application_address(), "errNath");
+    puya_sdk::logged_assert!(auth_addr_of(spender) == global::current_application_address(), "errNath");
     let caller_app = global::current_application_id().0;
     let caller_addr = global::current_application_address();
     let hint = wallet.0;
@@ -133,7 +133,7 @@ pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Address {
             hint,
             Bytes::from_slice(SPENDING_ADDRESS_KEY),
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             spending2_exists
                 && spending2.len() == 32
                 && spending2 == spender.as_bytes()
@@ -143,7 +143,7 @@ pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Address {
     }
     let (controlled_bytes, controlled_exists) =
         intrinsics::app_global_get_ex_bytes(hint, Bytes::from_slice(CONTROLLED_ADDRESS_KEY));
-    avm_sdk::logged_assert!(controlled_exists && controlled_bytes.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(controlled_exists && controlled_bytes.len() == 32, "errIwlt");
     let controlled = Address::from_bytes_unchecked(controlled_bytes);
     let live = wallet_controls_live(hint, controlled, spender);
     if live { controlled } else { spender }
@@ -192,7 +192,7 @@ pub const SEL_GET_PLUGINS: &[u8; 4] = selector!(
 // ARC-58 account types (internal ABI codecs)
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginKey {
     pub plugin: u64,
@@ -200,7 +200,7 @@ pub struct PluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct MethodInfo {
     pub selector: FixedBytes<4>,
@@ -208,7 +208,7 @@ pub struct MethodInfo {
     pub lastCalled: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginInfo {
     pub escrow: u64,
@@ -271,7 +271,7 @@ pub struct MetaRecordRead {
 
 /// `metaRecordKey(account, key)`.
 pub fn meta_record_key(account: Address, key: Bytes) -> Bytes {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         key.len() > 0 && key.len() <= MAX_RECORD_KEY_BYTES,
         "errMkey"
     );
@@ -297,7 +297,7 @@ pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> MetaRe
         };
     }
     let size = length - RECORD_HEADER_BYTES;
-    avm_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
+    puya_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
     let (value, _) = intrinsics::app_box_get(registry, name);
     let record = arc4::decode::<(u64, Bytes)>(value);
     MetaRecordRead {
@@ -327,8 +327,8 @@ pub fn get_rekey_index(wallet: AppId) -> u64 {
 
 /// `op.divw(...op.mulw(a, b), c)`: fails if `c == 0` or the quotient overflows uint64.
 pub fn divw(a: u64, b: u64, c: u64) -> u64 {
-    let (hi, lo) = avm_sdk::ops::mulw(a, b);
-    let (q_hi, q_lo, _, _) = avm_sdk::ops::divmodw(hi, lo, 0, c);
+    let (hi, lo) = puya_sdk::ops::mulw(a, b);
+    let (q_hi, q_lo, _, _) = puya_sdk::ops::divmodw(hi, lo, 0, c);
     assert(q_hi == 0);
     q_lo
 }

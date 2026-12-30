@@ -4,7 +4,7 @@
 //! storage. Raw identifiers such as `r#type` must generate valid Rust code (`offset_type`,
 //! `field_type`, struct literals) while preserving canonical ARC-56/ABI field names (`type`).
 
-use avm_sdk::{GlobalState, String, arc4, arc4_struct, contract, event, packed};
+use puya_sdk::{GlobalState, String, arc4, arc4_struct, contract, event, packed};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -78,5 +78,5 @@ impl KeywordContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

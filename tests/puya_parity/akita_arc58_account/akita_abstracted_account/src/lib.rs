@@ -3,10 +3,10 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall};
-use avm_sdk::gtxn;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall};
+use puya_sdk::gtxn;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, OnCompletion,
     String, TxnType, assert, global, intrinsics, itxn, tx,
 };
@@ -17,10 +17,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AbstractedAccount",
     avm_version = 13,
     state_totals(global_bytes = 30, global_uints = 12)
@@ -85,7 +85,7 @@ fn is_on_cooldown(epochRef: u64, lastCalled: u64, cooldown: u64) -> bool {
     (epochRef - lastCalled) < cooldown
 }
 
-#[avm_sdk::contract(name = "AbstractedAccount")]
+#[puya_sdk::contract(name = "AbstractedAccount")]
 impl AbstractedAccount {
     // ------------------------------------------------------------------------
     // Private helpers
@@ -105,69 +105,69 @@ impl AbstractedAccount {
     }
 
     fn _require_admin(&self) {
-        avm_sdk::logged_assert!(self.is_admin(), "errAdmn");
+        puya_sdk::logged_assert!(self.is_admin(), "errAdmn");
     }
 
     fn _require_admin_or_revoke(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.is_admin() || self.can_revoke(),
             "errOarp"
         );
     }
 
     fn _require_escrow(&self, escrow: String) {
-        avm_sdk::logged_assert!(self.escrows.exists(escrow), "errNesc");
+        puya_sdk::logged_assert!(self.escrows.exists(escrow), "errNesc");
     }
 
     fn _require_unlocked_escrow(&self, escrow: String) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.escrows.get(escrow).locked,
             "errEscl"
         );
     }
 
     fn _require_plugin(&self, key: PluginKey) {
-        avm_sdk::logged_assert!(self.plugins.exists(key), "errNplg");
+        puya_sdk::logged_assert!(self.plugins.exists(key), "errNplg");
     }
 
     fn _require_execution(&self, lease: Bytes) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.executions.exists(lease),
             "errNexk"
         );
     }
 
     fn _require_allowance(&self, key: AllowanceKey) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.allowances.exists(key),
             "errNalw"
         );
     }
 
     fn _require_allowance_amount(&self, available: u64, requested: u64) {
-        avm_sdk::logged_assert!(available >= requested, "errAlex");
+        puya_sdk::logged_assert!(available >= requested, "errAlex");
     }
 
     fn _require_plugin_ready(&self, expired: bool, onCooldown: bool) {
-        avm_sdk::logged_assert!(!expired, "errPexp");
-        avm_sdk::logged_assert!(!onCooldown, "errPcld");
+        puya_sdk::logged_assert!(!expired, "errPexp");
+        puya_sdk::logged_assert!(!onCooldown, "errPcld");
     }
 
     fn _require_forbidden_admin(&self) {
-        avm_sdk::logged_assert!(self.is_admin(), "errForb");
+        puya_sdk::logged_assert!(self.is_admin(), "errForb");
     }
 
     fn _require_plugin_caller(&self, key: PluginKey, allowGlobal: bool) {
         let sender = tx::sender();
         let currentApp = global::current_application_address();
         let zero = global::zero_address();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             sender == AppId(key.plugin).address()
                 || (key.caller != zero && key.caller != currentApp && sender == key.caller)
                 || (allowGlobal && key.caller == zero),
             "errForb"
         );
-        avm_sdk::logged_assert!(!self.plugin_check(key).1, "errPexp");
+        puya_sdk::logged_assert!(!self.plugin_check(key).1, "errPexp");
     }
 
     fn _pay_mbr_from_controlled(&self, amount: u64) {
@@ -266,7 +266,7 @@ impl AbstractedAccount {
             address = AppId(new_id).address();
             new_id
         } else {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 account_auth_address(address) == global::current_application_address(),
                 "errAuam"
             );
@@ -371,7 +371,7 @@ impl AbstractedAccount {
             }
             i += 1;
         }
-        avm_sdk::logged_assert!(rekeysBack, "errNrkb");
+        puya_sdk::logged_assert!(rekeysBack, "errNrkb");
     }
 
     /// (exists, expired, onCooldown, hasMethodRestrictions)
@@ -396,7 +396,7 @@ impl AbstractedAccount {
 
     fn method_check(&self, key: PluginKey, txn: gtxn::Transaction, offset: u64) -> (bool, bool) {
         let args0 = txn.app_args(0);
-        avm_sdk::logged_assert!(args0.len() == 4, "errImsl");
+        puya_sdk::logged_assert!(args0.len() == 4, "errImsl");
         let selectorArg = FixedBytes::<4>::from_bytes(args0);
 
         let mut info = self.plugins.get(key);
@@ -439,11 +439,11 @@ impl AbstractedAccount {
             let lease = tx::lease();
             self._require_execution(lease);
             let execution = self.executions.get(lease);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 execution.firstValid <= global::round(),
                 "errExnr"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 execution.lastValid >= global::round(),
                 "errExxp"
             );
@@ -458,7 +458,7 @@ impl AbstractedAccount {
                 }
                 j += 1;
             }
-            avm_sdk::logged_assert!(foundGroup, "errNgrp");
+            puya_sdk::logged_assert!(foundGroup, "errNgrp");
             self.delete_execution(lease, groups.len());
         }
 
@@ -489,20 +489,20 @@ impl AbstractedAccount {
                 continue;
             }
 
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 txn.application_id().0 == key.plugin,
                 "errCcor"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 txn.application_id().version() == 0,
                 "errIplv"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 txn.on_completion() == OnCompletion::NoOp as u64,
                 "errIocn"
             );
-            avm_sdk::logged_assert!(txn.num_app_args() > 1, "errIsag");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(txn.num_app_args() > 1, "errIsag");
+            puya_sdk::logged_assert!(
                 intrinsics::btoi(txn.app_args(1)) == global::current_application_id().0,
                 "errIsvl"
             );
@@ -511,13 +511,13 @@ impl AbstractedAccount {
             self._require_plugin_ready(check.1, check.2);
 
             if check.3 {
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     methodIndex < methodOffsets.len(),
                     "errMoff"
                 );
                 let methodValidation =
                     self.method_check(key, txn, methodOffsets.get(methodIndex));
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     methodValidation.0 && !methodValidation.1,
                     "errMcld"
                 );
@@ -530,7 +530,7 @@ impl AbstractedAccount {
             i += 1;
         }
 
-        avm_sdk::logged_assert!(rekeysBack, "errNrkb");
+        puya_sdk::logged_assert!(rekeysBack, "errNrkb");
     }
 
     fn opt_in_escrow(&self, escrow: String, assets: DynamicArray<u64>) {
@@ -719,29 +719,29 @@ impl AbstractedAccount {
 
         let isNamed = name != String::empty();
         if isNamed {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 !self.named_plugins.exists(name),
                 "errEplg"
             );
         }
 
         let zero = global::zero_address();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !(delegationType == DELEGATION_TYPE_SELF && caller == zero),
             "errZadt"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !(useExecutionKey && caller != zero),
             "errUekg"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !(coverFees && caller == zero && !useExecutionKey),
             "errCfgl"
         );
 
         let mut escrowKey = escrow;
         if defaultToEscrow {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 escrow != String::empty(),
                 "errErsd"
             );
@@ -753,7 +753,7 @@ impl AbstractedAccount {
             caller,
             escrow: escrowKey,
         };
-        avm_sdk::logged_assert!(!self.plugins.exists(key), "errEplg");
+        puya_sdk::logged_assert!(!self.plugins.exists(key), "errEplg");
 
         let mut methodInfos = DynamicArray::<MethodInfo>::new();
         let mut i = 0u64;
@@ -821,7 +821,7 @@ impl AbstractedAccount {
     // Lifecycle methods
     // ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     #[allow(clippy::too_many_arguments)]
     pub fn create(
         &self,
@@ -837,11 +837,11 @@ impl AbstractedAccount {
         salt: FixedBytes<32>,
         automaticUpdates: bool,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 != 0,
             "errBdep"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             admin != controlledAddress,
             "errAcbc"
         );
@@ -870,7 +870,7 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, escrow: String) {
         let mut app = 0u64;
         if escrow != String::empty() {
@@ -895,12 +895,12 @@ impl AbstractedAccount {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     pub fn update(&self, version: String) {
         let allowed = self.is_admin()
             || (self.factory_update_settings.value().allowed
                 && tx::sender() == AppId(self.factory_app.value().0).address());
-        avm_sdk::logged_assert!(allowed, "errOacu");
+        puya_sdk::logged_assert!(allowed, "errOacu");
         self.version.set(version);
     }
 
@@ -908,59 +908,59 @@ impl AbstractedAccount {
     // Abstracted account methods
     // ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "setDomain")]
+    #[puya_sdk::method(name = "setDomain")]
     pub fn set_domain(&self, domain: String) {
         self._require_admin();
         self.domain.set(domain);
     }
 
-    #[avm_sdk::method(name = "setRevocationApp")]
+    #[puya_sdk::method(name = "setRevocationApp")]
     pub fn set_revocation_app(&self, app: u64) {
         self._require_admin();
         self.revocation.set(AppId(app));
     }
 
-    #[avm_sdk::method(name = "setAkitaDAO")]
+    #[puya_sdk::method(name = "setAkitaDAO")]
     pub fn set_akita_dao(&self, akitaDAO: u64) {
         self._require_admin();
         self.akita_dao.set(AppId(akitaDAO));
     }
 
-    #[avm_sdk::method(name = "setNickname")]
+    #[puya_sdk::method(name = "setNickname")]
     pub fn set_nickname(&self, nickname: String) {
         self._require_admin();
         self.nickname.set(nickname);
     }
 
-    #[avm_sdk::method(name = "setAvatar")]
+    #[puya_sdk::method(name = "setAvatar")]
     pub fn set_avatar(&self, avatar: u64) {
         self._require_admin();
         self.avatar.set(AssetId(avatar));
     }
 
-    #[avm_sdk::method(name = "setBanner")]
+    #[puya_sdk::method(name = "setBanner")]
     pub fn set_banner(&self, banner: u64) {
         self._require_admin();
         self.banner.set(AssetId(banner));
     }
 
-    #[avm_sdk::method(name = "setBio")]
+    #[puya_sdk::method(name = "setBio")]
     pub fn set_bio(&self, bio: String) {
         self._require_admin();
         self.bio.set(bio);
     }
 
-    #[avm_sdk::method(name = "setFactoryUpdateSettings")]
+    #[puya_sdk::method(name = "setFactoryUpdateSettings")]
     pub fn set_factory_update_settings(&self, allowed: bool, automatic: bool) {
         self._require_admin();
         self.factory_update_settings
             .set(FactoryUpdateSettings { allowed, automatic });
     }
 
-    #[avm_sdk::method(name = "arc58_changeAdmin")]
+    #[puya_sdk::method(name = "arc58_changeAdmin")]
     pub fn arc58_change_admin(&self, newAdmin: Address) {
         self._require_admin();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             newAdmin != self.controlled_address.value(),
             "errAcbc"
         );
@@ -968,25 +968,25 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "arc58_pluginChangeAdmin")]
+    #[puya_sdk::method(name = "arc58_pluginChangeAdmin")]
     pub fn arc58_plugin_change_admin(&self, newAdmin: Address) {
         let key = self.current_plugin.value();
         let plugin = key.plugin;
         let escrow = key.escrow;
-        avm_sdk::logged_assert!(escrow == String::empty(), "errApne");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(escrow == String::empty(), "errApne");
+        puya_sdk::logged_assert!(
             tx::sender() == AppId(plugin).address(),
             "errSmap"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             account_auth_address(self.controlled_address.value()) == AppId(plugin).address(),
             "errPdcw"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.plugins.exists(key) && self.plugins.get(key).admin,
             "errPdap"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             newAdmin != self.controlled_address.value(),
             "errAcbc"
         );
@@ -998,9 +998,9 @@ impl AbstractedAccount {
         self.update_last_change();
     }
 
-    #[avm_sdk::method(name = "arc58_verifyAuthAddress")]
+    #[puya_sdk::method(name = "arc58_verifyAuthAddress")]
     pub fn arc58_verify_auth_address(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             account_auth_address(self.spending_address.value()) == self.get_auth_address(),
             "errAuam"
         );
@@ -1013,7 +1013,7 @@ impl AbstractedAccount {
         self.rekey_index.set(0);
     }
 
-    #[avm_sdk::method(name = "arc58_rekeyTo")]
+    #[puya_sdk::method(name = "arc58_rekeyTo")]
     pub fn arc58_rekey_to(&self, address: Address, flash: bool) {
         self._require_admin();
         let controlled = self.controlled_address.value();
@@ -1032,7 +1032,7 @@ impl AbstractedAccount {
         self.update_last_user_interaction();
     }
 
-    #[avm_sdk::method(name = "arc58_canCall", readonly)]
+    #[puya_sdk::method(name = "arc58_canCall", readonly)]
     pub fn arc58_can_call(
         &self,
         plugin: u64,
@@ -1045,7 +1045,7 @@ impl AbstractedAccount {
         self.plugin_call_allowed(plugin, caller, escrow, method.as_bytes())
     }
 
-    #[avm_sdk::method(name = "arc58_rekeyToPlugin")]
+    #[puya_sdk::method(name = "arc58_rekeyToPlugin")]
     pub fn arc58_rekey_to_plugin(
         &self,
         plugin: u64,
@@ -1113,7 +1113,7 @@ impl AbstractedAccount {
         }
     }
 
-    #[avm_sdk::method(name = "arc58_rekeyToNamedPlugin")]
+    #[puya_sdk::method(name = "arc58_rekeyToNamedPlugin")]
     pub fn arc58_rekey_to_named_plugin(
         &self,
         name: String,
@@ -1126,7 +1126,7 @@ impl AbstractedAccount {
         self.arc58_rekey_to_plugin(plugin, r#type, escrow, methodOffsets, fundsRequest);
     }
 
-    #[avm_sdk::method(name = "arc58_addPlugin")]
+    #[puya_sdk::method(name = "arc58_addPlugin")]
     #[allow(clippy::too_many_arguments)]
     pub fn arc58_add_plugin(
         &self,
@@ -1162,9 +1162,9 @@ impl AbstractedAccount {
         );
     }
 
-    #[avm_sdk::method(name = "assignDomain")]
+    #[puya_sdk::method(name = "assignDomain")]
     pub fn assign_domain(&self, caller: Address, domain: String) {
-        avm_sdk::logged_assert!(self.is_admin(), "errOaap");
+        puya_sdk::logged_assert!(self.is_admin(), "errOaap");
 
         if self.domain_keys.exists(caller) {
             let old = self.domain_keys.get(caller);
@@ -1178,7 +1178,7 @@ impl AbstractedAccount {
         }
     }
 
-    #[avm_sdk::method(name = "arc58_removePlugin")]
+    #[puya_sdk::method(name = "arc58_removePlugin")]
     pub fn arc58_remove_plugin(&self, plugin: u64, caller: Address, escrow: String) {
         let sender = tx::sender();
         if sender == caller && caller != global::current_application_address() {
@@ -1201,7 +1201,7 @@ impl AbstractedAccount {
         self._refund_mbr_to_controlled(plugins_mbr(escrow, methodsLength) + uncounted);
     }
 
-    #[avm_sdk::method(name = "arc58_addNamedPlugin")]
+    #[puya_sdk::method(name = "arc58_addNamedPlugin")]
     #[allow(clippy::too_many_arguments)]
     pub fn arc58_add_named_plugin(
         &self,
@@ -1238,10 +1238,10 @@ impl AbstractedAccount {
         );
     }
 
-    #[avm_sdk::method(name = "arc58_removeNamedPlugin")]
+    #[puya_sdk::method(name = "arc58_removeNamedPlugin")]
     pub fn arc58_remove_named_plugin(&self, name: String) {
         self._require_admin_or_revoke();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.named_plugins.exists(name),
             "errNplg"
         );
@@ -1260,21 +1260,21 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "arc58_newEscrow")]
+    #[puya_sdk::method(name = "arc58_newEscrow")]
     pub fn arc58_new_escrow(&self, escrow: String, address: Address) -> u64 {
         self._require_admin();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.escrows.exists(escrow),
             "errEesc"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             escrow != String::empty(),
             "errEnrq"
         );
         self.new_escrow(escrow, address)
     }
 
-    #[avm_sdk::method(name = "arc58_toggleEscrowLock")]
+    #[puya_sdk::method(name = "arc58_toggleEscrowLock")]
     pub fn arc58_toggle_escrow_lock(&self, escrow: String) -> EscrowInfo {
         self._require_forbidden_admin();
         self._require_escrow(escrow);
@@ -1287,14 +1287,14 @@ impl AbstractedAccount {
         info
     }
 
-    #[avm_sdk::method(name = "arc58_reclaim")]
+    #[puya_sdk::method(name = "arc58_reclaim")]
     pub fn arc58_reclaim(&self, escrow: String, reclaims: DynamicArray<EscrowReclaim>) {
         self._require_forbidden_admin();
         self._require_escrow(escrow);
         self.reclaim(escrow, reclaims, true);
     }
 
-    #[avm_sdk::method(name = "arc58_closeFrozenToCreator")]
+    #[puya_sdk::method(name = "arc58_closeFrozenToCreator")]
     pub fn arc58_close_frozen_to_creator(&self, escrow: String, assets: DynamicArray<u64>) {
         self._require_forbidden_admin();
         self._require_escrow(escrow);
@@ -1305,7 +1305,7 @@ impl AbstractedAccount {
             let asset = assets.get(i);
             let (frozen, optedIn) =
                 intrinsics::asset_holding_frozen(sender, AssetId(asset));
-            avm_sdk::logged_assert!(optedIn && frozen, "errNfrz");
+            puya_sdk::logged_assert!(optedIn && frozen, "errNfrz");
 
             let creator = AssetId(asset).creator();
             itxn::begin();
@@ -1321,7 +1321,7 @@ impl AbstractedAccount {
         }
     }
 
-    #[avm_sdk::method(name = "arc58_deleteEscrow")]
+    #[puya_sdk::method(name = "arc58_deleteEscrow")]
     pub fn arc58_delete_escrow(&self, escrow: String) {
         self._require_forbidden_admin();
         self._require_escrow(escrow);
@@ -1333,7 +1333,7 @@ impl AbstractedAccount {
 
         let mut boxRefund = escrows_mbr(escrow);
         if self.escrow_refs.exists(escrow) {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.escrow_refs.get(escrow) == 0,
                 "errEuse"
             );
@@ -1388,7 +1388,7 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "arc58_pluginReclaim")]
+    #[puya_sdk::method(name = "arc58_pluginReclaim")]
     pub fn arc58_plugin_reclaim(
         &self,
         plugin: u64,
@@ -1403,7 +1403,7 @@ impl AbstractedAccount {
         };
 
         self._require_plugin(key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.plugins.get(key).canReclaim,
             "errForb"
         );
@@ -1413,7 +1413,7 @@ impl AbstractedAccount {
         self.reclaim(escrow, reclaims, !locked);
     }
 
-    #[avm_sdk::method(name = "arc58_optInEscrow")]
+    #[puya_sdk::method(name = "arc58_optInEscrow")]
     pub fn arc58_opt_in_escrow(&self, escrow: String, assets: DynamicArray<u64>) {
         self._require_forbidden_admin();
         self._require_escrow(escrow);
@@ -1421,7 +1421,7 @@ impl AbstractedAccount {
         self.opt_in_escrow(escrow, assets);
     }
 
-    #[avm_sdk::method(name = "arc58_pluginOptInEscrow")]
+    #[puya_sdk::method(name = "arc58_pluginOptInEscrow")]
     pub fn arc58_plugin_opt_in_escrow(
         &self,
         plugin: u64,
@@ -1441,7 +1441,7 @@ impl AbstractedAccount {
         self._require_unlocked_escrow(escrow);
         self._require_plugin_caller(key, true);
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == self.controlled_address.value()
                 && mbrPayment.amount()
                     == global::asset_opt_in_min_balance() * assets.len(),
@@ -1451,7 +1451,7 @@ impl AbstractedAccount {
         self.opt_in_escrow(escrow, assets);
     }
 
-    #[avm_sdk::method(name = "arc58_addAllowances")]
+    #[puya_sdk::method(name = "arc58_addAllowances")]
     pub fn arc58_add_allowances(
         &self,
         escrow: String,
@@ -1475,7 +1475,7 @@ impl AbstractedAccount {
             let useRounds = allowance.useRounds;
             Self::validate_allowance(r#type, interval);
             let key = AllowanceKey { escrow, asset };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 !self.allowances.exists(key),
                 "errEalw"
             );
@@ -1509,9 +1509,9 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "arc58_removeAllowances")]
+    #[puya_sdk::method(name = "arc58_removeAllowances")]
     pub fn arc58_remove_allowances(&self, escrow: String, assets: DynamicArray<u64>) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.is_admin() || self.can_revoke(),
             "errOarm"
         );
@@ -1536,7 +1536,7 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "arc58_addExecutionKey")]
+    #[puya_sdk::method(name = "arc58_addExecutionKey")]
     pub fn arc58_add_execution_key(
         &self,
         lease: FixedBytes<32>,
@@ -1545,7 +1545,7 @@ impl AbstractedAccount {
         lastValid: u64,
     ) {
         self._require_admin();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             groups.len() > 0 && firstValid <= lastValid,
             "errExnr"
         );
@@ -1562,11 +1562,11 @@ impl AbstractedAccount {
             );
         } else {
             let mut existing = self.executions.get(leaseKey);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 existing.firstValid == firstValid,
                 "errEkfv"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 existing.lastValid == lastValid,
                 "errEklv"
             );
@@ -1578,12 +1578,12 @@ impl AbstractedAccount {
         self._touch_state();
     }
 
-    #[avm_sdk::method(name = "arc58_removeExecutionKey")]
+    #[puya_sdk::method(name = "arc58_removeExecutionKey")]
     pub fn arc58_remove_execution_key(&self, lease: FixedBytes<32>) {
         let leaseKey = lease.as_bytes();
         self._require_execution(leaseKey);
         let execution = self.executions.get(leaseKey);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.is_admin() || execution.lastValid < global::round(),
             "errAdmn"
         );
@@ -1595,12 +1595,12 @@ impl AbstractedAccount {
     // Read-only methods
     // ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "arc58_getAdmin", readonly)]
+    #[puya_sdk::method(name = "arc58_getAdmin", readonly)]
     pub fn arc58_get_admin(&self) -> Address {
         self.admin.value()
     }
 
-    #[avm_sdk::method(name = "arc58_getPlugins", readonly)]
+    #[puya_sdk::method(name = "arc58_getPlugins", readonly)]
     pub fn arc58_get_plugins(&self, keys: DynamicArray<PluginKey>) -> DynamicArray<PluginInfo> {
         let mut result = DynamicArray::<PluginInfo>::new();
         let mut i = 0u64;
@@ -1616,7 +1616,7 @@ impl AbstractedAccount {
         result
     }
 
-    #[avm_sdk::method(name = "arc58_getNamedPlugins", readonly)]
+    #[puya_sdk::method(name = "arc58_getNamedPlugins", readonly)]
     pub fn arc58_get_named_plugins(
         &self,
         names: DynamicArray<String>,
@@ -1639,16 +1639,16 @@ impl AbstractedAccount {
         result
     }
 
-    #[avm_sdk::method(name = "arc58_getNamedPluginKey", readonly)]
+    #[puya_sdk::method(name = "arc58_getNamedPluginKey", readonly)]
     pub fn arc58_get_named_plugin_key(&self, name: String) -> PluginKey {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.named_plugins.exists(name),
             "errNplg"
         );
         self.named_plugins.get(name)
     }
 
-    #[avm_sdk::method(name = "arc58_getEscrows", readonly)]
+    #[puya_sdk::method(name = "arc58_getEscrows", readonly)]
     pub fn arc58_get_escrows(&self, escrows: DynamicArray<String>) -> DynamicArray<EscrowInfo> {
         let mut result = DynamicArray::<EscrowInfo>::new();
         let mut i = 0u64;
@@ -1664,7 +1664,7 @@ impl AbstractedAccount {
         result
     }
 
-    #[avm_sdk::method(name = "arc58_getAllowances", readonly)]
+    #[puya_sdk::method(name = "arc58_getAllowances", readonly)]
     pub fn arc58_get_allowances(
         &self,
         escrow: String,
@@ -1687,7 +1687,7 @@ impl AbstractedAccount {
         result
     }
 
-    #[avm_sdk::method(name = "arc58_getExecutions", readonly)]
+    #[puya_sdk::method(name = "arc58_getExecutions", readonly)]
     pub fn arc58_get_executions(
         &self,
         leases: DynamicArray<FixedBytes<32>>,
@@ -1706,7 +1706,7 @@ impl AbstractedAccount {
         result
     }
 
-    #[avm_sdk::method(name = "arc58_getDomainKeys", readonly)]
+    #[puya_sdk::method(name = "arc58_getDomainKeys", readonly)]
     pub fn arc58_get_domain_keys(
         &self,
         addresses: DynamicArray<Address>,

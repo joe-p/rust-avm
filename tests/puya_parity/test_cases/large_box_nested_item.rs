@@ -1,25 +1,25 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox, assert};
+use puya_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type Bytes4096 = FixedBytes<4096>;
 pub type LargeBytes = Array<Bytes4096>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Child {
     pub uint: u64,
     pub bool_: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Parent {
     pub child: Child,
     pub bar: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GrandParent {
     pub a: u64,
@@ -27,13 +27,13 @@ pub struct GrandParent {
     pub b: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ItemWithArray {
     pub arr: Array<u64>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StructWithNestedArray {
     pub grand: GrandParent,
@@ -41,15 +41,15 @@ pub struct StructWithNestedArray {
     pub items: Array<ItemWithArray>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct NestedItemArrayUInt64 {
     #[state(key = "box")]
     box_: StateBox<StructWithNestedArray>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl NestedItemArrayUInt64 {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bootstrap(&self) {
         let mut init_arr = Array::new();
         init_arr.push(Parent {
@@ -74,17 +74,17 @@ impl NestedItemArrayUInt64 {
         assert(self.box_.length_checked() > 4096);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn append(&self, value: Parent) {
         self.box_.field_grand().field_arr().append(value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pop(&self) -> Parent {
         self.box_.field_grand().field_arr().pop()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_uint(&self, idx: u64) -> u64 {
         self.box_
             .field_grand()
@@ -95,7 +95,7 @@ impl NestedItemArrayUInt64 {
             .get()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_bool(&self, idx: u64) -> bool {
         self.box_
             .field_grand()
@@ -106,7 +106,7 @@ impl NestedItemArrayUInt64 {
             .get()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_arr_append(&self, item_idx: u64, value: u64) {
         let mut root = self.box_.get();
         let mut item = root.items.get(item_idx);
@@ -115,7 +115,7 @@ impl NestedItemArrayUInt64 {
         self.box_.set(root);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_arr_pop(&self, item_idx: u64) -> u64 {
         let mut root = self.box_.get();
         let mut item = root.items.get(item_idx);
@@ -125,14 +125,14 @@ impl NestedItemArrayUInt64 {
         popped
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn dynamic_append(&self, item: ItemWithArray) {
         let mut root = self.box_.get();
         root.items.push(item);
         self.box_.set(root);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn dynamic_pop(&self) -> ItemWithArray {
         let mut root = self.box_.get();
         let popped = root.items.pop();
@@ -140,7 +140,7 @@ impl NestedItemArrayUInt64 {
         popped
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clear_padding(&self) {
         let _discarded = self.box_.field_padding().pop();
     }
@@ -148,5 +148,5 @@ impl NestedItemArrayUInt64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

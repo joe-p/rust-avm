@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address,
     AppId,
     Arc4Codec,
@@ -26,17 +26,17 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const STAKING_GET_INFO: &[u8; 4] =
-    avm_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
+    puya_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
 const STAKING_GET_TOTALS: &[u8; 4] =
-    avm_sdk::selector!("getTotals(uint64[])(uint64,uint64,uint64)[]");
+    puya_sdk::selector!("getTotals(uint64[])(uint64,uint64,uint64)[]");
 const STAKING_GET_SETTINGS: &[u8; 4] =
-    avm_sdk::selector!("getSettings(uint64[])(uint64,bool)[]");
+    puya_sdk::selector!("getSettings(uint64[])(uint64,bool)[]");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "LockedTokenGuildConsensus",
     avm_version = 13,
     state_totals(global_bytes = 8, global_uints = 12)
@@ -56,11 +56,11 @@ pub struct LockedTokenGuildConsensus {
 
 impl GuildConsensusState for LockedTokenGuildConsensus {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "LockedTokenGuildConsensus",
 )]
 impl LockedTokenGuildConsensus {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.active_ballots().set(0);
         self.activated().set(false);
@@ -128,7 +128,7 @@ impl LockedTokenGuildConsensus {
         requirements: GuildConsensusRequirements,
     ) -> GuildConsensusRequirements {
         let mut result = requirements;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             result.participation == 0,
             "errGset"
         );
@@ -139,15 +139,15 @@ impl LockedTokenGuildConsensus {
     }
 
     fn validate_configuration(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.eligible_locked_power() > 0,
             "errGsnp"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.maximum_lockup() > ONE_WEEK,
             "errGstk"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.minimum_approvals.value() > 0,
             "errGset"
         );
@@ -155,16 +155,16 @@ impl LockedTokenGuildConsensus {
     }
 
     fn configure_locked_token(&self, staking: AppId, asset: AssetId, minimumApprovals: u64) {
-        avm_sdk::logged_assert!(staking.0 > 0, "errGstk");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(staking.0 > 0, "errGstk");
+        puya_sdk::logged_assert!(
             asset.0 > 0 && asset.total() > 0,
             "errGast"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             asset.decimals() <= MAX_LOCKED_TOKEN_DECIMALS,
             "errGast"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             minimumApprovals > 0,
             "errGset"
         );
@@ -180,18 +180,18 @@ impl LockedTokenGuildConsensus {
             let action = <ConsensusActionSetMinimumApprovals as Arc4Codec>::arc4_decode(
                 consensus_action_payload(data),
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 action.minimumApprovals > 0,
                 "errGset"
             );
             return 0;
         }
-        avm_sdk::logged_err!("errGcac");
+        puya_sdk::logged_err!("errGcac");
     }
 
     fn proposal_voting_end(&self, proposalID: u64) -> u64 {
         self.require_guild();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.ballots().exists(proposalID),
             "errGprp"
         );
@@ -200,10 +200,10 @@ impl LockedTokenGuildConsensus {
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "validateSettings", readonly)]
+    #[puya_sdk::method(name = "validateSettings", readonly)]
     pub fn validate_settings(&self, settings: GuildProposalSettings) {
         validate_settings_base(settings);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             settings.participation == 0 && settings.duration < self.maximum_lockup(),
             "errGset"
         );
@@ -211,14 +211,14 @@ impl LockedTokenGuildConsensus {
 
     // CONSENSUS METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "validateActivation")]
+    #[puya_sdk::method(name = "validateActivation")]
     pub fn validate_activation(&self) {
         self.require_guild();
         self.validate_configuration();
         self.activated().set(true);
     }
 
-    #[avm_sdk::method(name = "openProposal")]
+    #[puya_sdk::method(name = "openProposal")]
     pub fn open_proposal(
         &self,
         mbrPayment: PaymentTransaction,
@@ -241,7 +241,7 @@ impl LockedTokenGuildConsensus {
         self.active_ballots().set(self.active_ballots().value() + 1);
     }
 
-    #[avm_sdk::method(name = "resolveProposal")]
+    #[puya_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
         let result = resolve_ballot_impl(self.ballots(), proposalID);
@@ -249,7 +249,7 @@ impl LockedTokenGuildConsensus {
         result
     }
 
-    #[avm_sdk::method(name = "vote")]
+    #[puya_sdk::method(name = "vote")]
     pub fn vote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -269,7 +269,7 @@ impl LockedTokenGuildConsensus {
         );
     }
 
-    #[avm_sdk::method(name = "proposalPower", readonly)]
+    #[puya_sdk::method(name = "proposalPower", readonly)]
     pub fn proposal_power(&self, account: Address, evidence: Bytes, requiredThrough: u64) -> u64 {
         let _ = evidence;
         self.locked_power(account, requiredThrough)
@@ -277,7 +277,7 @@ impl LockedTokenGuildConsensus {
 
     // LIFE CYCLE METHODS ---------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, governanceConfig: Bytes) {
         let config = <LockedTokenConsensusConfig as Arc4Codec>::arc4_decode(governanceConfig);
         self.initialize_consensus();
@@ -290,15 +290,15 @@ impl LockedTokenGuildConsensus {
 
     // DRAFT CONFIGURATION --------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "configurationMbr", readonly)]
+    #[puya_sdk::method(name = "configurationMbr", readonly)]
     pub fn configuration_mbr(&self, config: Bytes) -> u64 {
         config.len() * 0
     }
 
-    #[avm_sdk::method(name = "configure")]
+    #[puya_sdk::method(name = "configure")]
     pub fn configure(&self, mbrPayment: PaymentTransaction, config: Bytes) {
         self.require_guild();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
                 self.guild().value().address(),
@@ -318,16 +318,16 @@ impl LockedTokenGuildConsensus {
 
     // GOVERNED ADMINISTRATION ----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "consensusActionMbr", readonly)]
+    #[puya_sdk::method(name = "consensusActionMbr", readonly)]
     pub fn consensus_action_mbr(&self, data: Bytes) -> u64 {
         self.validate_consensus_action(data)
     }
 
-    #[avm_sdk::method(name = "applyConsensusAction")]
+    #[puya_sdk::method(name = "applyConsensusAction")]
     pub fn apply_consensus_action(&self, mbrPayment: PaymentTransaction, proposalID: u64, data: Bytes) {
         self.require_guild();
         let amount = self.validate_consensus_action(data);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
                 self.guild().value().address(),
@@ -340,7 +340,7 @@ impl LockedTokenGuildConsensus {
             consensus_action_payload(data),
         )
         .minimumApprovals;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             minimumApprovals <= self.demonstrated_approvals(proposalID),
             "errGlko"
         );

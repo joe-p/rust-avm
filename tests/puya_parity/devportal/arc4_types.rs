@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::arc4::{
+use puya_sdk::arc4::{
     self, Address, Bool, Byte, DynamicBytes, UInt8, UInt16, UInt32, UInt64, UInt128, UInt256,
     UInt512,
 };
-use avm_sdk::{
+use puya_sdk::{
     Bytes, DynamicArray, GlobalState, StaticArray, String, arc4_struct, assert, contract, method,
 };
 
@@ -132,7 +132,7 @@ impl DevPortalArc4Types {
             }
             i += 1;
         }
-        avm_sdk::abort();
+        puya_sdk::abort();
     }
 
     #[method]
@@ -166,5 +166,5 @@ impl DevPortalArc4Types {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

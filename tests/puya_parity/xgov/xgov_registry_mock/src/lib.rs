@@ -3,9 +3,9 @@
 
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, Arc4Create, Array, Bytes, FixedArray, String, assert, global,
 };
 
@@ -15,14 +15,14 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-avm_sdk::compile_contract!(pub struct Proposal = "proposal");
+puya_sdk::compile_contract!(pub struct Proposal = "proposal");
 
 const ZERO_COMMITTEE_ID: &[u8; 32] = b"00000000000000000000000000000000";
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "XgovRegistryMock",
     key_type = "AVMBytes",
 )]
@@ -30,9 +30,9 @@ pub struct XgovRegistryMock {}
 
 impl XgovRegistryConfigState for XgovRegistryMock {}
 
-#[avm_sdk::contract(name = "XgovRegistryMock")]
+#[puya_sdk::contract(name = "XgovRegistryMock")]
 impl XgovRegistryMock {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.xgov_council().set(global::zero_address());
         self.xgov_daemon().set(global::zero_address());
@@ -153,14 +153,14 @@ impl XGovRegistryInterface for XgovRegistryMock {
 
         arc4::match_arc65_error!(
             error,
-            ERR_UNAUTHORIZED => avm_sdk::abort(),
-            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
-            ERR_VOTER_ALREADY_VOTED => avm_sdk::abort(),
-            ERR_VOTES_INVALID => avm_sdk::abort(),
-            ERR_MISSING_CONFIG => avm_sdk::abort(),
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_VOTING_PERIOD_EXPIRED => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_UNAUTHORIZED => puya_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => puya_sdk::abort(),
+            ERR_VOTER_ALREADY_VOTED => puya_sdk::abort(),
+            ERR_VOTES_INVALID => puya_sdk::abort(),
+            ERR_MISSING_CONFIG => puya_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_VOTING_PERIOD_EXPIRED => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
         );
     }
 
@@ -171,9 +171,9 @@ impl XGovRegistryInterface for XgovRegistryMock {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error.as_bytes() == Bytes::from_slice(b"")),
         );
     }
@@ -183,9 +183,9 @@ impl XGovRegistryInterface for XgovRegistryMock {
 
         arc4::match_arc65_error!(
             error,
-            ERR_UNAUTHORIZED => avm_sdk::abort(),
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_UNAUTHORIZED => puya_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
         );
     }
 
@@ -194,10 +194,10 @@ impl XGovRegistryInterface for XgovRegistryMock {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_MISSING_CONFIG => avm_sdk::abort(),
-            ERR_VOTERS_ASSIGNED => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_MISSING_CONFIG => puya_sdk::abort(),
+            ERR_VOTERS_ASSIGNED => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
         );
     }
 
@@ -206,8 +206,8 @@ impl XGovRegistryInterface for XgovRegistryMock {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
         );
     }
 

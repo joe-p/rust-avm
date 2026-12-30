@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, UInt64};
-use avm_sdk::{Address, String, contract, event, method};
+use puya_sdk::arc4::{self, UInt64};
+use puya_sdk::{Address, String, contract, event, method};
 
 #[event]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -47,7 +47,7 @@ impl EventsContract {
     #[method]
     pub fn transfer_emit_signature(&self, sender: Address, receiver: Address, amount: u64) {
         arc4::emit_raw(
-            avm_sdk::selector!("Transfer(address,address,uint64)"),
+            puya_sdk::selector!("Transfer(address,address,uint64)"),
             (sender, receiver, UInt64::from_u64(amount)),
         );
     }
@@ -55,7 +55,7 @@ impl EventsContract {
     #[method]
     pub fn mint_emit_by_name(&self, recipient: Address, amount: u64) {
         arc4::emit_raw(
-            avm_sdk::selector!("Mint(address,uint64)"),
+            puya_sdk::selector!("Mint(address,uint64)"),
             (recipient, UInt64::from_u64(amount)),
         );
     }
@@ -63,5 +63,5 @@ impl EventsContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

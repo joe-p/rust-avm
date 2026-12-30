@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::crypto;
-use avm_sdk::{Bytes, contract, method};
+use puya_sdk::crypto;
+use puya_sdk::{Bytes, contract, method};
 
 #[contract]
 pub struct CryptoOps;
@@ -63,5 +63,5 @@ impl CryptoOps {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiCall, AbiPayment};
-use avm_sdk::gtxn::PaymentTxn;
-use avm_sdk::{
+use puya_sdk::arc4::{AbiCall, AbiPayment};
+use puya_sdk::gtxn::PaymentTxn;
+use puya_sdk::{
     Address,
     AppId,
     AssetId,
@@ -23,7 +23,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 struct SubscriptionState {
@@ -32,7 +32,7 @@ struct SubscriptionState {
     streak: u64,
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialImpact",
 )]
 pub struct AkitaSocialImpact {
@@ -46,7 +46,7 @@ pub struct AkitaSocialImpact {
 
 impl AkitaBaseState for AkitaSocialImpact {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialImpact",
 )]
 impl AkitaSocialImpact {
@@ -107,7 +107,7 @@ impl AkitaSocialImpact {
     }
 
     fn is_akita_nft(&self, akita_nft: AssetId) -> bool {
-        akita_nft.creator() == avm_sdk::address!("AKCTRDK4OWNWHTPH4XPKLNWNLZ333VE35SKQ4FGQK3ZJA4FIHCLTRG3PFI")
+        akita_nft.creator() == puya_sdk::address!("AKCTRDK4OWNWHTPH4XPKLNWNLZ333VE35SKQ4FGQK3ZJA4FIHCLTRG3PFI")
     }
 
     fn user_impact(&self, account: Address, include_social: bool) -> u64 {
@@ -338,7 +338,7 @@ impl AkitaSocialImpact {
         let prefix = asset.unit_name().slice_clamped(0, 3);
         let balance = intrinsics::asset_holding_balance(account, asset).0;
         if asset.creator()
-            == avm_sdk::address!("AKCTRDK4OWNWHTPH4XPKLNWNLZ333VE35SKQ4FGQK3ZJA4FIHCLTRG3PFI")
+            == puya_sdk::address!("AKCTRDK4OWNWHTPH4XPKLNWNLZ333VE35SKQ4FGQK3ZJA4FIHCLTRG3PFI")
             && balance > 0
         {
             if prefix == Bytes::from_slice(AKITA_COLLECTIONS_PREFIX_AKC) {
@@ -351,13 +351,13 @@ impl AkitaSocialImpact {
         0
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cacheMeta(
         &self,
         address: Address,
@@ -365,14 +365,14 @@ impl AkitaSocialImpact {
         NFDAppID: u64,
         akitaAssetID: u64,
     ) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender()
                 == AppId(get_akita_social_app_list(self.akita_dao().value()).social).address(),
             "errNsoc"
         );
 
         if subscriptionIndex != 0 {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.is_subscribed(address, subscriptionIndex).active,
                 "errNsub"
             );
@@ -382,8 +382,8 @@ impl AkitaSocialImpact {
         let mut nfdImpact: u64 = 0;
         if NFDAppID != 0 {
             let nfdApp = AppId(NFDAppID);
-            avm_sdk::logged_assert!(self.is_nfd(nfdApp), "errNnfd");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(self.is_nfd(nfdApp), "errNnfd");
+            puya_sdk::logged_assert!(
                 self.address_verified_on_nfd(address, nfdApp),
                 "errNonf"
             );
@@ -397,8 +397,8 @@ impl AkitaSocialImpact {
 
         if akitaAssetID != 0 {
             let akitaNFT = AssetId(akitaAssetID);
-            avm_sdk::logged_assert!(self.is_akita_nft(akitaNFT), "errNant");
-            avm_sdk::logged_assert!(self.user_holds(address, akitaNFT), "errNont");
+            puya_sdk::logged_assert!(self.is_akita_nft(akitaNFT), "errNant");
+            puya_sdk::logged_assert!(self.user_holds(address, akitaNFT), "errNont");
         }
 
         self.meta.set(
@@ -415,14 +415,14 @@ impl AkitaSocialImpact {
         nfdImpact
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn refreshNFD(&self, address: Address) -> u64 {
         let mut meta = self.meta.get(address);
-        avm_sdk::logged_assert!(meta.NFD != 0, "errInfd");
+        puya_sdk::logged_assert!(meta.NFD != 0, "errInfd");
 
         let nfdApp = AppId(meta.NFD);
-        avm_sdk::logged_assert!(self.is_nfd(nfdApp), "errNnfd");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.is_nfd(nfdApp), "errNnfd");
+        puya_sdk::logged_assert!(
             self.address_verified_on_nfd(address, nfdApp),
             "errNonf"
         );
@@ -438,18 +438,18 @@ impl AkitaSocialImpact {
         meta.nfdImpact
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateSubscriptionStateModifier(
         &self,
         payment: PaymentTxn,
         subscriptionIndex: u64,
         newModifier: u64,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        avm_sdk::logged_assert!(newModifier > 0, "errImod");
+        puya_sdk::logged_assert!(newModifier > 0, "errImod");
 
         self.subscription_state_modifier
             .set(subscriptionIndex, newModifier);
@@ -461,7 +461,7 @@ impl AkitaSocialImpact {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn commitStakingImpact(
         &self,
         payment: PaymentTxn,
@@ -482,7 +482,7 @@ impl AkitaSocialImpact {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn checkpointStakingImpact(&self, address: Address) -> StakeCheck {
         let staking = get_akita_app_list(self.akita_dao().value()).staking;
         let akta = get_akita_assets(self.akita_dao().value()).akta;
@@ -491,7 +491,7 @@ impl AkitaSocialImpact {
             .submit_ret::<StakeCheck>()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn stakingImpactCost(&self, address: Address) -> u64 {
         let staking = get_akita_app_list(self.akita_dao().value()).staking;
         let akta = get_akita_assets(self.akita_dao().value()).akta;
@@ -500,23 +500,23 @@ impl AkitaSocialImpact {
             .submit_ret::<u64>()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getUserImpactWithoutSocial(&self, address: Address) -> u64 {
         self.user_impact(address, false)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getUserImpact(&self, address: Address) -> u64 {
         self.user_impact(address, true)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getUserImpactWithInputs(
         &self,
         address: Address,
         inputs: SocialImpactInputs,
     ) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender()
                 == AppId(get_akita_social_app_list(self.akita_dao().value()).social).address(),
             "errNsoc"
@@ -525,9 +525,9 @@ impl AkitaSocialImpact {
         self.user_impact_with_social(address, social_impact)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn calculateSocialImpactScore(&self, inputs: SocialImpactInputs) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender()
                 == AppId(get_akita_social_app_list(self.akita_dao().value()).social).address(),
             "errNsoc"
@@ -535,7 +535,7 @@ impl AkitaSocialImpact {
         self.calculate_social_impact(inputs)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getMeta(&self, user: Address) -> ImpactMetaValue {
         self.meta.get(user)
     }

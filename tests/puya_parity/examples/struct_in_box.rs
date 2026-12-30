@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::{AssetId, arc4, assert, intrinsics};
+use puya_sdk::{AssetId, arc4, assert, intrinsics};
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct UserStruct {
     pub name: arc4::String,
@@ -10,10 +10,10 @@ pub struct UserStruct {
     pub asset: arc4::UInt64,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct ExampleContract;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl ExampleContract {
     fn read_from_box(&self, user_id: arc4::UInt64) -> UserStruct {
         let (box_data, exists) = intrinsics::box_get(user_id.as_bytes());
@@ -32,20 +32,20 @@ impl ExampleContract {
         exists
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn add_user(&self, user: UserStruct) {
         assert(!self.box_exists(user.id));
         self.write_to_box(user);
     }
 
-    #[avm_sdk::method(resource_encoding = "index")]
+    #[puya_sdk::method(resource_encoding = "index")]
     pub fn attach_asset_to_user(&self, user_id: arc4::UInt64, asset: AssetId) {
         let mut user = self.read_from_box(user_id);
         user.asset = arc4::UInt64::from_u64(asset.0);
         self.write_to_box(user);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_user(&self, user_id: arc4::UInt64) -> UserStruct {
         self.read_from_box(user_id)
     }
@@ -53,5 +53,5 @@ impl ExampleContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, Arc4Codec};
-use avm_sdk::{
+use puya_sdk::arc4::{self, Arc4Codec};
+use puya_sdk::{
     Address, AppId, BigUInt, Bytes, DynamicArray, GlobalState, String, ensure_budget, global,
     intrinsics,
 };
@@ -16,12 +16,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const MAX_SCOPE_NAME_BYTES: u64 = 31;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "MetaPlugin",
     avm_version = "13",
 )]
@@ -29,23 +29,23 @@ pub struct MetaPlugin {
     registry: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "MetaPlugin")]
+#[puya_sdk::contract(name = "MetaPlugin")]
 impl MetaPlugin {
     pub fn approval_program(&mut self) -> bool {
-        if avm_sdk::tx::application_id() != 0 {
-            let selector = if avm_sdk::tx::num_app_args() > 0 {
-                avm_sdk::tx::application_args(0)
+        if puya_sdk::tx::application_id() != 0 {
+            let selector = if puya_sdk::tx::num_app_args() > 0 {
+                puya_sdk::tx::application_args(0)
             } else {
                 Bytes::empty()
             };
             let body = if selector == Bytes::from_slice(SEL_META_VALIDATE_POLICY)
-                && avm_sdk::tx::num_app_args() == 2
+                && puya_sdk::tx::num_app_args() == 2
             {
-                avm_sdk::tx::application_args(1)
+                puya_sdk::tx::application_args(1)
             } else if selector == Bytes::from_slice(SEL_META_CONFIGURE_POLICY)
-                && avm_sdk::tx::num_app_args() == 8
+                && puya_sdk::tx::num_app_args() == 8
             {
-                avm_sdk::tx::application_args(6)
+                puya_sdk::tx::application_args(6)
             } else {
                 Bytes::empty()
             };
@@ -53,12 +53,12 @@ impl MetaPlugin {
                 ensure_budget(1800);
             }
         }
-        self.__avm_abi_router()
+        self.__puya_abi_router()
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, registry: AppId) {
-        avm_sdk::logged_assert!(registry.0 > 0, "errMreg");
+        puya_sdk::logged_assert!(registry.0 > 0, "errMreg");
         self.registry.set(registry);
     }
 
@@ -76,23 +76,23 @@ impl MetaPlugin {
     }
 
     fn validate_scope(&self, namespace: String, keys: DynamicArray<String>) {
-        avm_sdk::logged_assert!(namespace.len() <= MAX_SCOPE_NAME_BYTES, "errMnsp");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(namespace.len() <= MAX_SCOPE_NAME_BYTES, "errMnsp");
+        puya_sdk::logged_assert!(
             keys.len() == 0 || namespace.len() != 0,
             "errMkns"
         );
-        avm_sdk::logged_assert!(keys.arc4_encode().len() <= 124, "errMsiz");
+        puya_sdk::logged_assert!(keys.arc4_encode().len() <= 124, "errMsiz");
         let mut previous = Bytes::empty();
         let len = keys.len();
         let mut i = 0u64;
         while i < len {
             ensure_budget(300);
             let current = keys.get(i).as_bytes();
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 current.len() > 0 && current.len() <= MAX_SCOPE_NAME_BYTES,
                 "errMkey"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 current.len() > previous.len()
                     || (current.len() == previous.len()
                         && BigUInt::from_bytes(current) > BigUInt::from_bytes(previous)),
@@ -104,19 +104,19 @@ impl MetaPlugin {
         ensure_budget(1400);
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn validatePolicy(&self, body: Bytes) {
         let scope = arc4::decode::<(String, DynamicArray<String>)>(body);
-        avm_sdk::logged_assert!(scope.arc4_encode() == body, "errMsen");
+        puya_sdk::logged_assert!(scope.arc4_encode() == body, "errMsen");
         self.validate_scope(scope.0, scope.1);
     }
 
     fn require_admin(&self, wallet: AppId) {
         let grant = self.grant(wallet);
-        avm_sdk::logged_assert!(is_admin_window(wallet, &grant), "errGpad");
+        puya_sdk::logged_assert!(is_admin_window(wallet, &grant), "errGpad");
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn configurePolicy(
         &self,
         wallet: AppId,
@@ -129,7 +129,7 @@ impl MetaPlugin {
     ) -> u64 {
         self.require_admin(wallet);
         let start = grant_start(wallet, plugin, caller, escrow);
-        avm_sdk::logged_assert!(start != 0, "errGnog");
+        puya_sdk::logged_assert!(start != 0, "errGnog");
         if plugin == global::current_application_id().0 {
             self.validatePolicy(body);
         } else {
@@ -193,7 +193,7 @@ impl MetaPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearPolicy(
         &self,
         wallet: AppId,
@@ -222,7 +222,7 @@ impl MetaPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setPolicyWriter(&self, wallet: AppId, rekeyBack: bool, writer: AppId) {
         self.require_admin(wallet);
         let sender = get_spending_account(wallet);
@@ -242,7 +242,7 @@ impl MetaPlugin {
 
     fn require_scope(&self, wallet: AppId, namespace: String, key: String) {
         let scope = self.scope(wallet);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             scope.0.len() == 0 || namespace == scope.0,
             "errMnss"
         );
@@ -268,16 +268,16 @@ impl MetaPlugin {
                 upper = middle;
             }
         }
-        avm_sdk::logged_assert!(false, "errMksc");
+        puya_sdk::logged_assert!(false, "errMksc");
     }
 
     fn record_key(&self, namespace: String, key: String) -> Bytes {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             namespace.len() != 0 && namespace.len() <= MAX_SCOPE_NAME_BYTES,
             "errMnsp"
         );
-        avm_sdk::logged_assert!(key.len() != 0 && key.len() <= MAX_SCOPE_NAME_BYTES, "errMkey");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(key.len() != 0 && key.len() <= MAX_SCOPE_NAME_BYTES, "errMkey");
+        puya_sdk::logged_assert!(
             namespace.len() + key.len() < MAX_RECORD_KEY_BYTES,
             "errMnms"
         );
@@ -287,7 +287,7 @@ impl MetaPlugin {
             .concat(key.as_bytes())
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn set(
         &self,
@@ -302,7 +302,7 @@ impl MetaPlugin {
         expectedRevision: u64,
     ) -> u64 {
         let size: u64 = data0.len() + data1.len() + data2.len() + data3.len();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             size + PLUGIN_RECORD_ARGUMENT_BYTES
                 + namespace.len()
                 + key.len()
@@ -357,7 +357,7 @@ impl MetaPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn remove(
         &self,
         wallet: AppId,
@@ -386,22 +386,22 @@ impl MetaPlugin {
     }
 
     fn require_root_scope(&self, wallet: AppId, namespace: String) {
-        avm_sdk::logged_assert!(namespace.len() != 0, "errMnsp");
+        puya_sdk::logged_assert!(namespace.len() != 0, "errMnsp");
         let scope = self.scope(wallet);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             scope.0.len() == 0 || scope.0 == namespace,
             "errMnss"
         );
-        avm_sdk::logged_assert!(scope.1.len() == 0, "errMrsc");
+        puya_sdk::logged_assert!(scope.1.len() == 0, "errMrsc");
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addRoot(
         &self,
         wallet: AppId,
         rekeyBack: bool,
         namespace: String,
-        root: avm_sdk::FixedBytes<32>,
+        root: puya_sdk::FixedBytes<32>,
         r#type: u64,
     ) {
         self.require_root_scope(wallet, namespace);
@@ -445,13 +445,13 @@ impl MetaPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateRoot(
         &self,
         wallet: AppId,
         rekeyBack: bool,
         namespace: String,
-        root: avm_sdk::FixedBytes<32>,
+        root: puya_sdk::FixedBytes<32>,
     ) {
         self.require_root_scope(wallet, namespace);
         let sender = get_spending_account(wallet);
@@ -470,7 +470,7 @@ impl MetaPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteRoot(&self, wallet: AppId, rekeyBack: bool, namespace: String) {
         self.require_root_scope(wallet, namespace);
         let sender = get_spending_account(wallet);
@@ -488,7 +488,7 @@ impl MetaPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addData(
         &self,
         wallet: AppId,
@@ -540,7 +540,7 @@ impl MetaPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteData(
         &self,
         wallet: AppId,
@@ -565,7 +565,7 @@ impl MetaPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addType(
         &self,
         wallet: AppId,
@@ -574,7 +574,7 @@ impl MetaPlugin {
         schemaList: DynamicArray<u8>,
     ) {
         let scope = self.scope(wallet);
-        avm_sdk::logged_assert!(scope.0.len() == 0 && scope.1.len() == 0, "errMtsc");
+        puya_sdk::logged_assert!(scope.0.len() == 0 && scope.1.len() == 0, "errMtsc");
         let sender = get_spending_account(wallet);
         emit_payment(
             true,

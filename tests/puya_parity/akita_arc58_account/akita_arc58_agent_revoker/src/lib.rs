@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, AppId, Bytes, String, TxnType, itxn};
+use puya_sdk::{Address, AppId, Bytes, String, TxnType, itxn};
 
 #[path = "../../common.rs"]
 mod common;
@@ -11,17 +11,17 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Arc58AgentRevoker",
 )]
 pub struct Arc58AgentRevoker {}
 
-#[avm_sdk::contract(name = "Arc58AgentRevoker")]
+#[puya_sdk::contract(name = "Arc58AgentRevoker")]
 impl Arc58AgentRevoker {
-    #[avm_sdk::method(name = "revokePlugin")]
+    #[puya_sdk::method(name = "revokePlugin")]
     pub fn revokePlugin(&self, wallet: u64, plugin: u64, caller: Address, escrow: String) {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);

@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState,
     String, TxnType, assert, global, intrinsics, itxn, logged_assert, logged_err, ops, tx,
 };
@@ -17,15 +17,15 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn invalidAction() -> ! {
-    avm_sdk::log(Bytes::from_str("ERR:errGacn"));
-    avm_sdk::abort()
+    puya_sdk::log(Bytes::from_str("ERR:errGacn"));
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Guild",
     avm_version = "13",
     state_totals(global_bytes = 24, global_uints = 12)
@@ -78,9 +78,9 @@ pub struct Guild {
     fee_token_reserves: BoxMap<u64, u64>,
 }
 
-#[avm_sdk::contract(name = "Guild")]
+#[puya_sdk::contract(name = "Guild")]
 impl Guild {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&self) {
         self.state.set(arc4::UInt8::from_u64(GUILD_STATE_DRAFT));
         self.proposal_id.set(1);
@@ -93,7 +93,7 @@ impl Guild {
     // Lifecycle
     // =========================================================================
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -1065,14 +1065,14 @@ impl Guild {
     // Guild configuration methods
     // =========================================================================
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn consensusConfigurationMbr(&self, config: Bytes) -> u64 {
         AbiCall::new(self.consensus.get(), SEL_CONSENSUS_CONFIGURATION_MBR)
             .args((config,))
             .submit_ret::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn configureConsensus(&self, mbrPayment: PaymentTxn, config: Bytes) {
         self.requireCreatorDraft();
         let amount = self.consensusConfigurationMbr(config);
@@ -1098,26 +1098,26 @@ impl Guild {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setup(&self, nickname: String, salt: FixedBytes<32>) -> u64 {
         self.requireCreatorDraft();
         self.createWallet(nickname, salt)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setProposalSettings(&self, actionType: u8, settings: GuildProposalSettings) {
         self.requireCreatorDraft();
         self.setSettingsForAction(actionType, settings, 0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setConsensusActionSettings(&self, code: u64, settings: GuildProposalSettings) {
         self.requireCreatorDraft();
         self.validateSettings(settings);
         self.consensus_actions.set(code, settings);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setProposalActionLimit(&self, limit: u64) {
         self.requireCreatorDraft();
         logged_assert!(
@@ -1127,7 +1127,7 @@ impl Guild {
         self.proposal_action_limit.set(limit);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setFeeAsset(&self, mbrPayment: PaymentTxn, asset: u64) {
         self.requireCreatorDraft();
         logged_assert!(
@@ -1138,18 +1138,18 @@ impl Guild {
         self.applyFeeAsset(asset);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn lockPluginSet(&self) {
         self.requireCreatorDraft();
         self.plugin_set_locked.set(1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn partiallyInitialize(&self) {
         self.activate(true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initialize(&self) {
         self.activate(false);
     }
@@ -1158,7 +1158,7 @@ impl Guild {
     // Proposal methods
     // =========================================================================
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newProposal(
         &self,
         payment: PaymentTxn,
@@ -1169,7 +1169,7 @@ impl Guild {
         self.draftProposal(payment, tx::sender(), 0, cid, actions, evidence)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newProposalWithFeeAsset(
         &self,
         payment: PaymentTxn,
@@ -1260,7 +1260,7 @@ impl Guild {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editProposal(
         &self,
         id: u64,
@@ -1300,7 +1300,7 @@ impl Guild {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editProposalWithPayment(
         &self,
         payment: PaymentTxn,
@@ -1347,7 +1347,7 @@ impl Guild {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editProposalWithFeeAsset(
         &self,
         payment: PaymentTxn,
@@ -1413,7 +1413,7 @@ impl Guild {
         self.reserveTokens(previous.feeAsset, tokenFee - previous.feeTokensPaid);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errGprp");
         let proposal = self.proposals.get(proposalID);
@@ -1445,7 +1445,7 @@ impl Guild {
         self.refundTokens(feeTokenPayer, feeAsset, tokenRefund);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn submitProposal(&self, proposalID: u64, evidence: Bytes) {
         logged_assert!(
             self.state.get().as_u64() != GUILD_STATE_DRAFT,
@@ -1509,7 +1509,7 @@ impl Guild {
         self.forwardTokenFee(proposal.feeAsset, tokenFee);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn voteProposal(
         &self,
         mbrPayment: PaymentTxn,
@@ -1554,7 +1554,7 @@ impl Guild {
         if voted { 0 } else { GUILD_VOTE_MBR }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errGprp");
         let proposal = self.proposals.get(proposalID);
@@ -1580,7 +1580,7 @@ impl Guild {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cleanupProposalConsensus(&self, proposalID: u64, voters: DynamicArray<Address>) -> u64 {
         logged_assert!(self.proposals.exists(proposalID), "errGprp");
         let proposal = self.proposals.get(proposalID);
@@ -1615,7 +1615,7 @@ impl Guild {
         remaining
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cancelProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errGprp");
         let proposal = self.proposals.get(proposalID);
@@ -1631,7 +1631,7 @@ impl Guild {
         self.releaseReserve(proposalID, proposal.payer, proposal.feesPaid, 0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn executeProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errGprp");
         let proposal = self.proposals.get(proposalID);
@@ -1866,7 +1866,7 @@ impl Guild {
         self.refund(proposal.payer, refund);
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(allow_actions = ["UpdateApplication"])]
     pub fn update(&self, newVersion: String) {
         if self.state.get().as_u64() == GUILD_STATE_DRAFT {
             logged_assert!(
@@ -1912,7 +1912,7 @@ impl Guild {
         self.version.set(newVersion);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sweep(&self) -> u64 {
         logged_assert!(
             self.state.get().as_u64() != GUILD_STATE_DRAFT
@@ -1931,7 +1931,7 @@ impl Guild {
         amount
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sweepFeeTokens(&self, asset: u64) -> u64 {
         logged_assert!(
             self.state.get().as_u64() != GUILD_STATE_DRAFT
@@ -1952,12 +1952,12 @@ impl Guild {
     // Read-only methods
     // =========================================================================
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn feeAssetCost(&self, asset: u64) -> u64 {
         self.feeAssetMbr(asset)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn sweepableFeeTokens(&self, asset: u64) -> u64 {
         let (balance, optedIn) = intrinsics::asset_holding_balance(
             global::current_application_address(),
@@ -1974,13 +1974,13 @@ impl Guild {
         if balance > held { balance - held } else { 0 }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn setupCost(&self) -> u64 {
         AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_COST)
             .submit_ret::<u64>()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn proposalCost(&self, actions: DynamicArray<(u8, Bytes)>) -> GuildProposalCostInfo {
         let consensus = self.consensus.get();
         let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR)
@@ -2072,27 +2072,27 @@ impl Guild {
         info
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getProposal(&self, proposalID: u64) -> GuildProposal {
         logged_assert!(self.proposals.exists(proposalID), "errGprp");
         self.proposals.get(proposalID)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getBallot(&self, proposalID: u64) -> GuildConsensusBallot {
         AbiCall::new(self.consensus.get(), SEL_CONSENSUS_GET_BALLOT)
             .args((proposalID,))
             .submit_ret::<GuildConsensusBallot>()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn mustGetExecution(&self, lease: FixedBytes<32>) -> GuildExecutionMetadata {
         let key = lease.as_bytes();
         logged_assert!(self.executions.exists(key), "errGacn");
         self.executions.get(key)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getConsensusActionSettings(&self, code: u64) -> GuildProposalSettings {
         if self.consensus_actions.exists(code) {
             return self.consensus_actions.get(code);
@@ -2100,17 +2100,17 @@ impl Guild {
         self.update_guild_proposal_settings.get()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn voteCost(&self, proposalID: u64, voter: Address) -> u64 {
         self.nextVoteCost(proposalID, voter)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn voteMbr(&self) -> u64 {
         AbiCall::new(self.consensus.get(), SEL_CONSENSUS_VOTE_MBR).submit_ret::<u64>()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn sweepable(&self) -> u64 {
         let free = self.freeBalance();
         if free > self.reserved.get() {
@@ -2120,11 +2120,11 @@ impl Guild {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn canChangePluginSet(&self) -> bool {
         self.plugin_set_locked.get() == 0
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn opUp(&self) {}
 }

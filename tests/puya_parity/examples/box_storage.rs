@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Array, BoxMap, BoxRef, Bytes, FixedArray, FixedBytes, ImmutableFixedArray, StateBox, String,
     arc4, assert, global, size_of, tx,
 };
@@ -9,7 +9,7 @@ pub type StaticInts = FixedArray<arc4::UInt8, 4>;
 pub type Bytes1024 = ImmutableFixedArray<arc4::Byte, 1024>;
 pub type ManyInts = FixedArray<u64, 513>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LargeStruct {
     pub a: Bytes1024,
@@ -22,7 +22,7 @@ pub struct LargeStruct {
     pub h: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct DynamicArrayInAStruct {
     pub a: u64,
@@ -31,7 +31,7 @@ pub struct DynamicArrayInAStruct {
     pub arr2: Array<u64>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct InnerStruct {
     pub c: u64,
@@ -39,7 +39,7 @@ pub struct InnerStruct {
     pub d: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NestedStruct {
     pub a: u64,
@@ -48,14 +48,14 @@ pub struct NestedStruct {
     pub b: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LargeNestedStruct {
     pub padding: FixedArray<arc4::Byte, 4096>,
     pub nested: NestedStruct,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct BoxContract {
     box_a: StateBox<u64>,
     #[state(key = "b")]
@@ -87,9 +87,9 @@ fn get_box_map_value_from_key_plus_1(bm: BoxMap<u64, String>, key: u64) -> Strin
     bm.get(key + 1)
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl BoxContract {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_boxes(&self, a: u64, b: arc4::DynamicBytes, c: arc4::String) {
         assert(size_of::<ManyInts>() > 4096);
         self.box_a.set(a);
@@ -134,14 +134,14 @@ impl BoxContract {
         );
         assert(
             self.box_d.slice(0, 5)
-                == avm_sdk::storage::box_extract_clamped(self.box_d.key(), 0, 5),
+                == puya_sdk::storage::box_extract_clamped(self.box_d.key(), 0, 5),
         );
         assert(box_d_val.extract(0, 2) == b_nat.extract(0, 2));
 
         assert(self.box_large.length_checked() == size_of::<LargeStruct>());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn check_keys(&self) {
         assert(self.box_a.key() == Bytes::from_slice(b"box_a"));
         assert(self.box_b.key() == Bytes::from_slice(b"b"));
@@ -149,59 +149,59 @@ impl BoxContract {
         assert(self.box_large.key() == Bytes::from_slice(b"box_large"));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn create_many_ints(&self) {
         let _ = self.many_ints.create();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_many_ints(&self, index: u64, value: u64) {
         self.many_ints.as_view().set_item(index, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn create_big_fixed_bytes(&self) {
         let _ = self.big_fixed_bytes.create();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn update_big_fixed_bytes(&self, start_index: u64, value: Bytes) {
         self.big_fixed_bytes.splice(start_index, value.len(), value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn assert_big_fixed_bytes(&self, index: u64, value: Bytes) {
         assert(self.big_fixed_bytes.extract(index, 1) == value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn slice_big_fixed_bytes(&self, start: u64, end: u64) -> Bytes {
-        avm_sdk::storage::box_extract_clamped(self.big_fixed_bytes.key(), start, end)
+        puya_sdk::storage::box_extract_clamped(self.big_fixed_bytes.key(), start, end)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn create_big_bytes(&self, size: u64) {
         let _ = self.big_bytes.create_with_size(size);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn update_big_bytes(&self, start_index: u64, value: Bytes) {
         self.big_bytes.splice(start_index, value.len(), value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn assert_big_bytes(&self, index: u64, value: Bytes) {
         assert(self.big_bytes.extract(index, 1) == value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn slice_big_bytes(&self, start: u64, end: u64) -> Bytes {
         self.big_bytes.slice(start, end)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sum_many_ints(&self) -> u64 {
-        avm_sdk::ensure_budget(10_500);
+        puya_sdk::ensure_budget(10_500);
         let mut total = 0u64;
         let view = self.many_ints.as_view();
         let mut i = 0u64;
@@ -212,7 +212,7 @@ impl BoxContract {
         total
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete_boxes(&self) {
         let _ = self.box_a.delete();
         let _ = self.box_b.delete();
@@ -233,13 +233,13 @@ impl BoxContract {
         let _ = self.box_large.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn indirect_extract_and_replace(&self) {
         let e = self.box_large.field_e().get();
         self.box_large.field_e().set(e + 1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn read_boxes(&self) -> (u64, Bytes, arc4::String, u64) {
         (
             get_box_value_plus_1(self.box_a.as_proxy()) - 1,
@@ -249,7 +249,7 @@ impl BoxContract {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn boxes_exist(&self) -> (bool, bool, bool, bool) {
         (
             self.box_a.exists(),
@@ -259,7 +259,7 @@ impl BoxContract {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn create_dynamic_arr_struct(&self) {
         self.dynamic_arr_struct.set(DynamicArrayInAStruct {
             a: tx::num_app_args(),
@@ -269,12 +269,12 @@ impl BoxContract {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete_dynamic_arr_struct(&self) {
         let _ = self.dynamic_arr_struct.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn append_dynamic_arr_struct(&self, times: u64) -> u64 {
         let arr = self.dynamic_arr_struct.field_arr();
         let mut i = 0u64;
@@ -285,7 +285,7 @@ impl BoxContract {
         arr.len()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pop_dynamic_arr_struct(&self, times: u64) -> u64 {
         let arr = self.dynamic_arr_struct.field_arr();
         let mut i = 0u64;
@@ -296,7 +296,7 @@ impl BoxContract {
         arr.len()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_nested_struct(&self, s: NestedStruct) {
         let b = StateBox::<LargeNestedStruct>::new(b"box");
         assert(s.a != 0);
@@ -311,7 +311,7 @@ impl BoxContract {
         b.replace(tail_offset, struct_bytes);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_write(&self, index: u64, value: u64) {
         let b = StateBox::<LargeNestedStruct>::new(b"box");
         let nested = b.field_nested();
@@ -329,7 +329,7 @@ impl BoxContract {
             .set_item(index, value + 5);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_read(&self, i1: u64, i2: u64, i3: u64) -> u64 {
         let b = StateBox::<LargeNestedStruct>::new(b"box");
         let nested = b.field_nested();
@@ -348,7 +348,7 @@ impl BoxContract {
         a + bv + arr_arr + c + d + woah_arr_arr
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sum_dynamic_arr_struct(&self) -> u64 {
         let a = self.dynamic_arr_struct.field_a().get();
         let b = self.dynamic_arr_struct.field_b().get();
@@ -372,17 +372,17 @@ impl BoxContract {
         total
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn create_bools(&self) {
         let _ = self.too_many_bools.create();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_bool(&self, index: u64, value: bool) {
         self.too_many_bools.as_view().set_item(index, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sum_bools(&self, stop_at_total: u64) -> u64 {
         let mut total = 0u64;
         let view = self.too_many_bools.as_view();
@@ -399,17 +399,17 @@ impl BoxContract {
         total
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn create_dynamic_box(&self) {
         self.dynamic_box.set(Array::new());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete_dynamic_box(&self) {
         let _ = self.dynamic_box.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn append_dynamic_box(&self, times: u64) -> u64 {
         let view = self.dynamic_box.as_view();
         let mut i = 0u64;
@@ -420,7 +420,7 @@ impl BoxContract {
         view.len()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pop_dynamic_box(&self, times: u64) -> u64 {
         let view = self.dynamic_box.as_view();
         let mut i = 0u64;
@@ -431,7 +431,7 @@ impl BoxContract {
         view.len()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sum_dynamic_box(&self) -> u64 {
         let view = self.dynamic_box.as_view();
         let mut total = 0u64;
@@ -444,17 +444,17 @@ impl BoxContract {
         total
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn write_dynamic_box(&self, index: u64, value: u64) {
         self.dynamic_box.as_view().set_item(index, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn write_dynamic_arr_struct(&self, index: u64, value: u64) {
         self.dynamic_arr_struct.field_arr().set_item(index, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn slice_box(&self) {
         let box_0 = BoxRef::from_bytes_key(String::from_str("0").as_bytes());
         box_0.put(Bytes::from_slice(b"Testing testing 123"));
@@ -462,12 +462,12 @@ impl BoxContract {
 
         self.box_c.set(arc4::String::from_str("Hello"));
         assert(
-            avm_sdk::storage::box_extract_clamped(self.box_c.key(), 2, 10)
+            puya_sdk::storage::box_extract_clamped(self.box_c.key(), 2, 10)
                 == Bytes::from_slice(b"Hello"),
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn arc4_box(&self) {
         let box_d = StateBox::<StaticInts>::from_bytes_key(Bytes::from_slice(b"d"));
         box_d.set(StaticInts::from((
@@ -483,7 +483,7 @@ impl BoxContract {
         assert(v.get(3).as_u64() == 3);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn test_box_ref(&self) {
         let box_ref = BoxRef::new(b"blob");
         assert(!box_ref.exists());
@@ -523,7 +523,7 @@ impl BoxContract {
         let _ = self.box_ref.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_test(&self) {
         let key_0 = 0u64;
         let key_1 = 1u64;
@@ -551,22 +551,22 @@ impl BoxContract {
         let _ = tmp_box_map.delete(key_1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_set(&self, key: u64, value: String) {
         self.box_map.set(key, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_get(&self, key: u64) -> String {
         self.box_map.get(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_del(&self, key: u64) {
         let _ = self.box_map.delete(key);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_exists(&self, key: u64) -> bool {
         self.box_map.exists(key)
     }
@@ -574,5 +574,5 @@ impl BoxContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

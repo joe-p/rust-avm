@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{contract, logged_assert, logged_err, method};
+use puya_sdk::{contract, logged_assert, logged_err, method};
 
 #[contract]
 pub struct LoggedErrorsContract;
@@ -44,5 +44,5 @@ impl LoggedErrorsContract {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

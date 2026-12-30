@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiCallArgs, AbiPayment, Arc4Codec};
-use avm_sdk::{Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState};
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiCallArgs, AbiPayment, Arc4Codec};
+use puya_sdk::{Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState};
 
 #[path = "../../common.rs"]
 mod common;
@@ -13,12 +13,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const MAX_POLICY_ENTRIES: u64 = 8;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "InferencePlugin",
     avm_version = 13,
 )]
@@ -26,7 +26,7 @@ pub struct InferencePlugin {
     registry: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "InferencePlugin")]
+#[puya_sdk::contract(name = "InferencePlugin")]
 impl InferencePlugin {
     fn listed(&self, list: DynamicArray<u64>, value: u64) -> bool {
         let len = list.len();
@@ -42,7 +42,7 @@ impl InferencePlugin {
 
     fn require_admin_window(&self, wallet: AppId) {
         let grant = grant_context(wallet);
-        avm_sdk::logged_assert!(is_admin_window(wallet, &grant), "errIpdn");
+        puya_sdk::logged_assert!(is_admin_window(wallet, &grant), "errIpdn");
     }
 
     #[inline(always)]
@@ -61,13 +61,13 @@ impl InferencePlugin {
             .submit();
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, registry: AppId) {
-        avm_sdk::logged_assert!(registry.0 > 0, "errMreg");
+        puya_sdk::logged_assert!(registry.0 > 0, "errMreg");
         self.registry.set(registry);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn open(
         &self,
         wallet: AppId,
@@ -82,7 +82,7 @@ impl InferencePlugin {
         if !is_admin_window(wallet, &grant) {
             let body = policy_body(wallet, &grant, self.registry.get());
             let policy: InferencePolicy = arc4::decode(body);
-            avm_sdk::logged_assert!(policy.network == network.0, "errIpdn");
+            puya_sdk::logged_assert!(policy.network == network.0, "errIpdn");
             let provider_allowed = self.listed(policy.providers, provider);
             let mut asset_allowed = false;
             let assets = policy.assets;
@@ -93,8 +93,8 @@ impl InferencePlugin {
                 }
                 i += 1;
             }
-            avm_sdk::logged_assert!(provider_allowed && asset_allowed, "errIpdn");
-            avm_sdk::logged_assert!(maxPrice <= policy.maxPrice, "errIpcp");
+            puya_sdk::logged_assert!(provider_allowed && asset_allowed, "errIpdn");
+            puya_sdk::logged_assert!(maxPrice <= policy.maxPrice, "errIpcp");
         }
         let sender = get_controlled_spending_account(wallet);
         let network_addr = network.address();
@@ -126,7 +126,7 @@ impl InferencePlugin {
         }
     }
 
-    #[avm_sdk::method(name = "openPooled")]
+    #[puya_sdk::method(name = "openPooled")]
     pub fn open_pooled(
         &self,
         wallet: AppId,
@@ -142,9 +142,9 @@ impl InferencePlugin {
         if !is_admin_window(wallet, &grant) {
             let body = policy_body(wallet, &grant, self.registry.get());
             let policy: InferencePolicy = arc4::decode(body);
-            avm_sdk::logged_assert!(policy.network == network.0, "errIpdn");
-            avm_sdk::logged_assert!(self.listed(policy.providers, provider), "errIpdn");
-            avm_sdk::logged_assert!(maxPrice <= policy.maxPrice, "errIpcp");
+            puya_sdk::logged_assert!(policy.network == network.0, "errIpdn");
+            puya_sdk::logged_assert!(self.listed(policy.providers, provider), "errIpdn");
+            puya_sdk::logged_assert!(maxPrice <= policy.maxPrice, "errIpcp");
         }
         let sender = get_controlled_spending_account(wallet);
         AbiPayment::new(network.address(), INFERENCE_TICKET_MBR)
@@ -159,7 +159,7 @@ impl InferencePlugin {
             .submit_ret::<FixedBytes<32>>()
     }
 
-    #[avm_sdk::method(name = "setSettings")]
+    #[puya_sdk::method(name = "setSettings")]
     pub fn set_settings(
         &self,
         wallet: AppId,
@@ -178,7 +178,7 @@ impl InferencePlugin {
         );
     }
 
-    #[avm_sdk::method(name = "setPaymentAsset")]
+    #[puya_sdk::method(name = "setPaymentAsset")]
     pub fn set_payment_asset(
         &self,
         wallet: AppId,
@@ -203,7 +203,7 @@ impl InferencePlugin {
             .submit();
     }
 
-    #[avm_sdk::method(name = "setProviderStatus")]
+    #[puya_sdk::method(name = "setProviderStatus")]
     pub fn set_provider_status(
         &self,
         wallet: AppId,
@@ -223,7 +223,7 @@ impl InferencePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn slash(
         &self,
         wallet: AppId,
@@ -244,7 +244,7 @@ impl InferencePlugin {
         );
     }
 
-    #[avm_sdk::method(name = "setAdmin")]
+    #[puya_sdk::method(name = "setAdmin")]
     pub fn set_admin(
         &self,
         wallet: AppId,
@@ -263,29 +263,29 @@ impl InferencePlugin {
         );
     }
 
-    #[avm_sdk::method(name = "validatePolicy", readonly)]
+    #[puya_sdk::method(name = "validatePolicy", readonly)]
     pub fn validate_policy(&self, body: Bytes) {
         let policy: InferencePolicy = arc4::decode(body);
-        avm_sdk::logged_assert!(policy.arc4_encode() == body, "errIpen");
-        avm_sdk::logged_assert!(policy.network != 0 && policy.maxPrice > 0, "errIpfl");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(policy.arc4_encode() == body, "errIpen");
+        puya_sdk::logged_assert!(policy.network != 0 && policy.maxPrice > 0, "errIpfl");
+        puya_sdk::logged_assert!(
             policy.providers.len() > 0 && policy.providers.len() <= MAX_POLICY_ENTRIES,
             "errIpfl"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             policy.assets.len() > 0 && policy.assets.len() <= MAX_POLICY_ENTRIES,
             "errIpfl"
         );
         let providers = policy.providers;
         let mut i = 1u64;
         while i < providers.len() {
-            avm_sdk::logged_assert!(providers.get(i) > providers.get(i - 1), "errIpfl");
+            puya_sdk::logged_assert!(providers.get(i) > providers.get(i - 1), "errIpfl");
             i += 1;
         }
         let assets = policy.assets;
         let mut j = 1u64;
         while j < assets.len() {
-            avm_sdk::logged_assert!(assets.get(j) > assets.get(j - 1), "errIpfl");
+            puya_sdk::logged_assert!(assets.get(j) > assets.get(j - 1), "errIpfl");
             j += 1;
         }
     }

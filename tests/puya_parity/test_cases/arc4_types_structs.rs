@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{Bool, Byte, DynamicBytes, UFixed, UInt64};
-use avm_sdk::{Bytes, approval, arc4_struct, assert, clear};
+use puya_sdk::arc4::{Bool, Byte, DynamicBytes, UFixed, UInt64};
+use puya_sdk::{Bytes, approval, arc4_struct, assert, clear};
 
 type Decimal9 = UFixed<64, 9>;
 
@@ -52,16 +52,16 @@ fn add_decimal(a: Decimal9, b: Decimal9) -> Decimal9 {
 #[approval]
 pub fn approval() -> u64 {
     let v1 = Vector {
-        y: avm_sdk::ufixed!("2.5", 64, 9),
-        x: avm_sdk::ufixed!("1.5", 64, 9),
+        y: puya_sdk::ufixed!("2.5", 64, 9),
+        x: puya_sdk::ufixed!("1.5", 64, 9),
     };
     let v2 = Vector {
-        x: add_decimal(v1.x, avm_sdk::ufixed!("0.5", 64, 9)),
+        x: add_decimal(v1.x, puya_sdk::ufixed!("0.5", 64, 9)),
         y: v1.y,
     };
     let v2_roundtrip = Vector::from_bytes(v2.to_bytes());
     assert(v2 == v2_roundtrip);
-    avm_sdk::log(v2.to_bytes());
+    puya_sdk::log(v2.to_bytes());
 
     let flags = Flags {
         a: Bool::new(true),
@@ -70,10 +70,10 @@ pub fn approval() -> u64 {
         d: Bool::new(false),
     };
     assert(flags.to_bytes() == Bytes::from_slice(&[0xa0]));
-    avm_sdk::log(flags.to_bytes());
+    puya_sdk::log(flags.to_bytes());
 
     let vf = VectorFlags { vector: v1, flags };
-    assert(vf.vector.x == avm_sdk::ufixed!("1.5", 64, 9));
+    assert(vf.vector.x == puya_sdk::ufixed!("1.5", 64, 9));
     assert(vf.flags.c == true);
 
     let fbm = FrozenButMutable {
@@ -105,5 +105,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

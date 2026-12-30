@@ -1,30 +1,30 @@
 #![no_std]
 
-use avm_sdk::{AppId, Arc4Codec, Bytes, GlobalState, TxnType, arc4, assert, itxn};
+use puya_sdk::{AppId, Arc4Codec, Bytes, GlobalState, TxnType, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-const HELLO_WORLD_APPROVAL: &[u8] = avm_macros::hex!(
+const HELLO_WORLD_APPROVAL: &[u8] = puya_macros::hex!(
     "0a200101311b410026800402bece11361a008e0100010031191444311844361a018800158004151f7c754c50b02243311914443118144422438a01018bff570200800748656c6c6f2c204c504915165706004c5089"
 );
 const HELLO_WORLD_CLEAR: &[u8] = &[0x0a, 0x81, 0x01];
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct Greeter {
     pub hello_app: GlobalState<AppId>,
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl Greeter {
-    #[avm_macros::init]
+    #[puya_macros::init]
     pub fn init(&self) {
         self.hello_app.set(AppId(0));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn bootstrap(&self) -> u64 {
         assert(self.hello_app.value().0 == 0);
         itxn::begin();
@@ -38,18 +38,18 @@ impl Greeter {
         created.0
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn log_greetings(&self, name: arc4::String) {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(self.hello_app.value());
-        itxn::field_application_args(Bytes::from_slice(avm_macros::selector!(
+        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
             "hello(string)string"
         )));
         itxn::field_application_args(name.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
         let greeting = arc4::abi_return::<arc4::String>();
-        avm_sdk::log_many!(Bytes::from_str("HelloWorld returned: "), greeting.native());
+        puya_sdk::log_many!(Bytes::from_str("HelloWorld returned: "), greeting.native());
     }
 }

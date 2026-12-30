@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AvmString, Bytes, FixedBytes, BigUInt, approval, assert, clear, crypto, intrinsics,
     ops, packed, tx,
 };
@@ -32,7 +32,7 @@ pub fn approval() -> bool {
     assert(crypto::sha3_256(big.as_bytes()).len() == 32);
 
     // Byte ops on packed struct / FixedBytes / String
-    let st_bytes = avm_sdk::Packable::to_bytes(st);
+    let st_bytes = puya_sdk::Packable::to_bytes(st);
     assert(st_bytes.len() == 9);
     assert(st_bytes.extract_u64(0) == 42);
     assert(fb.as_bytes().extract_u32(0) != 0);

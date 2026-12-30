@@ -3,8 +3,8 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::{
     Address, AppId, Arc4Codec, Bytes, FixedBytes, GlobalState, String, TxnType, assert, global,
     intrinsics, itxn, tx,
 };
@@ -80,7 +80,7 @@ pub const ERR_GUILD_COST_LIMIT_EXCEEDED: &str = "errGcle";
 // ARC-4 types shared with Akita DAO / target contracts (decoded, not exposed in plugin ABI)
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AkitaAppList {
     pub staking: u64,
@@ -97,7 +97,7 @@ pub struct AkitaAppList {
     pub wallet: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginAppList {
     pub optin: u64,
@@ -105,7 +105,7 @@ pub struct PluginAppList {
     pub update: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct OtherAppList {
     pub vrfBeacon: u64,
@@ -121,14 +121,14 @@ pub struct OtherAppList {
 // ABI structs exposed by plugins
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct RootKey {
     pub address: Address,
     pub name: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AddRewardParams {
     pub asset: u64,
@@ -139,7 +139,7 @@ pub struct AddRewardParams {
     pub winnerCount: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct StakingPoolMBRData {
     pub entries: u64,
@@ -149,21 +149,21 @@ pub struct StakingPoolMBRData {
     pub disbursements: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct RewardsMBRData {
     pub disbursements: u64,
     pub userAllocations: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct SubscriptionKey {
     pub address: Address,
     pub id: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalSettings {
     pub fee: u64,
@@ -174,7 +174,7 @@ pub struct GuildProposalSettings {
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildProposalSettingsConfig {
     pub upgradeApp: GuildProposalSettings,
@@ -188,21 +188,21 @@ pub struct GuildProposalSettingsConfig {
     pub updateGuild: GuildProposalSettings,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildBaseConfig {
     pub proposalActionLimit: u64,
     pub proposalSettings: GuildProposalSettingsConfig,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildDeployment {
     pub guild: u64,
     pub consensus: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildCreated {
     pub guild: u64,
@@ -247,7 +247,7 @@ pub fn get_other_app_list(akita_dao: u64) -> OtherAppList {
 }
 
 pub fn require_akita_dao_wallet(akita_dao: u64) {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         tx::sender() == get_dao_wallet_address(akita_dao),
         "errNdao"
     );
@@ -263,7 +263,7 @@ pub fn get_controlled_spending_account(wallet: u64) -> Address {
     let sender = Address::from_bytes_unchecked(spending_bytes);
     let (auth, ok) = intrinsics::acct_params_auth_addr(sender);
     assert(ok);
-    avm_sdk::logged_assert!(auth == global::current_application_address(), "errNath");
+    puya_sdk::logged_assert!(auth == global::current_application_address(), "errNath");
     sender
 }
 
@@ -292,7 +292,7 @@ pub fn is_genuine_wallet(wallet: u64, wallet_factory: u64) -> bool {
 pub fn get_origin_account(wallet: u64) -> Address {
     let (controlled_bytes, exists) =
         intrinsics::app_global_get_ex_bytes(wallet, Bytes::from_slice(PRINCIPAL_KEY_CONTROLLED));
-    avm_sdk::logged_assert!(exists && controlled_bytes.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(exists && controlled_bytes.len() == 32, "errIwlt");
     Address::from_bytes_unchecked(controlled_bytes)
 }
 
@@ -350,13 +350,13 @@ fn resolve_principal_ctx(
     }
     if !is_genuine_wallet(hint, wallet_factory) {
         if strict {
-            avm_sdk::logged_err!("errHnwl");
+            puya_sdk::logged_err!("errHnwl");
         }
         return plain_principal(sender);
     }
     if caller_app == 0 {
         if strict {
-            avm_sdk::logged_err!("errHtop");
+            puya_sdk::logged_err!("errHtop");
         }
         return plain_principal(sender);
     }
@@ -370,7 +370,7 @@ fn resolve_principal_ctx(
             && sender != caller_addr)
         {
             if strict {
-                avm_sdk::logged_err!("errHnbd");
+                puya_sdk::logged_err!("errHnbd");
             }
             return plain_principal(sender);
         }
@@ -380,7 +380,7 @@ fn resolve_principal_ctx(
         intrinsics::app_global_get_ex_bytes(hint, Bytes::from_slice(PRINCIPAL_KEY_CONTROLLED));
     if !(controlled_exists && controlled_bytes.len() == 32) {
         if strict {
-            avm_sdk::logged_err!("errIwlt");
+            puya_sdk::logged_err!("errIwlt");
         }
         return plain_principal(sender);
     }
@@ -406,13 +406,13 @@ fn resolve_principal_ctx(
 }
 
 pub fn plugin_principal(wallet: u64, wallet_factory: u64) -> Principal {
-    avm_sdk::logged_assert!(is_genuine_wallet(wallet, wallet_factory), "errHnwl");
+    puya_sdk::logged_assert!(is_genuine_wallet(wallet, wallet_factory), "errHnwl");
     let (spending, spending_exists) =
         intrinsics::app_global_get_ex_bytes(wallet, Bytes::from_slice(PRINCIPAL_KEY_SPENDING));
-    avm_sdk::logged_assert!(spending_exists && spending.len() == 32, "errHnbd");
+    puya_sdk::logged_assert!(spending_exists && spending.len() == 32, "errHnbd");
     let spender = Address::from_bytes(spending);
     let auth = auth_addr_of(spender);
-    avm_sdk::logged_assert!(auth == global::current_application_address(), "errNath");
+    puya_sdk::logged_assert!(auth == global::current_application_address(), "errNath");
     resolve_principal_ctx(
         wallet_factory,
         wallet,
@@ -436,7 +436,7 @@ pub fn gate_ctx(p: Principal) -> (Address, u64, Address) {
 // EscrowFactory legacy wallet lookup
 // ============================================================================
 
-pub const ESCROW_GET_SELECTOR: &[u8; 4] = avm_sdk::selector!("get(address)byte[]");
+pub const ESCROW_GET_SELECTOR: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
 
 pub fn legacy_wallet_of(akita_dao: u64, address: Address) -> u64 {
     let escrow_factory = get_other_app_list(akita_dao).escrow;
@@ -553,7 +553,7 @@ pub fn asset_transfer_fields(
     close_to: Option<Address>,
 ) {
     itxn::field_type_enum(TxnType::AssetTransfer);
-    itxn::field_xfer_asset(avm_sdk::AssetId(asset));
+    itxn::field_xfer_asset(puya_sdk::AssetId(asset));
     itxn::field_asset_receiver(receiver);
     itxn::field_asset_amount(amount);
     if let Some(s) = sender {
@@ -626,15 +626,15 @@ pub fn rewards_mbr(title: String, note: String) -> RewardsMBRData {
     }
 }
 
-pub type Proof = avm_sdk::Array<FixedBytes<32>>;
+pub type Proof = puya_sdk::Array<FixedBytes<32>>;
 
 // ============================================================================
 // Shared Akita base contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by the
-/// classic Akita plugins in this group through `#[avm_sdk::contract]` state traits.
-#[avm_sdk::contract]
+/// classic Akita plugins in this group through `#[puya_sdk::contract]` state traits.
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     fn version(&self) -> GlobalState<String>;
 
@@ -643,22 +643,22 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
         require_akita_dao_wallet(self.akita_dao().get());
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn opUp(&self) {}
 }
 
 /// Shared `RewardsPlugin` MBR calculation.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait BaseRewards {
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn mbr(&self, title: String, note: String) -> RewardsMBRData {
         rewards_mbr(title, note)
     }

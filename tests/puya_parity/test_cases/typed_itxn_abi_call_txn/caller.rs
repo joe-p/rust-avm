@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{AppId, Arc4Codec, Bytes, TxnType, arc4, assert, itxn};
+use puya_sdk::{AppId, Arc4Codec, Bytes, TxnType, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[inline(always)]
@@ -31,16 +31,16 @@ fn submit_acfg_and_call(app: AppId, selector: &[u8; 4], a: Bytes, b: Bytes, note
 
 /// Mirrors `test_cases/typed_itxn_abi_call_txn/caller.py`: `itxn.abi_call(...).submit()`
 /// only decodes `itxn LastLog` when `.result` is actually accessed.
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct Caller;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl Caller {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_call_with_txn(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            avm_macros::selector!("call_with_txn(byte[],txn,byte[])uint64"),
+            puya_macros::selector!("call_with_txn(byte[],txn,byte[])uint64"),
             a,
             b,
             None,
@@ -49,33 +49,33 @@ impl Caller {
         assert(asset_id != 0);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_call_with_acfg(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            avm_macros::selector!("call_with_acfg(byte[],acfg,byte[])uint64"),
+            puya_macros::selector!("call_with_acfg(byte[],acfg,byte[])uint64"),
             a,
             b,
             None,
         );
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_call_with_infer(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            avm_macros::selector!("call_with_acfg(byte[],acfg,byte[])uint64"),
+            puya_macros::selector!("call_with_acfg(byte[],acfg,byte[])uint64"),
             a,
             b,
             None,
         );
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_call_with_acfg_no_return(&self, a: Bytes, b: Bytes, app: AppId) {
         submit_acfg_and_call(
             app,
-            avm_macros::selector!("call_with_acfg_no_return(byte[],acfg,byte[])void"),
+            puya_macros::selector!("call_with_acfg_no_return(byte[],acfg,byte[])void"),
             a,
             b,
             Some(Bytes::from_str("1")),

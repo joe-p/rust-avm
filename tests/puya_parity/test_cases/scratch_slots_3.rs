@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::contract;
+use puya_sdk::contract;
 
 #[contract(scratch_slots = "")]
 pub struct MyOtherContract;
@@ -14,5 +14,5 @@ impl MyOtherContract {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

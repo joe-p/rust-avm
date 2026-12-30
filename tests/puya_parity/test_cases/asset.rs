@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     AssetId, Bytes, GlobalState, TxnType, assert, contract, global, init, itxn, tx,
 };
 
@@ -65,5 +65,5 @@ impl Reference {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

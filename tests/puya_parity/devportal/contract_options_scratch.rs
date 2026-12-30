@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{contract, method, scratch};
+use puya_sdk::{contract, method, scratch};
 
 #[contract(scratch_slots = "200..256")]
 pub struct ContractWithScratchReservation;
@@ -20,5 +20,5 @@ impl ContractWithScratchReservation {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

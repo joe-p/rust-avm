@@ -16,7 +16,7 @@ fn checked_half(x: u64) -> u64 {
     x / 2
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub fn approval() -> u64 {
     checked_half(42)
 }

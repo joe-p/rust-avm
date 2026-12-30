@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{GlobalState, contract, init};
+use puya_sdk::{GlobalState, contract, init};
 
 #[contract]
 pub struct MinimumARC4 {
@@ -17,5 +17,5 @@ impl MinimumARC4 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

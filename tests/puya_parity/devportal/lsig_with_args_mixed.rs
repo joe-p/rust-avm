@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{Address, DynamicBytes, TxnType, assert, crypto, global, lsig, tx};
+use puya_sdk::{Address, DynamicBytes, TxnType, assert, crypto, global, lsig, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig(name = "MixedArgsLsig", avm_version = 11)]
+#[puya_macros::logicsig(name = "MixedArgsLsig", avm_version = 11)]
 pub fn mixed_args(amount: u64, recipient: Address, note: DynamicBytes) -> u64 {
     assert(tx::type_enum() == TxnType::Payment as u64);
     assert(tx::receiver() == recipient);

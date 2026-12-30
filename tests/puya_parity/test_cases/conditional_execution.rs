@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{GlobalState, approval, assert, clear};
+use puya_sdk::{GlobalState, approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

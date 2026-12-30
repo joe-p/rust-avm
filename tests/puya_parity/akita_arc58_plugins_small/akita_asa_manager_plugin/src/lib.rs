@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
-use avm_sdk::{Address, AppId, Array, AssetId, Bytes, String, TxnType, assert, global, itxn, tx};
+use puya_sdk::gtxn::{PaymentTransaction, TransactionBase};
+use puya_sdk::{Address, AppId, Array, AssetId, Bytes, String, TxnType, assert, global, itxn, tx};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,7 +12,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 pub type CreateAssetParams = (
@@ -28,15 +28,15 @@ pub type CreateAssetParams = (
     String,
 );
 
-#[avm_sdk::contract(name = "AsaManagerPlugin")]
+#[puya_sdk::contract(name = "AsaManagerPlugin")]
 pub struct AsaManagerPlugin {}
 
-#[avm_sdk::contract(name = "AsaManagerPlugin")]
+#[puya_sdk::contract(name = "AsaManagerPlugin")]
 impl AsaManagerPlugin {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn opUp(&self) {}
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn mint(
         &self,
         wallet: AppId,
@@ -46,8 +46,8 @@ impl AsaManagerPlugin {
     ) -> Array<u64> {
         let sender = get_controlled_spending_account(wallet);
 
-        avm_sdk::logged_assert!(mbrPayment.receiver() == sender, "errIpay");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(mbrPayment.receiver() == sender, "errIpay");
+        puya_sdk::logged_assert!(
             mbrPayment.amount() == global::asset_create_min_balance() * assets.len(),
             "errIpay"
         );
@@ -95,7 +95,7 @@ impl AsaManagerPlugin {
         assetsCreated
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete(&self, wallet: AppId, rekeyBack: bool, assets: Array<u64>) {
         let sender = get_controlled_spending_account(wallet);
         let mut i: u64 = 0;

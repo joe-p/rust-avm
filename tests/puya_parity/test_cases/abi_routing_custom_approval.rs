@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, assert, contract, init, method, tx};
+use puya_sdk::{Bytes, assert, contract, init, method, tx};
 
 #[contract]
 pub struct CustomApproval;
@@ -14,11 +14,11 @@ impl CustomApproval {
 
     pub fn approval_program(&mut self) -> bool {
         if tx::num_app_args() == 2 && tx::app_arg(1) == Bytes::from_u64(42) {
-            avm_sdk::log(Bytes::from_str("🎉🎉🎉"));
+            puya_sdk::log(Bytes::from_str("🎉🎉🎉"));
         }
-        let result = self.__avm_abi_router();
+        let result = self.__puya_abi_router();
         if !result {
-            avm_sdk::log(Bytes::from_str("fallback"));
+            puya_sdk::log(Bytes::from_str("fallback"));
         }
         result
     }
@@ -31,5 +31,5 @@ impl CustomApproval {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::intrinsics;
-use avm_sdk::{Address, AppId, Bytes, assert, contract, method, template_var};
+use puya_sdk::intrinsics;
+use puya_sdk::{Address, AppId, Bytes, assert, contract, method, template_var};
 
 #[contract]
 pub struct ReferenceAccountApp;
@@ -29,5 +29,5 @@ impl ReferenceAccountApp {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

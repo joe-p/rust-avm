@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::Arc4Codec;
-use avm_sdk::{
+use puya_sdk::arc4::Arc4Codec;
+use puya_sdk::{
     Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, intrinsics,
 };
 
@@ -15,10 +15,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "RafflePlugin",
 )]
 pub struct RafflePlugin {
@@ -26,9 +26,9 @@ pub struct RafflePlugin {
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait RafflePluginTail {
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn mbr(&self) -> RaffleMBRData {
         RaffleMBRData {
             entries: RAFFLE_MBR_ENTRIES,
@@ -40,11 +40,11 @@ pub trait RafflePluginTail {
 
 impl AkitaBaseState for RafflePlugin {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "RafflePlugin",
 )]
 impl RafflePlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, factory: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
@@ -56,7 +56,7 @@ impl RafflePlugin {
     }
 
     fn assertRaffle(&self, appId: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             appId.creator() == self.factory.value().address(),
             "errCnrf"
         );
@@ -104,7 +104,7 @@ impl RafflePlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(AppId(wallet));
         let sender_prize_balance = intrinsics::asset_holding_balance(sender, AssetId(prizeID)).0;
-        avm_sdk::logged_assert!(sender_prize_balance >= prizeAmount, "errNena");
+        puya_sdk::logged_assert!(sender_prize_balance >= prizeAmount, "errNena");
 
         self.ensureFactoryOptedIn(sender, prizeID);
         self.ensureFactoryOptedIn(sender, ticketAssetID);
@@ -168,7 +168,7 @@ impl RafflePlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(AppId(wallet));
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             get_prize_box_owner(self.akita_dao().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
@@ -215,7 +215,7 @@ impl RafflePlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newRaffle(
         &self,
         wallet: u64,
@@ -252,7 +252,7 @@ impl RafflePlugin {
         )
     }
 
-    #[avm_sdk::method(name = "newRaffle")]
+    #[puya_sdk::method(name = "newRaffle")]
     pub fn newRaffleWithMinEntries(
         &self,
         wallet: u64,
@@ -290,7 +290,7 @@ impl RafflePlugin {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newPrizeBoxRaffle(
         &self,
         wallet: u64,
@@ -321,7 +321,7 @@ impl RafflePlugin {
         )
     }
 
-    #[avm_sdk::method(name = "newPrizeBoxRaffle")]
+    #[puya_sdk::method(name = "newPrizeBoxRaffle")]
     pub fn newPrizeBoxRaffleWithMinEntries(
         &self,
         wallet: u64,
@@ -353,7 +353,7 @@ impl RafflePlugin {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn enter(
         &self,
         wallet: u64,
@@ -504,7 +504,7 @@ impl RafflePlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn add(
         &self,
         wallet: u64,
@@ -641,7 +641,7 @@ impl RafflePlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setMinEntries(
         &self,
         wallet: u64,
@@ -663,7 +663,7 @@ impl RafflePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn raffle(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertRaffle(AppId(appId));
@@ -679,7 +679,7 @@ impl RafflePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn findWinner(
         &self,
         wallet: u64,
@@ -701,7 +701,7 @@ impl RafflePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimRafflePrize(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertRaffle(AppId(appId));
@@ -717,7 +717,7 @@ impl RafflePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn refundMBR(
         &self,
         wallet: u64,
@@ -739,7 +739,7 @@ impl RafflePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearWeightsBoxes(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertRaffle(AppId(appId));
@@ -755,7 +755,7 @@ impl RafflePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteRaffleApplication(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertRaffle(AppId(appId));

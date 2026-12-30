@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{
     Address,
     AppId,
     BoxMap,
@@ -20,10 +20,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialModeration",
 )]
 pub struct AkitaSocialModeration {
@@ -41,7 +41,7 @@ pub struct AkitaSocialModeration {
 
 impl AkitaBaseState for AkitaSocialModeration {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialModeration",
 )]
 impl AkitaSocialModeration {
@@ -124,108 +124,108 @@ impl AkitaSocialModeration {
         MODERATION_EFFECT_NONE
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addModerator(&self, address: Address) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        avm_sdk::logged_assert!(!self.moderators.exists(address), "errEmod");
+        puya_sdk::logged_assert!(!self.moderators.exists(address), "errEmod");
         let _ = self.moderators.box_at(address).create();
         let _ = self.activity.box_at(address).create();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn removeModerator(&self, address: Address) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        avm_sdk::logged_assert!(self.moderators.exists(address), "errNmod");
+        puya_sdk::logged_assert!(self.moderators.exists(address), "errNmod");
         self.moderators.delete(address);
         self.activity.delete(address);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn ban(&self, address: Address, expiration: u64) {
-        avm_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
-        avm_sdk::logged_assert!(!self.banned.exists(address), "errEban");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
+        puya_sdk::logged_assert!(!self.banned.exists(address), "errEban");
+        puya_sdk::logged_assert!(
             expiration > global::latest_timestamp(),
             "errBnxp"
         );
-        avm_sdk::logged_assert!(!self.moderators.exists(address), "errBmod");
+        puya_sdk::logged_assert!(!self.moderators.exists(address), "errBmod");
         self.banned.set(address, expiration);
         self.recordAction(MODERATION_EFFECT_FORWARD);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unban(&self, address: Address) {
-        avm_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
-        avm_sdk::logged_assert!(self.banned.exists(address), "errNban");
+        puya_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
+        puya_sdk::logged_assert!(self.banned.exists(address), "errNban");
         self.banned.delete(address);
         self.recordAction(MODERATION_EFFECT_REVERSAL);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn flagPost(&self, r#ref: FixedBytes<32>) {
-        avm_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
+        puya_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
         let effect = self.applyModeration(r#ref, true, true, 0, false);
         self.recordAction(effect);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unflagPost(&self, r#ref: FixedBytes<32>) {
-        avm_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
+        puya_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
         let effect = self.applyModeration(r#ref, true, false, 0, false);
         self.recordAction(effect);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setModeratorContentFlags(&self, r#ref: FixedBytes<32>, flags: u64) {
-        avm_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
+        puya_sdk::logged_assert!(self.moderators.exists(tx::sender()), "errNmod");
         let effect = self.applyModeration(r#ref, false, false, flags, true);
         self.recordAction(effect);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addAction(&self, actionAppID: u64, content: FixedBytes<36>) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        avm_sdk::logged_assert!(!self.actions.exists(actionAppID), "errEact");
+        puya_sdk::logged_assert!(!self.actions.exists(actionAppID), "errEact");
         self.actions.set(actionAppID, Action { content });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn removeAction(&self, actionAppID: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        avm_sdk::logged_assert!(self.actions.exists(actionAppID), "errEact");
+        puya_sdk::logged_assert!(self.actions.exists(actionAppID), "errEact");
         self.actions.delete(actionAppID);
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isBanned(&self, account: Address) -> bool {
         self.banned.exists(account)
             && self.banned.get(account) > global::latest_timestamp()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isModerator(&self, account: Address) -> bool {
         self.moderators.exists(account)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn moderatorMeta(&self, user: Address) -> ObjectAED1FA93 {
         if self.moderators.exists(user) {
             return ObjectAED1FA93 {
@@ -239,7 +239,7 @@ impl AkitaSocialModeration {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn moderatorActivity(&self, user: Address) -> ModeratorActivityInfo {
         let epoch = global::latest_timestamp() / MODERATOR_ACTIVITY_EPOCH;
         if !self.moderators.exists(user) {

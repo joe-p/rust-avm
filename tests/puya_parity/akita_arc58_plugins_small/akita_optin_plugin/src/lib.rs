@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
-use avm_sdk::{Address, AppId, Array, AssetId, Bytes, TxnType, global, intrinsics, itxn};
+use puya_sdk::gtxn::{PaymentTransaction, TransactionBase};
+use puya_sdk::{Address, AppId, Array, AssetId, Bytes, TxnType, global, intrinsics, itxn};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,15 +12,15 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(name = "OptInPlugin")]
+#[puya_sdk::contract(name = "OptInPlugin")]
 pub struct OptInPlugin {}
 
-#[avm_sdk::contract(name = "OptInPlugin")]
+#[puya_sdk::contract(name = "OptInPlugin")]
 impl OptInPlugin {
-    #[avm_sdk::method(name = "optIn")]
+    #[puya_sdk::method(name = "optIn")]
     pub fn opt_in(
         &self,
         wallet: AppId,
@@ -29,8 +29,8 @@ impl OptInPlugin {
         mbrPayment: PaymentTransaction,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        avm_sdk::logged_assert!(mbrPayment.receiver() == sender, "errIpay");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(mbrPayment.receiver() == sender, "errIpay");
+        puya_sdk::logged_assert!(
             mbrPayment.amount() == global::asset_opt_in_min_balance() * assets.len(),
             "errIpay"
         );
@@ -38,7 +38,7 @@ impl OptInPlugin {
         let mut i: u64 = 0;
         while i < assets.len() {
             let asset = assets.get(i);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 !intrinsics::asset_holding_balance(sender, AssetId(asset)).1,
                 "errAopt"
             );

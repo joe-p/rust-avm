@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Byte, UInt8, UInt16, UInt32};
-use avm_sdk::{Bytes, DynamicArray, StaticArray, String, approval, assert, clear, crypto};
+use puya_sdk::arc4::{self, Byte, UInt8, UInt16, UInt32};
+use puya_sdk::{Bytes, DynamicArray, StaticArray, String, approval, assert, clear, crypto};
 
 type AliasedDynamicArray = DynamicArray<UInt16>;
 type AliasedStaticArray = StaticArray<UInt8, 1>;
@@ -78,7 +78,7 @@ pub fn approval() -> u64 {
 
     let hashed = hash_as_array(Bytes::from_str("hello"));
     assert(hashed.len() == 32);
-    avm_sdk::log(hashed.as_bytes());
+    puya_sdk::log(hashed.as_bytes());
     1
 }
 
@@ -89,5 +89,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

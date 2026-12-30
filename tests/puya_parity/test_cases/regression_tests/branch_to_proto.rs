@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, OpUpFeeSource, contract, crypto, ensure_budget_with_fee_source, method};
+use puya_sdk::{Bytes, OpUpFeeSource, contract, crypto, ensure_budget_with_fee_source, method};
 
 #[contract]
 pub struct VRFVerifier;
@@ -16,5 +16,5 @@ impl VRFVerifier {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

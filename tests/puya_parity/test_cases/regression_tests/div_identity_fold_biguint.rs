@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{BigUInt, approval, assert, clear};
+use puya_sdk::{BigUInt, approval, assert, clear};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

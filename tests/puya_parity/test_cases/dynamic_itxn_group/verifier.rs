@@ -1,19 +1,19 @@
 #![no_std]
 
-use avm_sdk::gtxn::TransactionBase;
-use avm_sdk::{TxnType, assert, gtxn, tx};
+use puya_sdk::gtxn::TransactionBase;
+use puya_sdk::{TxnType, assert, gtxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct VerifierContract;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl VerifierContract {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn verify(&self) {
         let mut i: u64 = 0;
         let cur = tx::group_index();

@@ -1,13 +1,13 @@
-//! Fixture exercising generated typed call clients from `#[avm_sdk::contract]` and
+//! Fixture exercising generated typed call clients from `#[puya_sdk::contract]` and
 //! `#[contract]` inherent methods. The sibling `typed_abi_clients_hand.rs` contains the
 //! equivalent hand-written `AbiCall`/`selector!` calls; the integration test asserts both
 //! contracts compile to identical approval TEAL.
 #![no_std]
 
-use avm_sdk::arc4::{
+use puya_sdk::arc4::{
     AbiAssetTransfer, AbiPayment, AbiVoid, InnerTxnFee, TypedAbiCall,
 };
-use avm_sdk::{
+use puya_sdk::{
     Address,
     AppId,
     AssetId,
@@ -18,7 +18,7 @@ use avm_sdk::{
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 pub type Amount = u64;
@@ -35,7 +35,7 @@ pub trait Vault {
     #[method]
     fn deposit(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
         amount: Amount,
         who: Address,
     ) -> Receipt;
@@ -43,8 +43,8 @@ pub trait Vault {
     #[method]
     fn swap(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
-        axfer: avm_sdk::gtxn::AssetTransferTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
+        axfer: puya_sdk::gtxn::AssetTransferTxn,
         value: Amount,
     ) -> u64;
 
@@ -116,7 +116,7 @@ impl Caller {
         who: Address,
     ) -> Receipt {
         let call: TypedAbiCall<(u64, Address), (AbiPayment,), Receipt> =
-            crate::__avm_client_Vault::deposit(
+            crate::__puya_client_Vault::deposit(
                 target,
                 AbiPayment::new(pay_receiver, amount),
                 amount,
@@ -134,7 +134,7 @@ impl Caller {
         axfer_receiver: Address,
         value: u64,
     ) -> u64 {
-        let (result, _receipt) = crate::__avm_client_Vault::swap(
+        let (result, _receipt) = crate::__puya_client_Vault::swap(
             target,
             AbiPayment::new(pay_receiver, 1),
             AbiAssetTransfer::new(asset, axfer_receiver, 2),
@@ -147,14 +147,14 @@ impl Caller {
 
     #[method]
     pub fn call_echo(&self, target: AppId, pay_receiver: Address, data: Bytes) {
-        crate::__avm_client_Vault::echo(target, data)
+        crate::__puya_client_Vault::echo(target, data)
             .txns((AbiPayment::new(pay_receiver, 10),))
             .submit();
     }
 
     #[method]
     pub fn call_custom(&self, target: AppId, x: u64) -> u64 {
-        crate::__avm_client_Vault::custom(target, x).submit_ret()
+        crate::__puya_client_Vault::custom(target, x).submit_ret()
     }
 
     #[method]
@@ -169,7 +169,7 @@ impl Caller {
         app_a: AppId,
         app_b: AppId,
     ) -> u64 {
-        crate::__avm_client_Vault::index_resources(
+        crate::__puya_client_Vault::index_resources(
             target, asset_a, asset_b, account_a, account_b, app_a, app_b,
         )
         .submit_ret()
@@ -183,7 +183,7 @@ impl Caller {
         account: Address,
         app: AppId,
     ) -> u64 {
-        crate::__avm_client_Vault::value_resources(target, asset, account, app).submit_ret()
+        crate::__puya_client_Vault::value_resources(target, asset, account, app).submit_ret()
     }
 
     #[method]
@@ -209,7 +209,7 @@ impl Caller {
         a15: u64,
         a16: u64,
     ) -> u64 {
-        crate::__avm_client_Vault::packed(
+        crate::__puya_client_Vault::packed(
             target, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15,
             a16,
         )
@@ -218,19 +218,19 @@ impl Caller {
 
     #[method]
     pub fn call_noop_receipt(&self, target: AppId) -> u64 {
-        let call: TypedAbiCall<(), (), AbiVoid> = crate::__avm_client_Vault::noop(target);
+        let call: TypedAbiCall<(), (), AbiVoid> = crate::__puya_client_Vault::noop(target);
         let receipt = call.submit_receipt();
         receipt.group_size
     }
 
     #[method]
     pub fn call_ping(&self, target: AppId) {
-        crate::__avm_client_Vault::ping(target).submit();
+        crate::__puya_client_Vault::ping(target).submit();
     }
 
     #[method]
     pub fn call_raw_ident(&self, target: AppId, r#type: u64) -> u64 {
-        crate::__avm_client_Vault::raw_ident(target, r#type).submit_ret()
+        crate::__puya_client_Vault::raw_ident(target, r#type).submit_ret()
     }
 
     #[method]
@@ -245,23 +245,23 @@ impl Caller {
 
     #[method]
     pub fn call_inherent(&self, target: AppId, x: u64) -> u64 {
-        Caller::__avm_call_inherent_echo(target, x).submit_ret()
+        Caller::__puya_call_inherent_echo(target, x).submit_ret()
     }
 
     #[method]
     pub fn call_inherent_custom(&self, target: AppId, x: u64) -> u64 {
-        Caller::__avm_call_inherent_custom(target, x).submit_ret()
+        Caller::__puya_call_inherent_custom(target, x).submit_ret()
     }
 
     #[method]
     pub fn selector_checks(&self) {
-        avm_sdk::assert(
-            avm_sdk::arc4::method_selector(Caller::inherent_custom)
-                == avm_sdk::Bytes::from_slice(&[0xf8, 0x49, 0x0d, 0x82]),
+        puya_sdk::assert(
+            puya_sdk::arc4::method_selector(Caller::inherent_custom)
+                == puya_sdk::Bytes::from_slice(&[0xf8, 0x49, 0x0d, 0x82]),
         );
-        avm_sdk::assert(
-            avm_sdk::arc4::method_selector(Caller::inherent_echo)
-                == avm_sdk::Bytes::from_slice(&[0x20, 0x40, 0x9c, 0x11]),
+        puya_sdk::assert(
+            puya_sdk::arc4::method_selector(Caller::inherent_echo)
+                == puya_sdk::Bytes::from_slice(&[0x20, 0x40, 0x9c, 0x11]),
         );
     }
 }

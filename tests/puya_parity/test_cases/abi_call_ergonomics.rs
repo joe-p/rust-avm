@@ -1,23 +1,23 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment, InnerTxnFee};
-use avm_sdk::{Address, AppId, String, assert, assert_msg, global};
+use puya_sdk::arc4::{self, AbiCall, AbiPayment, InnerTxnFee};
+use puya_sdk::{Address, AppId, String, assert, assert_msg, global};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const ERR_WRONG_PROPOSAL_STATUS: &str = "Wrong Proposal Status or finalized";
 const ERR_VOTER_NOT_FOUND: &str = "Voter not found";
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct AbiCallErgonomics;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl AbiCallErgonomics {
     /// Calls a callee with >3 ARC-4 arguments using the tuple-based variadic API.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_many_args(
         &self,
         app: AppId,
@@ -27,14 +27,14 @@ impl AbiCallErgonomics {
         d: u64,
     ) -> u64 {
         assert_msg!(a > 0, "a must be positive");
-        let sel = avm_macros::selector!("sum5(uint64,uint64,uint64,uint64,string)uint64");
+        let sel = puya_macros::selector!("sum5(uint64,uint64,uint64,uint64,string)uint64");
         AbiCall::new(app, sel)
             .args((a, b, c, d, arc4::String::from_str("ok")))
             .submit_ret::<u64>()
     }
 
     /// Emits two accompanying payment arguments followed by the app call in one inner group.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_with_payments(
         &self,
         app: AppId,
@@ -42,7 +42,7 @@ impl AbiCallErgonomics {
         receiver: Address,
         amount: u64,
     ) {
-        let sel = avm_macros::selector!("subscribe(address,pay,pay)void");
+        let sel = puya_macros::selector!("subscribe(address,pay,pay)void");
         AbiCall::new(app, sel)
             .args((voting_address,))
             .txns((
@@ -53,18 +53,18 @@ impl AbiCallErgonomics {
     }
 
     /// Emits a call with an explicit custom fee.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_with_custom_fee(&self, app: AppId) {
-        let sel = avm_macros::selector!("unsubscribe()void");
+        let sel = puya_macros::selector!("unsubscribe()void");
         AbiCall::new(app, sel)
             .fee(InnerTxnFee::Exact(global::min_txn_fee() * 2))
             .submit();
     }
 
     /// Decodes the return value, receipt metadata, and checks the result with an assertion message.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_with_return_and_assertion(&self, app: AppId) {
-        let sel = avm_macros::selector!("echo(uint64)uint64");
+        let sel = puya_macros::selector!("echo(uint64)uint64");
         let (result, receipt) = AbiCall::new(app, sel)
             .args((7u64,))
             .fee(InnerTxnFee::Pooled)
@@ -75,25 +75,25 @@ impl AbiCallErgonomics {
     }
 
     /// Calls a callee returning an ARC-65 error string and handles it with the match macro.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_with_arc65_error(&self, app: AppId) {
-        let sel = avm_macros::selector!("vote_proposal(uint64)string");
+        let sel = puya_macros::selector!("vote_proposal(uint64)string");
         let error = AbiCall::new(app, sel)
             .args((1u64,))
             .submit_ret::<String>();
-        avm_sdk::match_arc65_error!(
+        puya_sdk::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error == String::empty()),
         );
     }
 
     /// Uses the receipt metadata helpers for a created app/asset and `gitxn` return read.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_return_at_group_index(&self, app: AppId) {
-        let sel = avm_macros::selector!("create_and_echo()uint64");
+        let sel = puya_macros::selector!("create_and_echo()uint64");
         let receipt = AbiCall::new(app, sel)
             .txns((AbiPayment::new(global::current_application_address(), 0),))
             .submit_receipt();
@@ -102,9 +102,9 @@ impl AbiCallErgonomics {
     }
 
     /// Exercises tuple-based calls and explicit fee modes.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_free_functions(&self, app: AppId, receiver: Address, amount: u64) {
-        let sel = avm_macros::selector!("noop(uint64,uint64)void");
+        let sel = puya_macros::selector!("noop(uint64,uint64)void");
         AbiCall::new(app, sel).args((1u64, 2u64)).submit();
         AbiCall::new(app, sel)
             .args((3u64, 4u64))
@@ -122,7 +122,7 @@ impl AbiCallErgonomics {
     }
 
     /// Exercises ARC-65 error constructors and predicates.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn arc65_helper_predicates(&self, error: String) -> bool {
         assert(
             error == arc4::arc65_error(ERR_WRONG_PROPOSAL_STATUS)
@@ -133,9 +133,9 @@ impl AbiCallErgonomics {
     }
 
     /// Reads created-app/asset metadata from a call receipt.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn call_and_read_created_ids(&self, app: AppId) {
-        let sel = avm_macros::selector!("create()uint64");
+        let sel = puya_macros::selector!("create()uint64");
         let receipt = AbiCall::new(app, sel).submit_receipt();
         let created_app = receipt.created_application_id();
         let created_asset = receipt.created_asset_id();

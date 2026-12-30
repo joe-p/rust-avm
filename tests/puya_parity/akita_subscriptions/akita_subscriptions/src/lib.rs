@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
+use puya_sdk::{
     Address,
     AppId,
     Array,
@@ -29,10 +29,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Subscriptions",
     state_totals(global_bytes = 56, global_uints = 8)
 )]
@@ -41,26 +41,26 @@ pub struct Subscriptions {
     passes_repriced_at: GlobalState<u64>,
 
     #[state(key_prefix = "s")]
-    subscriptions: avm_sdk::BoxMap<SubscriptionKey, SubscriptionInfo>,
+    subscriptions: puya_sdk::BoxMap<SubscriptionKey, SubscriptionInfo>,
     #[state(key_prefix = "l")]
-    subscriptionslist: avm_sdk::BoxMap<Address, u64>,
+    subscriptionslist: puya_sdk::BoxMap<Address, u64>,
     #[state(key_prefix = "o")]
-    services: avm_sdk::BoxMap<ServicesKey, Service>,
+    services: puya_sdk::BoxMap<ServicesKey, Service>,
     #[state(key_prefix = "m")]
-    serviceslist: avm_sdk::BoxMap<Address, u64>,
+    serviceslist: puya_sdk::BoxMap<Address, u64>,
     #[state(key_prefix = "b")]
-    blocks: avm_sdk::BoxMap<BlockListKey, Bytes>,
+    blocks: puya_sdk::BoxMap<BlockListKey, Bytes>,
     #[state(key_prefix = "p")]
-    passes: avm_sdk::BoxMap<SubscriptionKey, Array<Address>>,
+    passes: puya_sdk::BoxMap<SubscriptionKey, Array<Address>>,
     #[state(key_prefix = "i")]
-    principals: avm_sdk::BoxMap<SubscriptionKey, SubscriptionPrincipal>,
+    principals: puya_sdk::BoxMap<SubscriptionKey, SubscriptionPrincipal>,
     #[state(key_prefix = "f")]
-    featured: avm_sdk::BoxMap<Address, u64>,
+    featured: puya_sdk::BoxMap<Address, u64>,
 }
 
 impl FeeGeneratorState for Subscriptions {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Subscriptions",
 )]
 impl Subscriptions {
@@ -180,7 +180,7 @@ impl Subscriptions {
     ) -> u64 {
         self.ensurePassesRepriced();
         let blocks_key = self.getBlockKey(recipient, tx::sender());
-        avm_sdk::logged_assert!(!self.blocks.exists(blocks_key), "errBlkd");
+        puya_sdk::logged_assert!(!self.blocks.exists(blocks_key), "errBlkd");
 
         let mut gateID: u64 = 0;
         let asset: u64 = if asa {
@@ -199,16 +199,16 @@ impl Subscriptions {
                 address: recipient,
                 id: serviceID,
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.services.exists(box_key),
                 "errSdne"
             );
             let service = self.services.get(box_key);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 service.status == SERVICE_STATUS_ACTIVE,
                 "errSnac"
             );
-            avm_sdk::logged_assert!(service.asset == asset, "errAsam");
+            puya_sdk::logged_assert!(service.asset == asset, "errAsam");
             amount = service.amount;
             interval = service.interval;
             gateID = service.gateID;
@@ -250,18 +250,18 @@ impl Subscriptions {
         let escrowed: u64;
         if asa {
             let asset_xfer = AssetTransferTxn::from_group_index(xfer);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 escrow_address.is_opted_in_asset(AssetId(asset)),
                 "errNopt"
             );
             AbiAssetTransfer::new(AssetId(asset), escrow_address, referral.leftover).submit();
             assert_exact_payment(payment, global::current_application_address(), required);
             assert_safe_asset_transfer(asset_xfer, tx::sender());
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 asset_xfer.asset_receiver() == global::current_application_address(),
                 "errIxfr"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 asset_xfer.asset_amount() >= amount,
                 "errIxfr"
             );
@@ -269,11 +269,11 @@ impl Subscriptions {
             escrowed = asset_xfer.asset_amount() - amount;
         } else {
             assert_plain_payment(payment);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 payment.receiver() == global::current_application_address(),
                 "errIpay"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 payment.amount() >= (amount + required),
                 "errIpay"
             );
@@ -348,22 +348,22 @@ impl Subscriptions {
                 i += 1;
                 continue;
             }
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 txn.app_id() == global::current_application_id(),
                 "errIseq"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 txn.on_completion() == OnCompletion::NoOp as u64,
                 "errIseq"
             );
-            avm_sdk::logged_assert!(txn.sender() == tx::sender(), "errIseq");
+            puya_sdk::logged_assert!(txn.sender() == tx::sender(), "errIseq");
             if txn.app_args(0) == Bytes::from_slice(selector!("activateService()void")) {
                 activated = true;
                 break;
             }
             i += 1;
         }
-        avm_sdk::logged_assert!(activated, "errSnav");
+        puya_sdk::logged_assert!(activated, "errSnav");
     }
 
     fn legacyReferrer(&self) -> Address {
@@ -378,10 +378,10 @@ impl Subscriptions {
         serviceID: u64,
         gated: bool,
     ) -> u64 {
-        avm_sdk::logged_assert!(amount >= MIN_AMOUNT, "errMamt");
-        avm_sdk::logged_assert!(interval >= MIN_INTERVAL, "errMinv");
+        puya_sdk::logged_assert!(amount >= MIN_AMOUNT, "errMamt");
+        puya_sdk::logged_assert!(interval >= MIN_INTERVAL, "errMinv");
         if gated {
-            avm_sdk::logged_assert!(serviceID != 0, "errNsvc");
+            puya_sdk::logged_assert!(serviceID != 0, "errNsvc");
         }
         if serviceID == 0 {
             return 0;
@@ -390,13 +390,13 @@ impl Subscriptions {
             address: recipient,
             id: serviceID,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(service_key),
             "errSdne"
         );
         let gateID = self.services.get(service_key).gateID;
         if !gated {
-            avm_sdk::logged_assert!(gateID == 0, "errHgte");
+            puya_sdk::logged_assert!(gateID == 0, "errHgte");
         }
         gateID
     }
@@ -420,7 +420,7 @@ impl Subscriptions {
         if legacy {
             let legacy_wallet = legacy_wallet_of(dao, tx::sender());
             if gated {
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     gate_check(
                         gate,
                         dao,
@@ -445,7 +445,7 @@ impl Subscriptions {
         }
         let p = principal_of(dao, wallet);
         if gated {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 gate_check_ctx(gate, dao, gate_ctx(p), gate_id),
                 "errFgte"
             );
@@ -465,17 +465,17 @@ impl Subscriptions {
     }
 
     fn triggerGateID(&self, key: SubscriptionKey) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(key),
             "errUdne"
         );
         let sub = self.subscriptions.get(key);
-        avm_sdk::logged_assert!(sub.serviceID != 0, "errNsvc");
+        puya_sdk::logged_assert!(sub.serviceID != 0, "errNsvc");
         let service_key = ServicesKey {
             address: sub.recipient,
             id: sub.serviceID,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(service_key),
             "errSdne"
         );
@@ -510,10 +510,10 @@ impl Subscriptions {
     }
 
     fn triggerImpl(&self, key: SubscriptionKey, gated: bool) {
-        avm_sdk::logged_assert!(self.canTrigger(key), "errCtrg");
+        puya_sdk::logged_assert!(self.canTrigger(key), "errCtrg");
         let sub = self.subscriptions.get(key);
         if sub.gateID != 0 {
-            avm_sdk::logged_assert!(gated, "errIseq");
+            puya_sdk::logged_assert!(gated, "errIseq");
         }
         let mut payout_target = sub.recipient;
         if sub.serviceID != 0 {
@@ -568,10 +568,10 @@ impl Subscriptions {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(amount >= MIN_AMOUNT, "errMamt");
-        avm_sdk::logged_assert!(interval >= MIN_INTERVAL, "errMinv");
-        avm_sdk::logged_assert!(passes <= MAX_PASSES, "errMxps");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(amount >= MIN_AMOUNT, "errMamt");
+        puya_sdk::logged_assert!(interval >= MIN_INTERVAL, "errMinv");
+        puya_sdk::logged_assert!(passes <= MAX_PASSES, "errMxps");
+        puya_sdk::logged_assert!(
             title.as_bytes().len() <= MAX_TITLE_LENGTH,
             "errTtlg"
         );
@@ -586,11 +586,11 @@ impl Subscriptions {
         let escrow = self.akita_dao_escrow().value();
         let escrow_address = AppId(escrow.app).address();
         if asset != 0 {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 global::current_application_address().is_opted_in_asset(AssetId(asset)),
                 "errNopt"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 escrow_address.is_opted_in_asset(AssetId(asset)),
                 "errNopt"
             );
@@ -644,7 +644,7 @@ impl Subscriptions {
                 address: recipient,
                 id: serviceID,
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.services.exists(box_key),
                 "errSdne"
             );
@@ -662,7 +662,7 @@ impl Subscriptions {
 
     // --- Lifecycle --------------------------------------------------------------------------
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, akitaDAOEscrow: EscrowConfig) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
@@ -671,7 +671,7 @@ impl Subscriptions {
 
     // --- Services ---------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "newService")]
+    #[puya_sdk::method(name = "newService")]
     pub fn newService_with_wallet(
         &self,
         payment: PaymentTxn,
@@ -704,7 +704,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "newService")]
+    #[puya_sdk::method(name = "newService")]
     pub fn newService_legacy(
         &self,
         payment: PaymentTxn,
@@ -735,23 +735,23 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setServiceDescription(&self, id: u64, offset: u64, data: Bytes) {
         let key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(key),
             "errSdne"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             offset + data.len() <= MAX_DESCRIPTION_LENGTH,
             "errBdln"
         );
         let service = self.services.get(key);
         let mut desc_bytes = service.description.as_bytes();
-        avm_sdk::logged_assert!(offset <= desc_bytes.len(), "errBofs");
+        puya_sdk::logged_assert!(offset <= desc_bytes.len(), "errBofs");
         if offset < desc_bytes.len() {
             desc_bytes = desc_bytes.extract(0, offset);
         }
@@ -760,17 +760,17 @@ impl Subscriptions {
         self.services.set(key, updated);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateServiceTitle(&self, id: u64, title: String) {
         let key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(key),
             "errSdne"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             title.as_bytes().len() <= MAX_TITLE_LENGTH,
             "errTtlg"
         );
@@ -779,7 +779,7 @@ impl Subscriptions {
         self.services.set(key, service);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateServiceHighlight(
         &self,
         id: u64,
@@ -790,7 +790,7 @@ impl Subscriptions {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(key),
             "errSdne"
         );
@@ -800,17 +800,17 @@ impl Subscriptions {
         self.services.set(key, service);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setFeaturedService(&self, payment: PaymentTxn, id: u64) {
         let key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(key),
             "errSdne"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.get(key).status != SERVICE_STATUS_SHUTDOWN,
             "errFshd"
         );
@@ -831,9 +831,9 @@ impl Subscriptions {
         self.featured.set(tx::sender(), id);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearFeaturedService(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.featured.exists(tx::sender()),
             "errNfsv"
         );
@@ -843,19 +843,19 @@ impl Subscriptions {
         AbiPayment::new(receiver, amount).submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn activateService(&self) {
         let id = self.serviceslist.get(tx::sender()) - 1;
         let box_key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(box_key),
             "errSdne"
         );
         let mut service = self.services.get(box_key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             service.status == SERVICE_STATUS_DRAFT,
             "errSndr"
         );
@@ -863,18 +863,18 @@ impl Subscriptions {
         self.services.set(box_key, service);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pauseService(&self, id: u64) {
         let box_key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(box_key),
             "errSdne"
         );
         let mut service = self.services.get(box_key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             service.status == SERVICE_STATUS_ACTIVE,
             "errSnac"
         );
@@ -882,18 +882,18 @@ impl Subscriptions {
         self.services.set(box_key, service);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unpauseService(&self, id: u64) {
         let box_key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(box_key),
             "errSdne"
         );
         let mut service = self.services.get(box_key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             service.status == SERVICE_STATUS_PAUSED,
             "errSnpa"
         );
@@ -901,18 +901,18 @@ impl Subscriptions {
         self.services.set(box_key, service);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn shutdownService(&self, id: u64) {
         let box_key = ServicesKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(box_key),
             "errSdne"
         );
         let mut service = self.services.get(box_key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             service.status != SERVICE_STATUS_SHUTDOWN,
             "errSshd"
         );
@@ -920,10 +920,10 @@ impl Subscriptions {
         self.services.set(box_key, service);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn block(&self, payment: PaymentTxn, blocked: Address) {
         let box_key = self.getBlockKey(tx::sender(), blocked);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.blocks.exists(box_key),
             "errUabl"
         );
@@ -941,10 +941,10 @@ impl Subscriptions {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unblock(&self, blocked: Address) {
         let box_key = self.getBlockKey(tx::sender(), blocked);
-        avm_sdk::logged_assert!(self.blocks.exists(box_key), "errUnbl");
+        puya_sdk::logged_assert!(self.blocks.exists(box_key), "errUnbl");
         let record_key = self.blocks.box_key(box_key);
         let _ = self.blocks.delete(box_key);
         let costs = self.mbr();
@@ -954,7 +954,7 @@ impl Subscriptions {
 
     // --- Subscriptions ----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "gatedSubscribe")]
+    #[puya_sdk::method(name = "gatedSubscribe")]
     pub fn gatedSubscribe_with_wallet(
         &self,
         payment: PaymentTxn,
@@ -980,7 +980,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "gatedSubscribe")]
+    #[puya_sdk::method(name = "gatedSubscribe")]
     pub fn gatedSubscribe_legacy(
         &self,
         payment: PaymentTxn,
@@ -1005,7 +1005,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "subscribe")]
+    #[puya_sdk::method(name = "subscribe")]
     pub fn subscribe_with_wallet(
         &self,
         payment: PaymentTxn,
@@ -1030,7 +1030,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "subscribe")]
+    #[puya_sdk::method(name = "subscribe")]
     pub fn subscribe_legacy(
         &self,
         payment: PaymentTxn,
@@ -1054,7 +1054,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "gatedSubscribeAsa")]
+    #[puya_sdk::method(name = "gatedSubscribeAsa")]
     pub fn gatedSubscribeAsa_with_wallet(
         &self,
         payment: PaymentTxn,
@@ -1081,7 +1081,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "gatedSubscribeAsa")]
+    #[puya_sdk::method(name = "gatedSubscribeAsa")]
     pub fn gatedSubscribeAsa_legacy(
         &self,
         payment: PaymentTxn,
@@ -1107,7 +1107,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "subscribeAsa")]
+    #[puya_sdk::method(name = "subscribeAsa")]
     pub fn subscribeAsa_with_wallet(
         &self,
         payment: PaymentTxn,
@@ -1133,7 +1133,7 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method(name = "subscribeAsa")]
+    #[puya_sdk::method(name = "subscribeAsa")]
     pub fn subscribeAsa_legacy(
         &self,
         payment: PaymentTxn,
@@ -1158,20 +1158,20 @@ impl Subscriptions {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deposit(&self, payment: PaymentTxn, id: u64) {
         let sub_key = SubscriptionKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
         let mut sub = self.subscriptions.get(sub_key);
-        avm_sdk::logged_assert!(sub.asset == 0, "errAsam");
+        puya_sdk::logged_assert!(sub.asset == 0, "errAsam");
         assert_safe_payment(payment, tx::sender());
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
@@ -1179,20 +1179,20 @@ impl Subscriptions {
         self.subscriptions.set(sub_key, sub);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn depositAsa(&self, assetXfer: AssetTransferTxn, id: u64) {
         let sub_key = SubscriptionKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
         let mut sub = self.subscriptions.get(sub_key);
-        avm_sdk::logged_assert!(sub.asset == assetXfer.xfer_asset().0, "errAsam");
+        puya_sdk::logged_assert!(sub.asset == assetXfer.xfer_asset().0, "errAsam");
         assert_safe_asset_transfer(assetXfer, tx::sender());
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
             "errIare"
         );
@@ -1200,18 +1200,18 @@ impl Subscriptions {
         self.subscriptions.set(sub_key, sub);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw(&self, id: u64, amount: u64) {
         let sub_key = SubscriptionKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
         let mut sub = self.subscriptions.get(sub_key);
-        avm_sdk::logged_assert!(sub.escrowed >= amount, "errNefn");
+        puya_sdk::logged_assert!(sub.escrowed >= amount, "errNefn");
         if sub.asset != 0 {
             AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), amount).submit();
         } else {
@@ -1221,13 +1221,13 @@ impl Subscriptions {
         self.subscriptions.set(sub_key, sub);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unsubscribe(&self, id: u64) {
         let sub_key = SubscriptionKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
@@ -1270,7 +1270,7 @@ impl Subscriptions {
         let _ = self.subscriptions.delete(sub_key);
     }
 
-    #[avm_sdk::method(name = "gatedTriggerPayment")]
+    #[puya_sdk::method(name = "gatedTriggerPayment")]
     pub fn gatedTriggerPayment_with_wallet(
         &self,
         gateTxn: AppCallTxn,
@@ -1280,42 +1280,42 @@ impl Subscriptions {
         let gate_id = self.triggerGateID(key);
         let dao = self.akita_dao().value();
         let ctx = self.triggerCtx(key, principal_of(dao, wallet));
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check_ctx(gateTxn.group_index(), dao, ctx, gate_id),
             "errFgte"
         );
         self.triggerImpl(key, true);
     }
 
-    #[avm_sdk::method(name = "gatedTriggerPayment")]
+    #[puya_sdk::method(name = "gatedTriggerPayment")]
     pub fn gatedTriggerPayment_legacy(&self, gateTxn: AppCallTxn, key: SubscriptionKey) {
         let gate_id = self.triggerGateID(key);
         let dao = self.akita_dao().value();
         let wallet = legacy_wallet_of(dao, key.address);
         let origin = legacy_origin_at_rest_or(wallet, key.address);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check(gateTxn.group_index(), dao, origin, gate_id),
             "errFgte"
         );
         self.triggerImpl(key, true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn triggerPayment(&self, key: SubscriptionKey) {
         self.triggerImpl(key, false);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn adoptPrincipal(&self, payment: PaymentTxn, key: SubscriptionKey) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(key),
             "errUdne"
         );
-        avm_sdk::logged_assert!(self.subscriptions.get(key).gateID != 0, "errNgtd");
-        avm_sdk::logged_assert!(!self.principals.exists(key), "errPexs");
+        puya_sdk::logged_assert!(self.subscriptions.get(key).gateID != 0, "errNgtd");
+        puya_sdk::logged_assert!(!self.principals.exists(key), "errPexs");
         let dao = self.akita_dao().value();
         let wallet = legacy_wallet_of(dao, key.address);
-        avm_sdk::logged_assert!(wallet != 0, "errNlwl");
+        puya_sdk::logged_assert!(wallet != 0, "errNlwl");
         assert_exact_payment(
             payment,
             global::current_application_address(),
@@ -1330,9 +1330,9 @@ impl Subscriptions {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn streakCheck(&self, key: SubscriptionKey) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(key),
             "errUdne"
         );
@@ -1347,34 +1347,34 @@ impl Subscriptions {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setPasses(&self, id: u64, addresses: Array<Address>) {
         let subscriptions_key = SubscriptionKey {
             address: tx::sender(),
             id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(subscriptions_key),
             "errUdne"
         );
         let sub = self.subscriptions.get(subscriptions_key);
         let service_id = sub.serviceID;
         let recipient = sub.recipient;
-        avm_sdk::logged_assert!(service_id > 0, "errNodn");
+        puya_sdk::logged_assert!(service_id > 0, "errNodn");
         let service_key = ServicesKey {
             address: recipient,
             id: service_id,
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(service_key),
             "errSdne"
         );
         let service = self.services.get(service_key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             service.status != SERVICE_STATUS_SHUTDOWN,
             "errSshd"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             service.passes > 0 && service.passes >= addresses.len(),
             "errPcof"
         );
@@ -1382,19 +1382,19 @@ impl Subscriptions {
         let mut i: u64 = 0;
         while i < len {
             let block_key = self.getBlockKey(recipient, addresses.get(i));
-            avm_sdk::logged_assert!(!self.blocks.exists(block_key), "errBlkd");
+            puya_sdk::logged_assert!(!self.blocks.exists(block_key), "errBlkd");
             i += 1;
         }
         self.passes.set(subscriptions_key, addresses);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearOrphanPasses(&self, key: SubscriptionKey) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.subscriptions.exists(key),
             "errUdne"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.passes.delete(key),
             "errUdne"
         );
@@ -1402,7 +1402,7 @@ impl Subscriptions {
 
     // --- Read-only methods ------------------------------------------------------------------
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn triggerList(&self, req: Array<(Address, Array<u64>)>) -> Array<bool> {
         let mut results = Array::<bool>::new();
         let req_len = req.len();
@@ -1426,32 +1426,32 @@ impl Subscriptions {
         results
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isBlocked(&self, address: Address, blocked: Address) -> bool {
         self.blocks.exists(self.getBlockKey(address, blocked))
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isShutdown(&self, address: Address, id: u64) -> bool {
         let key = ServicesKey { address, id };
         self.services.exists(key)
             && self.services.get(key).status == SERVICE_STATUS_SHUTDOWN
     }
 
-    #[avm_sdk::method(name = "newServiceCost", readonly)]
+    #[puya_sdk::method(name = "newServiceCost", readonly)]
     pub fn newServiceCost_with_wallet(&self, asset: u64, wallet: u64) -> u64 {
         let _ = asset;
         let dao = self.akita_dao().value();
         self.serviceCost(quote_referrer_of(dao, wallet))
     }
 
-    #[avm_sdk::method(name = "newServiceCost", readonly)]
+    #[puya_sdk::method(name = "newServiceCost", readonly)]
     pub fn newServiceCost_legacy(&self, asset: u64) -> u64 {
         let _ = asset;
         self.serviceCost(self.legacyReferrer())
     }
 
-    #[avm_sdk::method(name = "newSubscriptionCost", readonly)]
+    #[puya_sdk::method(name = "newSubscriptionCost", readonly)]
     pub fn newSubscriptionCost_with_wallet(
         &self,
         recipient: Address,
@@ -1471,7 +1471,7 @@ impl Subscriptions {
             + referral_fee_to(dao, quote_referrer_of(dao, wallet), asset)
     }
 
-    #[avm_sdk::method(name = "newSubscriptionCost", readonly)]
+    #[puya_sdk::method(name = "newSubscriptionCost", readonly)]
     pub fn newSubscriptionCost_legacy(
         &self,
         recipient: Address,
@@ -1483,28 +1483,28 @@ impl Subscriptions {
         mbr_amount + referral_fee_to(dao, self.legacyReferrer(), asset)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn triggerGateCtx(&self, key: SubscriptionKey, wallet: u64) -> GateCtx {
         let p = principal_of(self.akita_dao().value(), wallet);
         self.triggerCtx(key, p)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn blockCost(&self) -> u64 {
         self.mbr().blocks
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getService(&self, address: Address, id: u64) -> Service {
         let key = ServicesKey { address, id };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.services.exists(key),
             "errSdne"
         );
         self.services.get(key)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getFeaturedService(&self, address: Address) -> u64 {
         if self.featured.exists(address) {
             self.featured.get(address)
@@ -1513,7 +1513,7 @@ impl Subscriptions {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getServicesByAddress(
         &self,
         address: Address,
@@ -1535,7 +1535,7 @@ impl Subscriptions {
         result
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getSubscription(&self, key: SubscriptionKey) -> SubscriptionInfoWithExistence {
         if !self.subscriptions.exists(key) {
             return SubscriptionInfoWithExistence {
@@ -1568,21 +1568,21 @@ impl Subscriptions {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn mustGetSubscription(&self, key: SubscriptionKey) -> SubscriptionInfo {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(key),
             "errUdne"
         );
         self.subscriptions.get(key)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getSubscriptionWithDetails(
         &self,
         key: SubscriptionKey,
     ) -> SubscriptionInfoWithDetails {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.subscriptions.exists(key),
             "errUdne"
         );
@@ -1599,7 +1599,7 @@ impl Subscriptions {
                 address: sub.recipient,
                 id: sub.serviceID,
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.services.exists(service_key),
                 "errSdne"
             );
@@ -1641,12 +1641,12 @@ impl Subscriptions {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isFirstSubscription(&self, address: Address) -> bool {
         !self.subscriptionslist.exists(address)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getServiceList(&self, address: Address) -> u64 {
         if self.serviceslist.exists(address) {
             self.serviceslist.get(address)
@@ -1655,7 +1655,7 @@ impl Subscriptions {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getSubscriptionList(&self, address: Address) -> u64 {
         if self.subscriptionslist.exists(address) {
             self.subscriptionslist.get(address)
@@ -1666,16 +1666,16 @@ impl Subscriptions {
 
     // --- Opt-in and base contract methods ---------------------------------------------------
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
         let escrow = self.akita_dao_escrow().value();
         let escrow_address = AppId(escrow.app).address();
         let count = split_opt_in_count(escrow_address, asset);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpmr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == global::asset_opt_in_min_balance() * (1 + count),
             "errIpma"
         );
@@ -1690,7 +1690,7 @@ impl Subscriptions {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn optInCost(&self, asset: u64) -> u64 {
         let escrow = self.akita_dao_escrow().value();
         let count = split_opt_in_count(AppId(escrow.app).address(), asset);

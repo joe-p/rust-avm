@@ -5,9 +5,9 @@
 
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, FixedArray, GlobalState, StateBox, String, TxnType, BigUInt,
     assert, block, global, itxn, log, selector, template_var, tx,
 };
@@ -18,7 +18,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const GET_VALIDATOR_CONFIG: &[u8; 4] = selector!(
@@ -38,7 +38,7 @@ const STAKE_UPDATED_VIA_REWARDS: &[u8; 4] =
 const STAKE_REMOVED: &[u8; 4] =
     selector!("stakeRemoved((uint64,uint64,uint64),address,uint64,uint64,bool)void");
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct StakingPool {
     /// Only this validator contract can call us, and vice versa.
     #[state(key = "creatorApp")]
@@ -80,9 +80,9 @@ pub struct StakingPool {
     weighted_moving_average: GlobalState<arc4::UInt128>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl StakingPool {
-    #[avm_sdk::method(name = "createApplication", create)]
+    #[puya_sdk::method(name = "createApplication", create)]
     pub fn create_application(
         &self,
         creating_contract_id: u64,
@@ -119,12 +119,12 @@ impl StakingPool {
     }
 
     /// Dummy no-op call that can be used to pool-up resource references and opcode cost.
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gas(&self) {}
 
     /// Called after we're created and funded, to create the stakers ledger. If this is pool 1 and
     /// the validator has a reward token, also opts in to that token.
-    #[avm_sdk::method(name = "initStorage")]
+    #[puya_sdk::method(name = "initStorage")]
     pub fn init_storage(&self, mbr_payment: PaymentTransaction) {
         // staking pool already initialized
         assert(!self.stakers.exists());
@@ -155,7 +155,7 @@ impl StakingPool {
     /// Adds stake to the given account, returning its new entry round.
     /// Can ONLY be called by the validator contract that created us, along with its payment of the
     /// amount being staked. Stake maximums are enforced by the validator contract.
-    #[avm_sdk::method(name = "addStake")]
+    #[puya_sdk::method(name = "addStake")]
     pub fn add_stake(&self, staked_amount_payment: PaymentTransaction, staker: Address) -> u64 {
         // staking pool must be initialized first
         assert(self.stakers.exists());
@@ -218,7 +218,7 @@ impl StakingPool {
 
     /// Removes stake (0 for all of it) and any token rewards, sending them to the staker.
     /// The sender must be the staker, or the validator's owner or manager.
-    #[avm_sdk::method(name = "removeStake")]
+    #[puya_sdk::method(name = "removeStake")]
     pub fn remove_stake(&self, staker: Address, mut amount_to_unstake: u64) {
         if staker != tx::sender() {
             // If staker is not sender in removeStake call, then sender MUST be owner or manager
@@ -279,12 +279,12 @@ impl StakingPool {
             i += 1;
         }
         // account not found
-        avm_sdk::abort()
+        puya_sdk::abort()
     }
 
     /// Claims all of the sender's available reward tokens, sent from pool 1 (either directly, or
     /// via validator->pool 1).
-    #[avm_sdk::method(name = "claimTokens")]
+    #[puya_sdk::method(name = "claimTokens")]
     pub fn claim_tokens(&self) {
         let staker = tx::sender();
 
@@ -309,10 +309,10 @@ impl StakingPool {
             i += 1;
         }
         // account not found
-        avm_sdk::abort()
+        puya_sdk::abort()
     }
 
-    #[avm_sdk::method(name = "getStakerInfo", readonly)]
+    #[puya_sdk::method(name = "getStakerInfo", readonly)]
     pub fn get_staker_info(&self, staker: Address) -> StakedInfo {
         let stakers = self.stakers.as_view();
         let mut i = 0;
@@ -324,12 +324,12 @@ impl StakingPool {
             i += 1;
         }
         // account not found
-        avm_sdk::abort()
+        puya_sdk::abort()
     }
 
     /// [Internal protocol method] Sends reward tokens held by us (pool 1) to `staker`.
     /// Only callable by our validator, which must ensure `rewardTokenHeldBack` is honored.
-    #[avm_sdk::method(name = "payTokenReward")]
+    #[puya_sdk::method(name = "payTokenReward")]
     pub fn pay_token_reward(&self, staker: Address, reward_token: u64, amount_to_send: u64) {
         // this can only be called via the validator contract
         assert(tx::sender() == self.creating_validator_contract_app_id.get().address());
@@ -343,7 +343,7 @@ impl StakingPool {
 
     /// Updates the (honor system) algod version for the node associated to this pool.
     /// [ ONLY OWNER OR MANAGER CAN CALL ]
-    #[avm_sdk::method(name = "updateAlgodVer")]
+    #[puya_sdk::method(name = "updateAlgodVer")]
     pub fn update_algod_ver(&self, algod_ver: String) {
         assert(self.is_owner_or_manager_caller());
         self.algod_ver.set(algod_ver.as_bytes());
@@ -352,7 +352,7 @@ impl StakingPool {
     /// Distributes rewards (current balance vs known staked balance) to the validator and stakers.
     /// Stakers' balances are adjusted based on their % of stake and time in the current epoch.
     /// Note: ANYONE can call this.
-    #[avm_sdk::method(name = "epochBalanceUpdate")]
+    #[puya_sdk::method(name = "epochBalanceUpdate")]
     pub fn epoch_balance_update(&self) {
         let config = self.validator_config();
 
@@ -617,7 +617,7 @@ impl StakingPool {
     /// Registers the pool's account online against a participation key.
     /// `fee_payment` covers the extra fee of going online if not already incentive eligible.
     /// [ ONLY OWNER OR MANAGER CAN CALL ]
-    #[avm_sdk::method(name = "goOnline")]
+    #[puya_sdk::method(name = "goOnline")]
     #[allow(clippy::too_many_arguments)]
     pub fn go_online(
         &self,
@@ -647,7 +647,7 @@ impl StakingPool {
 
     /// Marks the pool's account offline.
     /// [ ONLY OWNER, MANAGER, OR THE VALIDATOR CONTRACT (WHEN MOVING POOLS) CAN CALL ]
-    #[avm_sdk::method(name = "goOffline")]
+    #[puya_sdk::method(name = "goOffline")]
     pub fn go_offline(&self) {
         if tx::sender() != self.creating_validator_contract_app_id.get().address() {
             assert(self.is_owner_or_manager_caller());
@@ -660,7 +660,7 @@ impl StakingPool {
 
     /// Links the pool's account to an NFD, whose `u.cav.algo.a` must already contain it.
     /// [ ONLY OWNER OR MANAGER CAN CALL ]
-    #[avm_sdk::method(name = "linkToNFD")]
+    #[puya_sdk::method(name = "linkToNFD")]
     pub fn link_to_nfd(&self, nfd_app_id: u64, nfd_name: String) {
         assert(self.is_owner_or_manager_caller());
 
@@ -674,7 +674,7 @@ impl StakingPool {
 
     /// Called by our validator's other pools on us (pool 1), to have us ask the validator to update
     /// the token payout ratio.
-    #[avm_sdk::method(name = "proxiedSetTokenPayoutRatio")]
+    #[puya_sdk::method(name = "proxiedSetTokenPayoutRatio")]
     pub fn proxied_set_token_payout_ratio(
         &self,
         pool_key: ValidatorPoolKey,

@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Bool, UInt8};
-use avm_sdk::{Bytes, DynamicArray, StaticArray, approval, arc4_struct, assert, clear};
+use puya_sdk::arc4::{self, Bool, UInt8};
+use puya_sdk::{Bytes, DynamicArray, StaticArray, approval, arc4_struct, assert, clear};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -27,9 +27,9 @@ fn dynamic_array_bool() {
     let t = Bool::new(true);
     let f = Bool::new(false);
     let mut arr = DynamicArray::from((t, f));
-    assert(arr.as_bytes() == Bytes::from_slice(avm_sdk::hex!("000280")));
+    assert(arr.as_bytes() == Bytes::from_slice(puya_sdk::hex!("000280")));
     arr.extend(DynamicArray::from((t, f)));
-    assert(arr.as_bytes() == Bytes::from_slice(avm_sdk::hex!("0004a0")));
+    assert(arr.as_bytes() == Bytes::from_slice(puya_sdk::hex!("0004a0")));
     let copy = arr.copy();
     arr.extend(copy);
     arr.append(t);
@@ -60,7 +60,7 @@ fn dynamic_array_string() {
 
 fn array_of_array_dynamic() {
     let mut outer = DynamicArray::<DynamicArray<UInt8>>::new();
-    assert(outer.as_bytes() == Bytes::from_slice(avm_sdk::hex!("0000")));
+    assert(outer.as_bytes() == Bytes::from_slice(puya_sdk::hex!("0000")));
     outer.append(DynamicArray::from((UInt8::from_u64(10),)));
     outer.append(DynamicArray::from((UInt8::from_u64(20),)));
 
@@ -81,31 +81,31 @@ fn array_of_array_static() {
         StaticArray::from((UInt8::from_u64(10), UInt8::from_u64(9))),
         StaticArray::from((UInt8::from_u64(64), UInt8::from_u64(128))),
     ));
-    assert(outer.as_bytes() == Bytes::from_slice(avm_sdk::hex!("0a094080")));
+    assert(outer.as_bytes() == Bytes::from_slice(puya_sdk::hex!("0a094080")));
     outer.set(0, StaticArray::from((UInt8::from_u64(255), UInt8::from_u64(254))));
     let mut inner1 = outer.get(1);
     inner1.set(0, UInt8::from_u64(1));
     outer.set(1, inner1);
-    assert(outer.as_bytes() == Bytes::from_slice(avm_sdk::hex!("fffe0180")));
+    assert(outer.as_bytes() == Bytes::from_slice(puya_sdk::hex!("fffe0180")));
 }
 
 fn index_assign() {
     let mut d_u8 = DynamicArray::from((UInt8::from_u64(1), UInt8::from_u64(2)));
     d_u8.set(0, UInt8::from_u64(255));
-    assert(d_u8.as_bytes() == Bytes::from_slice(avm_sdk::hex!("0002ff02")));
+    assert(d_u8.as_bytes() == Bytes::from_slice(puya_sdk::hex!("0002ff02")));
 
     let mut s_u8 = StaticArray::<UInt8, 2>::from((UInt8::from_u64(1), UInt8::from_u64(2)));
     s_u8.set(1, UInt8::from_u64(255));
-    assert(s_u8.as_bytes() == Bytes::from_slice(avm_sdk::hex!("01ff")));
+    assert(s_u8.as_bytes() == Bytes::from_slice(puya_sdk::hex!("01ff")));
 
     let mut d_b = DynamicArray::from((Bool::new(true), Bool::new(false)));
     d_b.set(1, Bool::new(true));
-    assert(d_b.as_bytes() == Bytes::from_slice(avm_sdk::hex!("0002c0")));
+    assert(d_b.as_bytes() == Bytes::from_slice(puya_sdk::hex!("0002c0")));
 
     let mut s_b = StaticArray::<Bool, 2>::from((Bool::new(true), Bool::new(false)));
     s_b.set(0, Bool::new(false));
     s_b.set(1, Bool::new(true));
-    assert(s_b.as_bytes() == Bytes::from_slice(avm_sdk::hex!("40")));
+    assert(s_b.as_bytes() == Bytes::from_slice(puya_sdk::hex!("40")));
 }
 
 fn struct_assign() {
@@ -159,5 +159,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

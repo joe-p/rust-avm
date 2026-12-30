@@ -1,7 +1,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, Box, Bytes, GlobalState, OnCompletion, String, TxnType,
     global, itxn,
 };
@@ -12,7 +12,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn update_wallet_inner(
@@ -58,7 +58,7 @@ fn call_wallet_one_arg(wallet: u64, selector: &[u8; 4], arg: Bytes, on_completio
     itxn::submit();
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "WalletFactorySunsetContract",
     avm_version = "13",
     autosalt = "false"
@@ -70,20 +70,20 @@ pub struct WalletFactorySunsetContract {
     boxed_contract: Box<Bytes>,
 }
 
-#[avm_sdk::contract(name = "WalletFactorySunsetContract")]
+#[puya_sdk::contract(name = "WalletFactorySunsetContract")]
 impl WalletFactorySunsetContract {
     fn auth(&self) {
         sunset_auth();
     }
 
-    #[avm_sdk::method(name = "updateWallet")]
+    #[puya_sdk::method(name = "updateWallet")]
     pub fn update_wallet(&self, wallet: u64) {
         self.auth();
         let key_bc = Bytes::from_slice(GLOBAL_KEY_BOXED_CONTRACT);
         let clear_program = Bytes::from_slice(SUNSET_CLEAR_PROGRAM);
         let size = boxed_program_size(key_bc);
         let needed = program_extra_pages(size, clear_program.len() as u64, 0);
-        let (current, _) = avm_sdk::intrinsics::app_params_extra_program_pages(AppId(wallet));
+        let (current, _) = puya_sdk::intrinsics::app_params_extra_program_pages(AppId(wallet));
         let grow_to = if needed > current { needed } else { 0 };
         let version = self.child_contract_version.value();
         if grow_to > 0 {
@@ -95,7 +95,7 @@ impl WalletFactorySunsetContract {
         }
     }
 
-    #[avm_sdk::method(name = "deleteWalletBoxes")]
+    #[puya_sdk::method(name = "deleteWalletBoxes")]
     pub fn delete_wallet_boxes(&self, wallet: u64, boxes: Array<Bytes>) {
         self.auth();
         call_wallet_one_arg(
@@ -106,7 +106,7 @@ impl WalletFactorySunsetContract {
         );
     }
 
-    #[avm_sdk::method(name = "closeOutWallet")]
+    #[puya_sdk::method(name = "closeOutWallet")]
     pub fn close_out_wallet(&self, wallet: u64, closes: Array<(Address, u64)>) {
         self.auth();
         call_wallet_one_arg(
@@ -117,7 +117,7 @@ impl WalletFactorySunsetContract {
         );
     }
 
-    #[avm_sdk::method(name = "deleteWalletAssets")]
+    #[puya_sdk::method(name = "deleteWalletAssets")]
     pub fn delete_wallet_assets(&self, wallet: u64, assets: Array<u64>) {
         self.auth();
         call_wallet_one_arg(
@@ -128,7 +128,7 @@ impl WalletFactorySunsetContract {
         );
     }
 
-    #[avm_sdk::method(name = "deleteWalletEscrows")]
+    #[puya_sdk::method(name = "deleteWalletEscrows")]
     pub fn delete_wallet_escrows(
         &self,
         wallet: u64,
@@ -147,7 +147,7 @@ impl WalletFactorySunsetContract {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "deleteWallet")]
+    #[puya_sdk::method(name = "deleteWallet")]
     pub fn delete_wallet(&self, wallet: u64, closeRemainderTo: Address) {
         self.auth();
         call_wallet_one_arg(
@@ -158,31 +158,31 @@ impl WalletFactorySunsetContract {
         );
     }
 
-    #[avm_sdk::method(name = "deleteBoxedContract")]
+    #[puya_sdk::method(name = "deleteBoxedContract")]
     pub fn delete_boxed_contract(&self) {
         self.auth();
         self.boxed_contract.delete();
     }
 
-    #[avm_sdk::method(name = "deleteBoxes")]
+    #[puya_sdk::method(name = "deleteBoxes")]
     pub fn delete_boxes(&self, boxes: Array<Bytes>) {
         self.auth();
         box_delete_all(boxes);
     }
 
-    #[avm_sdk::method(name = "closeOut")]
+    #[puya_sdk::method(name = "closeOut")]
     pub fn close_out(&self, closes: Array<(Address, u64)>) {
         self.auth();
         itxn_asset_close_outs(closes);
     }
 
-    #[avm_sdk::method(name = "deleteAssets")]
+    #[puya_sdk::method(name = "deleteAssets")]
     pub fn delete_assets(&self, assets: Array<u64>) {
         self.auth();
         itxn_delete_assets(assets);
     }
 
-    #[avm_sdk::method(name = "delete", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "delete", allow_actions = ["DeleteApplication"])]
     pub fn delete(&self, closeRemainderTo: Address) {
         self.auth();
         itxn::begin();

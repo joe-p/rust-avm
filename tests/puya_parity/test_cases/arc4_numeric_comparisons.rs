@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, BigUIntN, Byte, UInt64, UInt256};
-use avm_sdk::{BigUInt, approval, assert, clear};
+use puya_sdk::arc4::{self, BigUIntN, Byte, UInt64, UInt256};
+use puya_sdk::{BigUInt, approval, assert, clear};
 
 fn check_both_uint_n(one: Byte, two: UInt64) {
     assert(one.eq_num(1u64));
@@ -61,5 +61,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

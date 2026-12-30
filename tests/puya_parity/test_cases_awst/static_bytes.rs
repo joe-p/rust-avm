@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, FixedBytes, assert, contract, crypto, method, tx};
+use puya_sdk::{Bytes, FixedBytes, assert, contract, crypto, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

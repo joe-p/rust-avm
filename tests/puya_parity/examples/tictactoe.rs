@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, FixedArray, GlobalState, assert, contract, global, method, tx};
+use puya_sdk::{Address, FixedArray, GlobalState, assert, contract, global, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

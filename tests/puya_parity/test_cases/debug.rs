@@ -1,18 +1,18 @@
 #![no_std]
 
-use avm_sdk::{Bytes, template_var};
+use puya_sdk::{Bytes, template_var};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct DebugContract;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl DebugContract {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test(&self, x: u64, y: u64, z: u64) -> u64 {
         let mut a = x * template_var::<u64>("A_MULT");
         let mut b = x + y;
@@ -48,7 +48,7 @@ impl DebugContract {
         }
 
         let aye = itoa(a);
-        avm_sdk::log_many!(sep = Bytes::from_str(" "); aye, bee, cea);
+        puya_sdk::log_many!(sep = Bytes::from_str(" "); aye, bee, cea);
 
         a
     }

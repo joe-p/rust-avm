@@ -3,9 +3,9 @@
 
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, FixedArray, GlobalState, String,
     TxnType, assert, global, intrinsics, itxn, size_of, template_var, tx,
 };
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "XGovRegistry",
     key_type = "AVMBytes",
     state_totals(global_bytes = 28)
@@ -65,9 +65,9 @@ pub struct XGovRegistry {
 
 impl XgovRegistryConfigState for XGovRegistry {}
 
-#[avm_sdk::contract(name = "XGovRegistry")]
+#[puya_sdk::contract(name = "XGovRegistry")]
 impl XGovRegistry {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         // Preconditions (matching contract.py __init__ schema assertions).
         assert(tx::global_num_byte_slice() == REGISTRY_GLOBAL_BYTES);
@@ -318,13 +318,13 @@ impl XGovRegistry {
     // ABI Methods
     // ============================================================================
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self) {
         self.xgov_manager.set(tx::sender());
         assert(self.entropy() == template_var::<Bytes>("entropy"));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn init_proposal_contract(&self, size: u64) {
         assert(self.is_xgov_manager());
         if self.proposal_approval_program.exists() {
@@ -334,85 +334,85 @@ impl XGovRegistry {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn load_proposal_contract(&self, offset: u64, data: Bytes) {
         assert(self.is_xgov_manager());
         self.proposal_approval_program.replace(offset, data);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete_proposal_contract_box(&self) {
         assert(self.is_xgov_manager());
         let _ = self.proposal_approval_program.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pause_registry(&self) {
         assert(self.is_xgov_manager());
         self.paused_registry().set(true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pause_proposals(&self) {
         assert(self.is_xgov_manager());
         self.paused_proposals().set(true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn resume_registry(&self) {
         assert(self.is_xgov_manager());
         self.paused_registry().set(false);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn resume_proposals(&self) {
         assert(self.is_xgov_manager());
         self.paused_proposals().set(false);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_xgov_manager(&self, manager: Address) {
         assert(self.is_xgov_manager());
         self.xgov_manager.set(manager);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_payor(&self, payor: Address) {
         assert(self.is_xgov_manager());
         self.xgov_payor.set(payor);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_xgov_council(&self, council: Address) {
         assert(self.is_xgov_manager());
         self.xgov_council().set(council);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_xgov_subscriber(&self, subscriber: Address) {
         assert(self.is_xgov_manager());
         self.xgov_subscriber.set(subscriber);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_kyc_provider(&self, provider: Address) {
         assert(self.is_xgov_manager());
         self.kyc_provider.set(provider);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_committee_manager(&self, manager: Address) {
         assert(self.is_xgov_manager());
         self.committee_manager.set(manager);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_xgov_daemon(&self, xgov_daemon: Address) {
         assert(self.is_xgov_manager());
         self.xgov_daemon().set(xgov_daemon);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn config_xgov_registry(&self, config: XGovRegistryConfig) {
         assert(self.is_xgov_manager());
 
@@ -525,12 +525,12 @@ impl XGovRegistry {
             .set(config.committee_grace_period);
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(allow_actions = ["UpdateApplication"])]
     pub fn update_xgov_registry(&self) {
         assert(self.is_xgov_manager());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn subscribe_xgov(&self, voting_address: Address, payment: PaymentTransaction) {
         assert(!self.paused_registry().value());
         assert(!self.has_xgov_status(tx::sender()));
@@ -539,7 +539,7 @@ impl XGovRegistry {
         self.subscribe_xgov_and_emit(tx::sender(), voting_address);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unsubscribe_xgov(&self) {
         assert(!self.paused_registry().value());
         assert(self.has_xgov_status(tx::sender()));
@@ -547,7 +547,7 @@ impl XGovRegistry {
         self.unsubscribe_xgov_and_emit(tx::sender());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unsubscribe_absentee(&self, xgov_address: Address) {
         assert(!self.paused_registry().value());
         assert(self.has_xgov_status(xgov_address));
@@ -556,7 +556,7 @@ impl XGovRegistry {
         self.unsubscribe_xgov_and_emit(xgov_address);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn request_subscribe_xgov(
         &self,
         xgov_address: Address,
@@ -582,7 +582,7 @@ impl XGovRegistry {
         self.request_id.set(self.request_id.value() + 1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn approve_subscribe_xgov(&self, request_id: u64) {
         assert(self.is_xgov_subscriber());
 
@@ -596,14 +596,14 @@ impl XGovRegistry {
         let _ = self.request_box.delete(request_id);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn reject_subscribe_xgov(&self, request_id: u64) {
         assert(self.is_xgov_subscriber());
 
         let _ = self.request_box.delete(request_id);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn request_unsubscribe_xgov(
         &self,
         xgov_address: Address,
@@ -629,7 +629,7 @@ impl XGovRegistry {
         self.request_id.set(self.request_id.value() + 1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn approve_unsubscribe_xgov(&self, request_id: u64) {
         assert(self.is_xgov_subscriber());
 
@@ -641,14 +641,14 @@ impl XGovRegistry {
         let _ = self.request_unsubscribe_box.delete(request_id);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn reject_unsubscribe_xgov(&self, request_id: u64) {
         assert(self.is_xgov_subscriber());
 
         let _ = self.request_unsubscribe_box.delete(request_id);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_voting_account(&self, xgov_address: Address, voting_address: Address) {
         assert(!self.paused_registry().value());
         assert(self.has_xgov_status(xgov_address));
@@ -660,7 +660,7 @@ impl XGovRegistry {
             .set(voting_address);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn subscribe_proposer(&self, payment: PaymentTransaction) {
         assert(!self.paused_registry().value());
 
@@ -677,7 +677,7 @@ impl XGovRegistry {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_proposer_kyc(&self, proposer: Address, kyc_status: bool, kyc_expiring: u64) {
         assert(tx::sender() == self.kyc_provider.value());
         assert(self.proposer_box.exists(proposer));
@@ -695,7 +695,7 @@ impl XGovRegistry {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn declare_committee(&self, committee_id: Bytes32, size: u64, votes: u64) {
         assert(self.is_xgov_committee_manager());
         assert(committee_id.len() == COMMITTEE_ID_LENGTH);
@@ -716,7 +716,7 @@ impl XGovRegistry {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn open_proposal(&self, payment: PaymentTransaction) -> u64 {
         assert(!self.paused_registry().value());
         assert(!self.paused_proposals().value());
@@ -790,7 +790,7 @@ impl XGovRegistry {
         proposal_id.0
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn vote_proposal(
         &self,
         proposal_id: u64,
@@ -816,16 +816,16 @@ impl XGovRegistry {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
-            ERR_VOTES_INVALID => avm_sdk::abort(),
-            ERR_VOTING_PERIOD_EXPIRED => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => puya_sdk::abort(),
+            ERR_VOTES_INVALID => puya_sdk::abort(),
+            ERR_VOTING_PERIOD_EXPIRED => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error == String::empty()),
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unassign_absentee_from_proposal(&self, proposal_id: u64, absentees: Array<Address>) {
         assert(!self.paused_registry().value());
 
@@ -837,9 +837,9 @@ impl XGovRegistry {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_VOTER_NOT_FOUND => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_VOTER_NOT_FOUND => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error == String::empty()),
         );
 
@@ -865,7 +865,7 @@ impl XGovRegistry {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pay_grant_proposal(&self, proposal_id: u64) {
         assert(self.is_xgov_payor());
 
@@ -886,13 +886,13 @@ impl XGovRegistry {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error == String::empty()),
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalize_proposal(&self, proposal_id: u64) {
         let proposal_status = self.get_proposal_status(AppId(proposal_id));
         if proposal_status == STATUS_EMPTY || proposal_status == STATUS_DRAFT {
@@ -905,16 +905,16 @@ impl XGovRegistry {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            ERR_VOTERS_ASSIGNED => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            ERR_VOTERS_ASSIGNED => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error == String::empty()),
         );
 
         self.decrement_pending_proposals(AppId(proposal_id));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn drop_proposal(&self, proposal_id: u64) {
         assert(!self.paused_registry().value());
 
@@ -927,22 +927,22 @@ impl XGovRegistry {
 
         arc4::match_arc65_error!(
             error,
-            ERR_WRONG_PROPOSAL_STATUS => avm_sdk::abort(),
-            _ => avm_sdk::abort(),
+            ERR_WRONG_PROPOSAL_STATUS => puya_sdk::abort(),
+            _ => puya_sdk::abort(),
             ok => assert(error == String::empty()),
         );
 
         self.decrement_pending_proposals(AppId(proposal_id));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deposit_funds(&self, payment: PaymentTransaction) {
         assert(payment.receiver() == global::current_application_address());
         self.outstanding_funds
             .set(self.outstanding_funds.value() + payment.amount());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw_funds(&self, amount: u64) {
         assert(self.is_xgov_manager());
         assert(amount <= self.outstanding_funds.value());
@@ -953,7 +953,7 @@ impl XGovRegistry {
         AbiPayment::new(self.xgov_manager.value(), amount).submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw_available_funds(&self, amount: u64) {
         assert(self.is_xgov_payor());
         assert(tx::fee() >= (global::min_txn_fee() * 2));
@@ -961,12 +961,12 @@ impl XGovRegistry {
         AbiPayment::new(self.xgov_payor.value(), amount).submit();
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_available_funds(&self) -> u64 {
         self.compute_available_funds()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_state(&self) -> TypedGlobalState {
         TypedGlobalState {
             paused_registry: self.paused_registry().value(),
@@ -1023,7 +1023,7 @@ impl XGovRegistry {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_xgov_box(&self, xgov_address: Address) -> (XGovBoxValue, bool) {
         let exists = self.has_xgov_status(xgov_address);
         let val = if exists {
@@ -1040,7 +1040,7 @@ impl XGovRegistry {
         (val, exists)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_proposer_box(&self, proposer_address: Address) -> (ProposerBoxValue, bool) {
         let exists = self.proposer_box.exists(proposer_address);
         let val = if exists {
@@ -1056,7 +1056,7 @@ impl XGovRegistry {
         (val, exists)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_request_box(&self, request_id: u64) -> (XGovSubscribeRequestBoxValue, bool) {
         let exists = self.request_box.exists(request_id);
         let val = if exists {
@@ -1072,7 +1072,7 @@ impl XGovRegistry {
         (val, exists)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_request_unsubscribe_box(
         &self,
         request_id: u64,
@@ -1091,11 +1091,11 @@ impl XGovRegistry {
         (val, exists)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn is_proposal(&self, proposal_id: u64) {
         assert(self._is_proposal(AppId(proposal_id)));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn op_up(&self) {}
 }

@@ -1,11 +1,11 @@
 #![no_std]
 
-use avm_sdk::gtxn::{
+use puya_sdk::gtxn::{
     ApplicationCallTransaction, AssetConfigTransaction, AssetFreezeTransaction,
     AssetTransferTransaction, KeyRegistrationTransaction, PaymentTransaction, Transaction,
     TransactionBase,
 };
-use avm_sdk::{Bytes, assert, contract, global, method};
+use puya_sdk::{Bytes, assert, contract, global, method};
 
 #[contract]
 pub struct TransactionContract;
@@ -144,5 +144,5 @@ impl TransactionContract {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, contract, crypto, method};
+use puya_sdk::{Bytes, contract, crypto, method};
 
 #[contract]
 pub struct Optimizations;
@@ -40,5 +40,5 @@ impl Optimizations {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

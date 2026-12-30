@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiCallArgs, AbiPayment};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiCallArgs, AbiPayment};
+use puya_sdk::{
     Address, AppId, AssetId, FixedBytes, GlobalState, String, DynamicArray, global, tx,
 };
 
@@ -15,12 +15,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 type Proof = DynamicArray<FixedBytes<32>>;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "HyperSwapPlugin",
 )]
 pub struct HyperSwapPlugin {
@@ -29,7 +29,7 @@ pub struct HyperSwapPlugin {
     akita_dao: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "HyperSwapPlugin")]
+#[puya_sdk::contract(name = "HyperSwapPlugin")]
 impl HyperSwapPlugin {
     fn call_hyper_swap_with_rekey<A: AbiCallArgs>(
         &self,
@@ -46,13 +46,13 @@ impl HyperSwapPlugin {
             .submit();
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
         self.version.set(version);
         self.akita_dao.set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn offer(
         &self,
         wallet: AppId,
@@ -80,7 +80,7 @@ impl HyperSwapPlugin {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn accept(
         &self,
         wallet: AppId,
@@ -104,7 +104,7 @@ impl HyperSwapPlugin {
             .submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn escrow(
         &self,
         wallet: AppId,
@@ -161,7 +161,7 @@ impl HyperSwapPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn disburse(
         &self,
         wallet: AppId,
@@ -183,7 +183,7 @@ impl HyperSwapPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cancel(
         &self,
         wallet: AppId,
@@ -202,7 +202,7 @@ impl HyperSwapPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw(
         &self,
         wallet: AppId,
@@ -224,19 +224,19 @@ impl HyperSwapPlugin {
         );
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     pub fn update_akita_dao(&self, akitaDAO: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == get_akita_dao_wallet(self.akita_dao.get()).address(),
             "errNdao"
         );
         self.akita_dao.set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     pub fn op_up(&self) {}
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn mbr(&self) -> HyperSwapMBRData {
         hyper_swap_mbr()
     }

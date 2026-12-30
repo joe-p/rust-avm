@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{AssetId, Bytes, GlobalState, LocalState, OnCompletion, assert, global, tx};
+use puya_sdk::{AssetId, Bytes, GlobalState, LocalState, OnCompletion, assert, global, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const SCALE: u64 = 100_000;
@@ -34,7 +34,7 @@ impl CallCounter for Simplish {}
 
 impl Simplish {
     fn increment_counter(&self) {
-        avm_sdk::log(Bytes::from_str("Incrementing counter!"));
+        puya_sdk::log(Bytes::from_str("Incrementing counter!"));
         self.base_increment_counter();
     }
 
@@ -82,7 +82,7 @@ fn itoa(i: u64) -> Bytes {
     itoa(i / radix).concat(digits.extract(i % radix, 1))
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub extern "C" fn approval() -> u64 {
     let s = Simplish;
     if tx::application_id() == 0 {
@@ -98,7 +98,7 @@ pub extern "C" fn approval() -> u64 {
             let msg = Bytes::from_str("I was used ")
                 .concat(itoa(s.counter().value()))
                 .concat(Bytes::from_str(" time(s) before I died"));
-            avm_sdk::log(msg);
+            puya_sdk::log(msg);
         }
         return (global::creator_address() == sender) as u64;
     }
@@ -117,7 +117,7 @@ pub extern "C" fn approval() -> u64 {
     let (msg, result) = if num_app_args > 0 {
         s.call(tx::app_arg(0), num_app_args)
     } else if tx::num_assets() == 1 {
-        let (bal, exists) = avm_sdk::intrinsics::asset_holding_balance(sender, AssetId(0));
+        let (bal, exists) = puya_sdk::intrinsics::asset_holding_balance(sender, AssetId(0));
         let m = if !exists {
             Bytes::from_str("You do not have any of the asset")
         } else {
@@ -127,12 +127,12 @@ pub extern "C" fn approval() -> u64 {
     } else {
         (Bytes::from_str("not enough app args or foreign assets"), false)
     };
-    avm_sdk::log(msg);
+    puya_sdk::log(msg);
     s.increment_counter();
     result as u64
 }
 
-#[avm_macros::clear]
+#[puya_macros::clear]
 pub extern "C" fn clear() -> u64 {
     1
 }

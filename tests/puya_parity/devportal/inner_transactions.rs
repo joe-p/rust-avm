@@ -1,29 +1,29 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, String, TxnType, global, itxn, tx};
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, String, TxnType, global, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 // Minimal compiled HelloWorldContract approval/clear bytecode for deploy_app / arc4_deploy_app.
-const HELLO_APPROVAL: &[u8] = avm_macros::base64!("C4EBQw==");
-const HELLO_CLEAR: &[u8] = avm_macros::base64!("C4EBQw==");
+const HELLO_APPROVAL: &[u8] = puya_macros::base64!("C4EBQw==");
+const HELLO_CLEAR: &[u8] = puya_macros::base64!("C4EBQw==");
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct InnerTransactions;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl InnerTransactions {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn payment(&self) -> u64 {
         AbiPayment::new(tx::sender(), 5000).submit();
         itxn::amount()
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn fungible_asset_create(&self) -> u64 {
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetConfig);
@@ -36,7 +36,7 @@ impl InnerTransactions {
         itxn::created_asset_id().0
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn non_fungible_asset_create(&self) -> u64 {
         let app_addr = global::current_application_address();
         itxn::begin();
@@ -55,17 +55,17 @@ impl InnerTransactions {
         itxn::created_asset_id().0
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn asset_opt_in(&self, asset: AssetId) {
         AbiAssetTransfer::new(asset, global::current_application_address(), 0).submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn asset_transfer(&self, asset: AssetId, receiver: Address, amount: u64) {
         AbiAssetTransfer::new(asset, receiver, amount).submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn asset_freeze(&self, acct_to_be_frozen: Address, asset: AssetId) {
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetFreeze);
@@ -76,7 +76,7 @@ impl InnerTransactions {
         itxn::submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn asset_revoke(&self, asset: AssetId, account_to_be_revoked: Address, amount: u64) {
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetTransfer);
@@ -88,7 +88,7 @@ impl InnerTransactions {
         itxn::submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn asset_config(&self, asset: AssetId) {
         let app_addr = global::current_application_address();
         itxn::begin();
@@ -102,7 +102,7 @@ impl InnerTransactions {
         itxn::submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn asset_delete(&self, asset: AssetId) {
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetConfig);
@@ -111,7 +111,7 @@ impl InnerTransactions {
         itxn::submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn multi_inner_txns(&self, app_id: AppId) -> (u64, String) {
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
@@ -121,7 +121,7 @@ impl InnerTransactions {
         itxn::next();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(app_id);
-        itxn::field_application_args(Bytes::from_slice(avm_macros::selector!(
+        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
             "hello(string)string"
         )));
         itxn::field_application_args(String::from_str("World").arc4_encode());
@@ -132,7 +132,7 @@ impl InnerTransactions {
         (amount, res)
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn deploy_app(&self) -> u64 {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -143,7 +143,7 @@ impl InnerTransactions {
         itxn::created_application_id().0
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn arc4_deploy_app(&self) -> u64 {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -154,12 +154,12 @@ impl InnerTransactions {
         itxn::created_application_id().0
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn noop_app_call(&self, app_id: AppId) -> (String, String) {
-        let first = AbiCall::new(app_id, avm_macros::selector!("hello(string)string"))
+        let first = AbiCall::new(app_id, puya_macros::selector!("hello(string)string"))
             .args((String::from_str("World"),))
             .submit_ret::<String>();
-        let second = AbiCall::new(app_id, avm_macros::selector!("hello(string)string"))
+        let second = AbiCall::new(app_id, puya_macros::selector!("hello(string)string"))
             .args((String::from_str("again"),))
             .submit_ret::<String>();
         (first, second)

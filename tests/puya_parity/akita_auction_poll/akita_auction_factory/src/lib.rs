@@ -3,11 +3,11 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{
     AppCallTxn, AssetTransferTxn, PaymentTransaction, TransactionBase,
 };
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType, global,
     itxn, selector, tx,
 };
@@ -18,14 +18,14 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const SEL_AUCTION_CREATE: &[u8; 4] = selector!(
     "create(uint64,bool,uint64,uint64,uint64,uint64,uint64,uint64,(address,uint64),address,uint64,uint64,address,string,(uint64,(string,uint64)),address)void"
 );
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AuctionFactory",
     state_totals(global_bytes = 56, global_uints = 8)
 )]
@@ -38,11 +38,11 @@ impl AkitaBaseState for AuctionFactory {}
 impl FeeGeneratorState for AuctionFactory {}
 impl FactoryState for AuctionFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AuctionFactory",
 )]
 impl AuctionFactory {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -58,10 +58,10 @@ impl AuctionFactory {
 
     fn validate_raffle_config(&self, bidFee: u64, startingBid: u64, weightsListCount: u64) {
         if bidFee > 0 {
-            avm_sdk::logged_assert!(startingBid > 0, "errSbrq");
-            avm_sdk::logged_assert!(weightsListCount > 0, "errFanw");
+            puya_sdk::logged_assert!(startingBid > 0, "errSbrq");
+            puya_sdk::logged_assert!(weightsListCount > 0, "errFanw");
         } else {
-            avm_sdk::logged_assert!(weightsListCount == 0, "errWnbf");
+            puya_sdk::logged_assert!(weightsListCount == 0, "errWnbf");
         }
     }
 
@@ -206,7 +206,7 @@ impl AuctionFactory {
         payment: PaymentTransaction,
         assetXfer: AssetTransferTxn,
         name: String,
-        proof: avm_sdk::Array<FixedBytes<32>>,
+        proof: puya_sdk::Array<FixedBytes<32>>,
         bidAssetID: u64,
         bidFee: u64,
         startingBid: u64,
@@ -218,16 +218,16 @@ impl AuctionFactory {
         weightsListCount: u64,
         sellerReferrer: Address,
     ) -> u64 {
-        avm_sdk::logged_assert!(bidMinimumIncrease > 0, "errBinc");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(bidMinimumIncrease > 0, "errBinc");
+        puya_sdk::logged_assert!(
             endTimestamp > startTimestamp + 300,
             "errEmfm"
         );
-        avm_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
+        puya_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
         self.validate_raffle_config(bidFee, startingBid, weightsListCount);
 
         let is_algo_bid = bidAssetID == 0;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             is_algo_bid
                 || global::current_application_address()
                     .is_opted_in_asset(AssetId(bidAssetID)),
@@ -256,24 +256,24 @@ impl AuctionFactory {
             + child_app_mbr;
 
         let creation_fee = self.creation_fee();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == total_mbr + creation_fee,
             "errIpay"
         );
 
-        avm_sdk::logged_assert!(assetXfer.sender() == tx::sender(), "errIxfr");
-        avm_sdk::logged_assert!(axfer_asset != bidAssetID, "errPiba");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(assetXfer.sender() == tx::sender(), "errIxfr");
+        puya_sdk::logged_assert!(axfer_asset != bidAssetID, "errPiba");
+        puya_sdk::logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
             "errIxfr"
         );
-        avm_sdk::logged_assert!(assetXfer.asset_amount() > 0, "errIxfr");
+        puya_sdk::logged_assert!(assetXfer.asset_amount() > 0, "errIxfr");
         let axfer_asset_id = AssetId(axfer_asset);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             axfer_asset_id.clawback() == global::zero_address()
                 && axfer_asset_id.freeze() == global::zero_address(),
             "errPszb"
@@ -331,13 +331,13 @@ impl AuctionFactory {
         auction_app.0
     }
 
-    #[avm_sdk::method(name = "newAuction")]
+    #[puya_sdk::method(name = "newAuction")]
     pub fn new_auction(
         &self,
         payment: PaymentTransaction,
         assetXfer: AssetTransferTxn,
         name: String,
-        proof: avm_sdk::Array<FixedBytes<32>>,
+        proof: puya_sdk::Array<FixedBytes<32>>,
         bidAssetID: u64,
         bidFee: u64,
         startingBid: u64,
@@ -368,13 +368,13 @@ impl AuctionFactory {
         )
     }
 
-    #[avm_sdk::method(name = "newAuction")]
+    #[puya_sdk::method(name = "newAuction")]
     pub fn legacy_new_auction(
         &self,
         payment: PaymentTransaction,
         assetXfer: AssetTransferTxn,
         name: String,
-        proof: avm_sdk::Array<FixedBytes<32>>,
+        proof: puya_sdk::Array<FixedBytes<32>>,
         bidAssetID: u64,
         bidFee: u64,
         startingBid: u64,
@@ -419,27 +419,27 @@ impl AuctionFactory {
         weightsListCount: u64,
         sellerReferrer: Address,
     ) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER)
                 && prizeBoxTransferTxn.on_completion() == OnCompletion::NoOp as u64,
             "errBmpt"
         );
         let prize_box_id = prizeBoxTransferTxn.app_id().0;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             get_prize_box_owner(self.akita_dao().value(), prize_box_id)
                 == global::current_application_address(),
             "errNpbo"
         );
-        avm_sdk::logged_assert!(bidMinimumIncrease > 0, "errBinc");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(bidMinimumIncrease > 0, "errBinc");
+        puya_sdk::logged_assert!(
             endTimestamp > startTimestamp + 300,
             "errEmfm"
         );
-        avm_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
+        puya_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
         self.validate_raffle_config(bidFee, startingBid, weightsListCount);
 
         let is_algo_bid = bidAssetID == 0;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             is_algo_bid
                 || global::current_application_address()
                     .is_opted_in_asset(AssetId(bidAssetID)),
@@ -468,16 +468,16 @@ impl AuctionFactory {
             + child_app_mbr;
 
         let creation_fee = self.creation_fee();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == total_mbr + creation_fee,
             "errIpay"
         );
 
-        let empty_proof = avm_sdk::Array::<FixedBytes<32>>::new();
+        let empty_proof = puya_sdk::Array::<FixedBytes<32>>::new();
         let creator_royalty = royalties(
             self.akita_dao().value(),
             0,
@@ -528,7 +528,7 @@ impl AuctionFactory {
         auction_app.0
     }
 
-    #[avm_sdk::method(name = "newPrizeBoxAuction")]
+    #[puya_sdk::method(name = "newPrizeBoxAuction")]
     pub fn new_prize_box_auction(
         &self,
         prizeBoxTransferTxn: AppCallTxn,
@@ -561,7 +561,7 @@ impl AuctionFactory {
         )
     }
 
-    #[avm_sdk::method(name = "newPrizeBoxAuction")]
+    #[puya_sdk::method(name = "newPrizeBoxAuction")]
     pub fn legacy_new_prize_box_auction(
         &self,
         prizeBoxTransferTxn: AppCallTxn,
@@ -593,14 +593,14 @@ impl AuctionFactory {
         )
     }
 
-    #[avm_sdk::method(name = "deleteAuctionApp")]
+    #[puya_sdk::method(name = "deleteAuctionApp")]
     pub fn delete_auction_app(&self, appId: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == global::current_application_address(),
             "errNauc"
         );
         let seller = Address::from_bytes_unchecked(app_global_bytes(appId, AUCTION_KEY_SELLER));
-        avm_sdk::logged_assert!(seller == tx::sender(), "errNpbo");
+        puya_sdk::logged_assert!(seller == tx::sender(), "errNpbo");
 
         let balance_before = global::current_application_address().balance();
         let min_before = global::current_application_address().min_balance();
@@ -614,14 +614,14 @@ impl AuctionFactory {
         }
     }
 
-    #[avm_sdk::method(name = "cancelAuction")]
+    #[puya_sdk::method(name = "cancelAuction")]
     pub fn cancel_auction(&self, appId: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == global::current_application_address(),
             "errNauc"
         );
         let seller = Address::from_bytes_unchecked(app_global_bytes(appId, AUCTION_KEY_SELLER));
-        avm_sdk::logged_assert!(seller == tx::sender(), "errNpbo");
+        puya_sdk::logged_assert!(seller == tx::sender(), "errNpbo");
 
         let balance_before = global::current_application_address().balance();
         let min_before = global::current_application_address().min_balance();
@@ -635,7 +635,7 @@ impl AuctionFactory {
         }
     }
 
-    #[avm_sdk::method(name = "newAuctionCost", readonly)]
+    #[puya_sdk::method(name = "newAuctionCost", readonly)]
     pub fn new_auction_cost(
         &self,
         isPrizeBox: bool,

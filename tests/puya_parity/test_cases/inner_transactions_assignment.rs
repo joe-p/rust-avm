@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Bytes, TxnType, assert, itxn, tx};
+use puya_sdk::{Bytes, TxnType, assert, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn echo(value: Bytes) -> Bytes {
@@ -47,12 +47,12 @@ fn submit_4_txns(acfg_note: Bytes, pay2_note: Bytes, pay3_note: Bytes) -> (Bytes
     (itxn::group_note(1), itxn::group_note(2))
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct Contract;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl Contract {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_itxn_slice(&self) {
         let sliced = submit_4_txns(
             Bytes::from_str("acfg"),
@@ -63,7 +63,7 @@ impl Contract {
         assert(sliced.1 == Bytes::from_str("pay2"));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_itxn_nested(&self) {
         let mut nested_tuple = (
             echo(Bytes::from_str("hi")),

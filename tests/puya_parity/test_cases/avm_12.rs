@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Bytes, OnCompletion, TxnType, assert, base64, contract, crypto, itxn, method, selector,
 };
 
@@ -64,5 +64,5 @@ impl Contract {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

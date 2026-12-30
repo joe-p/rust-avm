@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{Byte, DynamicBytes};
-use avm_sdk::{assert, contract, method};
+use puya_sdk::arc4::{Byte, DynamicBytes};
+use puya_sdk::{assert, contract, method};
 
 fn maybe_modify_array(a: &mut DynamicBytes, assign_local: bool) {
     a.append(Byte::from_u64(1));
@@ -36,5 +36,5 @@ impl MutableParams2 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

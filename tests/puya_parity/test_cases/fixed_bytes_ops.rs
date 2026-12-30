@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Bytes, FixedBytes, LocalState, approval, assert, base32, base64, clear, crypto, hex, intrinsics,
     size_of, tx,
 };

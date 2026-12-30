@@ -2,10 +2,10 @@
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig(avm_version = 13)]
+#[puya_macros::logicsig(avm_version = 13)]
 pub fn default_sig() -> u64 {
     1
 }

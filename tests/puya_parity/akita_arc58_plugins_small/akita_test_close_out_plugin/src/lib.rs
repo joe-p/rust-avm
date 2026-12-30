@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, AppId, AssetId, TxnType, itxn};
+use puya_sdk::{Address, AppId, AssetId, TxnType, itxn};
 
 #[path = "../../common.rs"]
 mod common;
@@ -11,15 +11,15 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(name = "TestCloseOutPlugin")]
+#[puya_sdk::contract(name = "TestCloseOutPlugin")]
 pub struct TestCloseOutPlugin {}
 
-#[avm_sdk::contract(name = "TestCloseOutPlugin")]
+#[puya_sdk::contract(name = "TestCloseOutPlugin")]
 impl TestCloseOutPlugin {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeOutAlgo(
         &self,
         wallet: AppId,
@@ -40,7 +40,7 @@ impl TestCloseOutPlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeOutAsset(
         &self,
         wallet: AppId,

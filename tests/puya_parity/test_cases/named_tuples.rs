@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, String, BigUInt, arc4_struct, assert, contract, log_val, method, tx};
+use puya_sdk::{Bytes, String, BigUInt, arc4_struct, assert, contract, log_val, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

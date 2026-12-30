@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{AppId, ImmutableArray, arc4_struct, contract, method, selector};
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{AppId, ImmutableArray, arc4_struct, contract, method, selector};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

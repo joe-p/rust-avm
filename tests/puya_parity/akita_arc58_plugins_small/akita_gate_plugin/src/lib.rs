@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::{
     Address, AppId, Array, Arc4Codec, Bytes, GlobalState, String, TxnType, itxn, selector, tx,
 };
 
@@ -14,7 +14,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const GATE_COST: &[u8; 4] = selector!("cost((uint64,uint64,uint8)[],byte[][])uint64");
@@ -24,22 +24,22 @@ const GATE_REGISTER: &[u8; 4] =
 pub type GateFilter = (u64, u64, u8);
 pub type GateArgs = Array<Bytes>;
 
-#[avm_sdk::contract(name = "GatePlugin")]
+#[puya_sdk::contract(name = "GatePlugin")]
 pub struct GatePlugin {
     version: GlobalState<String>,
     #[state(name = "akitaDAO")]
     akita_dao: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "GatePlugin")]
+#[puya_sdk::contract(name = "GatePlugin")]
 impl GatePlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, akitaDAO: AppId, version: String) {
         self.version.set(version);
         self.akita_dao.set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn register(
         &self,
         wallet: AppId,
@@ -81,15 +81,15 @@ impl GatePlugin {
         arc4::abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateAkitaDAO(&self, akitaDAO: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == akita_dao_wallet(self.akita_dao.value()).address(),
             "errNdao"
         );
         self.akita_dao.set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn opUp(&self) {}
 }

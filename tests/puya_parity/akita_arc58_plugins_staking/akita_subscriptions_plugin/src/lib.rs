@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case, unused_variables)]
 
-use avm_sdk::gtxn::Transaction;
-use avm_sdk::{
+use puya_sdk::gtxn::Transaction;
+use puya_sdk::{
     Address,
     AppId,
     Array,
@@ -26,7 +26,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 type GateArgs = Array<Bytes>;
@@ -110,7 +110,7 @@ const SUB_SET_PASSES: &[u8; 4] = selector!("setPasses(uint64,address[])void");
 const GATE_MUST_CHECK_FOR: &[u8; 4] =
     selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct SubscriptionsPlugin {
     #[state(key = "d")]
     description: BoxRef,
@@ -118,15 +118,15 @@ pub struct SubscriptionsPlugin {
 
 impl AkitaBaseState for SubscriptionsPlugin {}
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl SubscriptionsPlugin {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn optIn(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -146,9 +146,9 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initDescription(&self, wallet: u64, size: u64) {
-        avm_sdk::logged_assert!(size <= MAX_DESCRIPTION_LENGTH, "errBdln");
+        puya_sdk::logged_assert!(size <= MAX_DESCRIPTION_LENGTH, "errBdln");
         if !self.description.exists() {
             self.description.create(size);
         } else {
@@ -156,9 +156,9 @@ impl SubscriptionsPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn loadDescription(&self, wallet: u64, offset: u64, data: Bytes) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             offset + data.len() <= MAX_DESCRIPTION_LENGTH,
             "errBdln"
         );
@@ -172,13 +172,13 @@ impl SubscriptionsPlugin {
             && txn.on_completion() == OnCompletion::NoOp as u64
             && txn.app_args(0) == Bytes::from_slice(INIT_DESCRIPTION_SELECTOR)
             && txn.sender() == tx::sender();
-        avm_sdk::logged_assert!(valid, "errIcor");
-        avm_sdk::logged_assert!(self.description.exists(), "errDnit");
+        puya_sdk::logged_assert!(valid, "errIcor");
+        puya_sdk::logged_assert!(self.description.exists(), "errDnit");
 
         self.description.replace(offset, data);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn newService(
         &self,
@@ -204,7 +204,7 @@ impl SubscriptionsPlugin {
             && txn.num_app_args() == 4
             && txn.on_completion() == OnCompletion::NoOp as u64
             && txn.app_args(0) == Bytes::from_slice(LOAD_DESCRIPTION_SELECTOR);
-        avm_sdk::logged_assert!(valid, "errIcor");
+        puya_sdk::logged_assert!(valid, "errIcor");
 
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
         let appAddr = AppId(appId).address();
@@ -282,7 +282,7 @@ impl SubscriptionsPlugin {
         id - 1
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateServiceTitle(&self, wallet: u64, rekeyBack: bool, id: u64, title: String) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -294,7 +294,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateServiceHighlight(
         &self,
         wallet: u64,
@@ -314,7 +314,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setFeaturedService(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -335,7 +335,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearFeaturedService(&self, wallet: u64, rekeyBack: bool) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -345,7 +345,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setServiceDescription(
         &self,
         wallet: u64,
@@ -365,7 +365,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pauseService(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -376,7 +376,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn shutdownService(&self, wallet: u64, rekeyBack: bool, index: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -387,7 +387,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn block(&self, wallet: u64, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -400,7 +400,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unblock(&self, wallet: u64, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -411,7 +411,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn subscribe(
         &self,
@@ -511,7 +511,7 @@ impl SubscriptionsPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn triggerPayment(
         &self,
         wallet: u64,
@@ -562,7 +562,7 @@ impl SubscriptionsPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn fundTriggerPayment(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -578,13 +578,13 @@ impl SubscriptionsPlugin {
         submit();
         let sub: SubscriptionInfoTuple = abi_return::<SubscriptionInfoTuple>();
 
-        avm_sdk::logged_assert!(sub.0, "errUdne");
+        puya_sdk::logged_assert!(sub.0, "errUdne");
         let latest = global::latest_timestamp();
         let latestWindowStart = latest - ((latest - sub.3) % sub.5);
-        avm_sdk::logged_assert!(sub.8 < latestWindowStart, "errCtrg");
+        puya_sdk::logged_assert!(sub.8 < latestWindowStart, "errCtrg");
 
         let fundAmount = if sub.4 > sub.10 { sub.4 - sub.10 } else { 0 };
-        avm_sdk::logged_assert!(fundAmount > 0, "errCtrg");
+        puya_sdk::logged_assert!(fundAmount > 0, "errCtrg");
 
         let rekeyTo = rekey_address(rekeyBack, wallet);
         if sub.6 == 0 {
@@ -602,7 +602,7 @@ impl SubscriptionsPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deposit(&self, wallet: u64, rekeyBack: bool, asset: u64, id: u64, amount: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -624,7 +624,7 @@ impl SubscriptionsPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw(&self, wallet: u64, rekeyBack: bool, id: u64, amount: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -636,7 +636,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unsubscribe(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -647,7 +647,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn streakCheck(&self, wallet: u64, rekeyBack: bool, key: SubscriptionKey) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
@@ -658,7 +658,7 @@ impl SubscriptionsPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setPasses(
         &self,
         wallet: u64,

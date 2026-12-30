@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, Array, AssetId, BoxMap, Bytes, FixedArray, GlobalState, ImmutableArray,
     ImmutableFixedArray, LocalState, ReferenceArray, StateBox, String, arc4_struct, assert, bare,
     contract, method, tx,

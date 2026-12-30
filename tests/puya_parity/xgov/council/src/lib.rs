@@ -3,8 +3,8 @@
 
 #![no_std]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{Address, AppId, BoxMap, Bytes, DynamicArray, GlobalState, assert, intrinsics, tx};
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{Address, AppId, BoxMap, Bytes, DynamicArray, GlobalState, assert, intrinsics, tx};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,10 +12,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Council",
     key_type = "AVMBytes",
 )]
@@ -28,9 +28,9 @@ pub struct Council {
     votes: BoxMap<u64, CouncilVotingBox>,
 }
 
-#[avm_sdk::contract(name = "Council")]
+#[puya_sdk::contract(name = "Council")]
 impl Council {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         // Preconditions (matching contract.py __init__ schema assertions).
         assert(tx::global_num_byte_slice() == COUNCIL_GLOBAL_BYTES);
@@ -56,19 +56,19 @@ impl Council {
             == Address::from_bytes(self.get_bytes_from_registry_config(GS_KEY_COMMITTEE_MANAGER))
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, registry_id: u64) {
         assert(registry_id > 0);
         self.registry_app_id.set(registry_id);
         self.member_count.set(0);
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(allow_actions = ["UpdateApplication"])]
     pub fn update_council(&self) {
         assert(self.is_manager());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn add_member(&self, address: Address) {
         assert(self.is_committee_manager());
         assert(!self.members.contains(address));
@@ -76,7 +76,7 @@ impl Council {
         self.member_count.set(self.member_count.value() + 1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn remove_member(&self, address: Address) {
         assert(self.is_committee_manager());
         assert(self.members.contains(address));
@@ -84,7 +84,7 @@ impl Council {
         self.member_count.set(self.member_count.value() - 1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn vote(&self, proposal_id: u64, block: bool) {
         assert(self.members.contains(tx::sender()));
 
@@ -145,6 +145,6 @@ impl Council {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn op_up(&self) {}
 }

@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::Address;
-use avm_sdk::{GlobalState, contract, init, method};
+use puya_sdk::arc4::Address;
+use puya_sdk::{GlobalState, contract, init, method};
 
 #[contract]
 pub struct MyContract {
@@ -21,5 +21,5 @@ impl MyContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

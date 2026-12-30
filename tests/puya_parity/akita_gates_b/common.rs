@@ -5,8 +5,8 @@
 
 #![allow(dead_code, non_upper_case_globals, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, UInt8};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, UInt8};
+use puya_sdk::{
     Address, AppId, Bytes, FixedBytes, GlobalState, Packable, String, assert, crypto, global,
     intrinsics, ops, tx,
 };
@@ -66,46 +66,46 @@ pub const errInvalidWallet: &str = "errIwlt";
 pub const errInvalidPercentage: &str = "errIpct";
 
 // Cross-contract selectors.
-pub const CHECK_SELECTOR: &[u8; 4] = avm_sdk::selector!("check(address,uint64,byte[])bool");
+pub const CHECK_SELECTOR: &[u8; 4] = puya_sdk::selector!("check(address,uint64,byte[])bool");
 pub const CHECK_FOR_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("checkFor((address,uint64,address),uint64,byte[])bool");
-pub const COST_SELECTOR: &[u8; 4] = avm_sdk::selector!("cost(byte[])uint64");
-pub const REGISTER_SELECTOR: &[u8; 4] = avm_sdk::selector!("register(pay,byte[])uint64");
-pub const GET_ENTRY_SELECTOR: &[u8; 4] = avm_sdk::selector!("getEntry(uint64)byte[]");
-pub const ESCROW_GET_SELECTOR: &[u8; 4] = avm_sdk::selector!("get(address)byte[]");
+    puya_sdk::selector!("checkFor((address,uint64,address),uint64,byte[])bool");
+pub const COST_SELECTOR: &[u8; 4] = puya_sdk::selector!("cost(byte[])uint64");
+pub const REGISTER_SELECTOR: &[u8; 4] = puya_sdk::selector!("register(pay,byte[])uint64");
+pub const GET_ENTRY_SELECTOR: &[u8; 4] = puya_sdk::selector!("getEntry(uint64)byte[]");
+pub const ESCROW_GET_SELECTOR: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
 pub const SOCIAL_GET_META_EXISTS_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getMetaExists(address)bool");
+    puya_sdk::selector!("getMetaExists(address)bool");
 pub const SOCIAL_GET_META_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
+    puya_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
 pub const SOCIAL_GET_USER_IMPACT_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getUserImpact(address)uint64");
+    puya_sdk::selector!("getUserImpact(address)uint64");
 pub const GRAPH_IS_FOLLOWING_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("isFollowing(address,address)bool");
+    puya_sdk::selector!("isFollowing(address,address)bool");
 pub const GRAPH_GET_FOLLOW_INDEX_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getFollowIndex(address,address)uint64");
+    puya_sdk::selector!("getFollowIndex(address,address)uint64");
 pub const MODERATOR_META_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("moderatorMeta(address)(bool,uint64)");
+    puya_sdk::selector!("moderatorMeta(address)(bool,uint64)");
 
 pub const STAKING_GET_INFO_SELECTOR_FIXED: &[u8; 4] =
-    avm_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
+    puya_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
 pub const STAKING_GET_HEARTBEAT_AVERAGE_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getHeartbeatAverage(address,uint64,bool)uint64");
+    puya_sdk::selector!("getHeartbeatAverage(address,uint64,bool)uint64");
 pub const STAKING_SOFT_CHECK_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("softCheck(address,uint64)(bool,uint64)");
+    puya_sdk::selector!("softCheck(address,uint64)(bool,uint64)");
 
-pub const SUBSCRIPTIONS_GET_SERVICE_SELECTOR: &[u8; 4] = avm_sdk::selector!(
+pub const SUBSCRIPTIONS_GET_SERVICE_SELECTOR: &[u8; 4] = puya_sdk::selector!(
     "getService(address,uint64)(uint8,uint64,uint64,uint64,uint64,uint64,address,string,string,byte[36],uint8,byte[3])"
 );
 pub const SUBSCRIPTIONS_GET_SUBSCRIPTION_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
+    puya_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
 pub const SUBSCRIPTIONS_IS_SHUTDOWN_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("isShutdown(address,uint64)bool");
+    puya_sdk::selector!("isShutdown(address,uint64)bool");
 
 // ============================================================================
 // ARC-4 types
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct OperatorAndValue {
@@ -113,7 +113,7 @@ pub struct OperatorAndValue {
     pub value: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SocialFollowerIndexGateRegistryInfo {
@@ -123,8 +123,8 @@ pub struct SocialFollowerIndexGateRegistryInfo {
 }
 
 /// `StakingAmountGateRegistryInfo` contains a field named `type`, so its codec is written by
-/// hand while keeping the `__avm_arc4_struct` marker expected by the backend's ARC-4 bridge.
-#[doc(alias = "__avm_arc4_struct")]
+/// hand while keeping the `__puya_arc4_struct` marker expected by the backend's ARC-4 bridge.
+#[doc(alias = "__puya_arc4_struct")]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StakingAmountGateRegistryInfo {
@@ -191,7 +191,7 @@ impl Packable for StakingAmountGateRegistryInfo {
     }
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StakingPowerGateRegistryInfo {
@@ -200,7 +200,7 @@ pub struct StakingPowerGateRegistryInfo {
     pub power: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionGateRegistryInfo {
@@ -208,7 +208,7 @@ pub struct SubscriptionGateRegistryInfo {
     pub serviceID: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionGateCheckParams {
@@ -216,7 +216,7 @@ pub struct SubscriptionGateCheckParams {
     pub id: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionStreakGateRegistryInfo {
@@ -226,7 +226,7 @@ pub struct SubscriptionStreakGateRegistryInfo {
     pub streak: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GateCtx {
@@ -235,7 +235,7 @@ pub struct GateCtx {
     pub spender: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionKey {
@@ -243,7 +243,7 @@ pub struct SubscriptionKey {
     pub id: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionInfoWithExistence {
@@ -260,7 +260,7 @@ pub struct SubscriptionInfoWithExistence {
     pub escrowed: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Service {
@@ -374,7 +374,7 @@ pub fn get_origin_account(wallet_id: AppId) -> Address {
         wallet_id.0,
         Bytes::from_slice(PRINCIPAL_KEY_CONTROLLED),
     );
-    avm_sdk::logged_assert!(exists && bytes.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(exists && bytes.len() == 32, "errIwlt");
     Address::from_bytes_unchecked(bytes)
 }
 
@@ -524,11 +524,11 @@ pub fn get_active_subscription(
 
 /// `utils/functions.ts::wideRatio([a, b], [c, d])`.
 pub fn wide_ratio_pair(a: u64, b: u64, c: u64, d: u64) -> u64 {
-    avm_sdk::assert_msg!(c > 0 && d > 0, "errIpct");
+    puya_sdk::assert_msg!(c > 0 && d > 0, "errIpct");
     let (num_hi, num_lo) = ops::mulw(a, b);
     let (den_hi, den_lo) = ops::mulw(c, d);
     let (overflow, result, _, _) = ops::divmodw(num_hi, num_lo, den_hi, den_lo);
-    avm_sdk::assert_msg!(overflow == 0, "errIpct");
+    puya_sdk::assert_msg!(overflow == 0, "errIpct");
     result
 }
 
@@ -591,7 +591,7 @@ pub fn sender() -> Address {
 // ============================================================================
 
 /// Classic `AkitaBaseContract` storage (`version`, `akitaDAO`) shared by the gate contracts.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -602,7 +602,7 @@ pub trait AkitaBaseState {
 }
 
 /// Shared storage for the gate sub-gates in this group.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait GateBaseState: AkitaBaseState {
     /// the registry id cursor
     #[state(name = "registryCursor")]
@@ -618,18 +618,18 @@ pub trait GateBaseState: AkitaBaseState {
 }
 
 /// Shared default methods for the gate sub-gates in this group.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait GateBase: GateBaseState {
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 
     /// Allocates the next registry id from the shared cursor.

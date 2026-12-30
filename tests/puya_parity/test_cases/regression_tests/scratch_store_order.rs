@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{assert, contract, ops, scratch, tx};
+use puya_sdk::{assert, contract, ops, scratch, tx};
 
 #[contract(scratch_slots = "0")]
 pub struct ScratchStoreOrder;
@@ -18,5 +18,5 @@ impl ScratchStoreOrder {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, GlobalState, String, assert};
+use puya_sdk::{Address, GlobalState, String, assert};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,10 +12,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Arc58NfdRegistryMock",
 )]
 pub struct Arc58NfdRegistryMock {
@@ -37,9 +37,9 @@ pub struct Arc58NfdRegistryMock {
     least_cents: GlobalState<u64>,
 }
 
-#[avm_sdk::contract(name = "Arc58NfdRegistryMock")]
+#[puya_sdk::contract(name = "Arc58NfdRegistryMock")]
 impl Arc58NfdRegistryMock {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self) {
         self.first_name.set(String::empty());
         self.first_app.set(0);
@@ -51,18 +51,18 @@ impl Arc58NfdRegistryMock {
         self.least_cents.set(500);
     }
 
-    #[avm_sdk::method(name = "setPricing")]
+    #[puya_sdk::method(name = "setPricing")]
     pub fn set_pricing(&self, microAlgoPerCent: u64, leastCents: u64) {
         self.micro_algo_per_cent.set(microAlgoPerCent);
         self.least_cents.set(leastCents);
     }
 
-    #[avm_sdk::method(name = "usdInMicroAlgo")]
+    #[puya_sdk::method(name = "usdInMicroAlgo")]
     pub fn usd_in_micro_algo(&self, usdCost: u64) -> u64 {
         usdCost * self.micro_algo_per_cent.get()
     }
 
-    #[avm_sdk::method(name = "getConstraints")]
+    #[puya_sdk::method(name = "getConstraints")]
     pub fn get_constraints(&self) -> Constraints {
         Constraints {
             segmentPlatformCostInUsd: self.least_cents.get(),
@@ -75,7 +75,7 @@ impl Arc58NfdRegistryMock {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn configure(&self, slot: u64, name: String, appId: u64, enabled: bool) {
         if slot == 0 {
             self.first_name.set(name);
@@ -89,7 +89,7 @@ impl Arc58NfdRegistryMock {
         }
     }
 
-    #[avm_sdk::method(name = "isValidNfdAppId")]
+    #[puya_sdk::method(name = "isValidNfdAppId")]
     pub fn is_valid_nfd_app_id(&self, nfdName: String, nfdAppId: u64) -> bool {
         (self.first_enabled.get()
             && nfdName == self.first_name.get()

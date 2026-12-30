@@ -7,6 +7,6 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-avm-sdk = { path = "../../crates/avm-sdk" }
+puya-sdk = { path = "../../crates/puya-sdk" }
 
 [workspace]

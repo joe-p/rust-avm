@@ -1,0 +1,2367 @@
+//! ARC-4 ABI encoding, decoding, full ARC-4 type system (`UInt<BITS>`, `UFixed<BITS, M>`,
+//! `Bool`, `String`, `Address`, `DynamicBytes`), tuple codecs (1..=12), ARC-28 events,
+//! and return-value logging (`0x151f7c75` prefix).
+
+use core::cmp::Ordering;
+use core::ops::{Add, AddAssign};
+
+use crate::intrinsics;
+
+pub use crate::abi_txn::*;
+pub use crate::compiled::{Arc4Create, GroupedArc4Create};
+pub use crate::match_arc65_error;
+use crate::storage::{AvmVec, LocalAccount, Packable, StateValue};
+use crate::types::{
+    AppId, AssetId, AvmSize, BigUInt, Bytes, FixedBytes, String as NativeString, ToLogBytes,
+};
+
+/// ARC-4 32-byte address (alias for [`crate::types::Address`]).
+pub type Address = crate::types::Address;
+
+/// ARC-4 ABI codec trait implemented for built-in types, tuples, native arrays,
+/// `#[puya_macros::packed]`, and `#[puya_macros::arc4_struct]` structs.
+pub trait Arc4Codec: Sized {
+    /// `true` if this type has variable-length ARC-4 encoding (requires head/tail offset table).
+    const IS_DYNAMIC: bool = false;
+    /// Exact byte length for static types (0 for dynamic types or `()`).
+    const FIXED_LEN: u64 = 0;
+    /// `true` for `bool` / ARC-4 `Bool` (enables consecutive bit-packing in structs, tuples & arrays).
+    const IS_BOOL: bool = false;
+
+    fn arc4_decode(bytes: Bytes) -> Self;
+    fn arc4_encode(self) -> Bytes;
+
+    /// Returns a zero/empty default value without trapping (used for `get_ex` / `try_get` misses).
+    fn arc4_default() -> Self;
+
+    /// Strictly validates that `bytes` is a well-formed ARC-4 encoding of `Self`.
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        if !Self::IS_DYNAMIC {
+            intrinsics::assert(bytes.len() == Self::FIXED_LEN);
+        } else {
+            let _ = Self::arc4_decode(bytes);
+        }
+    }
+
+    /// Extracts boolean value when `Self::IS_BOOL == true`.
+    #[inline(always)]
+    fn arc4_to_bool(self) -> bool {
+        false
+    }
+
+    /// Constructs boolean value when `Self::IS_BOOL == true`.
+    #[inline(always)]
+    fn arc4_from_bool(_b: bool) -> Self {
+        intrinsics::abort()
+    }
+
+    /// Decodes from trusted contract-owned storage without redundant outer length/header checks.
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::arc4_decode(bytes)
+    }
+
+    /// Decodes a static value directly from `bytes` at `offset` (specialized to single-op
+    /// `extract_uint64` / `extract_uint32` / `extract_uint16` / `getbyte` for integers).
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::arc4_decode(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    /// Decodes a static value at `offset` from trusted contract-owned storage.
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::arc4_decode_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    /// Overwrites a static value directly inside `bytes` at `offset` (specialized to `setbyte`
+    /// for `u8`).
+    #[inline(always)]
+    fn arc4_replace_at(bytes: Bytes, offset: u64, val: Self) -> Bytes {
+        bytes.replace(offset, val.arc4_encode())
+    }
+}
+
+/// Computes compile-time ARC-4 head layout `([(byte_offset, bit_offset); N], head_len)`
+/// given field specs `(is_dynamic, is_bool, fixed_len)`.
+///
+/// # Const-context requirement
+///
+/// This function uses interior array indexing (`specs[i]`). Calling it from a regular
+/// runtime `let` binding makes `rustc` lower the indexing at runtime, which AVM rejects
+/// (no dynamic stack/global index). Always evaluate it in a const context, e.g. an
+/// associated `const` (as `#[arc4_struct]` generates) or `const { compute_arc4_head_layout(&specs) }`.
+pub const fn compute_arc4_head_layout<const N: usize>(
+    specs: &[(bool, bool, u64); N],
+) -> ([(u64, u64); N], u64) {
+    let mut offsets = [(0u64, 0u64); N];
+    let mut byte_off: u64 = 0;
+    let mut bit_off: u64 = 0;
+    let mut prev_bool = false;
+    let mut i = 0;
+    while i < N {
+        let (is_dyn, is_bool, fixed_len) = specs[i];
+        if is_bool {
+            if prev_bool && bit_off < 8 {
+                offsets[i] = (byte_off - 1, bit_off);
+                bit_off += 1;
+            } else {
+                offsets[i] = (byte_off, 0);
+                byte_off += 1;
+                bit_off = 1;
+            }
+            prev_bool = true;
+        } else {
+            prev_bool = false;
+            bit_off = 0;
+            offsets[i] = (byte_off, 0);
+            byte_off += if is_dyn { 2 } else { fixed_len };
+        }
+        i += 1;
+    }
+    (offsets, byte_off)
+}
+
+/// For each field `i`, returns the head byte offset of the NEXT dynamic field after `i`,
+/// or `u64::MAX` if `i` is the last dynamic field.
+pub const fn compute_arc4_next_dyn<const N: usize>(
+    specs: &[(bool, bool, u64); N],
+    layout: &[(u64, u64); N],
+) -> [u64; N] {
+    let mut next_dyn = [u64::MAX; N];
+    let mut i = 0;
+    while i < N {
+        if specs[i].0 {
+            let mut j = i + 1;
+            while j < N {
+                if specs[j].0 {
+                    next_dyn[i] = layout[j].0;
+                    break;
+                }
+                j += 1;
+            }
+        }
+        i += 1;
+    }
+    next_dyn
+}
+
+/// For each field `i`, returns `true` iff `i` is the first dynamic field in the struct
+/// (meaning its tail always begins directly at `HEAD_LEN` with no head pointer indirection).
+pub const fn compute_arc4_is_first_dyn<const N: usize>(
+    specs: &[(bool, bool, u64); N],
+) -> [bool; N] {
+    let mut is_first = [false; N];
+    let mut i = 0;
+    while i < N {
+        if specs[i].0 {
+            is_first[i] = true;
+            break;
+        }
+        i += 1;
+    }
+    is_first
+}
+
+impl Arc4Codec for () {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn arc4_decode(_bytes: Bytes) -> Self {}
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        Bytes::empty()
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {}
+}
+
+impl Arc4Codec for u64 {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 8;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == 8);
+        bytes.as_u64()
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        bytes.as_u64()
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        Bytes::from_u64(self)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        bytes.extract_u64(offset)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        bytes.extract_u64(offset)
+    }
+}
+
+impl Arc4Codec for u32 {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 4;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == 4);
+        bytes.as_u64() as u32
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        bytes.as_u64() as u32
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        Bytes::from_u64(self as u64).extract(4, 4)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        bytes.extract_u32(offset)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        bytes.extract_u32(offset)
+    }
+}
+
+impl Arc4Codec for u16 {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 2;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == 2);
+        bytes.as_u64() as u16
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        bytes.as_u64() as u16
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        Bytes::from_u64(self as u64).extract(6, 2)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        bytes.extract_u16(offset)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        bytes.extract_u16(offset)
+    }
+}
+
+impl Arc4Codec for u8 {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 1;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == 1);
+        bytes.get_byte(0)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        bytes.get_byte(0)
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        Bytes::from_u64(self as u64).extract(7, 1)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        bytes.get_byte(offset)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        bytes.get_byte(offset)
+    }
+
+    #[inline(always)]
+    fn arc4_replace_at(bytes: Bytes, offset: u64, val: Self) -> Bytes {
+        bytes.set_byte(offset, val)
+    }
+}
+
+impl Arc4Codec for bool {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 1;
+    const IS_BOOL: bool = true;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == 1);
+        bytes.get_byte(0) != 0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        bytes.get_byte(0) != 0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        bytes.get_byte(offset) != 0
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        bytes.get_byte(offset) != 0
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        // ARC-4 standalone bool: 0x80 for true, 0x00 for false (branchless via MSB bit 0).
+        Bytes::from_slice(&[0x00]).set_bit(0, self)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        false
+    }
+
+    #[inline(always)]
+    fn arc4_to_bool(self) -> bool {
+        self
+    }
+
+    #[inline(always)]
+    fn arc4_from_bool(b: bool) -> Self {
+        b
+    }
+}
+
+impl Arc4Codec for AppId {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 8;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        AppId(u64::arc4_decode(bytes))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        AppId(bytes.as_u64())
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.0.arc4_encode()
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        AppId(0)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        AppId(bytes.extract_u64(offset))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        AppId(bytes.extract_u64(offset))
+    }
+}
+
+impl Arc4Codec for AssetId {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 8;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        AssetId(u64::arc4_decode(bytes))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        AssetId(bytes.as_u64())
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.0.arc4_encode()
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        AssetId(0)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        AssetId(bytes.extract_u64(offset))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        AssetId(bytes.extract_u64(offset))
+    }
+}
+
+impl Arc4Codec for Address {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 32;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Address::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_address(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_address(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_address(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.as_bytes()
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        intrinsics::global_zero_address()
+    }
+}
+
+impl Arc4Codec for Bytes {
+    const IS_DYNAMIC: bool = true;
+    const FIXED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        // ARC-4 `byte[]`: 2-byte big-endian length prefix followed by raw bytes.
+        // `extract_uint16` traps automatically if `bytes.len() < 2`.
+        let declared = bytes.extract_u16(0) as u64;
+        intrinsics::assert(declared + 2 == bytes.len());
+        bytes.extract_from(2)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        bytes.extract_from(2)
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        let len_prefix = Bytes::from_u64(self.len()).extract(6, 2);
+        len_prefix.concat(self)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Bytes::empty()
+    }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        let declared = bytes.extract_u16(0) as u64;
+        intrinsics::assert(declared + 2 == bytes.len());
+    }
+}
+
+impl Arc4Codec for NativeString {
+    const IS_DYNAMIC: bool = true;
+    const FIXED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_string(Bytes::arc4_decode(bytes))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_string(bytes.extract_from(2))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.as_bytes().arc4_encode()
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        NativeString::empty()
+    }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        Bytes::arc4_validate(bytes);
+    }
+}
+
+impl Arc4Codec for BigUInt {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 64;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == 64);
+        BigUInt::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        BigUInt::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        BigUInt::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        BigUInt::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        let raw = self.as_bytes();
+        intrinsics::assert(raw.len() <= 64);
+        intrinsics::b_or(Bytes::bzero(64), raw)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        BigUInt::zero()
+    }
+}
+
+impl<const N: usize> Arc4Codec for FixedBytes<N> {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = N as u64;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        FixedBytes::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        intrinsics::bytes_as_fixed(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_fixed(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::bytes_as_fixed(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.as_bytes()
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        FixedBytes::zero()
+    }
+}
+
+impl<const N: usize> Arc4Codec for [u8; N] {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = N as u64;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        intrinsics::assert(bytes.len() == N as u64);
+        intrinsics::unpack_from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        intrinsics::unpack_from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::unpack_from_bytes(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        intrinsics::unpack_from_bytes(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        intrinsics::pack_to_bytes(self)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        intrinsics::unpack_from_bytes(Bytes::bzero(N as u64))
+    }
+}
+
+impl<T: Packable> Arc4Codec for AvmVec<T> {
+    const IS_DYNAMIC: bool = true;
+    const FIXED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        let count = bytes.extract_u16(0) as u64;
+        intrinsics::assert(count * T::ENCODED_LEN + 2 == bytes.len());
+        AvmVec::from_bytes(bytes.extract_from(2))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        AvmVec::from_bytes(bytes.extract_from(2))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        let count = self.len();
+        let prefix = Bytes::from_u64(count).extract(6, 2);
+        prefix.concat(self.as_bytes())
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        AvmVec::empty()
+    }
+}
+
+/// ARC-4 `byte[]` wrapper storing the 2-byte big-endian length prefix followed by payload bytes.
+#[derive(Copy, Clone)]
+pub struct DynamicBytes {
+    data: Bytes,
+}
+
+impl DynamicBytes {
+    #[inline(always)]
+    pub fn empty() -> Self {
+        Self {
+            data: Bytes::from_slice(&[0, 0]),
+        }
+    }
+
+    #[inline(always)]
+    pub fn new(payload: Bytes) -> Self {
+        let len_prefix = Bytes::from_u64(payload.len()).extract(6, 2);
+        Self {
+            data: len_prefix.concat(payload),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_slice(s: &[u8]) -> Self {
+        Self::new(Bytes::from_slice(s))
+    }
+
+    #[inline(always)]
+    pub fn from_arc4_bytes(bytes: Bytes) -> Self {
+        let declared = bytes.extract_u16(0) as u64;
+        intrinsics::assert(declared + 2 == bytes.len());
+        Self { data: bytes }
+    }
+
+    #[inline(always)]
+    pub fn from_arc4_bytes_unchecked(bytes: Bytes) -> Self {
+        Self { data: bytes }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes(bytes)
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        Bytes::arc4_validate(self.data);
+    }
+
+    /// Raw ARC-4 encoded bytes (including 2-byte length header).
+    #[inline(always)]
+    pub fn as_bytes(&self) -> Bytes {
+        self.data
+    }
+
+    /// Payload bytes without the 2-byte length header.
+    #[inline(always)]
+    pub fn payload(&self) -> Bytes {
+        self.data.extract_from(2)
+    }
+
+    /// Native unprefixed `Bytes` payload (alias for [`Self::payload`]).
+    #[inline(always)]
+    pub fn native(&self) -> Bytes {
+        self.payload()
+    }
+
+    #[inline(always)]
+    pub fn len(&self) -> u64 {
+        self.data.extract_u16(0) as u64
+    }
+
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    #[inline(always)]
+    pub fn to_bool(&self) -> bool {
+        !self.is_empty()
+    }
+
+    #[inline(always)]
+    pub fn copy(&self) -> Self {
+        *self
+    }
+
+    #[inline(always)]
+    pub fn get(&self, idx: u64) -> UInt8 {
+        intrinsics::assert(idx < self.len());
+        UInt8::from_bytes_unchecked(self.data.extract(2 + idx, 1))
+    }
+
+    #[inline(always)]
+    pub fn set(&mut self, idx: u64, val: UInt8) {
+        intrinsics::assert(idx < self.len());
+        self.data = self.data.set_byte(2 + idx, val.as_u64() as u8);
+    }
+
+    #[inline(always)]
+    pub fn push(&mut self, val: UInt8) {
+        let new_len = self.len() + 1;
+        let prefix = Bytes::from_u64(new_len).extract(6, 2);
+        self.data = self.data.replace(0, prefix).concat(val.as_bytes());
+    }
+
+    #[inline(always)]
+    pub fn append(&mut self, val: UInt8) {
+        self.push(val);
+    }
+
+    #[inline(always)]
+    pub fn pop(&mut self) -> UInt8 {
+        let len = self.len();
+        intrinsics::assert(len > 0);
+        let new_len = len - 1;
+        let popped = UInt8::from_bytes_unchecked(self.data.extract(2 + new_len, 1));
+        let prefix = Bytes::from_u64(new_len).extract(6, 2);
+        self.data = self.data.replace(0, prefix).extract(0, 2 + new_len);
+        popped
+    }
+
+    #[inline(always)]
+    pub fn extend(&mut self, other: DynamicBytes) {
+        let new_len = self.len() + other.len();
+        let prefix = Bytes::from_u64(new_len).extract(6, 2);
+        self.data = prefix.concat(self.payload()).concat(other.payload());
+    }
+}
+
+impl Default for DynamicBytes {
+    #[inline(always)]
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+pub struct DynamicBytesIter {
+    bytes: DynamicBytes,
+    idx: u64,
+    len: u64,
+}
+
+impl Copy for DynamicBytesIter {}
+impl Clone for DynamicBytesIter {
+    #[inline(always)]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl Iterator for DynamicBytesIter {
+    type Item = UInt8;
+
+    #[inline(always)]
+    fn next(&mut self) -> Option<UInt8> {
+        if self.idx < self.len {
+            let item = self.bytes.get(self.idx);
+            self.idx += 1;
+            Some(item)
+        } else {
+            None
+        }
+    }
+}
+
+impl IntoIterator for DynamicBytes {
+    type Item = UInt8;
+    type IntoIter = DynamicBytesIter;
+
+    #[inline(always)]
+    fn into_iter(self) -> Self::IntoIter {
+        let len = self.len();
+        DynamicBytesIter {
+            bytes: self,
+            idx: 0,
+            len,
+        }
+    }
+}
+
+impl PartialEq for DynamicBytes {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.data == other.data
+    }
+}
+
+impl Eq for DynamicBytes {}
+
+impl Arc4Codec for DynamicBytes {
+    const IS_DYNAMIC: bool = true;
+    const FIXED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self::empty()
+    }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        Bytes::arc4_validate(bytes);
+    }
+}
+
+impl Packable for DynamicBytes {
+    const ENCODED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(bytes)
+    }
+}
+
+impl StateValue for DynamicBytes {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_arc4_bytes_unchecked(raw), true)
+        } else {
+            (Self::empty(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.data);
+    }
+
+    #[inline(always)]
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_arc4_bytes_unchecked(account.local_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_arc4_bytes_unchecked(raw), true)
+        } else {
+            (Self::empty(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
+    }
+}
+
+impl ToLogBytes for DynamicBytes {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
+    }
+}
+
+// ============================================================================
+// Complete ARC-4 Type System: UInt<BITS>, UFixed<BITS, M>, Bool, String
+// ============================================================================
+
+/// ARC-4 fixed-width unsigned integer (`uint<BITS>`, where `BITS` is a multiple of 8 in `8..=512`).
+#[derive(Copy, Clone)]
+pub struct UInt<const BITS: usize> {
+    data: Bytes,
+}
+
+/// Alias for 8-bit ARC-4 byte (`byte` / `uint8`).
+pub type Byte = UInt<8>;
+pub type UInt8 = UInt<8>;
+pub type UInt16 = UInt<16>;
+pub type UInt24 = UInt<24>;
+pub type UInt32 = UInt<32>;
+pub type UInt48 = UInt<48>;
+pub type UInt64 = UInt<64>;
+pub type UInt128 = UInt<128>;
+pub type UInt256 = UInt<256>;
+pub type UInt512 = UInt<512>;
+pub type BigUIntN<const BITS: usize> = UInt<BITS>;
+
+impl<const BITS: usize> UInt<BITS> {
+    pub const BYTES: u64 = (BITS / 8) as u64;
+    pub const BITS_U64: u64 = BITS as u64;
+
+    #[inline(always)]
+    pub fn zero() -> Self {
+        Self {
+            data: Bytes::bzero(Self::BYTES),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_u64(v: u64) -> Self {
+        if BITS < 64 {
+            intrinsics::assert(intrinsics::bitlen_u64(v) <= Self::BITS_U64);
+            Self {
+                data: Bytes::from_u64(v).extract(8 - Self::BYTES, Self::BYTES),
+            }
+        } else if BITS == 64 {
+            Self {
+                data: Bytes::from_u64(v),
+            }
+        } else {
+            Self {
+                data: Bytes::bzero(Self::BYTES - 8).concat(Bytes::from_u64(v)),
+            }
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_biguint(v: BigUInt) -> Self {
+        let raw = v.as_bytes();
+        intrinsics::assert(intrinsics::bitlen_bytes(raw) <= Self::BITS_U64);
+        let len = raw.len();
+        let data = if len > Self::BYTES {
+            raw.extract(len - Self::BYTES, Self::BYTES)
+        } else {
+            intrinsics::b_or(Bytes::bzero(Self::BYTES), raw)
+        };
+        Self { data }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes(b: Bytes) -> Self {
+        intrinsics::assert(b.len() == Self::BYTES);
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(b: Bytes) -> Self {
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn from_const_bytes(s: &[u8]) -> Self {
+        let b = Bytes::from_slice(s);
+        intrinsics::assert(b.len() == Self::BYTES);
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        intrinsics::assert(self.data.len() == Self::BYTES);
+    }
+
+    #[inline(always)]
+    pub fn as_bytes(&self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    pub const fn len(&self) -> u64 {
+        Self::BYTES
+    }
+
+    #[inline(always)]
+    pub const fn is_empty(&self) -> bool {
+        Self::BYTES == 0
+    }
+
+    #[inline(always)]
+    pub fn as_u64(self) -> u64 {
+        if BITS <= 64 {
+            self.data.as_u64()
+        } else {
+            BigUInt::from_bytes_unchecked(self.data).to_u64()
+        }
+    }
+
+    #[inline(always)]
+    pub fn as_biguint(self) -> BigUInt {
+        BigUInt::from_bytes_unchecked(self.data)
+    }
+
+    #[inline(always)]
+    pub fn to_bool(self) -> bool {
+        intrinsics::bitlen_bytes(self.data) != 0
+    }
+
+    #[inline(always)]
+    pub fn eq_num<R: Arc4Numeric>(self, rhs: R) -> bool {
+        num_eq(self, rhs)
+    }
+
+    #[inline(always)]
+    pub fn ne_num<R: Arc4Numeric>(self, rhs: R) -> bool {
+        num_ne(self, rhs)
+    }
+
+    #[inline(always)]
+    pub fn lt_num<R: Arc4Numeric>(self, rhs: R) -> bool {
+        num_lt(self, rhs)
+    }
+
+    #[inline(always)]
+    pub fn le_num<R: Arc4Numeric>(self, rhs: R) -> bool {
+        num_le(self, rhs)
+    }
+
+    #[inline(always)]
+    pub fn gt_num<R: Arc4Numeric>(self, rhs: R) -> bool {
+        num_gt(self, rhs)
+    }
+
+    #[inline(always)]
+    pub fn ge_num<R: Arc4Numeric>(self, rhs: R) -> bool {
+        num_ge(self, rhs)
+    }
+}
+
+impl<const BITS: usize> Default for UInt<BITS> {
+    #[inline(always)]
+    fn default() -> Self {
+        Self::zero()
+    }
+}
+
+impl<const BITS: usize> PartialEq for UInt<BITS> {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        intrinsics::bytes_eq(self.data, other.data)
+    }
+
+    #[inline(always)]
+    #[allow(clippy::partialeq_ne_impl)]
+    fn ne(&self, other: &Self) -> bool {
+        intrinsics::bytes_ne(self.data, other.data)
+    }
+}
+
+impl<const BITS: usize> Eq for UInt<BITS> {}
+
+impl<const BITS: usize> PartialOrd for UInt<BITS> {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+
+    #[inline(always)]
+    fn lt(&self, other: &Self) -> bool {
+        if BITS <= 64 {
+            self.as_u64() < other.as_u64()
+        } else {
+            intrinsics::b_lt(self.data, other.data)
+        }
+    }
+
+    #[inline(always)]
+    fn le(&self, other: &Self) -> bool {
+        if BITS <= 64 {
+            self.as_u64() <= other.as_u64()
+        } else {
+            intrinsics::b_le(self.data, other.data)
+        }
+    }
+
+    #[inline(always)]
+    fn gt(&self, other: &Self) -> bool {
+        if BITS <= 64 {
+            self.as_u64() > other.as_u64()
+        } else {
+            intrinsics::b_gt(self.data, other.data)
+        }
+    }
+
+    #[inline(always)]
+    fn ge(&self, other: &Self) -> bool {
+        if BITS <= 64 {
+            self.as_u64() >= other.as_u64()
+        } else {
+            intrinsics::b_ge(self.data, other.data)
+        }
+    }
+}
+
+impl<const BITS: usize> Ord for UInt<BITS> {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> Ordering {
+        if self < other {
+            Ordering::Less
+        } else if self > other {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    }
+}
+
+impl<const BITS: usize> Arc4Codec for UInt<BITS> {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = Self::BYTES;
+    const IS_BOOL: bool = false;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self::zero()
+    }
+
+    #[inline(always)]
+    fn arc4_replace_at(bytes: Bytes, offset: u64, val: Self) -> Bytes {
+        if BITS == 8 {
+            bytes.set_byte(offset, val.as_u64() as u8)
+        } else {
+            bytes.replace(offset, val.data)
+        }
+    }
+}
+
+impl<const BITS: usize> Packable for UInt<BITS> {
+    const ENCODED_LEN: u64 = Self::BYTES;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
+impl<const BITS: usize> StateValue for UInt<BITS> {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::zero(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.data);
+    }
+
+    #[inline(always)]
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::zero(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
+    }
+}
+
+impl<const BITS: usize> AvmSize for UInt<BITS> {
+    const SIZE: u64 = Self::BYTES;
+}
+
+impl<const BITS: usize> ToLogBytes for UInt<BITS> {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
+    }
+}
+
+/// Cross-width numeric comparison trait unifying `arc4::UInt<BITS>`, `u64`, and `BigUInt`.
+pub trait Arc4Numeric: Copy {
+    const FITS_U64: bool;
+    fn to_cmp_u64(self) -> u64;
+    fn to_cmp_bytes(self) -> Bytes;
+}
+
+impl<const BITS: usize> Arc4Numeric for UInt<BITS> {
+    const FITS_U64: bool = BITS <= 64;
+
+    #[inline(always)]
+    fn to_cmp_u64(self) -> u64 {
+        self.as_u64()
+    }
+
+    #[inline(always)]
+    fn to_cmp_bytes(self) -> Bytes {
+        self.data
+    }
+}
+
+impl Arc4Numeric for u64 {
+    const FITS_U64: bool = true;
+
+    #[inline(always)]
+    fn to_cmp_u64(self) -> u64 {
+        self
+    }
+
+    #[inline(always)]
+    fn to_cmp_bytes(self) -> Bytes {
+        Bytes::from_u64(self)
+    }
+}
+
+impl Arc4Numeric for BigUInt {
+    const FITS_U64: bool = false;
+
+    #[inline(always)]
+    fn to_cmp_u64(self) -> u64 {
+        self.to_u64()
+    }
+
+    #[inline(always)]
+    fn to_cmp_bytes(self) -> Bytes {
+        self.as_bytes()
+    }
+}
+
+#[inline(always)]
+pub fn num_eq<A: Arc4Numeric, B: Arc4Numeric>(a: A, b: B) -> bool {
+    if A::FITS_U64 && B::FITS_U64 {
+        a.to_cmp_u64() == b.to_cmp_u64()
+    } else {
+        intrinsics::b_eq(a.to_cmp_bytes(), b.to_cmp_bytes())
+    }
+}
+
+#[inline(always)]
+pub fn num_ne<A: Arc4Numeric, B: Arc4Numeric>(a: A, b: B) -> bool {
+    if A::FITS_U64 && B::FITS_U64 {
+        a.to_cmp_u64() != b.to_cmp_u64()
+    } else {
+        intrinsics::b_ne(a.to_cmp_bytes(), b.to_cmp_bytes())
+    }
+}
+
+#[inline(always)]
+pub fn num_lt<A: Arc4Numeric, B: Arc4Numeric>(a: A, b: B) -> bool {
+    if A::FITS_U64 && B::FITS_U64 {
+        a.to_cmp_u64() < b.to_cmp_u64()
+    } else {
+        intrinsics::b_lt(a.to_cmp_bytes(), b.to_cmp_bytes())
+    }
+}
+
+#[inline(always)]
+pub fn num_le<A: Arc4Numeric, B: Arc4Numeric>(a: A, b: B) -> bool {
+    if A::FITS_U64 && B::FITS_U64 {
+        a.to_cmp_u64() <= b.to_cmp_u64()
+    } else {
+        intrinsics::b_le(a.to_cmp_bytes(), b.to_cmp_bytes())
+    }
+}
+
+#[inline(always)]
+pub fn num_gt<A: Arc4Numeric, B: Arc4Numeric>(a: A, b: B) -> bool {
+    if A::FITS_U64 && B::FITS_U64 {
+        a.to_cmp_u64() > b.to_cmp_u64()
+    } else {
+        intrinsics::b_gt(a.to_cmp_bytes(), b.to_cmp_bytes())
+    }
+}
+
+#[inline(always)]
+pub fn num_ge<A: Arc4Numeric, B: Arc4Numeric>(a: A, b: B) -> bool {
+    if A::FITS_U64 && B::FITS_U64 {
+        a.to_cmp_u64() >= b.to_cmp_u64()
+    } else {
+        intrinsics::b_ge(a.to_cmp_bytes(), b.to_cmp_bytes())
+    }
+}
+
+/// ARC-4 fixed-point unsigned decimal (`ufixed<BITS>x<M>`).
+#[derive(Copy, Clone)]
+pub struct UFixed<const BITS: usize, const M: usize> {
+    data: Bytes,
+}
+
+/// Alias for wide ARC-4 fixed-point unsigned decimal (`ufixed<BITS>x<M>`).
+pub type BigUFixed<const BITS: usize, const M: usize> = UFixed<BITS, M>;
+
+impl<const BITS: usize, const M: usize> UFixed<BITS, M> {
+    pub const BYTES: u64 = (BITS / 8) as u64;
+
+    #[inline(always)]
+    pub fn zero() -> Self {
+        Self {
+            data: Bytes::bzero(Self::BYTES),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_raw_u64(v: u64) -> Self {
+        Self {
+            data: UInt::<BITS>::from_u64(v).as_bytes(),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_raw_biguint(v: BigUInt) -> Self {
+        Self {
+            data: UInt::<BITS>::from_biguint(v).as_bytes(),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes(b: Bytes) -> Self {
+        intrinsics::assert(b.len() == Self::BYTES);
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(b: Bytes) -> Self {
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn from_const_bytes(s: &[u8]) -> Self {
+        let b = Bytes::from_slice(s);
+        intrinsics::assert(b.len() == Self::BYTES);
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        intrinsics::assert(self.data.len() == Self::BYTES);
+    }
+
+    #[inline(always)]
+    pub fn as_bytes(&self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    pub const fn len(&self) -> u64 {
+        Self::BYTES
+    }
+
+    #[inline(always)]
+    pub const fn is_empty(&self) -> bool {
+        Self::BYTES == 0
+    }
+
+    #[inline(always)]
+    pub fn to_bool(self) -> bool {
+        intrinsics::bitlen_bytes(self.data) != 0
+    }
+}
+
+impl<const BITS: usize, const M: usize> Default for UFixed<BITS, M> {
+    #[inline(always)]
+    fn default() -> Self {
+        Self::zero()
+    }
+}
+
+impl<const BITS: usize, const M: usize> PartialEq for UFixed<BITS, M> {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        intrinsics::bytes_eq(self.data, other.data)
+    }
+
+    #[inline(always)]
+    #[allow(clippy::partialeq_ne_impl)]
+    fn ne(&self, other: &Self) -> bool {
+        intrinsics::bytes_ne(self.data, other.data)
+    }
+}
+
+impl<const BITS: usize, const M: usize> Eq for UFixed<BITS, M> {}
+
+impl<const BITS: usize, const M: usize> Arc4Codec for UFixed<BITS, M> {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = Self::BYTES;
+    const IS_BOOL: bool = false;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self::zero()
+    }
+}
+
+impl<const BITS: usize, const M: usize> Packable for UFixed<BITS, M> {
+    const ENCODED_LEN: u64 = Self::BYTES;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
+impl<const BITS: usize, const M: usize> StateValue for UFixed<BITS, M> {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::zero(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.data);
+    }
+
+    #[inline(always)]
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::zero(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
+    }
+}
+
+impl<const BITS: usize, const M: usize> AvmSize for UFixed<BITS, M> {
+    const SIZE: u64 = Self::BYTES;
+}
+
+impl<const BITS: usize, const M: usize> ToLogBytes for UFixed<BITS, M> {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
+    }
+}
+
+/// ARC-4 boolean (`0x80` = true, `0x00` = false) with automatic consecutive bit-packing inside
+/// ARC-4 structs, tuples, `StaticArray`, and `DynamicArray`.
+#[derive(Copy, Clone)]
+pub struct Bool {
+    data: Bytes,
+}
+
+impl Bool {
+    #[inline(always)]
+    pub fn new(v: bool) -> Self {
+        Self {
+            data: Bytes::from_slice(&[0x00]).set_bit(0, v),
+        }
+    }
+
+    #[inline(always)]
+    pub fn zero() -> Self {
+        Self {
+            data: Bytes::from_slice(&[0x00]),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes(b: Bytes) -> Self {
+        intrinsics::assert(b.len() == 1);
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(b: Bytes) -> Self {
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        intrinsics::assert(self.data.len() == 1);
+    }
+
+    #[inline(always)]
+    pub fn native(self) -> bool {
+        self.data.get_bit(0)
+    }
+
+    #[inline(always)]
+    pub fn to_bool(self) -> bool {
+        self.native()
+    }
+
+    #[inline(always)]
+    pub fn as_bytes(&self) -> Bytes {
+        self.data
+    }
+}
+
+impl Default for Bool {
+    #[inline(always)]
+    fn default() -> Self {
+        Self::zero()
+    }
+}
+
+impl PartialEq for Bool {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.native() == other.native()
+    }
+}
+
+impl Eq for Bool {}
+
+impl PartialEq<bool> for Bool {
+    #[inline(always)]
+    fn eq(&self, other: &bool) -> bool {
+        self.native() == *other
+    }
+}
+
+impl PartialEq<Bool> for bool {
+    #[inline(always)]
+    fn eq(&self, other: &Bool) -> bool {
+        *self == other.native()
+    }
+}
+
+impl Arc4Codec for Bool {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 1;
+    const IS_BOOL: bool = true;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
+        Self::from_bytes_unchecked(bytes.extract(offset, Self::FIXED_LEN))
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self::zero()
+    }
+
+    #[inline(always)]
+    fn arc4_to_bool(self) -> bool {
+        self.native()
+    }
+
+    #[inline(always)]
+    fn arc4_from_bool(b: bool) -> Self {
+        Self::new(b)
+    }
+}
+
+impl Packable for Bool {
+    const ENCODED_LEN: u64 = 1;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
+impl StateValue for Bool {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::zero(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.data);
+    }
+
+    #[inline(always)]
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::zero(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
+    }
+}
+
+impl AvmSize for Bool {
+    const SIZE: u64 = 1;
+}
+
+impl ToLogBytes for Bool {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
+    }
+}
+
+/// ARC-4 UTF-8 string (`string`: 2-byte big-endian byte length prefix followed by UTF-8 bytes).
+#[derive(Copy, Clone)]
+pub struct String {
+    data: Bytes,
+}
+
+impl String {
+    #[inline(always)]
+    pub fn empty() -> Self {
+        Self {
+            data: Bytes::from_slice(&[0, 0]),
+        }
+    }
+
+    #[inline(always)]
+    #[allow(clippy::should_implement_trait)]
+    pub fn from_str(s: &str) -> Self {
+        Self::from_native(NativeString::from_str(s))
+    }
+
+    #[inline(always)]
+    pub fn from_native(s: NativeString) -> Self {
+        Self {
+            data: s.arc4_encode(),
+        }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes(b: Bytes) -> Self {
+        Bytes::arc4_validate(b);
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn from_bytes_unchecked(b: Bytes) -> Self {
+        Self { data: b }
+    }
+
+    #[inline(always)]
+    pub fn validate(&self) {
+        Bytes::arc4_validate(self.data);
+    }
+
+    #[inline(always)]
+    pub fn as_bytes(&self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    pub fn native(&self) -> NativeString {
+        intrinsics::bytes_as_string(self.data.extract_from(2))
+    }
+
+    #[inline(always)]
+    pub fn len(&self) -> u64 {
+        self.data.extract_u16(0) as u64
+    }
+
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    #[inline(always)]
+    pub fn to_bool(&self) -> bool {
+        !self.is_empty()
+    }
+
+    #[inline(always)]
+    pub fn concat(self, other: Self) -> Self {
+        let new_len = self.len() + other.len();
+        let prefix = Bytes::from_u64(new_len).extract(6, 2);
+        Self {
+            data: prefix
+                .concat(self.data.extract_from(2))
+                .concat(other.data.extract_from(2)),
+        }
+    }
+
+    #[inline(always)]
+    pub fn concat_str(self, other: &str) -> Self {
+        self.concat(Self::from_str(other))
+    }
+}
+
+impl Default for String {
+    #[inline(always)]
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl Add for String {
+    type Output = Self;
+
+    #[inline(always)]
+    fn add(self, rhs: Self) -> Self {
+        self.concat(rhs)
+    }
+}
+
+impl AddAssign for String {
+    #[inline(always)]
+    fn add_assign(&mut self, rhs: Self) {
+        *self = self.concat(rhs);
+    }
+}
+
+impl PartialEq for String {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.data == other.data
+    }
+}
+
+impl Eq for String {}
+
+impl PartialEq<NativeString> for String {
+    #[inline(always)]
+    fn eq(&self, other: &NativeString) -> bool {
+        self.native() == *other
+    }
+}
+
+impl PartialEq<String> for NativeString {
+    #[inline(always)]
+    fn eq(&self, other: &String) -> bool {
+        *self == other.native()
+    }
+}
+
+impl Arc4Codec for String {
+    const IS_DYNAMIC: bool = true;
+    const FIXED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self::empty()
+    }
+
+    #[inline(always)]
+    fn arc4_validate(bytes: Bytes) {
+        Bytes::arc4_validate(bytes);
+    }
+}
+
+impl Packable for String {
+    const ENCODED_LEN: u64 = 0;
+
+    #[inline(always)]
+    fn to_bytes(self) -> Bytes {
+        self.data
+    }
+
+    #[inline(always)]
+    fn from_bytes(bytes: Bytes) -> Self {
+        Self::from_bytes(bytes)
+    }
+
+    #[inline(always)]
+    fn from_bytes_unchecked(bytes: Bytes) -> Self {
+        Self::from_bytes_unchecked(bytes)
+    }
+}
+
+impl StateValue for String {
+    #[inline(always)]
+    fn global_get(key: Bytes) -> Self {
+        Self::from_bytes_unchecked(intrinsics::app_global_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::empty(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn global_put(key: Bytes, val: Self) {
+        intrinsics::app_global_put_bytes(key, val.data);
+    }
+
+    #[inline(always)]
+    fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+        Self::from_bytes_unchecked(account.local_get_bytes(key))
+    }
+
+    #[inline(always)]
+    fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+        let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+        if ok {
+            (Self::from_bytes_unchecked(raw), true)
+        } else {
+            (Self::empty(), false)
+        }
+    }
+
+    #[inline(always)]
+    fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+        account.local_put_bytes(key, val.data);
+    }
+}
+
+impl ToLogBytes for String {
+    #[inline(always)]
+    fn to_log_bytes(self) -> Bytes {
+        self.data
+    }
+}
+
+/// Encodes any [`Arc4Codec`] value into its ARC-4 byte representation.
+#[inline(always)]
+pub fn encode<T: Arc4Codec>(val: T) -> Bytes {
+    val.arc4_encode()
+}
+
+/// Strictly decodes an ARC-4 encoded byte slice into `T` (validating lengths and tail pointers).
+#[inline(always)]
+pub fn decode<T: Arc4Codec>(bytes: Bytes) -> T {
+    T::arc4_decode(bytes)
+}
+
+/// Decodes an ARC-4 encoded byte slice into `T` without validation checks.
+#[inline(always)]
+pub fn decode_unchecked<T: Arc4Codec>(bytes: Bytes) -> T {
+    T::arc4_decode_unchecked(bytes)
+}
+
+/// Validates that `bytes` is a well-formed ARC-4 encoding of `T`.
+#[inline(always)]
+pub fn validate_bytes<T: Arc4Codec>(bytes: Bytes) {
+    T::arc4_validate(bytes);
+}
+
+/// Returns the 4-byte ARC-4 method selector (`SHA-512/256(sig)[..4]`) for a contract
+/// method item (e.g. `arc4::method_selector(MyContract::my_method)`), inferred at
+/// compile time from its Rust signature.
+#[inline(always)]
+pub fn method_selector<F>(method: F) -> Bytes {
+    intrinsics::arc4_method_selector(method)
+}
+
+/// Trait implemented by `#[puya_macros::event]` structs for ARC-28 structured event logging.
+pub trait Arc28Event: Arc4Codec {
+    const EVENT_NAME: &'static str;
+
+    /// Returns the 4-byte `SHA-512/256` ARC-28 event selector (`EventName(t1,t2,...)`).
+    #[inline(always)]
+    fn event_selector() -> Bytes {
+        intrinsics::arc28_event_selector::<Self>()
+    }
+}
+
+/// Logs an ARC-28 event struct prefixed with its 4-byte `SHA-512/256` event selector.
+#[inline(always)]
+pub fn emit<E: Arc28Event>(event: E) {
+    E::event_selector().concat(event.arc4_encode()).log();
+}
+
+// --- ARC-4 Tuple Codecs: (T0,), (T0, T1), (T0, T1, T2), (T0, T1, T2, T3) ---
+
+macro_rules! impl_arc4_tuple {
+    ($n:literal; $( ($idx:tt, $T:ident, $var:ident) ),+ ) => {
+        impl<$($T: Arc4Codec),+> Arc4Codec for ($($T,)+) {
+            const IS_DYNAMIC: bool = false $( || $T::IS_DYNAMIC )+;
+            const FIXED_LEN: u64 = if Self::IS_DYNAMIC {
+                0
+            } else {
+                compute_arc4_head_layout(&[$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+]).1
+            };
+            const IS_BOOL: bool = false;
+
+            #[inline(always)]
+            fn arc4_encode(self) -> Bytes {
+                intrinsics::arc4_encode_bridge(self)
+            }
+
+            #[inline(always)]
+            #[allow(unused_assignments)]
+            fn arc4_decode(bytes: Bytes) -> Self {
+                <Self as Arc4Codec>::arc4_validate(bytes);
+                <Self as Arc4Codec>::arc4_decode_unchecked(bytes)
+            }
+
+            #[inline(always)]
+            #[allow(unused_assignments)]
+            fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+                intrinsics::arc4_decode_bridge::<Self>(bytes)
+            }
+
+            #[inline(always)]
+            fn arc4_default() -> Self {
+                ($($T::arc4_default(),)+)
+            }
+
+            #[inline(always)]
+            #[allow(unused_assignments)]
+            fn arc4_validate(bytes: Bytes) {
+                let layout = const {
+                    let specs: [(bool, bool, u64); $n] =
+                        [$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+];
+                    compute_arc4_head_layout(&specs)
+                };
+                let next_dyn = const {
+                    let specs: [(bool, bool, u64); $n] =
+                        [$( ($T::IS_DYNAMIC, $T::IS_BOOL, $T::FIXED_LEN) ),+];
+                    let l = compute_arc4_head_layout(&specs);
+                    compute_arc4_next_dyn(&specs, &l.0)
+                };
+                let total_len = bytes.len();
+                if !Self::IS_DYNAMIC {
+                    intrinsics::assert(total_len == layout.1);
+                    return;
+                }
+                intrinsics::assert(total_len >= layout.1);
+                #[allow(unused_mut, unused_variables, unused_assignments)]
+                let mut expected_tail: u64 = layout.1;
+                $(
+                    if $T::IS_DYNAMIC {
+                        let head_off = layout.0[$idx].0;
+                        let start = bytes.extract_u16(head_off) as u64;
+                        intrinsics::assert(start == expected_tail);
+                        let nd = next_dyn[$idx];
+                        let end = if nd == u64::MAX {
+                            total_len
+                        } else {
+                            bytes.extract_u16(nd) as u64
+                        };
+                        expected_tail = end;
+                        $T::arc4_validate(bytes.substring(start, end));
+                    }
+                )+
+            }
+        }
+
+        impl<$($T: Arc4Codec),+> Packable for ($($T,)+) {
+            const ENCODED_LEN: u64 = <Self as Arc4Codec>::FIXED_LEN;
+
+            #[inline(always)]
+            fn to_bytes(self) -> Bytes {
+                <Self as Arc4Codec>::arc4_encode(self)
+            }
+
+            #[inline(always)]
+            fn from_bytes(bytes: Bytes) -> Self {
+                <Self as Arc4Codec>::arc4_decode(bytes)
+            }
+
+            #[inline(always)]
+            fn from_bytes_unchecked(bytes: Bytes) -> Self {
+                <Self as Arc4Codec>::arc4_decode_unchecked(bytes)
+            }
+        }
+
+        impl<$($T: Arc4Codec),+> StateValue for ($($T,)+) {
+            #[inline(always)]
+            fn global_get(key: Bytes) -> Self {
+                <Self as Arc4Codec>::arc4_decode_unchecked(intrinsics::app_global_get_bytes(key))
+            }
+
+            #[inline(always)]
+            fn global_get_ex(app_id: u64, key: Bytes) -> (Self, bool) {
+                let (raw, ok) = intrinsics::app_global_get_ex_bytes(app_id, key);
+                if ok {
+                    (<Self as Arc4Codec>::arc4_decode_unchecked(raw), true)
+                } else {
+                    (<Self as Arc4Codec>::arc4_default(), false)
+                }
+            }
+
+            #[inline(always)]
+            fn global_put(key: Bytes, val: Self) {
+                intrinsics::app_global_put_bytes(key, <Self as Arc4Codec>::arc4_encode(val));
+            }
+
+            #[inline(always)]
+            fn global_get_checked(key: Bytes) -> Self {
+                let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, key);
+                intrinsics::assert(exists);
+                <Self as Arc4Codec>::arc4_decode_unchecked(raw)
+            }
+
+            #[inline(always)]
+            fn local_get_checked<A: LocalAccount>(account: A, key: Bytes) -> Self {
+                let (raw, exists) = account.local_get_ex_bytes(0, key);
+                intrinsics::assert(exists);
+                <Self as Arc4Codec>::arc4_decode_unchecked(raw)
+            }
+
+            #[inline(always)]
+            fn local_get<A: LocalAccount>(account: A, key: Bytes) -> Self {
+                <Self as Arc4Codec>::arc4_decode_unchecked(account.local_get_bytes(key))
+            }
+
+            #[inline(always)]
+            fn local_get_ex<A: LocalAccount>(account: A, app_id: u64, key: Bytes) -> (Self, bool) {
+                let (raw, ok) = account.local_get_ex_bytes(app_id, key);
+                if ok {
+                    (<Self as Arc4Codec>::arc4_decode_unchecked(raw), true)
+                } else {
+                    (<Self as Arc4Codec>::arc4_default(), false)
+                }
+            }
+
+            #[inline(always)]
+            fn local_put<A: LocalAccount>(account: A, key: Bytes, val: Self) {
+                account.local_put_bytes(key, <Self as Arc4Codec>::arc4_encode(val));
+            }
+        }
+    };
+}
+
+impl_arc4_tuple!(1; (0, T0, v0));
+impl_arc4_tuple!(2; (0, T0, v0), (1, T1, v1));
+impl_arc4_tuple!(3; (0, T0, v0), (1, T1, v1), (2, T2, v2));
+impl_arc4_tuple!(4; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3));
+impl_arc4_tuple!(5; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4));
+impl_arc4_tuple!(6; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5));
+impl_arc4_tuple!(7; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5), (6, T6, v6));
+impl_arc4_tuple!(8; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5), (6, T6, v6), (7, T7, v7));
+impl_arc4_tuple!(9; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5), (6, T6, v6), (7, T7, v7), (8, T8, v8));
+impl_arc4_tuple!(10; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5), (6, T6, v6), (7, T7, v7), (8, T8, v8), (9, T9, v9));
+impl_arc4_tuple!(11; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5), (6, T6, v6), (7, T7, v7), (8, T8, v8), (9, T9, v9), (10, T10, v10));
+impl_arc4_tuple!(12; (0, T0, v0), (1, T1, v1), (2, T2, v2), (3, T3, v3), (4, T4, v4), (5, T5, v5), (6, T6, v6), (7, T7, v7), (8, T8, v8), (9, T9, v9), (10, T10, v10), (11, T11, v11));
+
+/// Checked narrowing from `u64` to `u32` (asserts `v <= u32::MAX`).
+#[inline(always)]
+pub fn checked_u64_to_u32(v: u64) -> u32 {
+    intrinsics::assert(intrinsics::bitlen_u64(v) <= 32);
+    v as u32
+}
+
+/// Checked narrowing from `BigUInt` to `u32` (asserts `bitlen <= 32`).
+#[inline(always)]
+pub fn checked_biguint_to_u32(v: BigUInt) -> u32 {
+    intrinsics::assert(v.bit_len() <= 32);
+    v.to_u64() as u32
+}
+
+/// Checked narrowing from `BigUInt` to `u64` (asserts `bitlen <= 64`).
+#[inline(always)]
+pub fn checked_biguint_to_u64(v: BigUInt) -> u64 {
+    v.to_u64()
+}
+
+/// Logs an ARC-4 method return value prefixed with the standard `0x151f7c75` ABI return tag.
+#[inline(always)]
+pub fn log_return<T: Arc4Codec>(value: T) {
+    let prefix = Bytes::from_slice(&[0x15, 0x1f, 0x7c, 0x75]);
+    prefix.concat(value.arc4_encode()).log();
+}
+
+/// Validates the `0x151f7c75` ARC-4 return prefix on `log` and strictly decodes `T`.
+#[inline(always)]
+pub fn decode_log<T: Arc4Codec>(log: Bytes) -> T {
+    intrinsics::assert(log.extract(0, 4) == Bytes::from_slice(&[0x15, 0x1f, 0x7c, 0x75]));
+    T::arc4_decode(log.extract_from(4))
+}
+
+/// Alias for [`decode_log`] matching Puya's `arc4.<T>.from_log(log)`.
+#[inline(always)]
+pub fn from_log<T: Arc4Codec>(log: Bytes) -> T {
+    decode_log(log)
+}
+
+/// Decodes the ABI return value from `itxn LastLog` (validating the `0x151f7c75` prefix).
+#[inline(always)]
+pub fn abi_return<T: Arc4Codec>() -> T {
+    decode_log(intrinsics::itxn_last_log())
+}
+
+/// Decodes the ABI return value from `gitxn <group_idx> LastLog`.
+#[inline(always)]
+pub fn abi_return_at<T: Arc4Codec>(group_idx: u64) -> T {
+    decode_log(intrinsics::gitxn_last_log(group_idx))
+}
+
+/// Logs an ARC-28 event prefixed with its 4-byte `SHA-512/256("Name(...)")` selector.
+#[inline(always)]
+pub fn emit_raw<T: Arc4Codec>(selector: &[u8; 4], payload: T) {
+    Bytes::from_slice(selector).concat(payload.arc4_encode()).log();
+}
+
+/// Builds an ARC-65 error string (`"ERR:" + msg`) for a `type.Error` return value.
+#[inline(always)]
+pub fn arc65_error(msg: &str) -> NativeString {
+    NativeString::from_str("ERR:").concat(NativeString::from_str(msg))
+}
+
+/// Returns `true` if `error` starts with the ARC-65 `"ERR:"` prefix.
+#[inline(always)]
+pub fn is_arc65_error(error: NativeString) -> bool {
+    error.as_bytes().starts_with(Bytes::from_slice(b"ERR:"))
+}
+
+/// Strips the leading ARC-65 `"ERR:"` prefix from an error string.
+#[inline(always)]
+pub fn arc65_error_tail(error: NativeString) -> NativeString {
+    NativeString::from_bytes_unchecked(error.as_bytes().extract_from(4))
+}
+
+/// Returns `true` if `error` is an ARC-65 error whose message tail equals `msg`.
+#[inline(always)]
+pub fn is_arc65_error_msg(error: NativeString, msg: &str) -> bool {
+    is_arc65_error(error)
+        && arc65_error_tail(error).as_bytes() == Bytes::from_slice(msg.as_bytes())
+}

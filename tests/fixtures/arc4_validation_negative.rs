@@ -1,13 +1,13 @@
 #![no_std]
 
 //! Negative ARC-4 validation fixture exercised by
-//! `crates/cargo-avm/tests/arc4_validation.rs`. Mode selects the strict decoder:
+//! `crates/cargo-puya/tests/arc4_validation.rs`. Mode selects the strict decoder:
 //! 0 = fixed struct, 1 = dynamic struct decode, 2 = dynamic struct validate,
 //! 3 = dynamic array decode, 4 = fixed array of dynamic elements decode,
 //! 5 = static tuple decode, 6 = standalone Bool decode, 7 = struct with Bool field.
 
-use avm_sdk::arc4::{self, Bool, UInt8, UInt64};
-use avm_sdk::{
+use puya_sdk::arc4::{self, Bool, UInt8, UInt64};
+use puya_sdk::{
     Arc4Codec, Array, DynamicBytes, FixedArray, String, arc4_struct, logicsig, lsig,
 };
 
@@ -60,5 +60,5 @@ pub fn check() -> bool {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

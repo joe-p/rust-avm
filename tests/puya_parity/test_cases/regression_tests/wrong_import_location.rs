@@ -2,7 +2,7 @@
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 mod wrong_import_location_sub {
@@ -28,12 +28,12 @@ use wrong_import_location_sub::get_return_value;
 
 
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct WrongImportLocation;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl WrongImportLocation {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn verify(&self) -> u64 {
         get_return_value()
     }

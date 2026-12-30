@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment, UInt8};
-use avm_sdk::gtxn::PaymentTxn;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment, UInt8};
+use puya_sdk::gtxn::PaymentTxn;
+use puya_sdk::{
     Address, AppId, Array, BoxMap, Bytes, FixedBytes, GlobalState, String, global, logged_assert,
     logged_err, tx,
 };
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaDAO",
     state_totals(global_bytes = 59)
 )]
@@ -107,9 +107,9 @@ pub struct AkitaDAO {
     bootstrap_grants: BoxMap<PluginKey, u64>,
 }
 
-#[avm_sdk::contract(name = "AkitaDAO")]
+#[puya_sdk::contract(name = "AkitaDAO")]
 impl AkitaDAO {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.state.set(UInt8::from_u64(DAO_STATE_DRAFT as u64));
         self.version.set(String::empty());
@@ -778,7 +778,7 @@ impl AkitaDAO {
 
     // LIFE CYCLE METHODS ------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -897,7 +897,7 @@ impl AkitaDAO {
         self.proposal_id.set(1);
     }
 
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     pub fn update(&self, newVersion: String) {
         logged_assert!(
             tx::sender() == self.wallet.value().address(),
@@ -911,7 +911,7 @@ impl AkitaDAO {
         self.version.set(newVersion);
     }
 
-    #[avm_sdk::method(name = "setup")]
+    #[puya_sdk::method(name = "setup")]
     pub fn setup(&self, nickname: String, salt: FixedBytes<32>) -> u64 {
         logged_assert!(tx::sender() == global::creator_address(), "errForb");
         logged_assert!(
@@ -942,14 +942,14 @@ impl AkitaDAO {
         walletID
     }
 
-    #[avm_sdk::method(name = "partiallyInitialize")]
+    #[puya_sdk::method(name = "partiallyInitialize")]
     pub fn partiallyInitialize(&self) {
         logged_assert!(tx::sender() == global::creator_address(), "errForb");
         logged_assert!(self.state.value().as_u64() == DAO_STATE_DRAFT as u64, "errInit");
         self.state.set(UInt8::from_u64(DAO_STATE_PARTIALLY_INITIALIZED as u64));
     }
 
-    #[avm_sdk::method(name = "initialize")]
+    #[puya_sdk::method(name = "initialize")]
     pub fn initialize(&self) {
         logged_assert!(tx::sender() == global::creator_address(), "errForb");
         logged_assert!(
@@ -967,7 +967,7 @@ impl AkitaDAO {
         self.state.set(UInt8::from_u64(DAO_STATE_FULLY_INITIALIZED as u64));
     }
 
-    #[avm_sdk::method(name = "clearBootstrapKeys")]
+    #[puya_sdk::method(name = "clearBootstrapKeys")]
     pub fn clearBootstrapKeys(&self, leases: Array<FixedBytes<32>>) {
         let mut i = 0u64;
         while i < leases.len() {
@@ -998,7 +998,7 @@ impl AkitaDAO {
 
     // AKITA DAO METHODS -------------------------------------------------------
 
-    #[avm_sdk::method(name = "newProposal")]
+    #[puya_sdk::method(name = "newProposal")]
     pub fn newProposal(
         &self,
         payment: PaymentTxn,
@@ -1032,7 +1032,7 @@ impl AkitaDAO {
         id
     }
 
-    #[avm_sdk::method(name = "editProposal")]
+    #[puya_sdk::method(name = "editProposal")]
     pub fn editProposal(
         &self,
         id: u64,
@@ -1057,7 +1057,7 @@ impl AkitaDAO {
         }
     }
 
-    #[avm_sdk::method(name = "editProposalWithPayment")]
+    #[puya_sdk::method(name = "editProposalWithPayment")]
     pub fn editProposalWithPayment(
         &self,
         payment: PaymentTxn,
@@ -1082,7 +1082,7 @@ impl AkitaDAO {
         self.createOrUpdateProposal(id, cid, actions, cost.total, cost.power);
     }
 
-    #[avm_sdk::method(name = "deleteProposal")]
+    #[puya_sdk::method(name = "deleteProposal")]
     pub fn deleteProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
         let p = self.proposals.get(proposalID);
@@ -1123,7 +1123,7 @@ impl AkitaDAO {
         }
     }
 
-    #[avm_sdk::method(name = "submitProposal")]
+    #[puya_sdk::method(name = "submitProposal")]
     pub fn submitProposal(&self, proposalID: u64) {
         logged_assert!(self.validEditOrSubmit(proposalID), "errIpst");
         let mut p = self.proposals.get(proposalID);
@@ -1144,7 +1144,7 @@ impl AkitaDAO {
         self.proposals.set(proposalID, p);
     }
 
-    #[avm_sdk::method(name = "cancelProposal")]
+    #[puya_sdk::method(name = "cancelProposal")]
     pub fn cancelProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
         let mut p = self.proposals.get(proposalID);
@@ -1157,7 +1157,7 @@ impl AkitaDAO {
         self.proposals.set(proposalID, p);
     }
 
-    #[avm_sdk::method(name = "voteProposal")]
+    #[puya_sdk::method(name = "voteProposal")]
     pub fn voteProposal(&self, mbrPayment: PaymentTxn, proposalID: u64, vote: u8) {
         logged_assert!(
             self.state.value().as_u64() != DAO_STATE_DRAFT as u64,
@@ -1276,7 +1276,7 @@ impl AkitaDAO {
         }
     }
 
-    #[avm_sdk::method(name = "finalizeProposal")]
+    #[puya_sdk::method(name = "finalizeProposal")]
     pub fn finalizeProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
         let proposal = self.proposals.get(proposalID);
@@ -1349,7 +1349,7 @@ impl AkitaDAO {
         percentage_of(approvals, approvals + rejections) >= approval
     }
 
-    #[avm_sdk::method(name = "executeProposal")]
+    #[puya_sdk::method(name = "executeProposal")]
     pub fn executeProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
         let proposal = self.proposals.get(proposalID);
@@ -1512,7 +1512,7 @@ impl AkitaDAO {
         self.proposals.set(proposalID, p);
     }
 
-    #[avm_sdk::method(name = "deleteProposalVotes")]
+    #[puya_sdk::method(name = "deleteProposalVotes")]
     pub fn deleteProposalVotes(&self, proposalID: u64, voters: Array<Address>) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
         let status = self.proposals.get(proposalID).status;
@@ -1558,13 +1558,13 @@ impl AkitaDAO {
         }
     }
 
-    #[avm_sdk::method(name = "setupCost", readonly)]
+    #[puya_sdk::method(name = "setupCost", readonly)]
     pub fn setupCost(&self) -> u64 {
         let appId = self.akita_app_list.value().wallet;
         AbiCall::new(AppId(appId), SEL_FACTORY_COST).submit_ret()
     }
 
-    #[avm_sdk::method(name = "proposalCost", readonly)]
+    #[puya_sdk::method(name = "proposalCost", readonly)]
     pub fn proposalCost(&self, actions: Array<ProposalAction>) -> ProposalCostInfo {
         let mut mbr: u64 = self.proposalsMbr(actions);
         let mut info = ProposalCostInfo {
@@ -1646,13 +1646,13 @@ impl AkitaDAO {
         info
     }
 
-    #[avm_sdk::method(name = "getProposal", readonly)]
+    #[puya_sdk::method(name = "getProposal", readonly)]
     pub fn getProposal(&self, proposalID: u64) -> ProposalDetails {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
         self.proposals.get(proposalID)
     }
 
-    #[avm_sdk::method(name = "isUpgradeLease", readonly)]
+    #[puya_sdk::method(name = "isUpgradeLease", readonly)]
     pub fn isUpgradeLease(&self, app: u64, lease: FixedBytes<32>) -> bool {
         if !self.upgrade_leases.exists(app) {
             return false;
@@ -1669,24 +1669,24 @@ impl AkitaDAO {
         false
     }
 
-    #[avm_sdk::method(name = "getGovernanceParticipation", readonly)]
+    #[puya_sdk::method(name = "getGovernanceParticipation", readonly)]
     pub fn getGovernanceParticipation(&self, account: Address) -> GovernanceParticipation {
         let (v, _) = self.participation.maybe(account);
         v
     }
 
-    #[avm_sdk::method(name = "getProposalTally", readonly)]
+    #[puya_sdk::method(name = "getProposalTally", readonly)]
     pub fn getProposalTally(&self, proposalID: u64) -> ProposalTally {
         logged_assert!(self.tallies.exists(proposalID), "errNprp");
         self.tallies.get(proposalID)
     }
 
-    #[avm_sdk::method(name = "mustGetExecution", readonly)]
+    #[puya_sdk::method(name = "mustGetExecution", readonly)]
     pub fn mustGetExecution(&self, lease: FixedBytes<32>) -> ExecutionMetadata {
         logged_assert!(self.executions.exists(lease), "errNexk");
         self.executions.get(lease)
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     pub fn opUp(&self) {}
 }

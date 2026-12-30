@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall};
+use puya_sdk::{
     Address, AppId, Array, Bytes, FixedBytes, String, global, logged_assert, logged_err,
 };
 
@@ -15,20 +15,20 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaDAOProposalValidator",
 )]
 pub struct AkitaDAOProposalValidator {}
 
-#[avm_sdk::contract(name = "AkitaDAOProposalValidator")]
+#[puya_sdk::contract(name = "AkitaDAOProposalValidator")]
 impl AkitaDAOProposalValidator {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self) {}
 
-    #[avm_sdk::method(name = "validateActions")]
+    #[puya_sdk::method(name = "validateActions")]
     pub fn validateActions(&self, wallet: u64, actions: Array<ProposalAction>) {
         logged_assert!(actions.len() > 0, "errNact");
 

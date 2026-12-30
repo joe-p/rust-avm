@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment, InnerTxnFee};
-use avm_sdk::gtxn::{PaymentTxn, Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment, InnerTxnFee};
+use puya_sdk::gtxn::{PaymentTxn, Transaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, FixedBytes, Array, GlobalState, String, TxnType,
     assert, global, intrinsics, itxn, log, logged_assert, logged_err, ops, selector, tx,
 };
@@ -17,7 +17,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const ARC4_RETURN_PREFIX_BYTES: [u8; 4] = [0x15, 0x1f, 0x7c, 0x75];
@@ -45,7 +45,7 @@ struct MetaFlow {
     refunded: u64,
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "CollectibleVariations",
     avm_version = "13",
 )]
@@ -58,17 +58,17 @@ pub struct CollectibleVariations {
     meta_tree_type: GlobalState<u64>,
 }
 
-#[avm_sdk::contract(name = "CollectibleVariations")]
+#[puya_sdk::contract(name = "CollectibleVariations")]
 impl CollectibleVariations {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, metaApp: u64, metaTreeType: u64) {
         logged_assert!(metaApp != 0 && metaTreeType != 0, "errCvBa");
         self.meta_app.set(metaApp);
         self.meta_tree_type.set(metaTreeType);
-        avm_sdk::app_params::set_foreign_box_reads(true);
+        puya_sdk::app_params::set_foreign_box_reads(true);
     }
 
-    #[avm_sdk::method(events = ["VariationWritten"])]
+    #[puya_sdk::method(events = ["VariationWritten"])]
     pub fn writeVariation(
         &self,
         asset: u64,
@@ -199,7 +199,7 @@ impl CollectibleVariations {
         WriteResult { revision, changed: true, mbr }
     }
 
-    #[avm_sdk::method(events = ["VariationDeleted"])]
+    #[puya_sdk::method(events = ["VariationDeleted"])]
     pub fn deleteVariation(
         &self,
         asset: u64,
@@ -249,7 +249,7 @@ impl CollectibleVariations {
         RemoveResult { removed: true, reason: reason as u8, refund }
     }
 
-    #[avm_sdk::method(events = ["MainChanged"])]
+    #[puya_sdk::method(events = ["MainChanged"])]
     pub fn pinMainCreator(
         &self,
         asset: u64,
@@ -301,7 +301,7 @@ impl CollectibleVariations {
         )
     }
 
-    #[avm_sdk::method(events = ["MainChanged"])]
+    #[puya_sdk::method(events = ["MainChanged"])]
     pub fn pinMainHolder(
         &self,
         asset: u64,
@@ -358,7 +358,7 @@ impl CollectibleVariations {
         )
     }
 
-    #[avm_sdk::method(events = ["MainChanged"])]
+    #[puya_sdk::method(events = ["MainChanged"])]
     pub fn unpinMainCreator(&self, asset: u64, controllingApp: u64) -> RemoveResult {
         let facts = self.asset_facts(asset);
         logged_assert!(facts.exists, "errCvAm");
@@ -376,7 +376,7 @@ impl CollectibleVariations {
         RemoveResult { removed: true, reason: reason as u8, refund }
     }
 
-    #[avm_sdk::method(events = ["MainChanged"])]
+    #[puya_sdk::method(events = ["MainChanged"])]
     pub fn unpinMainHolder(&self, asset: u64) -> RemoveResult {
         let facts = self.asset_facts(asset);
         logged_assert!(facts.exists, "errCvAm");
@@ -396,7 +396,7 @@ impl CollectibleVariations {
         RemoveResult { removed: true, reason: reason as u8, refund }
     }
 
-    #[avm_sdk::method(events = ["PolicyChanged"])]
+    #[puya_sdk::method(events = ["PolicyChanged"])]
     pub fn setAssetPolicy(
         &self,
         asset: u64,
@@ -436,7 +436,7 @@ impl CollectibleVariations {
         result
     }
 
-    #[avm_sdk::method(events = ["PolicyChanged"])]
+    #[puya_sdk::method(events = ["PolicyChanged"])]
     pub fn setManagerPolicy(
         &self,
         collectible: Bytes,
@@ -457,7 +457,7 @@ impl CollectibleVariations {
         result
     }
 
-    #[avm_sdk::method(events = ["PolicyChanged"])]
+    #[puya_sdk::method(events = ["PolicyChanged"])]
     pub fn deleteAssetPolicy(&self, asset: u64, controllingApp: u64) -> RemoveResult {
         let facts = self.asset_facts(asset);
         logged_assert!(facts.exists, "errCvAm");
@@ -474,7 +474,7 @@ impl CollectibleVariations {
         result
     }
 
-    #[avm_sdk::method(events = ["PolicyChanged"])]
+    #[puya_sdk::method(events = ["PolicyChanged"])]
     pub fn deleteManagerPolicy(&self) -> RemoveResult {
         let result = self.delete_policy(
             Bytes::from_slice(b"P").concat(tx::sender().as_bytes()),
@@ -488,7 +488,7 @@ impl CollectibleVariations {
         result
     }
 
-    #[avm_sdk::method(events = ["GrantChanged"])]
+    #[puya_sdk::method(events = ["GrantChanged"])]
     pub fn setGrant(&self, writers: Bytes) -> WriteResult {
         let name = Bytes::from_slice(b"g").concat(tx::sender().as_bytes());
         let set = self.check_writer_set(writers);
@@ -526,7 +526,7 @@ impl CollectibleVariations {
         WriteResult { revision, changed: true, mbr }
     }
 
-    #[avm_sdk::method(events = ["GrantChanged"])]
+    #[puya_sdk::method(events = ["GrantChanged"])]
     pub fn deleteGrant(&self) -> RemoveResult {
         let name = Bytes::from_slice(b"g").concat(tx::sender().as_bytes());
         let (stored, exists) = intrinsics::box_get(name);
@@ -553,7 +553,7 @@ impl CollectibleVariations {
         RemoveResult { removed: true, reason: CV_REMOVED_BY_HOLDER as u8, refund: mbr.amount }
     }
 
-    #[avm_sdk::method(events = ["VariationDeleted", "MainChanged", "PolicyChanged"])]
+    #[puya_sdk::method(events = ["VariationDeleted", "MainChanged", "PolicyChanged"])]
     pub fn purge(&self, name: Bytes) -> RemoveResult {
         logged_assert!(name.len() >= 9, "errCvBp");
         let family = name.extract(0, 1);
@@ -610,7 +610,7 @@ impl CollectibleVariations {
         RemoveResult { removed: true, reason: CV_REMOVED_PURGED as u8, refund: total }
     }
 
-    #[avm_sdk::method(readonly = true)]
+    #[puya_sdk::method(readonly = true)]
     pub fn getMain(&self, asset: u64) -> MainView {
         let (main, exists) = intrinsics::box_get(self.main_name(asset));
         if exists {

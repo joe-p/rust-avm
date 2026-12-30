@@ -2,7 +2,7 @@
 
 #![no_std]
 
-use avm_sdk::{Address, Bytes, GlobalState, TxnType, global, itxn, logged_assert, tx};
+use puya_sdk::{Address, Bytes, GlobalState, TxnType, global, itxn, logged_assert, tx};
 
 #[path = "../../common.rs"]
 mod common;
@@ -11,24 +11,24 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Escrow",
 )]
 pub struct Escrow {
     creator: GlobalState<Bytes>,
 }
 
-#[avm_sdk::contract(name = "Escrow")]
+#[puya_sdk::contract(name = "Escrow")]
 impl Escrow {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, creator: Bytes) {
         self.creator.set(creator);
     }
 
-    #[avm_sdk::method(name = "rekey")]
+    #[puya_sdk::method(name = "rekey")]
     pub fn rekey(&self, rekeyTo: Address) {
         logged_assert!(tx::sender() == global::creator_address(), "errOccr");
 
@@ -41,7 +41,7 @@ impl Escrow {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "delete", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "delete", allow_actions = ["DeleteApplication"])]
     pub fn delete(&self) {
         logged_assert!(tx::sender() == global::creator_address(), "errOfcd");
 

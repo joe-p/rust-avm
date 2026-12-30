@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AvmString, contract, method};
+use puya_sdk::{AvmString, contract, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

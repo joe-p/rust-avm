@@ -3,10 +3,10 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::crypto;
-use avm_sdk::gtxn::{ApplicationCallTransaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::crypto;
+use puya_sdk::gtxn::{ApplicationCallTransaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Array, Arc4Codec, BigUInt, Bytes, FixedBytes, GlobalState, String, TxnType,
     assert, ensure_budget, global, intrinsics, itxn, tx,
 };
@@ -17,7 +17,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const PAY_POLICY_FORMAT_MERKLE: u64 = 1;
@@ -45,18 +45,18 @@ struct Limits {
     body: Bytes,
 }
 
-#[avm_sdk::contract(name = "PayPlugin", avm_version = "13", autosalt = "false")]
+#[puya_sdk::contract(name = "PayPlugin", avm_version = "13", autosalt = "false")]
 pub struct PayPlugin {
     registry: GlobalState<AppId>,
     #[state(name = "policyFormat")]
     policy_format: GlobalState<u64>,
 }
 
-#[avm_sdk::contract(name = "PayPlugin")]
+#[puya_sdk::contract(name = "PayPlugin")]
 impl PayPlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, registry: AppId) {
-        avm_sdk::logged_assert!(registry.0 > 0, "errMreg");
+        puya_sdk::logged_assert!(registry.0 > 0, "errMreg");
         self.registry.set(registry);
         self.policy_format.set(PAY_POLICY_FORMAT_MERKLE);
     }
@@ -78,9 +78,9 @@ impl PayPlugin {
 
     fn grant(&self, wallet: AppId) -> GrantContext {
         let index = get_rekey_index(wallet);
-        avm_sdk::logged_assert!(index < tx::group_index(), "errGctx");
+        puya_sdk::logged_assert!(index < tx::group_index(), "errGctx");
         let rekey = ApplicationCallTransaction::from_group_index(index);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             rekey.app_id() == wallet
                 && rekey.app_args(0) == Bytes::from_slice(SEL_REKEY_TO_PLUGIN)
                 && intrinsics::btoi(rekey.app_args(1)) == global::current_application_id().0,
@@ -90,19 +90,19 @@ impl PayPlugin {
             wallet.0,
             Bytes::from_slice(CURRENT_PLUGIN_KEY),
         );
-        avm_sdk::logged_assert!(exists, "errGctx");
+        puya_sdk::logged_assert!(exists, "errGctx");
         let key = arc4::decode::<PluginKey>(value);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             key.plugin == global::current_application_id().0,
             "errGctx"
         );
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             sender.auth_address() == global::current_application_address(),
             "errGctx"
         );
         let start = grant_start(wallet, key.plugin, key.caller, key.escrow);
-        avm_sdk::logged_assert!(start != 0, "errGctx");
+        puya_sdk::logged_assert!(start != 0, "errGctx");
         GrantContext {
             key,
             start,
@@ -141,12 +141,12 @@ impl PayPlugin {
             if !ok {
                 ok = grant_info(wallet, key.plugin, key.caller, key.escrow).useExecutionKey;
             }
-            avm_sdk::logged_assert!(ok, "errGpms");
+            puya_sdk::logged_assert!(ok, "errGpms");
             return none;
         }
         let grant = self.grant(wallet);
-        avm_sdk::logged_assert!(record.data.len() >= GRANT_POLICY_HEADER_BYTES, "errGpms");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(record.data.len() >= GRANT_POLICY_HEADER_BYTES, "errGpms");
+        puya_sdk::logged_assert!(
             record.data.extract_u64(0) == grant.start,
             "errGpst"
         );
@@ -204,12 +204,12 @@ impl PayPlugin {
         hash == root.as_bytes()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pay(&self, wallet: AppId, rekeyBack: bool, payments: Array<PayParams>) {
         self.send(wallet, rekeyBack, payments, Array::<PayProof>::new());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn payWithProofs(
         &self,
         wallet: AppId,
@@ -235,11 +235,11 @@ impl PayPlugin {
 
             if lim.limited && !lim.merkle {
                 ensure_budget((lim.body.len() / 8) * LIST_ENTRY_BUDGET);
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     self.lists_receiver(lim.body, receiver.as_bytes()),
                     "errPpnr"
                 );
-                avm_sdk::logged_assert!(self.lists_asset(lim.body, asset), "errPpna");
+                puya_sdk::logged_assert!(self.lists_asset(lim.body, asset), "errPpna");
             } else if lim.limited {
                 let policy_recipients =
                     FixedBytes::<32>::from_bytes(lim.body.slice_clamped(1, 33));
@@ -247,17 +247,17 @@ impl PayPlugin {
                 let mut recipient_proof = Array::<FixedBytes<32>>::new();
                 let mut asset_proof = Array::<FixedBytes<32>>::new();
                 if proofs.len() > 0 {
-                    avm_sdk::logged_assert!(proofs.len() == payments.len(), "errPppc");
+                    puya_sdk::logged_assert!(proofs.len() == payments.len(), "errPppc");
                     let proof = proofs.get(i);
                     recipient_proof = proof.0;
                     asset_proof = proof.1;
                 }
                 ensure_budget((recipient_proof.len() + asset_proof.len() + 4) * PROOF_STEP_BUDGET);
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     self.included(receiver.as_bytes(), recipient_proof, policy_recipients),
                     "errPpnr"
                 );
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     self.included(intrinsics::itob(asset), asset_proof, policy_assets),
                     "errPpna"
                 );
@@ -283,7 +283,7 @@ impl PayPlugin {
                 itxn::field_sender(sender);
                 itxn::field_asset_receiver(receiver);
                 itxn::field_asset_amount(amount);
-                itxn::field_xfer_asset(avm_sdk::AssetId(asset));
+                itxn::field_xfer_asset(puya_sdk::AssetId(asset));
                 itxn::field_rekey_to(rekey_to);
                 itxn::field_fee(0);
                 itxn::submit();
@@ -292,51 +292,51 @@ impl PayPlugin {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn validatePolicy(&self, body: Bytes) {
-        avm_sdk::logged_assert!(body.len() > 0, "errPpen");
+        puya_sdk::logged_assert!(body.len() > 0, "errPpen");
         if body.get_byte(0) as u64 != PAY_POLICY_FORMAT_MERKLE {
             self.validate_list_policy(body);
             return;
         }
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             body.len() >= PAY_POLICY_BYTES
                 && body.len() <= PAY_POLICY_BYTES + MAX_LIST_URI_BYTES
                 && body.get_byte(0) as u64 == PAY_POLICY_FORMAT_MERKLE,
             "errPpen"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             body.slice_clamped(1, 33) != Bytes::bzero(32),
             "errPprc"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             body.slice_clamped(33, 65) != Bytes::bzero(32),
             "errPpas"
         );
     }
 
     fn validate_list_policy(&self, body: Bytes) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             body.len() >= 8 && body.len() <= MAX_LIST_POLICY_BYTES,
             "errPpen"
         );
         let recipient_count = body.extract_u16(4) as u64;
         let assets_at: u64 = 6 + recipient_count * 32;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             body.extract_u16(0) as u64 == 4 && body.extract_u16(2) as u64 == assets_at,
             "errPpen"
         );
-        avm_sdk::logged_assert!(body.len() >= assets_at + 2, "errPpen");
+        puya_sdk::logged_assert!(body.len() >= assets_at + 2, "errPpen");
         let asset_count = body.extract_u16(assets_at) as u64;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             body.len() == assets_at + 2 + asset_count * 8,
             "errPpen"
         );
-        avm_sdk::logged_assert!(recipient_count > 0, "errPprc");
-        avm_sdk::logged_assert!(asset_count > 0, "errPpas");
+        puya_sdk::logged_assert!(recipient_count > 0, "errPprc");
+        puya_sdk::logged_assert!(asset_count > 0, "errPpas");
         let mut i: u64 = 1;
         while i < recipient_count {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 BigUInt::from_bytes(body.extract(6 + i * 32, 32))
                     > BigUInt::from_bytes(body.extract(6 + (i - 1) * 32, 32)),
                 "errPprc"
@@ -345,7 +345,7 @@ impl PayPlugin {
         }
         let mut i: u64 = 1;
         while i < asset_count {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 body.extract_u64(assets_at + 2 + i * 8)
                     > body.extract_u64(assets_at + 2 + (i - 1) * 8),
                 "errPpas"

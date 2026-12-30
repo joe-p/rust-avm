@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, BoxMap, Bytes, String, global, intrinsics, logged_assert,
 };
 
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "NFDRootGate",
 )]
 #[allow(non_snake_case)]
@@ -31,12 +31,12 @@ pub struct NFDRootGate {
 impl AkitaBaseState for NFDRootGate {}
 impl GateBaseState for NFDRootGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "NFDRootGate",
 )]
 #[allow(non_snake_case)]
 impl NFDRootGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape().set(String::from_str("string"));
@@ -85,18 +85,18 @@ impl NFDRootGate {
         false
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         MinNFDRootGateRegistryMBR + (BoxCostPerByte * (2 + args.len()))
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(args.len() > 0 && args.len() <= MaxRootLength, "errIarg");
         let mut i = 0u64;
@@ -118,7 +118,7 @@ impl NFDRootGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == Uint64ByteLength, "errIarg");
         logged_assert!(self.registry.exists(registryID), "errIrga");
@@ -126,7 +126,7 @@ impl NFDRootGate {
         self.nfd_gate(caller, args.as_u64(), root)
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         self.registry.get(registryID).as_bytes()
     }

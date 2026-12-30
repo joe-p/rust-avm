@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{contract, method, tx};
+use puya_sdk::{contract, method, tx};
 
 #[contract(avm_version = 12)]
 pub struct ContractWithAvmVersion;
@@ -15,5 +15,5 @@ impl ContractWithAvmVersion {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -1,14 +1,14 @@
 #![no_std]
 
-use avm_sdk::{Address, AssetId, GlobalState, LocalState, TxnType, assert, global, gtxn, itxn, tx};
-use avm_sdk::gtxn::TransactionBase;
+use puya_sdk::{Address, AssetId, GlobalState, LocalState, TxnType, assert, global, gtxn, itxn, tx};
+use puya_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct Auction {
     auction_end: GlobalState<u64>,
     previous_bid: GlobalState<u64>,
@@ -19,9 +19,9 @@ pub struct Auction {
     claimable_amount: LocalState<u64>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl Auction {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.auction_end.set(0);
         self.previous_bid.set(0);
@@ -30,7 +30,7 @@ impl Auction {
         self.previous_bidder.set(Address::zero());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn opt_into_asset(&mut self, asset: AssetId) {
         assert(tx::sender() == global::creator_address());
         assert(self.asa.value().0 == 0);
@@ -44,7 +44,7 @@ impl Auction {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn start_auction(
         &mut self,
         starting_price: u64,
@@ -60,10 +60,10 @@ impl Auction {
         self.previous_bid.set(starting_price);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn opt_in(&self) {}
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bid(&mut self, pay: gtxn::PaymentTransaction) {
         assert(global::latest_timestamp() < self.auction_end.value());
         assert(pay.sender() == tx::sender());
@@ -74,7 +74,7 @@ impl Auction {
         self.claimable_amount.set(tx::sender(), pay.amount());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claim_bids(&mut self) {
         let original_amount = self.claimable_amount.value(tx::sender());
         let mut amount = original_amount;
@@ -93,7 +93,7 @@ impl Auction {
         self.claimable_amount.set(tx::sender(), original_amount - amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claim_asset(&self, asset: AssetId) {
         assert(global::latest_timestamp() > self.auction_end.value());
 

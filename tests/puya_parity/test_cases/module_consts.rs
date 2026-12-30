@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, address_bytes, approval, assert, clear, tx};
+use puya_sdk::{Address, address_bytes, approval, assert, clear, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -17,7 +17,7 @@ mod constants3 {
 }
 
 mod constants2 {
-    use avm_sdk::address_bytes;
+    use puya_sdk::address_bytes;
     pub const HACKER_BYTES: &[u8; 32] =
         address_bytes!("VCMJKWOY5P5P7SKMZFFOCEROPJCZOTIJMNIYNUCKH7LRO45JMJP6UYBIJA");
 }

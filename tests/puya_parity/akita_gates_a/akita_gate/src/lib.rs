@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, Array, BoxMap, Bytes, GlobalState, String, arc4, assert, global, intrinsics,
     logged_assert, tx,
 };
@@ -17,10 +17,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Gate",
 )]
 #[allow(non_snake_case)]
@@ -42,7 +42,7 @@ pub struct Gate {
 
 impl AkitaBaseState for Gate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Gate",
 )]
 #[allow(non_snake_case)]
@@ -185,7 +185,7 @@ impl Gate {
         logged_assert!(self.gate_registry.exists(gateID), "errNgat");
         let filters = self.gate_registry.get(gateID);
         logged_assert!(args.len() == filters.len(), "errIarg");
-        avm_sdk::ensure_budget(100 * filters.len());
+        puya_sdk::ensure_budget(100 * filters.len());
         self.evaluate(ctx, use_ctx, filters, args, 0)
     }
 
@@ -195,7 +195,7 @@ impl Gate {
 
     // LIFE CYCLE METHODS -----------------------------------------------------------------------
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, legacyCutoff: u64) {
         logged_assert!(legacyCutoff <= FirstGateV2ID, "errIgid");
         self.version().set(version);
@@ -207,7 +207,7 @@ impl Gate {
 
     // ADMIN METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "setSubGate")]
+    #[puya_sdk::method(name = "setSubGate")]
     pub fn set_sub_gate(&self, app: u64, allowed: bool, ctxAware: bool) {
         logged_assert!(self.is_allowlist_admin(), "errNdao");
         let _ = self.sub_gates.delete(app);
@@ -224,7 +224,7 @@ impl Gate {
         }
     }
 
-    #[avm_sdk::method(name = "importGate")]
+    #[puya_sdk::method(name = "importGate")]
     pub fn import_gate(&self, id: u64, entries: Array<GateFilterEntry>) {
         self.assert_migrator();
         logged_assert!(id > 0 && id < self.legacy_cutoff.value(), "errIgid");
@@ -233,7 +233,7 @@ impl Gate {
         self.gate_registry.set(id, entries);
     }
 
-    #[avm_sdk::method(name = "sealImports")]
+    #[puya_sdk::method(name = "sealImports")]
     pub fn seal_imports(&self) {
         self.assert_migrator();
         self.imports_sealed.set(1);
@@ -241,7 +241,7 @@ impl Gate {
 
     // GATE METHODS -----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(
         &self,
         payment: PaymentTransaction,
@@ -284,7 +284,7 @@ impl Gate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, gateID: u64, args: GateArgs) -> bool {
         self.run(
             GateCtx {
@@ -298,24 +298,24 @@ impl Gate {
         )
     }
 
-    #[avm_sdk::method(name = "mustCheck")]
+    #[puya_sdk::method(name = "mustCheck")]
     pub fn must_check(&self, caller: Address, gateID: u64, args: GateArgs) {
         logged_assert!(self.check(caller, gateID, args), "errFgte");
     }
 
-    #[avm_sdk::method(name = "checkFor", readonly)]
+    #[puya_sdk::method(name = "checkFor", readonly)]
     pub fn check_for(&self, ctx: GateCtx, gateID: u64, args: GateArgs) -> bool {
         self.run(ctx, true, gateID, args)
     }
 
-    #[avm_sdk::method(name = "mustCheckFor")]
+    #[puya_sdk::method(name = "mustCheckFor")]
     pub fn must_check_for(&self, ctx: GateCtx, gateID: u64, args: GateArgs) {
         logged_assert!(self.run(ctx, true, gateID, args), "errFgte");
     }
 
     // READ ONLY METHODS ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "cost", readonly)]
+    #[puya_sdk::method(name = "cost", readonly)]
     pub fn cost(&self, filters: Array<GateFilter>, args: GateArgs) -> u64 {
         self.validate_filters(filters, args.len());
         let (_, mbr_costs) = Self::mbr(filters.len());
@@ -333,23 +333,23 @@ impl Gate {
         required_costs
     }
 
-    #[avm_sdk::method(name = "isSubGate", readonly)]
+    #[puya_sdk::method(name = "isSubGate", readonly)]
     pub fn is_sub_gate(&self, app: u64) -> bool {
         self.sub_gates.exists(app)
     }
 
-    #[avm_sdk::method(name = "isCtxSubGate", readonly)]
+    #[puya_sdk::method(name = "isCtxSubGate", readonly)]
     pub fn is_ctx_sub_gate(&self, app: u64) -> bool {
         self.is_ctx_aware(app)
     }
 
-    #[avm_sdk::method(name = "size", readonly)]
+    #[puya_sdk::method(name = "size", readonly)]
     pub fn size(&self, gateID: u64) -> u64 {
         logged_assert!(self.gate_registry.exists(gateID), "errNgat");
         self.gate_registry.get(gateID).len()
     }
 
-    #[avm_sdk::method(name = "getGate", readonly)]
+    #[puya_sdk::method(name = "getGate", readonly)]
     pub fn get_gate(&self, gateID: u64) -> Array<GateFilterEntryWithArgs> {
         logged_assert!(self.gate_registry.exists(gateID), "errNgat");
         let entries = self.gate_registry.get(gateID);
@@ -373,7 +373,7 @@ impl Gate {
         entries_with_args
     }
 
-    #[avm_sdk::method(name = "gateFilterEntryWithArgsShape", readonly)]
+    #[puya_sdk::method(name = "gateFilterEntryWithArgsShape", readonly)]
     pub fn gate_filter_entry_with_args_shape(
         &self,
         shape: GateFilterEntryWithArgs,
@@ -381,7 +381,7 @@ impl Gate {
         shape
     }
 
-    #[avm_sdk::method(name = "opUp", readonly)]
+    #[puya_sdk::method(name = "opUp", readonly)]
     pub fn op_up(&self) {}
 }
 

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     AppId, Bytes, GlobalState, LocalState, assert, contract, global, init, tx,
 };
 
@@ -55,5 +55,5 @@ impl Reference {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

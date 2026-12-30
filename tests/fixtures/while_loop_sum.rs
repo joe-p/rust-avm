@@ -18,7 +18,7 @@ fn sum_to(n: u64) -> u64 {
     acc
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub fn approval() -> u64 {
     sum_to(10)
 }

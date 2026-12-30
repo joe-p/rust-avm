@@ -1,10 +1,10 @@
 //! Cross-crate common library fixture for generated typed client tests: declares shared
-//! `#[arc4_struct]`/type-alias types and an `#[avm_sdk::contract]` trait (state getter + ABI
-//! methods) whose companion `__avm_client_ExternalVault` module must be usable from a separate
+//! `#[arc4_struct]`/type-alias types and an `#[puya_sdk::contract]` trait (state getter + ABI
+//! methods) whose companion `__puya_client_ExternalVault` module must be usable from a separate
 //! contract crate, and whose local trait impl is automatically discovered there.
 #![no_std]
 
-use avm_sdk::{Address, Bytes, GlobalState, arc4_struct, contract};
+use puya_sdk::{Address, Bytes, GlobalState, arc4_struct, contract};
 
 pub type TransferAmount = u64;
 
@@ -28,7 +28,7 @@ pub trait ExternalVault {
     #[method]
     fn deposit(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
         amount: TransferAmount,
         receiver: Address,
     ) -> Quote;

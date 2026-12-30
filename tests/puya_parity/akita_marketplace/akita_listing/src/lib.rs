@@ -1,9 +1,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTransaction, PaymentTransaction};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTransaction, PaymentTransaction};
+use puya_sdk::{
     Address, AppId, Array, AssetId, Bytes, GlobalState, String, TxnType, global, itxn, tx,
 };
 
@@ -13,10 +13,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(name = "Listing", avm_version = "11")]
+#[puya_sdk::contract(name = "Listing", avm_version = "11")]
 pub struct Listing {
     prize: GlobalState<u64>,
     #[state(name = "isPrizeBox")]
@@ -53,7 +53,7 @@ pub struct Listing {
 impl AkitaBaseState for Listing {}
 impl FeeGeneratorState for Listing {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Listing",
 )]
 impl Listing {
@@ -88,7 +88,7 @@ impl Listing {
         }
         let fees = creatorAmount + akitaAmount + (2 * marketplaceAmount);
         if amount < fees {
-            avm_sdk::logged_err!("errPrlo");
+            puya_sdk::logged_err!("errPrlo");
         }
         let sellerAmount = amount - fees;
         RoyaltyAmounts {
@@ -100,7 +100,7 @@ impl Listing {
     }
 
     fn feeEscrow(&self) -> Address {
-        let (config, exists) = avm_sdk::intrinsics::app_global_get_ex_bytes(
+        let (config, exists) = puya_sdk::intrinsics::app_global_get_ex_bytes(
             global::caller_application_id().0,
             Bytes::from_slice(b"akita_escrow"),
         );
@@ -117,7 +117,7 @@ impl Listing {
         let last = self.last_price_round.value();
         if last > 0 {
             if !(global::round() > last + LISTING_PRICE_CHANGE_COOLDOWN_ROUNDS) {
-                avm_sdk::logged_err!("errPrcd");
+                puya_sdk::logged_err!("errPrcd");
             }
         }
     }
@@ -130,7 +130,7 @@ impl Listing {
         let prizeAsset = AssetId(self.prize.value());
         let balance = prizeAsset.balance(global::current_application_address());
         if balance < self.prize_amount.value() {
-            avm_sdk::logged_err!("errPchg");
+            puya_sdk::logged_err!("errPchg");
         }
         if is_opted_in(buyer, prizeAsset.id()) {
             itxn::begin();
@@ -285,7 +285,7 @@ impl Listing {
         }
     }
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         prize: u64,
@@ -307,14 +307,14 @@ impl Listing {
         factoryFloat: u64,
     ) {
         if global::caller_application_id().0 == 0 {
-            avm_sdk::logged_err!("errMbff");
+            puya_sdk::logged_err!("errMbff");
         }
         self.prize.set(prize);
         self.is_prize_box.set(isPrizeBox);
         self.price.set(price);
         self.payment_asset.set(AssetId(paymentAsset));
         if !(expiration == 0 || expiration > global::latest_timestamp()) {
-            avm_sdk::logged_err!("errIexp");
+            puya_sdk::logged_err!("errIexp");
         }
         self.expiration.set(expiration);
         self.seller.set(seller);
@@ -336,33 +336,33 @@ impl Listing {
         self.assertPriceSettles(price);
     }
 
-    #[avm_sdk::method(name = "purchase", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "purchase", allow_actions = ["DeleteApplication"])]
     pub fn purchase(&self, payment: PaymentTransaction, buyer: Address, marketplace: Address) {
         if tx::sender() != global::creator_address() {
-            avm_sdk::logged_err!("errMbff");
+            puya_sdk::logged_err!("errMbff");
         }
         if self.payment_asset.value().id() != 0 {
-            avm_sdk::logged_err!("errPama");
+            puya_sdk::logged_err!("errPama");
         }
         if !(self.expiration.value() == 0
             || self.expiration.value() > global::latest_timestamp())
         {
-            avm_sdk::logged_err!("errLexp");
+            puya_sdk::logged_err!("errLexp");
         }
         self.assertPriceSettled();
         if self.reserved_for.value() != global::zero_address() {
             if buyer != self.reserved_for.value() {
-                avm_sdk::logged_err!("errRfda");
+                puya_sdk::logged_err!("errRfda");
             }
         }
         if payment.sender() != global::creator_address() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         if payment.receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         if payment.amount() != self.price.value() {
-            avm_sdk::logged_err!("errIpay");
+            puya_sdk::logged_err!("errIpay");
         }
         self.transferPurchaseToBuyer(buyer);
         self.completeAlgoPayments(marketplace);
@@ -373,7 +373,7 @@ impl Listing {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "purchaseAsa", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "purchaseAsa", allow_actions = ["DeleteApplication"])]
     pub fn purchaseAsa(
         &self,
         assetXfer: AssetTransferTransaction,
@@ -381,30 +381,30 @@ impl Listing {
         marketplace: Address,
     ) {
         if tx::sender() != global::creator_address() {
-            avm_sdk::logged_err!("errMbff");
+            puya_sdk::logged_err!("errMbff");
         }
         if self.payment_asset.value().id() == 0 {
-            avm_sdk::logged_err!("errPana");
+            puya_sdk::logged_err!("errPana");
         }
         if !(self.expiration.value() == 0
             || self.expiration.value() > global::latest_timestamp())
         {
-            avm_sdk::logged_err!("errLexp");
+            puya_sdk::logged_err!("errLexp");
         }
         self.assertPriceSettled();
         if self.reserved_for.value() != global::zero_address() {
             if buyer != self.reserved_for.value() {
-                avm_sdk::logged_err!("errRfda");
+                puya_sdk::logged_err!("errRfda");
             }
         }
         if assetXfer.xfer_asset().id() != self.payment_asset.value().id() {
-            avm_sdk::logged_err!("errIxfr");
+            puya_sdk::logged_err!("errIxfr");
         }
         if assetXfer.asset_receiver() != global::current_application_address() {
-            avm_sdk::logged_err!("errIxfr");
+            puya_sdk::logged_err!("errIxfr");
         }
         if assetXfer.asset_amount() != self.price.value() {
-            avm_sdk::logged_err!("errIxfr");
+            puya_sdk::logged_err!("errIxfr");
         }
         self.transferPurchaseToBuyer(buyer);
         self.completeAsaPayments(marketplace);
@@ -415,13 +415,13 @@ impl Listing {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "delist", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "delist", allow_actions = ["DeleteApplication"])]
     pub fn delist(&self, caller: Address) {
         if tx::sender() != global::creator_address() {
-            avm_sdk::logged_err!("errMbff");
+            puya_sdk::logged_err!("errMbff");
         }
         if self.seller.value() != caller {
-            avm_sdk::logged_err!("errOscd");
+            puya_sdk::logged_err!("errOscd");
         }
         let prizeAsset = AssetId(self.prize.value());
         let payAsset = self.payment_asset.value();
@@ -481,13 +481,13 @@ impl Listing {
         }
     }
 
-    #[avm_sdk::method(name = "changePrice")]
+    #[puya_sdk::method(name = "changePrice")]
     pub fn changePrice(&self, price: u64) {
         if tx::sender() != self.seller.value() {
-            avm_sdk::logged_err!("errMbsl");
+            puya_sdk::logged_err!("errMbsl");
         }
         if price < LISTING_MINIMUM_PRICE {
-            avm_sdk::logged_err!("errPrlo");
+            puya_sdk::logged_err!("errPrlo");
         }
         self.assertPriceSettles(price);
         self.price.set(price);

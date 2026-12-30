@@ -1,18 +1,18 @@
 #![no_std]
 
-use avm_sdk::{Bytes, log, scratch, tx};
+use puya_sdk::{Bytes, log, scratch, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(scratch_slots = "0")]
+#[puya_sdk::contract(scratch_slots = "0")]
 pub struct ScratchLoadShuffleConcat;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl ScratchLoadShuffleConcat {
-    #[avm_sdk::approval]
+    #[puya_sdk::approval]
     pub fn approval_program(&self) -> bool {
         scratch::store_bytes(0, tx::app_arg(0));
         let b = Bytes::from_u64(tx::num_app_args());
@@ -21,7 +21,7 @@ impl ScratchLoadShuffleConcat {
         true
     }
 
-    #[avm_sdk::clear]
+    #[puya_sdk::clear]
     pub fn clear_state_program(&self) -> bool {
         true
     }

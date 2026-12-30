@@ -30,8 +30,8 @@ regenerates the benchmark report.
   `target/.../build/<contract_id>/<contract_id>.approval.teal`, `.clear.teal`, `.arc56.json`.
 - Use a standalone per-contract crate with `[workspace]` and `crate-type = ["cdylib"]` (copy
   `tests/puya_parity/xgov/council/Cargo.toml`; the relative SDK paths are the same depth:
-  `../../../../crates/avm-macros` and `../../../../crates/avm-sdk`).
-- `src/lib.rs` starts with `#![no_std]` and a `#[panic_handler]` calling `avm_sdk::abort()`.
+  `../../../../crates/puya-macros` and `../../../../crates/puya-sdk`).
+- `src/lib.rs` starts with `#![no_std]` and a `#[panic_handler]` calling `puya_sdk::abort()`.
 - If a group uses `common.rs`, include it from each contract with:
   ```rust
   #[path = "../../common.rs"]
@@ -43,9 +43,9 @@ regenerates the benchmark report.
   reference `*.arc56.json` and approval TEAL in the submodule. Preserve `#pragma version` / AVM
   semantics where relevant (most Akita contracts target AVM 11; factories with big programs may
   target 12/13 — inspect reference TEAL).
-- Use the existing `avm-sdk` macros/APIs (`#[avm_sdk::contract]`, `#[avm_sdk::method]`,
+- Use the existing `puya-sdk` macros/APIs (`#[puya_sdk::contract]`, `#[puya_sdk::method]`,
   `#[state(...)]`, `GlobalState`, `BoxMap`, `StateBox`, `arc4`, `gtxn`, `tx`, `global`, `itxn`,
-  `ops`, `intrinsics`, `logged_assert!`, etc.). Inspect `crates/avm-sdk/src/lib.rs` and existing
+  `ops`, `intrinsics`, `logged_assert!`, etc.). Inspect `crates/puya-sdk/src/lib.rs` and existing
   ports in `tests/puya_parity/xgov`, `tests/puya_parity/reti`, and `tests/puya_parity/examples`.
 - Prefer local helpers in your own `common.rs` over modifying shared SDK/backend code. If a port is
   blocked by a genuinely missing SDK/backend feature, record the blocker + exact compiler error in
@@ -53,13 +53,13 @@ regenerates the benchmark report.
 
 ## Build / verification
 
-Run from the repository root (use the shared prebuilt target dir so `core`/`avm-sdk` are reused):
+Run from the repository root (use the shared prebuilt target dir so `core`/`puya-sdk` are reused):
 
 ```bash
-CARGO_TARGET_DIR=$PWD/target/avm-puya-parity-target \
-  target/debug/cargo-avm build --offline \
+CARGO_TARGET_DIR=$PWD/target/puya-parity-target \
+  target/debug/cargo-puya build --offline \
   --manifest-path tests/puya_parity/akita_<group>/<contract_id>/Cargo.toml \
-  --backend $PWD/target/debug/librustc_codegen_avm.so \
+  --backend $PWD/target/debug/librustc_codegen_puya.so \
   --out-dir $PWD/target/akita-work/<contract_id>
 ```
 
@@ -74,7 +74,7 @@ where local algod is reachable (`http://localhost:4001`) you may also run
 
 For Akita groups whose contracts share base storage (for example `AkitaBaseContract`'s
 `version`/`akita_dao`, or shared `BaseRewards` state), declare shared traits annotated with
-`#[avm_sdk::contract]` in the group's `common.rs`. A contract trait may declare `#[state]`
+`#[puya_sdk::contract]` in the group's `common.rs`. A contract trait may declare `#[state]`
 getters, `#[method]` ABI methods (declarations or default bodies), plain non-ABI helper defaults,
 and supertraits; implement the trait with an ordinary empty impl on each contract
 (`impl AkitaBase for Rewards {}`) or override methods with a normal trait impl. The backend
@@ -82,7 +82,7 @@ discovers implemented contract traits automatically; there is no trait-list attr
 contract impl:
 
 ```rust
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -95,7 +95,7 @@ pub trait AkitaBaseState {
     // `#[state(key = "...")]` / `#[state(key_prefix = "...")] fn getter(&self) -> Handle;`
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
@@ -112,7 +112,7 @@ pub trait AkitaBase: AkitaBaseState {
     }
 }
 
-#[avm_sdk::contract(name = "Rewards")]
+#[puya_sdk::contract(name = "Rewards")]
 pub struct Rewards {
     // contract-specific #[state(...)] fields stay direct on the contract struct
     #[state(key = "disbursement_id")]
@@ -123,9 +123,9 @@ impl AkitaBaseState for Rewards {}
 impl AkitaBase for Rewards {}
 impl BaseRewards for Rewards {}
 
-#[avm_sdk::contract(name = "Rewards")]
+#[puya_sdk::contract(name = "Rewards")]
 impl Rewards {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         // initialValue is still assigned explicitly here
         self.version().set(1);
@@ -140,7 +140,7 @@ a legacy ordering option is rejected.
 
 Rules of thumb for ports:
 
-- Define shared storage on `#[avm_sdk::contract]` traits in `common.rs`; each `#[state]` getter
+- Define shared storage on `#[puya_sdk::contract]` traits in `common.rs`; each `#[state]` getter
   takes only `&self`, has no parameters/body, and returns a supported storage handle
   (`GlobalState`, `LocalState`, `GlobalMap`, `LocalMap`, `Box`/`StateBox`/`AvmBox`, `BoxRef`,
   `BoxMap`, `BoxVec`). `key`, `key_prefix`, `key_type`, and `value_type` attributes keep the same
@@ -154,7 +154,7 @@ Rules of thumb for ports:
   methods appear once. Legacy `#[flatten]`, generated `Deref`/`DerefMut`, and non-zero-sized
   contract shells are rejected. Trait default bodies and contract methods call storage getters
   directly as `self.version()` / `self.akitaDAO()`.
-- ABI methods live on the same `#[avm_sdk::contract]` traits as `#[method]` items; default bodies
+- ABI methods live on the same `#[puya_sdk::contract]` traits as `#[method]` items; default bodies
   call `self.<getter>()` and helper defaults. Trait declarations without bodies receive the
   default stub. Prefer contract traits for shared storage and default method behavior; there is
   no C3 MRO. Resolve named overrides explicitly with a trait impl method or an inherent
@@ -183,7 +183,7 @@ Rules of thumb for ports:
 
 ## Trait-state rollout outcome
 
-All shared storage/base-method rollouts use group-local `#[avm_sdk::contract]` traits with
+All shared storage/base-method rollouts use group-local `#[puya_sdk::contract]` traits with
 `#[state]` getters and `#[method]` defaults. No contract uses legacy split trait attributes,
 `#[flatten]`, or generated `Deref` forms, and ARC-56 methods are compared order-insensitively by
 name.

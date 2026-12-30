@@ -1,54 +1,54 @@
 #![no_std]
 
-use avm_sdk::{Address, Bytes, FixedBytes, GlobalMap};
+use puya_sdk::{Address, Bytes, FixedBytes, GlobalMap};
 
 pub type Bytes4 = FixedBytes<4>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Data {
     pub foo: u64,
     pub bar: Bytes4,
 }
 
-#[avm_sdk::contract(state_totals(global_bytes = 10))]
+#[puya_sdk::contract(state_totals(global_bytes = 10))]
 pub struct GlobalMapAccountStruct {
     map: GlobalMap<Address, Data>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl GlobalMapAccountStruct {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get(&self, key: Address) -> Data {
         self.map.get(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_with_default(&self, key: Address, default: Data) -> Data {
         self.map.get_or(key, default)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set(&self, key: Address, value: Data) {
         self.map.set(key, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete(&self, key: Address) {
         self.map.delete(key);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn in_(&self, key: Address) -> bool {
         self.map.contains(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn prefix(&self) -> Bytes {
         self.map.key_prefix()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn maybe(&self, key: Address) -> (Data, bool) {
         let (mut value, exists) = self.map.maybe(key);
         if !exists {
@@ -60,7 +60,7 @@ impl GlobalMapAccountStruct {
         (value, exists)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_via_state(&self, key: Address) -> Data {
         let state = self.map.state(key);
         state.value()
@@ -69,5 +69,5 @@ impl GlobalMapAccountStruct {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

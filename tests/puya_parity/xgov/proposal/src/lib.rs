@@ -3,9 +3,9 @@
 
 #![no_std]
 
-use avm_sdk::arc4::{self, AbiPayment};
-use avm_sdk::gtxn::{PaymentTransaction, Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiPayment};
+use puya_sdk::gtxn::{PaymentTransaction, Transaction, TransactionBase};
+use puya_sdk::{
     Address, AppId, Array, Box, BoxMap, Bytes, GlobalState, String, assert, global, tx,
 };
 
@@ -15,7 +15,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[inline(always)]
@@ -28,7 +28,7 @@ fn to_u32(v: u64) -> arc4::UInt32 {
     arc4::UInt32::from_u64(v)
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Proposal",
     key_type = "AVMBytes",
 )]
@@ -87,9 +87,9 @@ pub struct Proposal {
     metadata: Box<Bytes>,
 }
 
-#[avm_sdk::contract(name = "Proposal")]
+#[puya_sdk::contract(name = "Proposal")]
 impl Proposal {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         // Preconditions (matching contract.py __init__ schema assertions).
         assert(tx::global_num_byte_slice() == PROPOSAL_GLOBAL_BYTES);
@@ -448,7 +448,7 @@ impl Proposal {
             && self.has_majority_approved()
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, proposer: Address) {
         assert(global::caller_application_id().0 != 0);
 
@@ -470,7 +470,7 @@ impl Proposal {
             .set(self.get_uint_from_registry_config(GS_KEY_DAEMON_OPS_FUNDING_BPS));
     }
 
-    #[avm_sdk::method(events = ["Opened"])]
+    #[puya_sdk::method(events = ["Opened"])]
     pub fn open(
         &self,
         payment: PaymentTransaction,
@@ -518,7 +518,7 @@ impl Proposal {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn upload_metadata(&self, payload: Bytes, is_first_in_group: bool) {
         self.check_registry_not_paused();
 
@@ -539,7 +539,7 @@ impl Proposal {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn drop(&self) -> String {
         let error = self.drop_check_authorization();
         if error != String::empty() {
@@ -554,7 +554,7 @@ impl Proposal {
         String::empty()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn submit(&self) {
         self.check_registry_not_paused();
 
@@ -591,7 +591,7 @@ impl Proposal {
         let _ = self.voters.delete(voter);
     }
 
-    #[avm_sdk::method(events = ["Submitted"])]
+    #[puya_sdk::method(events = ["Submitted"])]
     pub fn assign_voters(&self, voters: Array<CommitteeMember>) {
         self.assign_voters_check_authorization();
 
@@ -631,7 +631,7 @@ impl Proposal {
         }
     }
 
-    #[avm_sdk::method(events = ["Vote"])]
+    #[puya_sdk::method(events = ["Vote"])]
     pub fn vote(&self, voter: Address, approvals: u64, rejections: u64) -> String {
         let error = self.vote_check_authorization();
         if error != String::empty() {
@@ -685,7 +685,7 @@ impl Proposal {
         String::empty()
     }
 
-    #[avm_sdk::method(events = ["Scrutiny"])]
+    #[puya_sdk::method(events = ["Scrutiny"])]
     pub fn scrutiny(&self) {
         self.check_registry_not_paused();
 
@@ -707,7 +707,7 @@ impl Proposal {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unassign_absentees(&self, absentees: Array<Address>) -> String {
         let error = self.unassign_absentees_check_authorization();
         if error != String::empty() {
@@ -730,7 +730,7 @@ impl Proposal {
         String::empty()
     }
 
-    #[avm_sdk::method(events = ["Review"])]
+    #[puya_sdk::method(events = ["Review"])]
     pub fn review(&self, block: bool) {
         self.review_check_authorization();
 
@@ -756,7 +756,7 @@ impl Proposal {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn fund(&self) -> String {
         let error = self.fund_check_authorization();
         if error != String::empty() {
@@ -768,7 +768,7 @@ impl Proposal {
         String::empty()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unassign_voters(&self, voters: Array<Address>) {
         self.unassign_voters_check_authorization();
         if tx::group_index() == 0 {
@@ -796,7 +796,7 @@ impl Proposal {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalize(&self) -> String {
         let error = self.finalize_check_authorization();
         if error != String::empty() {
@@ -825,7 +825,7 @@ impl Proposal {
         String::empty()
     }
 
-    #[avm_sdk::method(allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(allow_actions = ["DeleteApplication"])]
     pub fn delete(&self) {
         self.delete_check_authorization();
 
@@ -839,7 +839,7 @@ impl Proposal {
         );
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_state(&self) -> ProposalTypedGlobalState {
         ProposalTypedGlobalState {
             proposer: self.proposer.value(),
@@ -866,7 +866,7 @@ impl Proposal {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_voter_box(&self, voter_address: Address) -> (u64, bool) {
         let exists = self.voters.exists(voter_address);
         let votes = if exists {
@@ -878,7 +878,7 @@ impl Proposal {
         (votes, exists)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn get_voting_state(&self) -> VotingState {
         VotingState {
             quorum_voters: to_u32(self.quorum_threshold.value()),
@@ -895,6 +895,6 @@ impl Proposal {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn op_up(&self) {}
 }

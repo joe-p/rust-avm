@@ -2,7 +2,7 @@
 //! not BigUint numeric `b==`/`b!=`, so >64-byte operands compare exactly and trap-free.
 #![no_std]
 
-use avm_sdk::{Bytes, approval, assert, tx};
+use puya_sdk::{Bytes, approval, assert, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]

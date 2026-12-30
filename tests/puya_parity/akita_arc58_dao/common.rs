@@ -3,7 +3,7 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Array, Bytes, FixedBytes, String, assert, global, intrinsics, ops,
 };
 
@@ -265,7 +265,7 @@ pub const ERR_SOCIAL_CLAIM_BAD_POSITION: &str = "socialClaimBadPosition";
 // ARC-4 structs (DAO)
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalSettings {
     pub fee: u64,
@@ -275,7 +275,7 @@ pub struct ProposalSettings {
     pub approval: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AkitaAppList {
     pub staking: u64,
@@ -292,7 +292,7 @@ pub struct AkitaAppList {
     pub wallet: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AkitaSocialAppList {
     pub social: u64,
@@ -301,7 +301,7 @@ pub struct AkitaSocialAppList {
     pub moderation: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginAppList {
     pub optin: u64,
@@ -309,7 +309,7 @@ pub struct PluginAppList {
     pub update: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct OtherAppList {
     pub vrfBeacon: u64,
@@ -321,20 +321,20 @@ pub struct OtherAppList {
     pub daoProposalValidator: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct WalletFees {
     pub createFee: u64,
     pub referrerPercentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GuildFees {
     pub createFee: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct SocialFees {
     pub postFee: u64,
@@ -343,7 +343,7 @@ pub struct SocialFees {
     pub impactTaxMax: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct StakingFees {
     pub creationFee: u64,
@@ -351,7 +351,7 @@ pub struct StakingFees {
     pub impactTaxMax: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct SubscriptionFees {
     pub serviceCreationFee: u64,
@@ -359,7 +359,7 @@ pub struct SubscriptionFees {
     pub triggerPercentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct NFTFees {
     pub marketplaceSalePercentageMin: u64,
@@ -379,28 +379,28 @@ pub struct NFTFees {
     pub raffleComposablePercentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct SwapFees {
     pub impactTaxMin: u64,
     pub impactTaxMax: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct InferenceFees {
     pub chargePercentage: u64,
     pub providerBond: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AkitaAssets {
     pub akta: u64,
     pub bones: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AkitaDAOApps {
     pub staking: u64,
@@ -431,7 +431,7 @@ pub struct AkitaDAOApps {
     pub daoProposalValidator: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct AkitaDAOFees {
     pub walletCreateFee: u64,
@@ -469,7 +469,7 @@ pub struct AkitaDAOFees {
     pub moderatorPercentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct Object752A5B25 {
     pub upgradeApp: ProposalSettings,
@@ -483,7 +483,7 @@ pub struct Object752A5B25 {
     pub updateFields: ProposalSettings,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginKey {
     pub plugin: u64,
@@ -491,21 +491,21 @@ pub struct PluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct DAOPluginKey {
     pub plugin: u64,
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ExecutionMetadata {
     pub proposalID: u64,
     pub index: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GovernanceParticipation {
     pub lastVotedTs: u64,
@@ -513,7 +513,7 @@ pub struct GovernanceParticipation {
     pub votes: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalVoteTotals {
     pub approvals: u64,
@@ -521,21 +521,21 @@ pub struct ProposalVoteTotals {
     pub abstains: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalVoteKey {
     pub proposalID: u64,
     pub voter: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalVoteInfo {
     pub r#type: u8,
     pub power: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalVoteReceipt {
     pub r#type: u8,
@@ -543,7 +543,7 @@ pub struct ProposalVoteReceipt {
     pub weight: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalTally {
     pub duration: u64,
@@ -554,14 +554,14 @@ pub struct ProposalTally {
     pub weight: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct UpgradeLease {
     pub lease: FixedBytes<32>,
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalDetails {
     pub status: u8,
@@ -574,7 +574,7 @@ pub struct ProposalDetails {
     pub actions: Array<ProposalAction>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalCostInfo {
     pub total: u64,
@@ -586,7 +586,7 @@ pub struct ProposalCostInfo {
     pub approval: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalUpgradeApp {
     pub app: u64,
@@ -596,7 +596,7 @@ pub struct ProposalUpgradeApp {
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalAddPlugin {
     pub plugin: u64,
@@ -619,7 +619,7 @@ pub struct ProposalAddPlugin {
     pub allowances: Array<AddAllowanceInfo>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalAddNamedPlugin {
     pub name: String,
@@ -643,7 +643,7 @@ pub struct ProposalAddNamedPlugin {
     pub allowances: Array<AddAllowanceInfo>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalExecutePlugin {
     pub plugin: u64,
@@ -654,7 +654,7 @@ pub struct ProposalExecutePlugin {
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalExecuteNamedPlugin {
     pub name: String,
@@ -664,13 +664,13 @@ pub struct ProposalExecuteNamedPlugin {
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalRemoveExecutePlugin {
     pub executionKey: FixedBytes<32>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalRemovePlugin {
     pub plugin: u64,
@@ -678,7 +678,7 @@ pub struct ProposalRemovePlugin {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalRemoveNamedPlugin {
     pub name: String,
@@ -687,53 +687,53 @@ pub struct ProposalRemoveNamedPlugin {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalAddAllowances {
     pub escrow: String,
     pub allowances: Array<AddAllowanceInfo>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalRemoveAllowances {
     pub escrow: String,
     pub assets: Array<u64>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalNewEscrow {
     pub escrow: String,
     pub address: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalToggleEscrowLock {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalReclaim {
     pub escrow: String,
     pub reclaims: Array<EscrowReclaim>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalDeleteEscrow {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalChangeAdmin {
     pub admin: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalUpdateField {
     pub field: String,
@@ -742,7 +742,7 @@ pub struct ProposalUpdateField {
 
 /// Internal-only ARC-4 struct matching the factory `PluginInstall` tuple. It is never exposed in
 /// the DAO's ABI/state, but lets us pass an empty `PluginInstall[]` to `newAccount`.
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct PluginInstall {
     pub plugin: u64,
@@ -764,7 +764,7 @@ pub struct PluginInstall {
 // SocialClaim structs / events
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct GiftKey {
     pub subject: FixedBytes<32>,
@@ -772,7 +772,7 @@ pub struct GiftKey {
     pub asset: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct Gift {
     pub amount: u64,
@@ -780,7 +780,7 @@ pub struct Gift {
     pub payer: Address,
 }
 
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone)]
 pub struct SocialClaimBound {
     pub subject: FixedBytes<32>,
@@ -791,7 +791,7 @@ pub struct SocialClaimBound {
     pub expiry: u64,
 }
 
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone)]
 pub struct SocialClaimContributed {
     pub subject: FixedBytes<32>,
@@ -802,7 +802,7 @@ pub struct SocialClaimContributed {
     pub expiry: u64,
 }
 
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone)]
 pub struct SocialClaimClaimed {
     pub subject: FixedBytes<32>,
@@ -810,7 +810,7 @@ pub struct SocialClaimClaimed {
     pub newAdmin: Address,
 }
 
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone)]
 pub struct SocialClaimRefunded {
     pub subject: FixedBytes<32>,
@@ -821,7 +821,7 @@ pub struct SocialClaimRefunded {
     pub refundedTo: Address,
 }
 
-#[avm_sdk::event]
+#[puya_sdk::event]
 #[derive(Copy, Clone)]
 pub struct SocialClaimDropped {
     pub subject: FixedBytes<32>,
@@ -836,69 +836,69 @@ pub struct SocialClaimDropped {
 // ============================================================================
 
 pub const SEL_VALIDATE_ACTIONS: &[u8; 4] =
-    avm_sdk::selector!("validateActions(uint64,(uint8,byte[])[])void");
+    puya_sdk::selector!("validateActions(uint64,(uint8,byte[])[])void");
 pub const SEL_STAKING_GET_INFO: &[u8; 4] =
-    avm_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
+    puya_sdk::selector!("getInfo(address,(uint64,uint8))(uint64,uint64,uint64,uint64)");
 pub const SEL_STAKING_GET_TOTALS: &[u8; 4] =
-    avm_sdk::selector!("getTotals(uint64[])(uint64,uint64,uint64)[]");
+    puya_sdk::selector!("getTotals(uint64[])(uint64,uint64,uint64)[]");
 
-pub const SEL_ARC58_ADD_PLUGIN: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_ARC58_ADD_PLUGIN: &[u8; 4] = puya_sdk::selector!(
     "arc58_addPlugin(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void"
 );
-pub const SEL_ARC58_ADD_NAMED_PLUGIN: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_ARC58_ADD_NAMED_PLUGIN: &[u8; 4] = puya_sdk::selector!(
     "arc58_addNamedPlugin(string,uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void"
 );
 pub const SEL_ARC58_ADD_ALLOWANCES: &[u8; 4] =
-    avm_sdk::selector!("arc58_addAllowances(string,(uint64,uint8,uint64,uint64,uint64,bool)[])void");
+    puya_sdk::selector!("arc58_addAllowances(string,(uint64,uint8,uint64,uint64,uint64,bool)[])void");
 pub const SEL_ARC58_REMOVE_ALLOWANCES: &[u8; 4] =
-    avm_sdk::selector!("arc58_removeAllowances(string,uint64[])void");
+    puya_sdk::selector!("arc58_removeAllowances(string,uint64[])void");
 pub const SEL_ARC58_GET_NAMED_PLUGIN_KEY: &[u8; 4] =
-    avm_sdk::selector!("arc58_getNamedPluginKey(string)(uint64,address,string)");
+    puya_sdk::selector!("arc58_getNamedPluginKey(string)(uint64,address,string)");
 pub const SEL_ARC58_REMOVE_NAMED_PLUGIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_removeNamedPlugin(string)void");
+    puya_sdk::selector!("arc58_removeNamedPlugin(string)void");
 pub const SEL_ARC58_REMOVE_PLUGIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_removePlugin(uint64,address,string)void");
+    puya_sdk::selector!("arc58_removePlugin(uint64,address,string)void");
 pub const SEL_ARC58_NEW_ESCROW: &[u8; 4] =
-    avm_sdk::selector!("arc58_newEscrow(string,address)uint64");
+    puya_sdk::selector!("arc58_newEscrow(string,address)uint64");
 pub const SEL_ARC58_TOGGLE_ESCROW_LOCK: &[u8; 4] =
-    avm_sdk::selector!("arc58_toggleEscrowLock(string)(uint64,address,bool)");
+    puya_sdk::selector!("arc58_toggleEscrowLock(string)(uint64,address,bool)");
 pub const SEL_ARC58_RECLAIM: &[u8; 4] =
-    avm_sdk::selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
+    puya_sdk::selector!("arc58_reclaim(string,(uint64,uint64,bool)[])void");
 pub const SEL_ARC58_DELETE_ESCROW: &[u8; 4] =
-    avm_sdk::selector!("arc58_deleteEscrow(string)void");
+    puya_sdk::selector!("arc58_deleteEscrow(string)void");
 pub const SEL_ARC58_CHANGE_ADMIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_changeAdmin(address)void");
+    puya_sdk::selector!("arc58_changeAdmin(address)void");
 pub const SEL_ARC58_ADD_EXECUTION_KEY: &[u8; 4] =
-    avm_sdk::selector!("arc58_addExecutionKey(byte[32],byte[32][],uint64,uint64)void");
+    puya_sdk::selector!("arc58_addExecutionKey(byte[32],byte[32][],uint64,uint64)void");
 pub const SEL_ARC58_REMOVE_EXECUTION_KEY: &[u8; 4] =
-    avm_sdk::selector!("arc58_removeExecutionKey(byte[32])void");
+    puya_sdk::selector!("arc58_removeExecutionKey(byte[32])void");
 pub const SEL_ARC58_GET_EXECUTIONS: &[u8; 4] =
-    avm_sdk::selector!("arc58_getExecutions(byte[32][])(byte[32][],uint64,uint64)[]");
-pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("arc58_getExecutions(byte[32][])(byte[32][],uint64,uint64)[]");
+pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = puya_sdk::selector!(
     "arc58_getPlugins((uint64,address,string)[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
 );
-pub const SEL_ARC58_GET_NAMED_PLUGINS: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_ARC58_GET_NAMED_PLUGINS: &[u8; 4] = puya_sdk::selector!(
     "arc58_getNamedPlugins(string[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
 );
 pub const SEL_ARC58_GET_ESCROWS: &[u8; 4] =
-    avm_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
-pub const SEL_ARC58_GET_ALLOWANCES: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
+pub const SEL_ARC58_GET_ALLOWANCES: &[u8; 4] = puya_sdk::selector!(
     "arc58_getAllowances(string,uint64[])(uint8,uint64,uint64,uint64,uint64,uint64,uint64,bool)[]"
 );
-pub const SEL_ARC58_REKEY_TO: &[u8; 4] = avm_sdk::selector!("arc58_rekeyTo(address,bool)void");
+pub const SEL_ARC58_REKEY_TO: &[u8; 4] = puya_sdk::selector!("arc58_rekeyTo(address,bool)void");
 
-pub const SEL_FACTORY_COST: &[u8; 4] = avm_sdk::selector!("cost()uint64");
-pub const SEL_FACTORY_NEW_ACCOUNT: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_FACTORY_COST: &[u8; 4] = puya_sdk::selector!("cost()uint64");
+pub const SEL_FACTORY_NEW_ACCOUNT: &[u8; 4] = puya_sdk::selector!(
     "newAccount(pay,address,address,string,address,byte[32],string,bool,uint64,uint64[],(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)[])uint64"
 );
 pub const SEL_FACTORY_UPDATE_WALLET: &[u8; 4] =
-    avm_sdk::selector!("updateWallet(uint64)void");
+    puya_sdk::selector!("updateWallet(uint64)void");
 
-pub const SEL_WELCOME_SEND_TO_ANYONE: &[u8; 4] = avm_sdk::selector!(
+pub const SEL_WELCOME_SEND_TO_ANYONE: &[u8; 4] = puya_sdk::selector!(
     "sendToAnyone(uint64,bool,address,string,byte[32],bool,uint64,uint64,uint64)uint64"
 );
 pub const SEL_PAY_PAY: &[u8; 4] =
-    avm_sdk::selector!("pay(uint64,bool,(address,uint64,uint64)[])void");
+    puya_sdk::selector!("pay(uint64,bool,(address,uint64,uint64)[])void");
 
 // ============================================================================
 // Shared helpers (`utils/functions.ts`)
@@ -970,11 +970,11 @@ pub fn wide_ratio(a: u64, b: u64, c: u64) -> u64 {
 }
 
 pub fn calc_percent(a: u64, p: u64) -> u64 {
-    avm_sdk::logged_assert!(p <= DIVISOR, "errIpct");
+    puya_sdk::logged_assert!(p <= DIVISOR, "errIpct");
     wide_ratio(a, p, DIVISOR)
 }
 
 pub fn percentage_of(a: u64, b: u64) -> u64 {
-    avm_sdk::logged_assert!(a < b, "errIpoa");
+    puya_sdk::logged_assert!(a < b, "errIpoa");
     wide_ratio(a, DIVISOR, b)
 }

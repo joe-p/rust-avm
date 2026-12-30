@@ -1,8 +1,8 @@
-//! Phase 3 fixture: `#[avm_sdk::packed]` struct lowering (`extract`/`extract_uint64`/
+//! Phase 3 fixture: `#[puya_sdk::packed]` struct lowering (`extract`/`extract_uint64`/
 //! `extract_uint32`/`getbyte`/`replace3`/`setbyte`) and zero-overhead `BoxMap` storage.
 #![no_std]
 
-use avm_sdk::{Address, BoxMap, approval, assert, packed, tx};
+use puya_sdk::{Address, BoxMap, approval, assert, packed, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]

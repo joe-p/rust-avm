@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, Bytes, String, global, intrinsics, logged_assert,
 };
 
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "NFDGate",
 )]
 #[allow(non_snake_case)]
@@ -29,12 +29,12 @@ pub struct NFDGate {
 impl AkitaBaseState for NFDGate {}
 impl NFDGateState for NFDGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "NFDGate",
 )]
 #[allow(non_snake_case)]
 impl NFDGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registration_shape().set(String::from_str(""));
         self.check_shape().set(String::from_str("uint64"));
@@ -73,18 +73,18 @@ impl NFDGate {
         false
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         0
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),
@@ -95,19 +95,19 @@ impl NFDGate {
         0
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == Uint64ByteLength, "errIarg");
         logged_assert!(registryID == 0, "errIrga");
         self.nfd_gate(caller, args.as_u64())
     }
 
-    #[avm_sdk::method(name = "getCheckShape")]
+    #[puya_sdk::method(name = "getCheckShape")]
     pub fn get_check_shape(&self, shape: u64) -> u64 {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         Bytes::bzero(0)
     }

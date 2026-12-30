@@ -1,15 +1,15 @@
 #![no_std]
 
-use avm_sdk::{Array, Box, BoxMap, Bytes, assert};
+use puya_sdk::{Array, Box, BoxMap, Bytes, assert};
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Item {
     pub count: u64,
     pub flag: bool,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct BoxApiContract {
     #[state(key = "bytes")]
     bytes_box: Box<Bytes>,
@@ -25,9 +25,9 @@ pub struct BoxApiContract {
     bytes_map: BoxMap<u64, Bytes>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl BoxApiContract {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bytes_box_round_trip(&self) {
         let payload = Bytes::from_slice(b"abc");
         assert(self.bytes_box.create(payload.len()));
@@ -59,7 +59,7 @@ impl BoxApiContract {
         assert(self.bytes_box.get_raw_or(Bytes::from_slice(b"d")) == Bytes::from_slice(b"d"));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn num_box_round_trip(&self, value: u64) {
         assert(self.num_box.create(8));
         self.num_box.set(value);
@@ -72,7 +72,7 @@ impl BoxApiContract {
         assert(self.num_box.get_or(7) == 7);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn item_box_fields(&self) {
         assert(self.item_box.create(Item::ENCODED_SIZE));
         self.item_box.set(Item {
@@ -91,7 +91,7 @@ impl BoxApiContract {
         assert(item.count == 9 && item.flag);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn array_box_view(&self, value: u64) {
         self.arr_box.set(Array::new());
         self.arr_box.as_view().append(value);
@@ -99,7 +99,7 @@ impl BoxApiContract {
         assert(self.arr_box.get().get(0) == value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn map_modify(&self, key: u64, delta: u64) {
         self.item_map.set(
             key,
@@ -123,7 +123,7 @@ impl BoxApiContract {
         assert(item.count == 40 && item.flag);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn map_dynamic_modify(&self, key: u64, suffix: Bytes) {
         self.bytes_map.set(key, Bytes::from_slice(b"base"));
         self.bytes_map.modify(key, move |val| val.concat(suffix));
@@ -136,5 +136,5 @@ impl BoxApiContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

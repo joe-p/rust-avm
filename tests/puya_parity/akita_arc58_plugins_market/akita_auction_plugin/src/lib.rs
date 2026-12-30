@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::Arc4Codec;
-use avm_sdk::{
+use puya_sdk::arc4::Arc4Codec;
+use puya_sdk::{
     Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, intrinsics,
 };
 
@@ -15,10 +15,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AuctionPlugin",
 )]
 pub struct AuctionPlugin {
@@ -26,9 +26,9 @@ pub struct AuctionPlugin {
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AuctionPluginTail {
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn mbr(&self) -> AuctionMBRData {
         AuctionMBRData {
             bids: AUCTION_MBR_BIDS,
@@ -41,11 +41,11 @@ pub trait AuctionPluginTail {
 
 impl AkitaBaseState for AuctionPlugin {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AuctionPlugin",
 )]
 impl AuctionPlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
@@ -53,7 +53,7 @@ impl AuctionPlugin {
     }
 
     fn assertAuction(&self, appId: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             appId.creator() == self.factory.value().address(),
             "errCnaf"
         );
@@ -69,7 +69,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn new(
         &self,
         wallet: u64,
@@ -90,9 +90,9 @@ impl AuctionPlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(AppId(wallet));
 
-        avm_sdk::logged_assert!(prizeID != 0, "errPcba");
+        puya_sdk::logged_assert!(prizeID != 0, "errPcba");
         let sender_prize_balance = intrinsics::asset_holding_balance(sender, AssetId(prizeID)).0;
-        avm_sdk::logged_assert!(sender_prize_balance >= prizeAmount, "errNena");
+        puya_sdk::logged_assert!(sender_prize_balance >= prizeAmount, "errNena");
 
         self.ensureFactoryOptedIn(sender, prizeID);
         self.ensureFactoryOptedIn(sender, bidAssetID);
@@ -139,7 +139,7 @@ impl AuctionPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn listPrizeBox(
         &self,
         wallet: u64,
@@ -157,7 +157,7 @@ impl AuctionPlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(AppId(wallet));
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             get_prize_box_owner(self.akita_dao().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
@@ -204,7 +204,7 @@ impl AuctionPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearWeightsBoxes(
         &self,
         wallet: u64,
@@ -226,7 +226,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteAuctionApp(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertAuction(AppId(appId));
@@ -243,7 +243,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bid(
         &self,
         wallet: u64,
@@ -412,7 +412,7 @@ impl AuctionPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn refundBid(&self, wallet: u64, rekeyBack: bool, appId: u64, id: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertAuction(AppId(appId));
@@ -428,7 +428,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn refundMBR(
         &self,
         wallet: u64,
@@ -450,7 +450,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimPrize(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertAuction(AppId(appId));
@@ -466,7 +466,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimRafflePrize(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertAuction(AppId(appId));
@@ -482,7 +482,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn raffle(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         self.assertAuction(AppId(appId));
         let sender = get_controlled_spending_account(AppId(wallet));
@@ -498,7 +498,7 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn findWinner(
         &self,
         wallet: u64,
@@ -520,12 +520,12 @@ impl AuctionPlugin {
         );
     }
 
-    #[avm_sdk::method(name = "deleteApplication", allow_actions = ["NoOp"])]
+    #[puya_sdk::method(name = "deleteApplication", allow_actions = ["NoOp"])]
     pub fn legacyDeleteApplication(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         self.deleteAuctionApp(wallet, rekeyBack, appId);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cancel(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         self.assertAuction(AppId(appId));

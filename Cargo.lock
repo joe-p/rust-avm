@@ -9,17 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
-name = "avm-macros"
-version = "0.1.0"
-
-[[package]]
-name = "avm-sdk"
-version = "0.1.0"
-dependencies = [
- "avm-macros",
-]
-
-[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -35,7 +24,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "cargo-avm"
+name = "cargo-puya"
 version = "0.1.0"
 dependencies = [
  "insta",
@@ -231,12 +220,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "puya-macros"
+version = "0.1.0"
+
+[[package]]
 name = "puya-mir"
 version = "0.1.0"
 dependencies = [
  "num-bigint",
  "puya-common",
  "puya-ir",
+]
+
+[[package]]
+name = "puya-sdk"
+version = "0.1.0"
+dependencies = [
+ "puya-macros",
 ]
 
 [[package]]
@@ -265,7 +265,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustc_codegen_avm"
+name = "rustc_codegen_puya"
 version = "0.1.0"
 dependencies = [
  "puya-common",

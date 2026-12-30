@@ -1,9 +1,9 @@
 #![no_std]
 
-use avm_sdk::arc4::{
+use puya_sdk::arc4::{
     self, Address, Bool, Byte, DynamicBytes, UFixed, UInt8, UInt64, UInt512,
 };
-use avm_sdk::{
+use puya_sdk::{
     Array, Bytes, DynamicArray, FixedArray, GlobalState, ImmutableArray, ImmutableFixedArray,
     StaticArray, String, arc4_struct, contract, method,
 };
@@ -234,5 +234,5 @@ impl ValidationContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

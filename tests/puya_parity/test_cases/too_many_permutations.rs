@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Bytes, approval, assert, clear, tx};
+use puya_sdk::{Bytes, approval, assert, clear, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn four_args(a: Bytes, b: Bytes, c: Bytes, d: Bytes) -> bool {

@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Array, BoxMap, BoxRef, Bytes, FixedArray, StateBox, String, arc4, assert, global, tx};
+use puya_sdk::{Array, BoxMap, BoxRef, Bytes, FixedArray, StateBox, String, arc4, assert, global, tx};
 
 pub type StaticInts = FixedArray<arc4::UInt8, 4>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct UserStruct {
     pub name: arc4::String,
@@ -12,7 +12,7 @@ pub struct UserStruct {
     pub asset: arc4::UInt64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct InnerStruct {
     pub c: u64,
@@ -20,7 +20,7 @@ pub struct InnerStruct {
     pub d: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NestedStruct {
     pub a: u64,
@@ -29,7 +29,7 @@ pub struct NestedStruct {
     pub b: u64,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct BoxStorage {
     box_int: StateBox<u64>,
     #[state(key = "b")]
@@ -49,29 +49,29 @@ fn get_box_map_value_from_key_plus_1(bm: BoxMap<u64, String>, key: u64) -> Strin
     bm.get(key + 1)
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl BoxStorage {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_box(&self) -> u64 {
         self.box_int.get()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_item_box_map(&self, key: u64) -> String {
         self.box_map.get(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_box_map(&self) -> String {
         self.box_map.get_or(1, String::from_str("default"))
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn maybe_box(&self) -> (u64, bool) {
         self.box_int.maybe()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn maybe_box_map(&self) -> (String, bool) {
         let (mut value, exists) = self.box_map.maybe(1);
         if !exists {
@@ -80,7 +80,7 @@ impl BoxStorage {
         (value, exists)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_box_example(&self) -> (u64, Bytes, arc4::String) {
         (
             self.box_int.get(),
@@ -89,34 +89,34 @@ impl BoxStorage {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get_box_map_struct(&self, key: arc4::UInt64) -> UserStruct {
         self.box_map_struct.get(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn read_box_passed_to_subroutine(&self, key: u64) -> String {
         get_box_map_value_from_key_plus_1(self.box_map.as_proxy(), key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_box(&self, value: u64) {
         self.box_int.set(value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_box_map(&self, key: u64, value: String) {
         self.box_map.set(key, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_box_map_struct(&self, key: arc4::UInt64, value: UserStruct) -> bool {
         self.box_map_struct.set(key, value);
         assert(self.box_map_struct.get(key) == value);
         true
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_box_example(
         &self,
         value_int: u64,
@@ -130,7 +130,7 @@ impl BoxStorage {
         self.box_int.set(self.box_int.get() + 3);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete_box(&self) {
         let _ = self.box_int.delete();
         let _ = self.box_dynamic_bytes.delete();
@@ -147,17 +147,17 @@ impl BoxStorage {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delete_box_map(&self, key: u64) {
         let _ = self.box_map.delete(key);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_int_length(&self) -> u64 {
         self.box_int.length_checked()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_length(&self, key: u64) -> u64 {
         if !self.box_map.contains(key) {
             return 0;
@@ -165,7 +165,7 @@ impl BoxStorage {
         self.box_map.length(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_struct_length(&self) -> bool {
         let key = arc4::UInt64::from_u64(0);
         let value = UserStruct {
@@ -179,7 +179,7 @@ impl BoxStorage {
         true
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn extract_box(&self) {
         let b = BoxRef::from_bytes_key(String::from_str("blob").as_bytes());
         assert(b.create(32));
@@ -195,7 +195,7 @@ impl BoxStorage {
         let _ = b.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn exist_box(&self) -> (bool, bool, bool, bool) {
         (
             self.box_int.exists(),
@@ -205,20 +205,20 @@ impl BoxStorage {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn slice_box(&self) {
         let b0 = BoxRef::from_bytes_key(String::from_str("scratch").as_bytes());
         b0.put(Bytes::from_slice(b"Testing testing 123"));
         assert(b0.slice(0, 7) == Bytes::from_slice(b"Testing"));
         self.box_string.set(arc4::String::from_str("Hello"));
         assert(
-            avm_sdk::storage::box_extract_clamped(self.box_string.key(), 2, 10)
+            puya_sdk::storage::box_extract_clamped(self.box_string.key(), 2, 10)
                 == Bytes::from_slice(b"Hello"),
         );
         let _ = b0.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn arc4_box(&self) {
         let bd = StateBox::<StaticInts>::from_bytes_key(Bytes::from_slice(b"d"));
         bd.set(StaticInts::from((
@@ -233,34 +233,34 @@ impl BoxStorage {
         let _ = bd.delete();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn key_box(&self) -> Bytes {
         self.box_int.key()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn key_box_example(&self) {
         assert(self.box_dynamic_bytes.key() == Bytes::from_slice(b"b"));
         assert(self.box_string.key() == Bytes::from_slice(b"BOX_STRING"));
         assert(self.box_bytes.key() == Bytes::from_slice(b"BOX_BYTES"));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_exists(&self, key: u64) -> bool {
         self.box_map.contains(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_map_struct_exists(&self, key: arc4::UInt64) -> bool {
         self.box_map_struct.contains(key)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn key_prefix_box_map(&self) -> Bytes {
         self.box_map.key_prefix()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_struct_write(&self, value: u64) {
         self.box_nested.set(NestedStruct {
             a: value,
@@ -280,7 +280,7 @@ impl BoxStorage {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn nested_struct_sum(&self) -> u64 {
         let mut total = self.box_nested.field_a().get() + self.box_nested.field_b().get();
         let inner = self.box_nested.field_inner();
@@ -298,5 +298,5 @@ impl BoxStorage {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

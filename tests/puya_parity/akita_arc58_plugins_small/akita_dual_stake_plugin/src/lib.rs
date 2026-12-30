@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, GlobalState, TxnType, assert, global, intrinsics, itxn, selector,
 };
 
@@ -14,27 +14,27 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const GET_RATE: &[u8; 4] = selector!("get_rate()uint64");
 const DUAL_STAKE_MINT: &[u8; 4] = selector!("mint()void");
 const DUAL_STAKE_REDEEM: &[u8; 4] = selector!("redeem()void");
 
-#[avm_sdk::contract(name = "DualStakePlugin")]
+#[puya_sdk::contract(name = "DualStakePlugin")]
 pub struct DualStakePlugin {
     registry: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "DualStakePlugin")]
+#[puya_sdk::contract(name = "DualStakePlugin")]
 impl DualStakePlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, registry: AppId) {
         self.registry.set(registry);
     }
 
     fn assert_dual_stake_app(&self, appId: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.registry.value().creator() == appId.creator(),
             "errNdsa"
         );
@@ -50,7 +50,7 @@ impl DualStakePlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn mint(&self, wallet: AppId, rekeyBack: bool, appId: AppId, amount: u64) {
         let sender = get_controlled_spending_account(wallet);
 
@@ -72,7 +72,7 @@ impl DualStakePlugin {
 
             let (holdings, isOptedIn) =
                 intrinsics::asset_holding_balance(sender, AssetId(asaID));
-            avm_sdk::logged_assert!(isOptedIn && holdings >= asaAmount, "errNeoa");
+            puya_sdk::logged_assert!(isOptedIn && holdings >= asaAmount, "errNeoa");
 
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
@@ -117,7 +117,7 @@ impl DualStakePlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn redeem(&self, wallet: AppId, rekeyBack: bool, appId: AppId, amount: u64) {
         let sender = get_controlled_spending_account(wallet);
 

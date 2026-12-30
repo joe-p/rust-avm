@@ -4,8 +4,8 @@
 #![allow(dead_code)]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, DynamicArray, FixedBytes, OnCompletion, String,
     TxnType, assert, global, intrinsics, itxn, ops,
 };
@@ -211,14 +211,14 @@ pub const ERR_PROGRAM_TOO_LARGE: &str = "errPtlg";
 // ARC-4 structs
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MethodRestriction {
     pub selector: FixedBytes<4>,
     pub cooldown: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MethodInfo {
     pub selector: FixedBytes<4>,
@@ -226,7 +226,7 @@ pub struct MethodInfo {
     pub lastCalled: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginKey {
     pub plugin: u64,
@@ -234,7 +234,7 @@ pub struct PluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginInfo {
     pub escrow: u64,
@@ -251,7 +251,7 @@ pub struct PluginInfo {
     pub start: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowInfo {
     pub id: u64,
@@ -259,14 +259,14 @@ pub struct EscrowInfo {
     pub locked: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AllowanceKey {
     pub escrow: String,
     pub asset: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AllowanceInfo {
     pub r#type: u8,
@@ -279,7 +279,7 @@ pub struct AllowanceInfo {
     pub useRounds: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AddAllowanceInfo {
     pub asset: u64,
@@ -290,14 +290,14 @@ pub struct AddAllowanceInfo {
     pub useRounds: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FundsRequest {
     pub asset: u64,
     pub amount: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ExecutionInfo {
     pub groups: DynamicArray<FixedBytes<32>>,
@@ -305,7 +305,7 @@ pub struct ExecutionInfo {
     pub lastValid: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowReclaim {
     pub asset: u64,
@@ -313,14 +313,14 @@ pub struct EscrowReclaim {
     pub closeOut: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FactoryUpdateSettings {
     pub allowed: bool,
     pub automatic: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginInstall {
     pub plugin: u64,
@@ -338,7 +338,7 @@ pub struct PluginInstall {
     pub defaultToEscrow: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AbstractAccountBoxMBRData {
     pub plugins: u64,
@@ -351,21 +351,21 @@ pub struct AbstractAccountBoxMBRData {
     pub newEscrowMintCost: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct EscrowConfig {
     pub name: String,
     pub app: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct WalletFees {
     pub createFee: u64,
     pub referrerPercentage: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct UserAllocation {
     pub address: Address,
@@ -377,40 +377,40 @@ pub struct UserAllocation {
 // ============================================================================
 
 pub const SELECTOR_CREATE: &[u8; 4] =
-    avm_sdk::selector!("create(string,uint64,address,address,string,uint64,uint64,string,address,byte[32],bool)void");
-pub const SELECTOR_UPDATE: &[u8; 4] = avm_sdk::selector!("update(string)void");
-pub const SELECTOR_SET_BIO: &[u8; 4] = avm_sdk::selector!("setBio(string)void");
-pub const SELECTOR_REKEY_TO: &[u8; 4] = avm_sdk::selector!("arc58_rekeyTo(address,bool)void");
-pub const SELECTOR_CHANGE_ADMIN: &[u8; 4] = avm_sdk::selector!("arc58_changeAdmin(address)void");
-pub const SELECTOR_ADD_PLUGIN: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("create(string,uint64,address,address,string,uint64,uint64,string,address,byte[32],bool)void");
+pub const SELECTOR_UPDATE: &[u8; 4] = puya_sdk::selector!("update(string)void");
+pub const SELECTOR_SET_BIO: &[u8; 4] = puya_sdk::selector!("setBio(string)void");
+pub const SELECTOR_REKEY_TO: &[u8; 4] = puya_sdk::selector!("arc58_rekeyTo(address,bool)void");
+pub const SELECTOR_CHANGE_ADMIN: &[u8; 4] = puya_sdk::selector!("arc58_changeAdmin(address)void");
+pub const SELECTOR_ADD_PLUGIN: &[u8; 4] = puya_sdk::selector!(
     "arc58_addPlugin(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)void"
 );
 pub const SELECTOR_REMOVE_PLUGIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_removePlugin(uint64,address,string)void");
+    puya_sdk::selector!("arc58_removePlugin(uint64,address,string)void");
 pub const SELECTOR_REKEY_TO_PLUGIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-pub const SELECTOR_VERIFY_AUTH: &[u8; 4] = avm_sdk::selector!("arc58_verifyAuthAddress()void");
+    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
+pub const SELECTOR_VERIFY_AUTH: &[u8; 4] = puya_sdk::selector!("arc58_verifyAuthAddress()void");
 pub const SELECTOR_GET_ESCROWS: &[u8; 4] =
-    avm_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
+    puya_sdk::selector!("arc58_getEscrows(string[])(uint64,address,bool)[]");
 pub const SELECTOR_INIT_BOXED_CONTRACT: &[u8; 4] =
-    avm_sdk::selector!("initBoxedContract(string,uint64)void");
+    puya_sdk::selector!("initBoxedContract(string,uint64)void");
 
-pub const SELECTOR_ESCROW_FACTORY_NEW: &[u8; 4] = avm_sdk::selector!("new(pay)uint64");
+pub const SELECTOR_ESCROW_FACTORY_NEW: &[u8; 4] = puya_sdk::selector!("new(pay)uint64");
 pub const SELECTOR_ESCROW_FACTORY_REGISTER: &[u8; 4] =
-    avm_sdk::selector!("register(pay,uint64)void");
-pub const SELECTOR_ESCROW_FACTORY_EXISTS: &[u8; 4] = avm_sdk::selector!("exists(address)bool");
-pub const SELECTOR_ESCROW_FACTORY_DELETE: &[u8; 4] = avm_sdk::selector!("delete(uint64)void");
+    puya_sdk::selector!("register(pay,uint64)void");
+pub const SELECTOR_ESCROW_FACTORY_EXISTS: &[u8; 4] = puya_sdk::selector!("exists(address)bool");
+pub const SELECTOR_ESCROW_FACTORY_DELETE: &[u8; 4] = puya_sdk::selector!("delete(uint64)void");
 
 pub const SELECTOR_STAKING_GET_ESCROW_INFO: &[u8; 4] =
-    avm_sdk::selector!("getEscrowInfo(address,uint64)(uint64,uint64)");
-pub const SELECTOR_REWARDS_CREATE_INSTANT: &[u8; 4] = avm_sdk::selector!(
+    puya_sdk::selector!("getEscrowInfo(address,uint64)(uint64,uint64)");
+pub const SELECTOR_REWARDS_CREATE_INSTANT: &[u8; 4] = puya_sdk::selector!(
     "createInstantDisbursement(pay,uint64,uint64,(address,uint64)[],address)uint64"
 );
 pub const SELECTOR_REVENUE_MANAGER_OPTIN: &[u8; 4] =
-    avm_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
+    puya_sdk::selector!("optIn(uint64,bool,uint64[],pay)void");
 
-// `global GroupID` (not wrapped by avm-sdk's public modules).
-#[avm_sdk::intrinsic("global_group_id")]
+// `global GroupID` (not wrapped by puya-sdk's public modules).
+#[puya_sdk::intrinsic("global_group_id")]
 pub fn global_group_id() -> Bytes {
     unreachable!()
 }
@@ -562,7 +562,7 @@ pub fn domain_keys_mbr(domain: String) -> u64 {
 #[inline(always)]
 pub fn program_pages(approval_size: u64, clear_size: u64) -> u64 {
     let pages = (approval_size + clear_size + PROGRAM_PAGE_SIZE - 1) / PROGRAM_PAGE_SIZE;
-    avm_sdk::logged_assert!(pages <= MAX_PROGRAM_TOTAL_PAGES, "errPtlg");
+    puya_sdk::logged_assert!(pages <= MAX_PROGRAM_TOTAL_PAGES, "errPtlg");
     pages
 }
 

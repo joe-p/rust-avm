@@ -16,7 +16,7 @@ fn max_or_sum(a: u64, b: u64) -> u64 {
     }
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub fn approval() -> u64 {
     max_or_sum(12, 30)
 }

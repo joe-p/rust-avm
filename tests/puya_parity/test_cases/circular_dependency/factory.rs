@@ -1,21 +1,21 @@
 #![no_std]
 
-use avm_sdk::{AppId, Bytes, TxnType, itxn};
+use puya_sdk::{AppId, Bytes, TxnType, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-const CHILD_APPROVAL: &[u8] = avm_macros::base64!("C4EBQw==");
-const CHILD_CLEAR: &[u8] = avm_macros::base64!("C4EBQw==");
+const CHILD_APPROVAL: &[u8] = puya_macros::base64!("C4EBQw==");
+const CHILD_CLEAR: &[u8] = puya_macros::base64!("C4EBQw==");
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct Factory;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl Factory {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn deploy_a(&self) -> AppId {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -26,7 +26,7 @@ impl Factory {
         itxn::created_application_id()
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn deploy_b(&self) -> AppId {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);

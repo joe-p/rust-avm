@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, ReferenceArray, assert, contract, method, tx};
+use puya_sdk::{Array, ReferenceArray, assert, contract, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

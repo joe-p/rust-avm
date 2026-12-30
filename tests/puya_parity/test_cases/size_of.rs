@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, FixedBytes, assert, contract, method, packed, size_of};
+use puya_sdk::{Address, AppId, AssetId, FixedBytes, assert, contract, method, packed, size_of};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

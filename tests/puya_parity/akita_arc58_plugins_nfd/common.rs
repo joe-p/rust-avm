@@ -3,8 +3,8 @@
 
 #![allow(dead_code)]
 
-use avm_sdk::arc4::{self, Arc4Codec};
-use avm_sdk::{
+use puya_sdk::arc4::{self, Arc4Codec};
+use puya_sdk::{
     Address, AppId, Bytes, DynamicArray, FixedBytes, String, crypto, global, intrinsics, tx,
 };
 
@@ -82,14 +82,14 @@ pub const GRANT_POLICY_HEADER_BYTES: u64 = 8;
 // ARC-4 structs
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AutoRenewalKey {
     pub wallet: u64,
     pub nfd: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AutoRenewal {
     pub maxPriceUsd: u64,
@@ -97,7 +97,7 @@ pub struct AutoRenewal {
     pub account: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Constraints {
     pub segmentPlatformCostInUsd: u64,
@@ -109,7 +109,7 @@ pub struct Constraints {
     pub maxMintCarryCost: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct InferenceSettings {
     pub unbondDelay: u64,
@@ -117,14 +117,14 @@ pub struct InferenceSettings {
     pub openRegistration: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionKey {
     pub address: Address,
     pub id: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct InferencePolicy {
     pub network: u64,
@@ -133,14 +133,14 @@ pub struct InferencePolicy {
     pub maxPrice: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Object57CB3C34 {
     pub root: u64,
     pub data: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct HyperSwapMBRData {
     pub offers: u64,
@@ -149,7 +149,7 @@ pub struct HyperSwapMBRData {
     pub mm: Object57CB3C34,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MethodInfo {
     pub selector: FixedBytes<4>,
@@ -157,7 +157,7 @@ pub struct MethodInfo {
     pub lastCalled: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginInfo {
     pub escrow: u64,
@@ -174,7 +174,7 @@ pub struct PluginInfo {
     pub start: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginKey {
     pub plugin: u64,
@@ -182,7 +182,7 @@ pub struct PluginKey {
     pub escrow: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AkitaAppList {
     pub staking: u64,
@@ -204,14 +204,14 @@ pub struct AkitaAppList {
 // ============================================================================
 
 /// ARC-58 registry contract trait used for plugin lookup (`arc58_getPlugins`).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait Arc58Registry {
     #[method(name = "arc58_getPlugins")]
     fn get_plugins(&self, keys: DynamicArray<PluginKey>) -> DynamicArray<PluginInfo>;
 }
 
 /// NFD registry contract trait (`mintNfd`, constraints, pricing and link calls).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait NfdRegistry {
     #[method(name = "isValidNfdAppId")]
     fn is_valid_nfd_app_id(&self, nfd_name: String, nfd_app_id: u64) -> bool;
@@ -219,7 +219,7 @@ pub trait NfdRegistry {
     #[method(name = "mintNfd")]
     fn mint_nfd(
         &self,
-        payment: avm_sdk::gtxn::PaymentTxn,
+        payment: puya_sdk::gtxn::PaymentTxn,
         nfd_name: String,
         reserved_for: Address,
         link_on_mint: bool,
@@ -245,7 +245,7 @@ pub trait NfdRegistry {
 }
 
 /// NFD instance contract trait (field, sale, purchase, lock and renew calls).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait NfdInstance {
     #[method(name = "deleteFields")]
     fn delete_fields(&self, field_names: DynamicArray<Bytes>);
@@ -263,7 +263,7 @@ pub trait NfdInstance {
     fn post_offer(&self, offer: u64, note: String);
 
     #[method]
-    fn purchase(&self, payment: avm_sdk::gtxn::PaymentTxn);
+    fn purchase(&self, payment: puya_sdk::gtxn::PaymentTxn);
 
     #[method(name = "updateHash")]
     fn update_hash(&self, hash: Bytes);
@@ -294,7 +294,7 @@ pub trait NfdInstance {
     fn get_renew_price(&self) -> u64;
 
     #[method]
-    fn renew(&self, payment: avm_sdk::gtxn::PaymentTxn);
+    fn renew(&self, payment: puya_sdk::gtxn::PaymentTxn);
 
     #[method(name = "setPrimaryAddress")]
     fn set_primary_address(&self, field_name: String, address: Address);
@@ -305,35 +305,35 @@ pub trait NfdInstance {
 // ============================================================================
 
 pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] =
-    avm_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
+    puya_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
 
 pub const SEL_INF_NETWORK_OPEN: &[u8; 4] =
-    avm_sdk::selector!("open(pay,txn,uint64,uint64,byte[32],uint64)byte[32]");
+    puya_sdk::selector!("open(pay,txn,uint64,uint64,byte[32],uint64)byte[32]");
 pub const SEL_INF_NETWORK_OPEN_POOLED: &[u8; 4] =
-    avm_sdk::selector!("openPooled(pay,uint64,uint64,uint64,byte[32],(address,uint64),uint64)byte[32]");
+    puya_sdk::selector!("openPooled(pay,uint64,uint64,uint64,byte[32],(address,uint64),uint64)byte[32]");
 pub const SEL_INF_NETWORK_SET_PAYMENT_ASSET: &[u8; 4] =
-    avm_sdk::selector!("setPaymentAsset(pay,uint64,bool)void");
+    puya_sdk::selector!("setPaymentAsset(pay,uint64,bool)void");
 pub const SEL_INF_NETWORK_SET_SETTINGS: &[u8; 4] =
-    avm_sdk::selector!("setSettings((uint64,uint64,bool))void");
+    puya_sdk::selector!("setSettings((uint64,uint64,bool))void");
 pub const SEL_INF_NETWORK_SET_PROVIDER_STATUS: &[u8; 4] =
-    avm_sdk::selector!("setProviderStatus(uint64,uint64)void");
-pub const SEL_INF_NETWORK_SLASH: &[u8; 4] = avm_sdk::selector!("slash(uint64,uint64,address)void");
-pub const SEL_INF_NETWORK_SET_ADMIN: &[u8; 4] = avm_sdk::selector!("setAdmin(address)void");
+    puya_sdk::selector!("setProviderStatus(uint64,uint64)void");
+pub const SEL_INF_NETWORK_SLASH: &[u8; 4] = puya_sdk::selector!("slash(uint64,uint64,address)void");
+pub const SEL_INF_NETWORK_SET_ADMIN: &[u8; 4] = puya_sdk::selector!("setAdmin(address)void");
 pub const SEL_HYPER_SWAP_OFFER: &[u8; 4] =
-    avm_sdk::selector!("offer(pay,byte[32],uint64,byte[32],uint64,uint64)void");
+    puya_sdk::selector!("offer(pay,byte[32],uint64,byte[32],uint64,uint64)void");
 pub const SEL_HYPER_SWAP_ACCEPT: &[u8; 4] =
-    avm_sdk::selector!("accept(pay,uint64,byte[32][],byte[32])void");
+    puya_sdk::selector!("accept(pay,uint64,byte[32][],byte[32])void");
 pub const SEL_HYPER_SWAP_ESCROW: &[u8; 4] =
-    avm_sdk::selector!("escrow(pay,uint64,address,uint64,byte[32][])void");
-pub const SEL_HYPER_SWAP_OPT_IN: &[u8; 4] = avm_sdk::selector!("optIn(pay,uint64)void");
+    puya_sdk::selector!("escrow(pay,uint64,address,uint64,byte[32][])void");
+pub const SEL_HYPER_SWAP_OPT_IN: &[u8; 4] = puya_sdk::selector!("optIn(pay,uint64)void");
 pub const SEL_HYPER_SWAP_ESCROW_ASA: &[u8; 4] =
-    avm_sdk::selector!("escrowAsa(pay,axfer,uint64,address,uint64,uint64,byte[32][])void");
+    puya_sdk::selector!("escrowAsa(pay,axfer,uint64,address,uint64,uint64,byte[32][])void");
 pub const SEL_HYPER_SWAP_DISBURSE: &[u8; 4] =
-    avm_sdk::selector!("disburse(uint64,uint64,address,uint64,uint64)void");
+    puya_sdk::selector!("disburse(uint64,uint64,address,uint64,uint64)void");
 pub const SEL_HYPER_SWAP_CANCEL: &[u8; 4] =
-    avm_sdk::selector!("cancel(uint64,byte[32][])void");
+    puya_sdk::selector!("cancel(uint64,byte[32][])void");
 pub const SEL_HYPER_SWAP_WITHDRAW: &[u8; 4] =
-    avm_sdk::selector!("withdraw(uint64,address,uint64,uint64,byte[32][])void");
+    puya_sdk::selector!("withdraw(uint64,address,uint64,uint64,byte[32][])void");
 
 // ============================================================================
 // Wallet / plugin helpers
@@ -362,7 +362,7 @@ pub fn get_spending_account(wallet: AppId) -> Address {
 #[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         sender.auth_address() == global::current_application_address(),
         "errNath"
     );
@@ -397,7 +397,7 @@ pub fn grant_info(
         escrow,
     });
     let infos: DynamicArray<PluginInfo> =
-        __avm_client_Arc58Registry::get_plugins(wallet, keys).submit_ret();
+        __puya_client_Arc58Registry::get_plugins(wallet, keys).submit_ret();
     infos.get(0)
 }
 
@@ -409,9 +409,9 @@ pub struct GrantContext {
 
 pub fn grant_context(wallet: AppId) -> GrantContext {
     let index = get_rekey_index(wallet);
-    avm_sdk::logged_assert!(index < tx::group_index(), "errGctx");
-    let rekey = avm_sdk::gtxn::AppCallTxn::from_group_index(index);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(index < tx::group_index(), "errGctx");
+    let rekey = puya_sdk::gtxn::AppCallTxn::from_group_index(index);
+    puya_sdk::logged_assert!(
         rekey.app_id() == wallet
             && rekey.app_args(0) == Bytes::from_slice(SEL_ARC58_REKEY_TO_PLUGIN)
             && rekey.app_args(1).as_u64() == global::current_application_id().0,
@@ -419,15 +419,15 @@ pub fn grant_context(wallet: AppId) -> GrantContext {
     );
     let (value, exists) =
         intrinsics::app_global_get_ex_bytes(wallet.0, Bytes::from_slice(KEY_CURRENT_PLUGIN));
-    avm_sdk::logged_assert!(exists, "errGctx");
+    puya_sdk::logged_assert!(exists, "errGctx");
     let key: PluginKey = arc4::decode(value);
-    avm_sdk::logged_assert!(key.plugin == global::current_application_id().0, "errGctx");
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(key.plugin == global::current_application_id().0, "errGctx");
+    puya_sdk::logged_assert!(
         get_spending_account(wallet).auth_address() == global::current_application_address(),
         "errGctx"
     );
     let start = grant_info(wallet, key.plugin, key.caller, key.escrow).start;
-    avm_sdk::logged_assert!(start != 0, "errGctx");
+    puya_sdk::logged_assert!(start != 0, "errGctx");
     GrantContext {
         key,
         start,
@@ -465,7 +465,7 @@ pub fn is_admin_window(wallet: AppId, grant: &GrantContext) -> bool {
 
 #[inline(always)]
 pub fn meta_record_key(account: Address, key: Bytes) -> Bytes {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         key.len() > 0 && key.len() <= MAX_RECORD_KEY_BYTES,
         "errMkey"
     );
@@ -495,7 +495,7 @@ pub struct MetaRecordRead {
 pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> MetaRecordRead {
     let id = meta_record_key(account, key);
     let name = Bytes::from_slice(b"m").concat(id);
-    let (length, exists) = avm_sdk::app_box::len(registry, name);
+    let (length, exists) = puya_sdk::app_box::len(registry, name);
     if !exists {
         return MetaRecordRead {
             exists: false,
@@ -504,8 +504,8 @@ pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> MetaRe
         };
     }
     let size = length - RECORD_HEADER_BYTES;
-    avm_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
-    let (value, _) = avm_sdk::app_box::get(registry, name);
+    puya_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
+    let (value, _) = puya_sdk::app_box::get(registry, name);
     let (revision, data): (u64, Bytes) = arc4::decode(value);
     MetaRecordRead {
         exists: true,
@@ -518,11 +518,11 @@ pub fn policy_body(wallet: AppId, grant: &GrantContext, registry: AppId) -> Byte
     let owner = policy_owner(wallet);
     let key = policy_record_key(grant.key.plugin, grant.key.caller, grant.key.escrow);
     let record = read_meta_record(registry, owner, key);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         record.exists && record.data.len() >= GRANT_POLICY_HEADER_BYTES,
         "errGpms"
     );
-    avm_sdk::logged_assert!(record.data.extract_u64(0) == grant.start, "errGpst");
+    puya_sdk::logged_assert!(record.data.extract_u64(0) == grant.start, "errGpst");
     record.data.extract_from(GRANT_POLICY_HEADER_BYTES)
 }
 

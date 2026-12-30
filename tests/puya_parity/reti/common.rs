@@ -3,7 +3,7 @@
 
 #![allow(dead_code)]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, FixedArray, OnCompletion, TxnType, assert,
     intrinsics, itxn, ops,
 };
@@ -52,7 +52,7 @@ pub const STAKING_POOL_GLOBAL_UINTS: u64 = 11;
 pub const STAKING_POOL_GLOBAL_BYTES: u64 = 3;
 
 /// The data stored per staker in each pool's `stakers` box.
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StakedInfo {
     pub account: Address,
@@ -62,7 +62,7 @@ pub struct StakedInfo {
     pub entry_round: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ValidatorPoolKey {
     pub id: u64,      // 0 is invalid
@@ -70,7 +70,7 @@ pub struct ValidatorPoolKey {
     pub pool_app_id: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ValidatorConfig {
     pub id: u64,
@@ -93,7 +93,7 @@ pub struct ValidatorConfig {
     pub sunsetting_to: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ValidatorCurState {
     pub num_pools: u16,
@@ -102,7 +102,7 @@ pub struct ValidatorCurState {
     pub reward_token_held_back: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PoolInfo {
     pub pool_app_id: u64,
@@ -110,26 +110,26 @@ pub struct PoolInfo {
     pub total_algo_staked: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NodeConfig {
     pub pool_app_ids: FixedArray<u64, { MAX_POOLS_PER_NODE as usize }>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NodePoolAssignmentConfig {
     pub nodes: FixedArray<NodeConfig, { MAX_NODES as usize }>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PoolTokenPayoutRatio {
     pub pool_pct_of_whole: FixedArray<u64, { MAX_POOLS as usize }>,
     pub updated_for_payout: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ValidatorInfo {
     pub config: ValidatorConfig,
@@ -139,7 +139,7 @@ pub struct ValidatorInfo {
     pub node_pool_assignments: NodePoolAssignmentConfig,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MbrAmounts {
     pub add_validator_mbr: u64,
@@ -148,7 +148,7 @@ pub struct MbrAmounts {
     pub add_staker_mbr: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Constraints {
     pub epoch_payout_rounds_min: u64,
@@ -186,7 +186,7 @@ pub fn increase_opcode_budget() {
 
 #[inline(always)]
 pub fn ensure_opcode_budget(minimum: u64) {
-    if avm_sdk::global::opcode_budget() < minimum {
+    if puya_sdk::global::opcode_budget() < minimum {
         increase_opcode_budget();
     }
 }
@@ -212,7 +212,7 @@ pub fn wide_ratio_3_2(a: u64, b: u64, c: u64, d: u64, e: u64) -> u64 {
 /// Saturation threshold of a validator, given all currently online stake.
 pub fn algo_saturation_level() -> u64 {
     wide_ratio(
-        avm_sdk::crypto::online_stake(),
+        puya_sdk::crypto::online_stake(),
         MAX_VALIDATOR_SOFT_PCT_OF_ONLINE_1DECIMAL,
         1000,
     )

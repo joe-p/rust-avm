@@ -1,20 +1,20 @@
 #![no_std]
 
-use avm_sdk::{Bytes, OnCompletion, String, TxnType, assert, itxn};
+use puya_sdk::{Bytes, OnCompletion, String, TxnType, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const ALWAYS_APPROVE: &[u8] = &[0x09, 0x81, 0x01];
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct FieldTupleContract;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl FieldTupleContract {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_assign_tuple(&self) {
         let prog = Bytes::from_slice(ALWAYS_APPROVE);
 
@@ -113,7 +113,7 @@ impl FieldTupleContract {
         assert(itxn::app_arg(2) == Bytes::from_str("5c"));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_assign_tuple_mixed(&self) {
         let prog = Bytes::from_slice(ALWAYS_APPROVE);
         let extra = Bytes::from_str("some other value");

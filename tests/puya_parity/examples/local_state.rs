@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::{Address, Bytes, LocalState, OnCompletion, String, assert, tx};
+use puya_sdk::{Address, Bytes, LocalState, OnCompletion, String, assert, tx};
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct LocalStateContract {
     local: LocalState<Bytes>,
     local_bool: LocalState<bool>,
@@ -20,7 +20,7 @@ fn read_local_bytes(account: Address, key: String) -> Bytes {
     LocalState::<Bytes>::from_bytes_key(key.as_bytes()).value(account)
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl LocalStateContract {
     fn get_guaranteed_data(&self, for_account: Address) -> Bytes {
         let result = self.local.value(for_account);
@@ -48,7 +48,7 @@ impl LocalStateContract {
         self.local.delete(for_account);
     }
 
-    #[avm_sdk::approval]
+    #[puya_sdk::approval]
     pub fn approval_program(&mut self) -> bool {
         if tx::application_id() == 0 {
             return true;
@@ -64,12 +64,12 @@ impl LocalStateContract {
         let method = tx::app_arg(0);
         if num_args == 1 {
             if method == Bytes::from_slice(b"get_guaranteed_data") {
-                avm_sdk::log(self.get_guaranteed_data(tx::sender()));
+                puya_sdk::log(self.get_guaranteed_data(tx::sender()));
             } else if method == Bytes::from_slice(b"get_data_or_assert") {
-                avm_sdk::log(self.get_data_or_assert(tx::sender()));
+                puya_sdk::log(self.get_data_or_assert(tx::sender()));
             } else if method == Bytes::from_slice(b"delete_data") {
                 self.delete_data(tx::sender());
-                avm_sdk::log(Bytes::from_slice(b"Deleted"));
+                puya_sdk::log(Bytes::from_slice(b"Deleted"));
             } else {
                 return false;
             }
@@ -78,7 +78,7 @@ impl LocalStateContract {
             if method == Bytes::from_slice(b"set_data") {
                 self.set_data(tx::sender(), tx::app_arg(1));
             } else if method == Bytes::from_slice(b"get_data_with_default") {
-                avm_sdk::log(self.get_data_with_default(tx::sender(), tx::app_arg(1)));
+                puya_sdk::log(self.get_data_with_default(tx::sender(), tx::app_arg(1)));
             } else {
                 return false;
             }
@@ -91,5 +91,5 @@ impl LocalStateContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

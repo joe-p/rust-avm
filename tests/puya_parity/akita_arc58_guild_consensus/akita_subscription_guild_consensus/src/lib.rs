@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address,
     AppId,
     Arc4Codec,
@@ -27,21 +27,21 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const SUBSCRIPTIONS_NEW_SERVICE_COST: &[u8; 4] =
-    avm_sdk::selector!("newServiceCost(uint64,uint64)uint64");
+    puya_sdk::selector!("newServiceCost(uint64,uint64)uint64");
 const SUBSCRIPTIONS_NEW_SERVICE: &[u8; 4] =
-    avm_sdk::selector!("newService(pay,uint64,uint64,uint64,uint64,uint64,address,string,byte[36],uint8,byte[3],uint64)uint64");
+    puya_sdk::selector!("newService(pay,uint64,uint64,uint64,uint64,uint64,address,string,byte[36],uint8,byte[3],uint64)uint64");
 const SUBSCRIPTIONS_ACTIVATE_SERVICE: &[u8; 4] =
-    avm_sdk::selector!("activateService()void");
+    puya_sdk::selector!("activateService()void");
 const SUBSCRIPTIONS_SHUTDOWN_SERVICE: &[u8; 4] =
-    avm_sdk::selector!("shutdownService(uint64)void");
+    puya_sdk::selector!("shutdownService(uint64)void");
 const SUBSCRIPTIONS_GET_SUBSCRIPTION: &[u8; 4] =
-    avm_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
+    puya_sdk::selector!("getSubscription((address,uint64))(bool,address,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SubscriptionGuildConsensus",
     avm_version = 13,
     state_totals(global_bytes = 8, global_uints = 12)
@@ -72,11 +72,11 @@ pub struct SubscriptionGuildConsensus {
 
 impl GuildConsensusState for SubscriptionGuildConsensus {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SubscriptionGuildConsensus",
 )]
 impl SubscriptionGuildConsensus {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.active_ballots().set(0);
         self.activated().set(false);
@@ -115,7 +115,7 @@ impl SubscriptionGuildConsensus {
         let slots = self.offering_weights.length() / 8;
         let mut slot = 0u64;
         while slot < slots {
-            avm_sdk::ensure_budget(300);
+            puya_sdk::ensure_budget(300);
             if intrinsics::btoi(self.offering_weights.extract(slot * 8, 8)) == weight {
                 return slot;
             }
@@ -142,7 +142,7 @@ impl SubscriptionGuildConsensus {
 
     fn replace_weight(&self, previous: u64, next: u64) {
         let slot = self.weight_slot(previous);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             slot < self.offering_weights.length() / 8,
             "errGomi"
         );
@@ -151,7 +151,7 @@ impl SubscriptionGuildConsensus {
         let size = self.offering_weights.length();
         let mut offset = 0u64;
         while offset < size {
-            avm_sdk::ensure_budget(300);
+            puya_sdk::ensure_budget(300);
             let weight = intrinsics::btoi(self.offering_weights.extract(offset, 8));
             if weight > maximum {
                 maximum = weight;
@@ -289,7 +289,7 @@ impl SubscriptionGuildConsensus {
     }
 
     fn evidence_subscription(&self, evidence: Bytes) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             evidence.len() == 8 || evidence.len() == 16,
             "errGsub"
         );
@@ -309,7 +309,7 @@ impl SubscriptionGuildConsensus {
         requirements: GuildConsensusRequirements,
     ) -> GuildConsensusRequirements {
         let mut result = requirements;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             result.participation == 0,
             "errGset"
         );
@@ -320,7 +320,7 @@ impl SubscriptionGuildConsensus {
     }
 
     fn validate_configuration(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.offering_count.value() > 0 && self.minimum_approvals.value() > 0,
             "errGsub"
         );
@@ -328,14 +328,14 @@ impl SubscriptionGuildConsensus {
     }
 
     fn validate_offerings(&self, offerings: Array<SubscriptionOffering>) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             offerings.len() > 0
                 && self.offering_count.value() + offerings.len() <= MAX_SUBSCRIPTION_OFFERINGS,
             "errGsub"
         );
         let mut i = 0u64;
         while i < offerings.len() {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 offerings.get(i).weight > 0,
                 "errGwgt"
             );
@@ -355,21 +355,21 @@ impl SubscriptionGuildConsensus {
         if code == SUBSCRIPTION_ACTION_SET_OFFERING_WEIGHT {
             let action =
                 <SubscriptionActionSetOfferingWeight as Arc4Codec>::arc4_decode(payload);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.offerings.exists(action.serviceID),
                 "errGomi"
             );
-            avm_sdk::logged_assert!(action.weight > 0, "errGwgt");
+            puya_sdk::logged_assert!(action.weight > 0, "errGwgt");
             return SUBSCRIPTION_OFFERING_HISTORY_MBR;
         }
         if code == SUBSCRIPTION_ACTION_REMOVE_OFFERING {
             let serviceID =
                 <SubscriptionActionRemoveOffering as Arc4Codec>::arc4_decode(payload).serviceID;
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.offerings.exists(serviceID),
                 "errGomi"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.offering_count.value() > 1,
                 "errGlko"
             );
@@ -378,13 +378,13 @@ impl SubscriptionGuildConsensus {
         if code == SUBSCRIPTION_ACTION_SET_MINIMUM_APPROVALS {
             let action =
                 <ConsensusActionSetMinimumApprovals as Arc4Codec>::arc4_decode(payload);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 action.minimumApprovals > 0,
                 "errGsub"
             );
             return 0;
         }
-        avm_sdk::logged_err!("errGcac");
+        puya_sdk::logged_err!("errGcac");
     }
 
     fn add_offerings(&self, offerings: Array<SubscriptionOffering>) {
@@ -469,29 +469,29 @@ impl SubscriptionGuildConsensus {
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "validateSettings", readonly)]
+    #[puya_sdk::method(name = "validateSettings", readonly)]
     pub fn validate_settings(&self, settings: GuildProposalSettings) {
         validate_settings_base(settings);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             settings.participation == 0,
             "errGset"
         );
         if self.offering_count.value() > 0 {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 settings.power <= self.maximum_weight.value(),
                 "errGset"
             );
         }
     }
 
-    #[avm_sdk::method(name = "ballotMbr", readonly)]
+    #[puya_sdk::method(name = "ballotMbr", readonly)]
     pub fn ballot_mbr(&self) -> u64 {
         GUILD_CONSENSUS_BALLOT_MBR + SUBSCRIPTION_SNAPSHOT_MBR
     }
 
-    #[avm_sdk::method(name = "subscriberPowerAt", readonly)]
+    #[puya_sdk::method(name = "subscriberPowerAt", readonly)]
     pub fn subscriber_power_at(&self, account: Address, proposalID: u64, evidence: Bytes) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.ballots().exists(proposalID) && self.snapshots.exists(proposalID),
             "errGprp"
         );
@@ -512,7 +512,7 @@ impl SubscriptionGuildConsensus {
         }
     }
 
-    #[avm_sdk::method(name = "cleanupBallot")]
+    #[puya_sdk::method(name = "cleanupBallot")]
     pub fn cleanup_ballot(&self, proposalID: u64, voters: Array<Address>) -> u64 {
         self.require_guild();
         let remaining = cleanup_ballot_impl(
@@ -535,14 +535,14 @@ impl SubscriptionGuildConsensus {
 
     // CONSENSUS METHODS ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "validateActivation")]
+    #[puya_sdk::method(name = "validateActivation")]
     pub fn validate_activation(&self) {
         self.require_guild();
         self.validate_configuration();
         self.activated().set(true);
     }
 
-    #[avm_sdk::method(name = "openProposal")]
+    #[puya_sdk::method(name = "openProposal")]
     pub fn open_proposal(
         &self,
         mbrPayment: PaymentTransaction,
@@ -572,7 +572,7 @@ impl SubscriptionGuildConsensus {
         self.active_ballots().set(self.active_ballots().value() + 1);
     }
 
-    #[avm_sdk::method(name = "resolveProposal")]
+    #[puya_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
         let result = resolve_ballot_impl(self.ballots(), proposalID);
@@ -580,7 +580,7 @@ impl SubscriptionGuildConsensus {
         result
     }
 
-    #[avm_sdk::method(name = "vote")]
+    #[puya_sdk::method(name = "vote")]
     pub fn vote(
         &self,
         mbrPayment: PaymentTransaction,
@@ -599,7 +599,7 @@ impl SubscriptionGuildConsensus {
         );
     }
 
-    #[avm_sdk::method(name = "proposalPower", readonly)]
+    #[puya_sdk::method(name = "proposalPower", readonly)]
     pub fn proposal_power(&self, account: Address, evidence: Bytes, requiredThrough: u64) -> u64 {
         let _ = requiredThrough;
         let serviceID = self.paid_service(
@@ -616,11 +616,11 @@ impl SubscriptionGuildConsensus {
 
     // LIFE CYCLE METHODS ---------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, governanceConfig: Bytes) {
         let config =
             <SubscriptionConsensusConfig as Arc4Codec>::arc4_decode(governanceConfig);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             config.subscriptions > 0 && config.minimumApprovals > 0,
             "errGsub"
         );
@@ -631,24 +631,24 @@ impl SubscriptionGuildConsensus {
 
     // DRAFT CONFIGURATION --------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "configurationMbr", readonly)]
+    #[puya_sdk::method(name = "configurationMbr", readonly)]
     pub fn configuration_mbr(&self, config: Bytes) -> u64 {
         let offerings =
             <SubscriptionConsensusConfiguration as Arc4Codec>::arc4_decode(config);
         self.offerings_mbr(offerings.len())
     }
 
-    #[avm_sdk::method(name = "configure")]
+    #[puya_sdk::method(name = "configure")]
     pub fn configure(&self, mbrPayment: PaymentTransaction, config: Bytes) {
         self.require_guild();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.activated().value(),
             "errGsub"
         );
         let offerings =
             <SubscriptionConsensusConfiguration as Arc4Codec>::arc4_decode(config);
         self.validate_offerings(offerings);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
                 self.guild().value().address(),
@@ -665,16 +665,16 @@ impl SubscriptionGuildConsensus {
 
     // GOVERNED ADMINISTRATION ----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "consensusActionMbr", readonly)]
+    #[puya_sdk::method(name = "consensusActionMbr", readonly)]
     pub fn consensus_action_mbr(&self, data: Bytes) -> u64 {
         self.validate_consensus_action(data)
     }
 
-    #[avm_sdk::method(name = "applyConsensusAction")]
+    #[puya_sdk::method(name = "applyConsensusAction")]
     pub fn apply_consensus_action(&self, mbrPayment: PaymentTransaction, proposalID: u64, data: Bytes) {
         self.require_guild();
         let amount = self.validate_consensus_action(data);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 mbrPayment,
                 self.guild().value().address(),
@@ -689,7 +689,7 @@ impl SubscriptionGuildConsensus {
             let minimumApprovals =
                 <ConsensusActionSetMinimumApprovals as Arc4Codec>::arc4_decode(payload)
                     .minimumApprovals;
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 minimumApprovals <= self.demonstrated_approvals(proposalID),
                 "errGlko"
             );
@@ -712,7 +712,7 @@ impl SubscriptionGuildConsensus {
                 <SubscriptionActionRemoveOffering as Arc4Codec>::arc4_decode(payload).serviceID;
             self.remove_offering(serviceID);
         } else {
-            avm_sdk::logged_err!("errGcac");
+            puya_sdk::logged_err!("errGcac");
         }
     }
 

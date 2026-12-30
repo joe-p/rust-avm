@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{Bytes, assert, lsig, tx};
+use puya_sdk::{Bytes, assert, lsig, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 pub fn dont_use_this() -> bool {
     assert(lsig::arg(1) == Bytes::from_str("this is not secure"));
     assert(lsig::arg(0) == Bytes::from_str("0"));

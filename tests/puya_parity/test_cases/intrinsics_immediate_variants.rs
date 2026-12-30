@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, OnCompletion, TxnType, approval, assert, clear, hex, itxn, tx};
+use puya_sdk::{Bytes, OnCompletion, TxnType, approval, assert, clear, hex, itxn, tx};
 
 #[approval]
 pub fn approval() -> u64 {
@@ -49,5 +49,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

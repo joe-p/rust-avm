@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt64, UInt512};
-use avm_sdk::{Address, DynamicArray, StaticArray, arc4_struct, assert, contract, method};
+use puya_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt64, UInt512};
+use puya_sdk::{Address, DynamicArray, StaticArray, arc4_struct, assert, contract, method};
 
 type Bytes32 = StaticArray<Byte, 32>;
 
@@ -82,5 +82,5 @@ impl CheckApp {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

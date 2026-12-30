@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{BigUInt, arc4, contract, method};
+use puya_sdk::{BigUInt, arc4, contract, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

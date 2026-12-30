@@ -6,12 +6,12 @@
 //! integration test asserts both contracts compile to identical approval TEAL.
 #![no_std]
 
-use avm_sdk::arc4::{
+use puya_sdk::arc4::{
     AbiApplicationCall, AbiAssetConfig, AbiAssetTransfer, AbiCall, AbiGroup, AbiPayment,
     AbiTxnGroupBuilder,
 };
-use avm_sdk::arc4_struct;
-use avm_sdk::{
+use puya_sdk::arc4_struct;
+use puya_sdk::{
     Address,
     AppId,
     AssetId,
@@ -22,7 +22,7 @@ use avm_sdk::{
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[arc4_struct]
@@ -35,14 +35,14 @@ pub struct Receipt {
 #[contract]
 pub trait Peer {
     #[method]
-    fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64;
+    fn peer_pay(&self, pay: puya_sdk::gtxn::PaymentTxn, value: u64) -> u64;
 
     #[method]
     fn peer_multi(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
-        axfer: avm_sdk::gtxn::AssetTransferTxn,
-        acfg: avm_sdk::gtxn::AssetConfigTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
+        axfer: puya_sdk::gtxn::AssetTransferTxn,
+        acfg: puya_sdk::gtxn::AssetConfigTxn,
         value: u64,
     ) -> Receipt;
 
@@ -60,16 +60,16 @@ pub struct AbiGroupBuilder;
 impl AbiGroupBuilder {
     // ---- target methods (router reverse-offset txn decoding is exercised by these) ----
     #[method]
-    pub fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64 {
+    pub fn peer_pay(&self, pay: puya_sdk::gtxn::PaymentTxn, value: u64) -> u64 {
         pay.amount() + value
     }
 
     #[method]
     pub fn peer_multi(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
-        axfer: avm_sdk::gtxn::AssetTransferTxn,
-        acfg: avm_sdk::gtxn::AssetConfigTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
+        axfer: puya_sdk::gtxn::AssetTransferTxn,
+        acfg: puya_sdk::gtxn::AssetConfigTxn,
         value: u64,
     ) -> Receipt {
         Receipt {
@@ -88,7 +88,7 @@ impl AbiGroupBuilder {
 
     #[method]
     pub fn peer_touch(&self, value: u64) {
-        avm_sdk::assert(value != 0);
+        puya_sdk::assert(value != 0);
     }
 
     // ---- generated typed client calls ----
@@ -100,7 +100,7 @@ impl AbiGroupBuilder {
         amount: u64,
         value: u64,
     ) -> u64 {
-        crate::__avm_client_Peer::peer_pay(target, AbiPayment::new(receiver, amount), value)
+        crate::__puya_client_Peer::peer_pay(target, AbiPayment::new(receiver, amount), value)
             .submit_ret()
     }
 
@@ -115,7 +115,7 @@ impl AbiGroupBuilder {
         acfg_asset: AssetId,
         value: u64,
     ) -> Receipt {
-        crate::__avm_client_Peer::peer_multi(
+        crate::__puya_client_Peer::peer_multi(
             target,
             AbiPayment::new(receiver, amount),
             AbiAssetTransfer::new(asset, receiver, 2),
@@ -127,7 +127,7 @@ impl AbiGroupBuilder {
 
     #[method]
     pub fn call_record(&self, target: AppId, value: u64) -> Receipt {
-        crate::__avm_client_Peer::peer_record(target, value).submit_ret()
+        crate::__puya_client_Peer::peer_record(target, value).submit_ret()
     }
 
     // ---- static group builder ----
@@ -144,7 +144,7 @@ impl AbiGroupBuilder {
             .begin_group()
             .next(AbiAssetTransfer::new(asset, receiver, 1));
         group
-            .call(crate::__avm_client_Peer::peer_record(target, value))
+            .call(crate::__puya_client_Peer::peer_record(target, value))
             .submit_ret()
     }
 
@@ -164,7 +164,7 @@ impl AbiGroupBuilder {
             group = group.next(AbiAssetTransfer::new(asset, receiver, 1));
         }
         let (ret, receipt) = group
-            .call(crate::__avm_client_Peer::peer_record(target, value))
+            .call(crate::__puya_client_Peer::peer_record(target, value))
             .submit_ret_receipt();
         ret.total + receipt.app_call_group_index * 100 + receipt.group_size
     }
@@ -186,7 +186,7 @@ impl AbiGroupBuilder {
             i += 1;
         }
         group
-            .call(crate::__avm_client_Peer::peer_record(target, value))
+            .call(crate::__puya_client_Peer::peer_record(target, value))
             .submit_ret()
             .total
     }
@@ -208,7 +208,7 @@ impl AbiGroupBuilder {
         .schema(1, 0, 0, 0)
         .begin_counted_group();
         let (ret, receipt) = group
-            .call(crate::__avm_client_Peer::peer_record(target, value))
+            .call(crate::__puya_client_Peer::peer_record(target, value))
             .submit_ret_receipt();
         let created = receipt.created_application_id_at(0);
         created.id() + ret.total + receipt.last_log().len()

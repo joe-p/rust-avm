@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{DynamicArray, arc4};
+use puya_sdk::{DynamicArray, arc4};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[inline(never)]
@@ -17,12 +17,12 @@ fn hmm_uint64() -> u64 {
     0
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct BranchElimination;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl BranchElimination {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn umm(&self) -> u64 {
         let mut ahuh = 0u64;
         loop {
@@ -45,7 +45,7 @@ impl BranchElimination {
         ahuh
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn umm2(&self) {
         let mut ahuh = 0u64;
         loop {
@@ -63,7 +63,7 @@ impl BranchElimination {
         let _ = ahuh;
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn calculate(
         &self,
         nested_list: DynamicArray<DynamicArray<arc4::UInt64>>,

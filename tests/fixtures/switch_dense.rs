@@ -18,7 +18,7 @@ fn dispatch_op(op: u64, x: u64) -> u64 {
     }
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub fn approval() -> u64 {
     dispatch_op(2, 7)
 }

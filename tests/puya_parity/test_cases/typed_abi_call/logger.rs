@@ -1,109 +1,109 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, BigUInt, arc4, assert, tx,
 };
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LogMessage {
     pub level: u64,
     pub message: String,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LogStruct {
     pub level: arc4::UInt64,
     pub message: arc4::String,
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct Logger;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl Logger {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn is_a_b(&self, a: Bytes, b: Bytes) {
         assert(a == Bytes::from_str("a"));
         assert(b == Bytes::from_str("b"));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo(&self, value: arc4::String) -> arc4::String {
         arc4::String::from_native(String::from_str("echo: ").concat(value.native()))
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn no_args(&self) -> u64 {
         42
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_uint64(&self, value: arc4::UInt64) {
-        avm_sdk::log(value.as_bytes());
+        puya_sdk::log(value.as_bytes());
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_uint512(&self, value: arc4::UInt512) {
-        avm_sdk::log(value.as_bytes());
+        puya_sdk::log(value.as_bytes());
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_string(&self, value: arc4::String) {
-        avm_sdk::log(value.native().as_bytes());
+        puya_sdk::log(value.native().as_bytes());
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_bool(&self, value: arc4::Bool) {
-        avm_sdk::log(if value.native() {
+        puya_sdk::log(if value.native() {
             Bytes::from_str("True")
         } else {
             Bytes::from_str("False")
         });
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_bytes(&self, value: DynamicBytes) {
-        avm_sdk::log(value.native());
+        puya_sdk::log(value.native());
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_asset_account_app(&self, asset: AssetId, account: Address, app: AppId) {
-        avm_sdk::log_many!(asset.name(), account.as_bytes(), app.address().as_bytes());
+        puya_sdk::log_many!(asset.name(), account.as_bytes(), app.address().as_bytes());
     }
 
-    #[avm_macros::method(name = "log")]
+    #[puya_macros::method(name = "log")]
     pub fn log_address(&self, address: Address) {
-        avm_sdk::log(address.as_bytes());
+        puya_sdk::log(address.as_bytes());
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_native_string(&self, value: String) -> String {
         String::from_str("echo: ").concat(value)
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_native_bytes(&self, value: Bytes) -> Bytes {
         Bytes::from_str("echo: ").concat(value)
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_native_uint64(&self, value: u64) -> u64 {
         value + 1
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_native_biguint(&self, value: BigUInt) -> BigUInt {
         value + BigUInt::from_u64(1)
     }
 
-    #[avm_macros::method(resource_encoding = "index")]
+    #[puya_macros::method(resource_encoding = "index")]
     pub fn echo_resource_by_index(
         &self,
         asset: AssetId,
@@ -119,7 +119,7 @@ impl Logger {
         (asset, app, acc)
     }
 
-    #[avm_macros::method(resource_encoding = "value")]
+    #[puya_macros::method(resource_encoding = "value")]
     pub fn echo_resource_by_value(
         &self,
         asset: AssetId,
@@ -135,7 +135,7 @@ impl Logger {
         (asset, app, acc)
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_native_tuple(
         &self,
         s: String,
@@ -151,7 +151,7 @@ impl Logger {
         )
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_nested_tuple(
         &self,
         tuple_of_tuples: ((String, arc4::String), (u64, arc4::UInt64, Bytes)),
@@ -170,7 +170,7 @@ impl Logger {
         )
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     #[allow(clippy::too_many_arguments)]
     pub fn return_args_after_14th(
         &self,
@@ -200,12 +200,12 @@ impl Logger {
         DynamicBytes::new(last_arg)
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn logs_are_equal(&self, log_1: LogMessage, log_2: LogMessage) -> bool {
         log_1 == log_2
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn echo_log_struct(&self, log: LogStruct) -> LogStruct {
         log
     }

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{contract, method};
+use puya_sdk::{contract, method};
 
 #[contract]
 pub struct TestContract;
@@ -19,5 +19,5 @@ impl TestContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

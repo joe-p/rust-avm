@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, PaymentTxn};
+use puya_sdk::{
     Address,
     AppId,
     BoxMap,
@@ -23,10 +23,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialGraph",
 )]
 pub struct AkitaSocialGraph {
@@ -40,7 +40,7 @@ pub struct AkitaSocialGraph {
 
 impl AkitaBaseState for AkitaSocialGraph {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialGraph",
 )]
 impl AkitaSocialGraph {
@@ -105,15 +105,15 @@ impl AkitaSocialGraph {
     }
 
     fn create_follow(&self, sender: Address, address: Address) {
-        avm_sdk::logged_assert!(!self.is_banned(sender), "errBand");
-        avm_sdk::logged_assert!(!self.isBlocked(address, sender), "errBlkd");
-        avm_sdk::logged_assert!(sender != address, "errSflw");
+        puya_sdk::logged_assert!(!self.is_banned(sender), "errBand");
+        puya_sdk::logged_assert!(!self.isBlocked(address, sender), "errBlkd");
+        puya_sdk::logged_assert!(sender != address, "errSflw");
 
         let sender_meta = self.get_meta(sender);
-        avm_sdk::logged_assert!(!sender_meta.automated, "errAuto");
+        puya_sdk::logged_assert!(!sender_meta.automated, "errAuto");
 
         let followsKey = self.flw(address, sender);
-        avm_sdk::logged_assert!(!self.follows.exists(followsKey), "errAflw");
+        puya_sdk::logged_assert!(!self.follows.exists(followsKey), "errAflw");
 
         let address_meta = self.get_meta(address);
         let followerCount = address_meta.followerCount;
@@ -141,16 +141,16 @@ impl AkitaSocialGraph {
         );
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, akitaDao: u64, version: String) {
         self.akita_dao().set(akitaDao);
         self.version().set(version);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn block(&self, mbrPayment: PaymentTxn, address: Address) {
-        avm_sdk::logged_assert!(!self.is_banned(tx::sender()), "errBand");
-        avm_sdk::logged_assert!(tx::sender() != address, "errSblk");
+        puya_sdk::logged_assert!(!self.is_banned(tx::sender()), "errBand");
+        puya_sdk::logged_assert!(tx::sender() != address, "errSblk");
 
         assert_exact_payment(
             mbrPayment,
@@ -161,7 +161,7 @@ impl AkitaSocialGraph {
         );
 
         let blocksKey = self.blk(tx::sender(), address);
-        avm_sdk::logged_assert!(!self.blocks.exists(blocksKey), "errEblk");
+        puya_sdk::logged_assert!(!self.blocks.exists(blocksKey), "errEblk");
         let _ = intrinsics::box_create(self.blocks.box_key(blocksKey), 0);
         record_payer(
             self.blocks.box_key(blocksKey),
@@ -170,10 +170,10 @@ impl AkitaSocialGraph {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unblock(&self, address: Address) {
         let blocksKey = self.blk(tx::sender(), address);
-        avm_sdk::logged_assert!(self.blocks.exists(blocksKey), "errUnbk");
+        puya_sdk::logged_assert!(self.blocks.exists(blocksKey), "errUnbk");
         self.blocks.delete(blocksKey);
 
         let (receiver, amount) = release_deposit(
@@ -185,7 +185,7 @@ impl AkitaSocialGraph {
         AbiPayment::new(receiver, amount).submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gatedFollow(
         &self,
         mbrPayment: PaymentTxn,
@@ -195,7 +195,7 @@ impl AkitaSocialGraph {
     ) {
         let p = principal_of(self.akita_dao().value(), wallet);
         let followGateID = self.get_meta(address).followGateID;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check_ctx(
                 gateTxn,
                 self.akita_dao().value(),
@@ -207,7 +207,7 @@ impl AkitaSocialGraph {
         self.follow_impl(mbrPayment, address);
     }
 
-    #[avm_sdk::method(name = "gatedFollow")]
+    #[puya_sdk::method(name = "gatedFollow")]
     pub fn legacy_gated_follow(
         &self,
         mbrPayment: PaymentTxn,
@@ -215,24 +215,24 @@ impl AkitaSocialGraph {
         address: Address,
     ) {
         let followGateID = self.get_meta(address).followGateID;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check(gateTxn, self.akita_dao().value(), tx::sender(), followGateID),
             "errFgte"
         );
         self.follow_impl(mbrPayment, address);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn follow(&self, mbrPayment: PaymentTxn, address: Address) {
         let followGateID = self.get_meta(address).followGateID;
-        avm_sdk::logged_assert!(followGateID == 0, "errHgte");
+        puya_sdk::logged_assert!(followGateID == 0, "errHgte");
         self.follow_impl(mbrPayment, address);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unfollow(&self, address: Address) {
         let followsKey = self.flw(address, tx::sender());
-        avm_sdk::logged_assert!(self.follows.exists(followsKey), "errNflw");
+        puya_sdk::logged_assert!(self.follows.exists(followsKey), "errNflw");
 
         let meta = self.get_meta(address);
         let followerCount = meta.followerCount;
@@ -250,19 +250,19 @@ impl AkitaSocialGraph {
         AbiPayment::new(receiver, amount).submit();
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isBlocked(&self, user: Address, blocked: Address) -> bool {
         let blocksKey = self.blk(user, blocked);
         self.blocks.exists(blocksKey)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn isFollowing(&self, follower: Address, user: Address) -> bool {
         let followsKey = self.flw(user, follower);
         self.follows.exists(followsKey)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn getFollowIndex(&self, follower: Address, user: Address) -> u64 {
         let followsKey = self.flw(user, follower);
         self.follows.get(followsKey)

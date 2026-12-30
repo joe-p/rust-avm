@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, AppId, Array, String, global, selector};
+use puya_sdk::{Address, AppId, Array, String, global, selector};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,7 +12,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const STAKING_STAKE: &[u8; 4] = selector!("stake(pay,uint8,uint64,uint64)void");
@@ -33,20 +33,20 @@ const STAKING_CLOSE_HEARTBEAT: &[u8; 4] = selector!("closeHeartbeat(uint64)void"
 const STAKING_RELEASE_APP_STAKE: &[u8; 4] =
     selector!("releaseAppStake(uint64,address,uint64)void");
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct StakingPlugin {}
 
 impl AkitaBaseState for StakingPlugin {}
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl StakingPlugin {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn stake(
         &self,
         wallet: u64,
@@ -87,7 +87,7 @@ impl StakingPlugin {
             app_arg(expiration);
             submit();
         } else {
-            if isEscrow && !stakingAddr.is_opted_in_asset(avm_sdk::AssetId(assetID)) {
+            if isEscrow && !stakingAddr.is_opted_in_asset(puya_sdk::AssetId(assetID)) {
                 let optInAmount = TOTALS_MBR + global::asset_opt_in_min_balance();
                 begin_payment(Some(sender), stakingAddr, optInAmount, None);
                 next_app_call(Some(sender), stakingAppID, None);
@@ -109,7 +109,7 @@ impl StakingPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw(&self, wallet: u64, rekeyBack: bool, asset: u64, r#type: u8) {
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
@@ -121,7 +121,7 @@ impl StakingPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn createHeartbeat(&self, wallet: u64, rekeyBack: bool, address: Address, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
@@ -133,14 +133,14 @@ impl StakingPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn checkpointSoftStake(
         &self,
         wallet: u64,
         rekeyBack: bool,
         stakeKeys: Array<(Address, u64)>,
     ) -> Array<(bool, u64)> {
-        avm_sdk::logged_assert!(stakeKeys.len() > 0, "errEbat");
+        puya_sdk::logged_assert!(stakeKeys.len() > 0, "errEbat");
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let len = stakeKeys.len();
@@ -165,14 +165,14 @@ impl StakingPlugin {
         results
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn checkpointAppSoftStake(
         &self,
         wallet: u64,
         rekeyBack: bool,
         appStakeKeys: Array<(u64, Address, u64)>,
     ) -> Array<(bool, u64)> {
-        avm_sdk::logged_assert!(appStakeKeys.len() > 0, "errEbat");
+        puya_sdk::logged_assert!(appStakeKeys.len() > 0, "errEbat");
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let len = appStakeKeys.len();
@@ -198,7 +198,7 @@ impl StakingPlugin {
         results
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateSettings(&self, wallet: u64, rekeyBack: bool, asset: u64, value: u64) {
         let sender = get_controlled_spending_account(wallet);
         let appId = get_akita_app_list(self.akita_dao().get()).staking;
@@ -222,7 +222,7 @@ impl StakingPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setHeartbeatManager(&self, wallet: u64, rekeyBack: bool, manager: Address) {
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
@@ -233,7 +233,7 @@ impl StakingPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeSoftStake(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
@@ -244,7 +244,7 @@ impl StakingPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn closeHeartbeat(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
@@ -255,7 +255,7 @@ impl StakingPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn releaseAppStake(&self, wallet: u64, rekeyBack: bool, app: u64, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
         let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;

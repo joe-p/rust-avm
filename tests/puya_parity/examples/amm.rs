@@ -1,11 +1,11 @@
 #![no_std]
 
-use avm_sdk::{Address, AssetId, Bytes, GlobalState, TxnType, assert, global, gtxn, itxn, ops, tx};
-use avm_sdk::gtxn::TransactionBase;
+use puya_sdk::{Address, AssetId, Bytes, GlobalState, TxnType, assert, global, gtxn, itxn, ops, tx};
+use puya_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const TOTAL_SUPPLY: u64 = 10_000_000_000;
@@ -13,7 +13,7 @@ const SCALE: u64 = 1000;
 const FEE: u64 = 5;
 const FACTOR: u64 = SCALE - FEE;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct ConstantProductAMM {
     asset_a: GlobalState<AssetId>,
     asset_b: GlobalState<AssetId>,
@@ -22,9 +22,9 @@ pub struct ConstantProductAMM {
     ratio: GlobalState<u64>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl ConstantProductAMM {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.asset_a.set(AssetId(0));
         self.asset_b.set(AssetId(0));
@@ -33,13 +33,13 @@ impl ConstantProductAMM {
         self.ratio.set(0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set_governor(&mut self, new_governor: Address) {
         self.check_is_governor();
         self.governor.set(new_governor);
     }
 
-    #[avm_sdk::method(resource_encoding = "index")]
+    #[puya_sdk::method(resource_encoding = "index")]
     pub fn bootstrap(
         &mut self,
         seed: gtxn::PaymentTransaction,
@@ -63,7 +63,7 @@ impl ConstantProductAMM {
         self.pool_token.value().0
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index",
         default_args(pool_asset = "pool_token", a_asset = "asset_a", b_asset = "asset_b")
     )]
@@ -104,7 +104,7 @@ impl ConstantProductAMM {
         self.update_ratio();
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index",
         default_args(pool_asset = "pool_token", a_asset = "asset_a", b_asset = "asset_b")
     )]
@@ -135,7 +135,7 @@ impl ConstantProductAMM {
         self.update_ratio();
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         resource_encoding = "index",
         default_args(a_asset = "asset_a", b_asset = "asset_b")
     )]
@@ -166,7 +166,7 @@ impl ConstantProductAMM {
                 self.asset_b.value(),
             )
         } else {
-            avm_sdk::abort()
+            puya_sdk::abort()
         };
 
         let to_swap = tokens_to_swap(swap_xfer.asset_amount(), in_supply, out_supply);

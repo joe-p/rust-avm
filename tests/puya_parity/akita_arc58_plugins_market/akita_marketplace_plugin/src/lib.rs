@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::Arc4Codec;
-use avm_sdk::{
+use puya_sdk::arc4::Arc4Codec;
+use puya_sdk::{
     Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, String, global, intrinsics,
 };
 
@@ -15,10 +15,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "MarketplacePlugin",
 )]
 pub struct MarketplacePlugin {
@@ -27,18 +27,18 @@ pub struct MarketplacePlugin {
 
 impl AkitaBaseState for MarketplacePlugin {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "MarketplacePlugin",
 )]
 impl MarketplacePlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn createApplication(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
         self.akita_dao().set(AppId(akitaDAO));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn list(
         &self,
         wallet: u64,
@@ -58,7 +58,7 @@ impl MarketplacePlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         let balance = intrinsics::asset_holding_balance(sender, AssetId(asset)).0;
-        avm_sdk::logged_assert!(balance >= assetAmount, "errNena");
+        puya_sdk::logged_assert!(balance >= assetAmount, "errNena");
 
         let factory = self.factory.value();
         let factoryAddress = factory.address();
@@ -145,7 +145,7 @@ impl MarketplacePlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn listPrizeBox(
         &self,
         wallet: u64,
@@ -160,7 +160,7 @@ impl MarketplacePlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(AppId(wallet));
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             get_prize_box_owner(self.akita_dao().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
@@ -227,7 +227,7 @@ impl MarketplacePlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn purchase(
         &self,
         wallet: u64,
@@ -240,13 +240,13 @@ impl MarketplacePlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         let factory = self.factory.value();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == factory.address(),
             "errLcnm"
         );
 
         let price = app_global_u64_ignoring_existence(AppId(appId), KEY_LISTING_PRICE);
-        avm_sdk::logged_assert!(price <= maxPrice, "errPamx");
+        puya_sdk::logged_assert!(price <= maxPrice, "errPamx");
         let paymentAsset =
             app_global_u64_ignoring_existence(AppId(appId), KEY_LISTING_PAYMENT_ASSET);
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
@@ -336,12 +336,12 @@ impl MarketplacePlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn changePrice(&self, wallet: u64, rekeyBack: bool, appId: u64, price: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         let factory = self.factory.value();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == factory.address(),
             "errLcnm"
         );
@@ -357,12 +357,12 @@ impl MarketplacePlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn delist(&self, wallet: u64, rekeyBack: bool, appId: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         let factory = self.factory.value();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == factory.address(),
             "errLcnm"
         );

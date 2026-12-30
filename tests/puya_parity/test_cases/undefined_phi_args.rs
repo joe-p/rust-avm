@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Bytes, BigUInt, approval, assert, clear, tx};
+use puya_sdk::{Bytes, BigUInt, approval, assert, clear, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn test_uint_undefined(x: bool, y: bool) -> u64 {
@@ -13,7 +13,7 @@ fn test_uint_undefined(x: bool, y: bool) -> u64 {
     if y {
         match a {
             Some(v) => v + 1,
-            None => avm_sdk::abort(),
+            None => puya_sdk::abort(),
         }
     } else {
         b - 1
@@ -30,7 +30,7 @@ fn test_bytes_undefined(x: bool, y: bool) -> BigUInt {
     if y {
         match a {
             Some(v) => v + BigUInt::from_u64(1),
-            None => avm_sdk::abort(),
+            None => puya_sdk::abort(),
         }
     } else {
         b - BigUInt::from_u64(1)
@@ -47,7 +47,7 @@ fn test_mixed_undefined(x: bool, y: bool) -> BigUInt {
     if y {
         match a {
             Some(v) => BigUInt::from_u64(v) + BigUInt::from_u64(1),
-            None => avm_sdk::abort(),
+            None => puya_sdk::abort(),
         }
     } else {
         b - BigUInt::from_u64(1)

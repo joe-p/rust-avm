@@ -1,13 +1,13 @@
 #![no_std]
 
-use avm_sdk::{Address, TxnType, global, template_var, tx};
+use puya_sdk::{Address, TxnType, global, template_var, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 pub fn escrow_release(amount: u64) -> bool {
     let beneficiary = template_var::<Address>("BENEFICIARY");
     tx::type_enum() == TxnType::Payment as u64

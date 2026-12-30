@@ -1,19 +1,19 @@
 #![no_std]
 
-use avm_sdk::gtxn::TransactionBase;
-use avm_sdk::{Bytes, arc4, assert, global, gtxn, tx};
+use puya_sdk::gtxn::TransactionBase;
+use puya_sdk::{Bytes, arc4, assert, global, gtxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct AppExpectingEffects;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl AppExpectingEffects {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn create_group(
         &self,
         asset_create: gtxn::AssetConfigTransaction,
@@ -30,10 +30,10 @@ impl AppExpectingEffects {
         (asset_id, app_id)
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn log_group(&self, app_call: gtxn::ApplicationCallTransaction) {
         assert(
-            app_call.app_args(0) == Bytes::from_slice(avm_macros::selector!("some_value()uint64")),
+            app_call.app_args(0) == Bytes::from_slice(puya_macros::selector!("some_value()uint64")),
         );
         assert(app_call.num_logs() == 1);
         assert(

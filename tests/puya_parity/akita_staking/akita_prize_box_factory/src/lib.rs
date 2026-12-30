@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiPayment;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiPayment;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address,
     AppId,
     Arc4Codec,
@@ -28,14 +28,14 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-avm_sdk::compile_contract!(pub struct PrizeBox = "prize_box");
+puya_sdk::compile_contract!(pub struct PrizeBox = "prize_box");
 
 const DELETE_APPLICATION_SELECTOR: &[u8; 4] = selector!("deleteApplication(address)void");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "PrizeBoxFactory",
     state_totals(global_uints = 8, global_bytes = 56)
 )]
@@ -45,13 +45,13 @@ impl AkitaBaseState for PrizeBoxFactory {}
 impl FeeGeneratorState for PrizeBoxFactory {}
 impl FactoryState for PrizeBoxFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "PrizeBoxFactory",
 )]
 impl PrizeBoxFactory {
     // LIFE CYCLE ----------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.child_contract_version().set(version);
@@ -60,7 +60,7 @@ impl PrizeBoxFactory {
 
     // FACTORY METHODS -----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "mint")]
+    #[puya_sdk::method(name = "mint")]
     pub fn mint(&self, payment: PaymentTransaction, owner: Address) -> u64 {
         let appMBR: u64 = MIN_PROGRAM_PAGES
             + (GLOBAL_STATE_KEY_UINT_COST * PrizeBox::GLOBAL_UINTS)
@@ -90,7 +90,7 @@ impl PrizeBoxFactory {
         prizeBoxApp.0
     }
 
-    #[avm_sdk::method(name = "deletePrizeBox")]
+    #[puya_sdk::method(name = "deletePrizeBox")]
     pub fn delete_prize_box(&self, appId: u64) {
         let balanceBefore = global::current_application_address().balance();
         let minBefore = global::current_application_address().min_balance();
@@ -115,7 +115,7 @@ impl PrizeBoxFactory {
         let _ = self.refund_released(receiver, recorded, balanceBefore, minBefore, 0);
     }
 
-    #[avm_sdk::method(name = "mintCost", readonly)]
+    #[puya_sdk::method(name = "mintCost", readonly)]
     pub fn mint_cost(&self) -> u64 {
         MIN_PROGRAM_PAGES
             + (GLOBAL_STATE_KEY_UINT_COST * PrizeBox::GLOBAL_UINTS)

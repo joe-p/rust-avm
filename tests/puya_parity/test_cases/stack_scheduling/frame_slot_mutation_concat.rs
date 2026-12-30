@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Bytes, approval, clear, log, tx};
+use puya_sdk::{Bytes, approval, clear, log, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn chain(mut a: Bytes, b: Bytes) -> Bytes {

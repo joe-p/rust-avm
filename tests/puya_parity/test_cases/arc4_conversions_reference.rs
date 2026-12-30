@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Address, AppId, AssetId, GlobalState, ImmutableArray, contract, method};
+use puya_sdk::{Address, AppId, AssetId, GlobalState, ImmutableArray, contract, method};
 
 #[contract]
 pub struct ReferenceReturn {
@@ -69,5 +69,5 @@ impl ReferenceReturn {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

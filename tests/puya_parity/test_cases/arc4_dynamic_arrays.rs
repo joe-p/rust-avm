@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Byte, UInt16, UInt64};
-use avm_sdk::{Bytes, DynamicArray, StaticArray, arc4_struct, assert, contract, method};
+use puya_sdk::arc4::{self, Byte, UInt16, UInt64};
+use puya_sdk::{Bytes, DynamicArray, StaticArray, arc4_struct, assert, contract, method};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -69,9 +69,9 @@ impl DynamicArrayContract {
                 b: StaticArray::from((Byte::from_u64(8), Byte::from_u64(9))),
             },
         );
-        avm_sdk::log(arr.as_bytes());
-        avm_sdk::log(arr.get(0).to_bytes());
-        avm_sdk::log(arr.get(1).to_bytes());
+        puya_sdk::log(arr.as_bytes());
+        puya_sdk::log(arr.get(0).to_bytes());
+        puya_sdk::log(arr.get(1).to_bytes());
         let p1 = arr.pop();
         let p2 = arr.pop();
         assert(p1.a == UInt64::from_u64(7));
@@ -102,11 +102,11 @@ impl DynamicArrayContract {
                 b: arc4::String::from_str("value"),
             },
         );
-        avm_sdk::log(arr.as_bytes());
+        puya_sdk::log(arr.as_bytes());
         let _ = arr.pop();
-        avm_sdk::log(arr.as_bytes());
+        puya_sdk::log(arr.as_bytes());
         let _ = arr.pop();
-        avm_sdk::log(arr.as_bytes());
+        puya_sdk::log(arr.as_bytes());
         let _ = arr.pop();
         assert(arr.as_bytes() == Bytes::from_slice(&[0, 0]));
     }
@@ -174,7 +174,7 @@ impl DynamicArrayContract {
                 e: UInt64::from_u64(9),
             },
         );
-        avm_sdk::log(arr.as_bytes());
+        puya_sdk::log(arr.as_bytes());
         let p1 = arr.pop();
         let p2 = arr.pop();
         assert(p1.e == UInt64::from_u64(9));
@@ -255,5 +255,5 @@ impl DynamicArrayContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

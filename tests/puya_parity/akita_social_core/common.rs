@@ -6,9 +6,9 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTxn, ApplicationCallTransaction, PaymentTxn};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTxn, ApplicationCallTransaction, PaymentTxn};
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState, String, TxnType,
     arc4_struct, assert, global, intrinsics, ops, selector, tx,
 };
@@ -186,7 +186,7 @@ pub struct VotesValue {
 }
 
 /// Reference `VoteListKey` struct (`user`, `ref`).
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct VoteListKey {
     pub user: Bytes16,
@@ -205,7 +205,7 @@ impl arc4::Arc4Codec for VoteListKey {
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        avm_sdk::assert(bytes.len() == 32);
+        puya_sdk::assert(bytes.len() == 32);
         Self {
             user: FixedBytes::<16>::from_bytes_unchecked(bytes.extract(0, 16)),
             r#ref: FixedBytes::<16>::from_bytes_unchecked(bytes.extract(16, 16)),
@@ -229,7 +229,7 @@ impl arc4::Arc4Codec for VoteListKey {
     }
 }
 
-impl avm_sdk::Packable for VoteListKey {
+impl puya_sdk::Packable for VoteListKey {
     const ENCODED_LEN: u64 = 32;
     #[inline(always)]
     fn to_bytes(self) -> Bytes {
@@ -253,7 +253,7 @@ pub struct VoteListValue {
 }
 
 /// Reference `ReactionsKey` struct (`ref`, `NFT`).
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ReactionsKey {
     pub r#ref: Bytes32,
@@ -272,7 +272,7 @@ impl arc4::Arc4Codec for ReactionsKey {
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        avm_sdk::assert(bytes.len() == 40);
+        puya_sdk::assert(bytes.len() == 40);
         Self {
             r#ref: FixedBytes::<32>::from_bytes_unchecked(bytes.extract(0, 32)),
             NFT: bytes.extract_u64(32),
@@ -296,7 +296,7 @@ impl arc4::Arc4Codec for ReactionsKey {
     }
 }
 
-impl avm_sdk::Packable for ReactionsKey {
+impl puya_sdk::Packable for ReactionsKey {
     const ENCODED_LEN: u64 = 40;
     #[inline(always)]
     fn to_bytes(self) -> Bytes {
@@ -313,7 +313,7 @@ impl avm_sdk::Packable for ReactionsKey {
 }
 
 /// Reference `ReactionListKey` struct (`user`, `ref`, `NFT`).
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ReactionListKey {
     pub user: Bytes16,
@@ -336,7 +336,7 @@ impl arc4::Arc4Codec for ReactionListKey {
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        avm_sdk::assert(bytes.len() == 40);
+        puya_sdk::assert(bytes.len() == 40);
         Self {
             user: FixedBytes::<16>::from_bytes_unchecked(bytes.extract(0, 16)),
             r#ref: FixedBytes::<16>::from_bytes_unchecked(bytes.extract(16, 16)),
@@ -363,7 +363,7 @@ impl arc4::Arc4Codec for ReactionListKey {
     }
 }
 
-impl avm_sdk::Packable for ReactionListKey {
+impl puya_sdk::Packable for ReactionListKey {
     const ENCODED_LEN: u64 = 40;
     #[inline(always)]
     fn to_bytes(self) -> Bytes {
@@ -421,7 +421,7 @@ pub struct SocialImpactInputs {
 }
 
 /// Reference `tipMBRInfo` struct. Has a field named `type`, so its codec is implemented manually.
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct tipMBRInfo {
     pub r#type: u8,
@@ -440,7 +440,7 @@ impl arc4::Arc4Codec for tipMBRInfo {
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        avm_sdk::assert(bytes.len() == 9);
+        puya_sdk::assert(bytes.len() == 9);
         Self {
             r#type: bytes.get_byte(0),
             arc58: bytes.extract_u64(1),
@@ -464,7 +464,7 @@ impl arc4::Arc4Codec for tipMBRInfo {
     }
 }
 
-impl avm_sdk::Packable for tipMBRInfo {
+impl puya_sdk::Packable for tipMBRInfo {
     const ENCODED_LEN: u64 = 9;
 
     #[inline(always)]
@@ -484,7 +484,7 @@ impl avm_sdk::Packable for tipMBRInfo {
 }
 
 /// Reference `PostValue` struct. Has a field named `ref`, so its codec is implemented manually.
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PostValue {
     pub creator: Address,
@@ -536,9 +536,9 @@ impl arc4::Arc4Codec for PostValue {
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         let len = bytes.len();
-        avm_sdk::assert(len >= Self::HEAD_LEN);
+        puya_sdk::assert(len >= Self::HEAD_LEN);
         let off = bytes.extract_u16(75) as u64;
-        avm_sdk::assert(off == Self::HEAD_LEN);
+        puya_sdk::assert(off == Self::HEAD_LEN);
         let tail = bytes.extract_from(Self::HEAD_LEN);
         Self {
             creator: Address::from_bytes(bytes.extract(0, 32)),
@@ -593,7 +593,7 @@ impl arc4::Arc4Codec for PostValue {
     }
 }
 
-impl avm_sdk::Packable for PostValue {
+impl puya_sdk::Packable for PostValue {
     const ENCODED_LEN: u64 = 0;
 
     #[inline(always)]
@@ -729,7 +729,7 @@ fn get_origin_account_inner(wallet: u64) -> Address {
         wallet,
         Bytes::from_slice(PRINCIPAL_KEY_CONTROLLED),
     );
-    avm_sdk::logged_assert!(exists && b.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(exists && b.len() == 32, "errIwlt");
     Address::from_bytes_unchecked(b)
 }
 
@@ -739,7 +739,7 @@ pub fn get_origin_account(wallet: u64) -> Address {
         wallet,
         Bytes::from_slice(PRINCIPAL_KEY_CONTROLLED),
     );
-    avm_sdk::logged_assert!(exists && b.len() == 32, "errIwlt");
+    puya_sdk::logged_assert!(exists && b.len() == 32, "errIwlt");
     Address::from_bytes_unchecked(b)
 }
 
@@ -801,7 +801,7 @@ fn resolve_principal_ctx(
     }
     if !is_genuine_wallet(hint, wallet_factory) {
         if strict {
-            avm_sdk::logged_err!("errHnwl");
+            puya_sdk::logged_err!("errHnwl");
         }
         return Principal {
             wallet: 0,
@@ -814,7 +814,7 @@ fn resolve_principal_ctx(
     }
     if caller_app == 0 {
         if strict {
-            avm_sdk::logged_err!("errHtop");
+            puya_sdk::logged_err!("errHtop");
         }
         return Principal {
             wallet: 0,
@@ -834,7 +834,7 @@ fn resolve_principal_ctx(
         );
         if !(spending_exists && spending.len() == 32 && spending == sender.as_bytes() && sender != caller_addr) {
             if strict {
-                avm_sdk::logged_err!("errHnbd");
+                puya_sdk::logged_err!("errHnbd");
             }
             return Principal {
                 wallet: 0,
@@ -854,7 +854,7 @@ fn resolve_principal_ctx(
     );
     if !(controlled_exists && controlled_bytes.len() == 32) {
         if strict {
-            avm_sdk::logged_err!("errIwlt");
+            puya_sdk::logged_err!("errIwlt");
         }
         return Principal {
             wallet: 0,
@@ -944,10 +944,10 @@ pub fn tip_wallet(dao: u64, creator: Address, stored: u64) -> u64 {
 
 #[inline(always)]
 pub fn calc_percent(a: u64, p: u64) -> u64 {
-    avm_sdk::assert_msg(p <= DIVISOR, "errIpct");
+    puya_sdk::assert_msg(p <= DIVISOR, "errIpct");
     let (hi, lo) = intrinsics::mulw(a, p);
     let (q_hi, q_lo, _, _) = intrinsics::divmodw(hi, lo, 0, DIVISOR);
-    avm_sdk::assert(q_hi == 0);
+    puya_sdk::assert(q_hi == 0);
     q_lo
 }
 
@@ -1029,7 +1029,7 @@ pub fn referrer_or_zero_address(wallet: u64) -> Address {
 #[inline(always)]
 pub fn gate_check(gate_txn: ApplicationCallTransaction, dao: u64, caller: Address, id: u64) -> bool {
     gate_txn.app_id() == AppId(get_akita_app_list(dao).5)
-        && gate_txn.on_completion() == avm_sdk::OnCompletion::NoOp as u64
+        && gate_txn.on_completion() == puya_sdk::OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0) == Bytes::from_slice(SEL_GATE_MUST_CHECK)
         && gate_txn.app_args(1) == caller.as_bytes()
@@ -1039,7 +1039,7 @@ pub fn gate_check(gate_txn: ApplicationCallTransaction, dao: u64, caller: Addres
 #[inline(always)]
 pub fn gate_check_ctx(gate_txn: ApplicationCallTransaction, dao: u64, ctx: GateCtx, id: u64) -> bool {
     gate_txn.app_id() == AppId(get_akita_app_list(dao).5)
-        && gate_txn.on_completion() == avm_sdk::OnCompletion::NoOp as u64
+        && gate_txn.on_completion() == puya_sdk::OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0) == Bytes::from_slice(SEL_GATE_MUST_CHECK_FOR)
         && gate_txn.app_args(1) == arc4::Arc4Codec::arc4_encode(ctx)
@@ -1381,7 +1381,7 @@ pub fn _keep_origin_helper(w: u64) -> Address {
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -1392,32 +1392,32 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
         let dao = self.akita_dao().value();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == AppId(get_dao_wallet(dao)).address(),
             "errNdao"
         );
         let update_plugin = get_plugin_app_list(dao).2;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 == update_plugin,
             "errIupg"
         );
         self.version().set(newVersion);
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == AppId(get_dao_wallet(self.akita_dao().value())).address(),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn opUp(&self) {}
 }

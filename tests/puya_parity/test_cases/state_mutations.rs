@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::{Address, Array, BoxMap, GlobalState, LocalState, StateBox, arc4, assert, tx};
+use puya_sdk::{Address, Array, BoxMap, GlobalState, LocalState, StateBox, arc4, assert, tx};
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MyStruct {
     pub bar: arc4::UInt64,
@@ -18,7 +18,7 @@ fn get_struct() -> MyStruct {
     }
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct Contract {
     glob: GlobalState<MyArray>,
     loc: LocalState<MyArray>,
@@ -27,9 +27,9 @@ pub struct Contract {
     map: BoxMap<Address, MyArray>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl Contract {
-    #[avm_sdk::bare(allow_actions = ["OptIn"])]
+    #[puya_sdk::bare(allow_actions = ["OptIn"])]
     pub fn opt_in(&self) {
         let sender = tx::sender();
         self.glob.set(MyArray::new());
@@ -38,7 +38,7 @@ impl Contract {
         self.map.set(sender, MyArray::new());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn append(&self) {
         let sender = tx::sender();
         let s = get_struct();
@@ -60,7 +60,7 @@ impl Contract {
         self.map.set(sender, m);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn modify(&self) {
         let sender = tx::sender();
         let modified = arc4::String::from_str("modified");
@@ -90,7 +90,7 @@ impl Contract {
         self.map.set(sender, m);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get(&self) -> MyArray {
         let sender = tx::sender();
         let a1 = self.glob.value();
@@ -107,5 +107,5 @@ impl Contract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

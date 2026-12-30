@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::itxn;
-use avm_sdk::{AppId, Arc4Codec, AvmString, Bytes, TxnType, assert, contract, method, selector};
+use puya_sdk::itxn;
+use puya_sdk::{AppId, Arc4Codec, AvmString, Bytes, TxnType, assert, contract, method, selector};
 
 #[contract(avm_version = 12)]
 pub struct RejectVersion;
@@ -44,5 +44,5 @@ impl RejectVersion {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

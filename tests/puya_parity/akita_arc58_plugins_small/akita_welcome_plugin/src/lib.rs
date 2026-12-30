@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::{
     Address, AppId, Array, Arc4Codec, AssetId, Bytes, FixedBytes, GlobalState, String, TxnType,
     global, intrinsics, itxn, selector,
 };
@@ -15,7 +15,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const FACTORY_COST: &[u8; 4] = selector!("cost()uint64");
@@ -23,20 +23,20 @@ const FACTORY_NEW_ACCOUNT: &[u8; 4] = selector!(
     "newAccount(pay,address,address,string,address,byte[32],string,bool,uint64,uint64[],(uint64,address,string,bool,uint8,uint64,uint64,(byte[4],uint64)[],bool,bool,bool,bool,bool)[])uint64"
 );
 
-#[avm_sdk::contract(name = "WelcomePlugin")]
+#[puya_sdk::contract(name = "WelcomePlugin")]
 pub struct WelcomePlugin {
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "WelcomePlugin")]
+#[puya_sdk::contract(name = "WelcomePlugin")]
 impl WelcomePlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, factory: AppId) {
-        avm_sdk::logged_assert!(factory.0 != 0, "welcomeInvalidFactory");
+        puya_sdk::logged_assert!(factory.0 != 0, "welcomeInvalidFactory");
         self.factory.set(factory);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sponsor(
         &self,
         wallet: AppId,
@@ -60,7 +60,7 @@ impl WelcomePlugin {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn sendToAnyone(
         &self,
@@ -74,7 +74,7 @@ impl WelcomePlugin {
         amount: u64,
         maxCost: u64,
     ) -> u64 {
-        avm_sdk::logged_assert!(amount > 0, "welcomeEmptyGift");
+        puya_sdk::logged_assert!(amount > 0, "welcomeEmptyGift");
         self.new_wallet(
             wallet,
             rekeyBack,
@@ -101,10 +101,10 @@ impl WelcomePlugin {
         amount: u64,
         maxCost: u64,
     ) -> u64 {
-        avm_sdk::logged_assert!(admin != Address::zero(), "welcomeInvalidAdmin");
+        puya_sdk::logged_assert!(admin != Address::zero(), "welcomeInvalidAdmin");
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(sender != Address::zero(), "welcomeInactiveWallet");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(sender != Address::zero(), "welcomeInactiveWallet");
+        puya_sdk::logged_assert!(
             sender.auth_address() == global::current_application_address(),
             "welcomeMissingAuthority"
         );
@@ -124,7 +124,7 @@ impl WelcomePlugin {
             } else {
                 global::asset_opt_in_min_balance()
             };
-        avm_sdk::logged_assert!(total <= maxCost, "welcomeCostLimitExceeded");
+        puya_sdk::logged_assert!(total <= maxCost, "welcomeCostLimitExceeded");
 
         let mut assets = Array::<u64>::new();
         if asset != 0 {

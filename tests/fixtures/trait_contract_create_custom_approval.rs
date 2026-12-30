@@ -2,10 +2,10 @@
 
 //! Trait create-mode + custom approval fixture: contract traits declare `create = "require"`
 //! and `create = "allow"` ABI methods, the shell overrides `approval_program()` to route
-//! through `__avm_abi_router`, and `#[init]` still runs on creation (setting `version` to a
+//! through `__puya_abi_router`, and `#[init]` still runs on creation (setting `version` to a
 //! distinct marker value).
 
-use avm_sdk::{Bytes, GlobalState, contract};
+use puya_sdk::{Bytes, GlobalState, contract};
 
 #[contract]
 pub trait RequireCreateOps {
@@ -38,18 +38,18 @@ impl AllowCreateOps for CreateCustomApproval {}
 
 #[contract(name = "CreateCustomApproval")]
 impl CreateCustomApproval {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.version().set(4242);
     }
 
     pub fn approval_program(&mut self) -> bool {
-        avm_sdk::log(Bytes::from_str("custom-approval"));
-        self.__avm_abi_router()
+        puya_sdk::log(Bytes::from_str("custom-approval"));
+        self.__puya_abi_router()
     }
 }
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

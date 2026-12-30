@@ -1,5 +1,5 @@
 ---
-source: crates/cargo-avm/tests/teal_snapshots.rs
+source: crates/cargo-puya/tests/teal_snapshots.rs
 expression: approval
 ---
 #pragma version 11

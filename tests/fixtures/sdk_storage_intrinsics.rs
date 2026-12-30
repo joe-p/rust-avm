@@ -1,11 +1,11 @@
-//! Phase 3 fixture: `avm-sdk` opaque types (`Bytes`, `Address`, `BigUInt`),
+//! Phase 3 fixture: `puya-sdk` opaque types (`Bytes`, `Address`, `BigUInt`),
 //! storage (`GlobalState`, `BoxMap`), transaction/global fields, inner txns, and crypto.
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, BigUInt, BoxMap, Bytes, GlobalState, approval, crypto, global, tx,
 };
-use avm_sdk::arc4::AbiPayment;
+use puya_sdk::arc4::AbiPayment;
 use core::panic::PanicInfo;
 
 #[panic_handler]

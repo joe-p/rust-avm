@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, String, TxnType};
-use avm_sdk::{AppId, itxn};
+use puya_sdk::{Address, String, TxnType};
+use puya_sdk::{AppId, itxn};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,17 +12,17 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Arc58AgentProbePlugin",
 )]
 pub struct Arc58AgentProbePlugin {}
 
-#[avm_sdk::contract(name = "Arc58AgentProbePlugin")]
+#[puya_sdk::contract(name = "Arc58AgentProbePlugin")]
 impl Arc58AgentProbePlugin {
-    #[avm_sdk::method(name = "allowed")]
+    #[puya_sdk::method(name = "allowed")]
     pub fn allowed(&self, wallet: u64, rekeyBack: bool) {
         let spendingAccount = get_spending_account(wallet);
         itxn::begin();
@@ -35,7 +35,7 @@ impl Arc58AgentProbePlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "forbidden")]
+    #[puya_sdk::method(name = "forbidden")]
     pub fn forbidden(&self, wallet: u64, rekeyBack: bool) {
         let spendingAccount = get_spending_account(wallet);
         itxn::begin();
@@ -48,7 +48,7 @@ impl Arc58AgentProbePlugin {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "removeGrant")]
+    #[puya_sdk::method(name = "removeGrant")]
     pub fn removeGrant(
         &self,
         wallet: u64,
@@ -62,7 +62,7 @@ impl Arc58AgentProbePlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(wallet));
         itxn::field_sender(spendingAccount);
-        itxn::field_application_args(avm_sdk::Bytes::from_slice(SELECTOR_REMOVE_PLUGIN));
+        itxn::field_application_args(puya_sdk::Bytes::from_slice(SELECTOR_REMOVE_PLUGIN));
         arg(plugin);
         arg(caller);
         arg(escrow);

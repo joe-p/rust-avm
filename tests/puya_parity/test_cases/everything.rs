@@ -1,23 +1,23 @@
 #![no_std]
 
-use avm_sdk::{Address, GlobalState, LocalState, OnCompletion, String, arc4, assert, tx};
+use puya_sdk::{Address, GlobalState, LocalState, OnCompletion, String, arc4, assert, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 mod constants {
-    use avm_sdk::Address;
+    use puya_sdk::Address;
     pub const EXT_ONE: u64 = 1;
     #[inline(always)]
     pub fn banned() -> Address {
-        avm_macros::address!("VCMJKWOY5P5P7SKMZFFOCEROPJCZOTIJMNIYNUCKH7LRO45JMJP6UYBIJA")
+        puya_macros::address!("VCMJKWOY5P5P7SKMZFFOCEROPJCZOTIJMNIYNUCKH7LRO45JMJP6UYBIJA")
     }
 }
 
 mod my_base {
-    use avm_sdk::{Address, GlobalState, arc4, tx};
+    use puya_sdk::{Address, GlobalState, arc4, tx};
 
     pub trait MyBase {
         fn creator_state(&self) -> GlobalState<Address>;
@@ -47,7 +47,7 @@ fn positive_one() -> u64 {
     1
 }
 
-#[avm_macros::contract(name = "MyContract")]
+#[puya_macros::contract(name = "MyContract")]
 pub struct Everything {
     pub creator: GlobalState<Address>,
     pub counter: GlobalState<u64>,
@@ -62,16 +62,16 @@ impl MyBase for Everything {
 
 impl MyMiddleBase for Everything {}
 
-#[avm_macros::contract(name = "MyContract")]
+#[puya_macros::contract(name = "MyContract")]
 impl Everything {
-    #[avm_macros::method(create = "require")]
+    #[puya_macros::method(create = "require")]
     pub fn create(&self) {
         self.check_ban_list();
         self.remember_creator();
         self.counter.set(ZERO);
     }
 
-    #[avm_macros::method(allow_actions = ["NoOp", "OptIn"])]
+    #[puya_macros::method(allow_actions = ["NoOp", "OptIn"])]
     pub fn register(&self, name: arc4::String) {
         self.check_ban_list();
         if tx::on_completion() == OnCompletion::OptIn as u64 {
@@ -83,7 +83,7 @@ impl Everything {
         self.name.set(0u64, name);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn say_hello(&self) -> arc4::String {
         self.check_ban_list();
         let (name, exists) = self.name.maybe(0u64);
@@ -97,18 +97,18 @@ impl Everything {
         )
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn calculate(&self, a: arc4::UInt64, b: arc4::UInt64) -> arc4::UInt64 {
         let c = self.base_calculate(a, b);
         arc4::UInt64::from_u64(c.as_u64() * b.as_u64())
     }
 
-    #[avm_macros::method(allow_actions = ["CloseOut"])]
+    #[puya_macros::method(allow_actions = ["CloseOut"])]
     pub fn close_out(&self) {
         self.remove_sender();
     }
 
-    #[avm_macros::bare(clear)]
+    #[puya_macros::bare(clear)]
     pub fn clear_state(&self) -> bool {
         self.remove_sender();
         true

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Continuous Puya vs. rust-avm parity & benchmark comparison harness.
+Continuous Puya vs. puya-rs parity & benchmark comparison harness.
 
 Compares the frontends targeting the shared Puya IR optimizer/backend:
-  - Rust -> MIR via rust-avm (rustc_codegen_avm)
+  - Rust -> MIR via puya-rs (rustc_codegen_puya)
   - Python -> AWST via Puya O2
 
 Compares every contract in tests/puya_parity/manifest.tsv against its Puya out_O2
 counterpart across:
   1. Assembled bytecode size (via algod /v2/teal/compile when reachable, or exact
-     AVM v11 assembled size from rust-avm *.teal.map and Puya *.stats.txt).
+     AVM v11 assembled size from puya-rs *.teal.map and Puya *.stats.txt).
   2. Optional algod compilation verification and LocalNet dryrun/execution opcode budget
      checks when ALGOD_URL (default http://localhost:4001) is reachable.
 
@@ -230,9 +230,9 @@ def main() -> int:
         rows.append((c, rust_bytes, puya_bytes, algod_status))
 
     lines = [
-        "# Frontend Parity Benchmarks: `rust-avm` (Rust → MIR) vs. Puya `O2` (Python → AWST)",
+        "# Frontend Parity Benchmarks: `puya-rs` (Rust → MIR) vs. Puya `O2` (Python → AWST)",
         "",
-        "- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`rust-avm`) vs. Python → AWST (Puya `O2`)",
+        "- **Comparison scope:** frontends targeting the shared Puya IR optimizer/backend — Rust → MIR (`puya-rs`) vs. Python → AWST (Puya `O2`)",
         f"- **Contracts tracked:** {len(cases)}",
         f"- **Contracts with Puya `out_O2` baseline:** {paired_count}",
         *(
@@ -247,7 +247,7 @@ def main() -> int:
 
     def add_table(baseline: str, table_rows: list) -> None:
         lines.extend([
-            f"| Contract ID | Category | {baseline} Bytes | `rust-avm` Bytes | Byte Delta | `algod` |",
+            f"| Contract ID | Category | {baseline} Bytes | `puya-rs` Bytes | Byte Delta | `algod` |",
             "|---|---|---:|---:|---:|---|",
         ])
         ordered = sorted(

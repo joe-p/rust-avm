@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, assert, block, contract, crypto, global, method, tx, voter};
+use puya_sdk::{Bytes, assert, block, contract, crypto, global, method, tx, voter};
 
 #[contract(avm_version = 11)]
 pub struct Contract;
@@ -38,5 +38,5 @@ impl Contract {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

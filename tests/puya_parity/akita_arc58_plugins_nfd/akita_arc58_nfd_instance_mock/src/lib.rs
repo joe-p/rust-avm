@@ -4,18 +4,18 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::gtxn::PaymentTxn;
-use avm_sdk::{Address, Bytes, GlobalState, String, assert, global, tx};
+use puya_sdk::gtxn::PaymentTxn;
+use puya_sdk::{Address, Bytes, GlobalState, String, assert, global, tx};
 
 #[path = "../../common.rs"]
 mod common;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Arc58NfdInstanceMock",
 )]
 pub struct Arc58NfdInstanceMock {
@@ -45,9 +45,9 @@ pub struct Arc58NfdInstanceMock {
     purchase_count: GlobalState<u64>,
 }
 
-#[avm_sdk::contract(name = "Arc58NfdInstanceMock")]
+#[puya_sdk::contract(name = "Arc58NfdInstanceMock")]
 impl Arc58NfdInstanceMock {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, name: String, owner: Address, expiration: u64, price: u64) {
         self.name.set(name);
         self.owner.set(owner);
@@ -61,7 +61,7 @@ impl Arc58NfdInstanceMock {
         self.purchase_count.set(0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn configure(&self, name: String, owner: Address, expiration: u64, price: u64) {
         self.name.set(name);
         self.owner.set(owner);
@@ -74,49 +74,49 @@ impl Arc58NfdInstanceMock {
         self.fail_renew.set(false);
     }
 
-    #[avm_sdk::method(name = "setName")]
+    #[puya_sdk::method(name = "setName")]
     pub fn set_name(&self, name: String) {
         self.name.set(name);
     }
 
-    #[avm_sdk::method(name = "setOwner")]
+    #[puya_sdk::method(name = "setOwner")]
     pub fn set_owner(&self, owner: Address) {
         self.owner.set(owner);
     }
 
-    #[avm_sdk::method(name = "setExpiration")]
+    #[puya_sdk::method(name = "setExpiration")]
     pub fn set_expiration(&self, expiration: u64) {
         self.expiration.set(Bytes::from_u64(expiration));
     }
 
-    #[avm_sdk::method(name = "setParent")]
+    #[puya_sdk::method(name = "setParent")]
     pub fn set_parent(&self, parentAppId: u64) {
         self.parent_app_id.set(Bytes::from_u64(parentAppId));
     }
 
-    #[avm_sdk::method(name = "setPrice")]
+    #[puya_sdk::method(name = "setPrice")]
     pub fn set_price(&self, price: u64) {
         self.price.set(price);
     }
 
-    #[avm_sdk::method(name = "setSaleAmount")]
+    #[puya_sdk::method(name = "setSaleAmount")]
     pub fn set_sale_amount(&self, amount: u64) {
         self.sale_amount.set(Bytes::from_u64(amount));
     }
 
-    #[avm_sdk::method(name = "setFailure")]
+    #[puya_sdk::method(name = "setFailure")]
     pub fn set_failure(&self, failPrice: bool, failRenew: bool) {
         self.fail_price.set(failPrice);
         self.fail_renew.set(failRenew);
     }
 
-    #[avm_sdk::method(name = "getRenewPrice")]
+    #[puya_sdk::method(name = "getRenewPrice")]
     pub fn get_renew_price(&self) -> u64 {
         assert(!self.fail_price.get());
         self.price.get()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn renew(&self, payment: PaymentTxn) {
         assert(!self.fail_renew.get());
         assert(payment.sender() == tx::sender());
@@ -126,12 +126,12 @@ impl Arc58NfdInstanceMock {
         self.renew_count.set(self.renew_count.get() + 1);
     }
 
-    #[avm_sdk::method(name = "offerForSale")]
+    #[puya_sdk::method(name = "offerForSale")]
     pub fn offer_for_sale(&self, _sellAmount: u64, _reservedFor: Address) {
         self.ownership_calls.set(self.ownership_calls.get() + 1);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn purchase(&self, payment: PaymentTxn) {
         assert(payment.sender() == tx::sender());
         assert(payment.receiver() == global::current_application_address());

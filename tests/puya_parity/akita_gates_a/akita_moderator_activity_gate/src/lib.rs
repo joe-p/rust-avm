@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert};
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert};
 
 
 #[path = "../../common.rs"]
@@ -14,10 +14,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "ModeratorActivityGate",
 )]
 #[allow(non_snake_case)]
@@ -29,12 +29,12 @@ pub struct ModeratorActivityGate {
 impl AkitaBaseState for ModeratorActivityGate {}
 impl GateBaseState for ModeratorActivityGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "ModeratorActivityGate",
 )]
 #[allow(non_snake_case)]
 impl ModeratorActivityGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape().set(String::from_str("(uint64,uint64)"));
@@ -65,18 +65,18 @@ impl ModeratorActivityGate {
         counted >= min_actions
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         ModeratorActivityGateRegistryMBR
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(
             args.len() == ModeratorActivityRegisterByteLength,
@@ -99,7 +99,7 @@ impl ModeratorActivityGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == 0, "errIarg");
         logged_assert!(self.registry.exists(registryID), "errIrga");
@@ -107,7 +107,7 @@ impl ModeratorActivityGate {
         self.activity_gate(caller, info.minActions, info.epochsBack)
     }
 
-    #[avm_sdk::method(name = "checkFor")]
+    #[puya_sdk::method(name = "checkFor")]
     pub fn check_for(&self, ctx: GateCtx, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == 0, "errIarg");
         logged_assert!(self.registry.exists(registryID), "errIrga");
@@ -119,7 +119,7 @@ impl ModeratorActivityGate {
             && self.activity_gate(ctx.spender, info.minActions, info.epochsBack)
     }
 
-    #[avm_sdk::method(name = "getRegistrationShape", readonly)]
+    #[puya_sdk::method(name = "getRegistrationShape", readonly)]
     pub fn get_registration_shape(
         &self,
         shape: ModeratorActivityGateRegistryInfo,
@@ -127,7 +127,7 @@ impl ModeratorActivityGate {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }

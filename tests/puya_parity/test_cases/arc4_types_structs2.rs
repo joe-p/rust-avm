@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{approval, clear};
+use puya_sdk::{approval, clear};
 
 mod shared_structs {
-    use avm_sdk::arc4::Bool;
-    use avm_sdk::arc4_struct;
+    use puya_sdk::arc4::Bool;
+    use puya_sdk::arc4_struct;
 
     #[arc4_struct]
     #[derive(Copy, Clone, PartialEq, Eq)]
@@ -19,12 +19,12 @@ mod shared_structs {
 #[approval]
 pub fn approval() -> u64 {
     let flags = shared_structs::Flags {
-        a: avm_sdk::arc4::Bool::new(true),
-        b: avm_sdk::arc4::Bool::new(false),
-        c: avm_sdk::arc4::Bool::new(true),
-        d: avm_sdk::arc4::Bool::new(false),
+        a: puya_sdk::arc4::Bool::new(true),
+        b: puya_sdk::arc4::Bool::new(false),
+        c: puya_sdk::arc4::Bool::new(true),
+        d: puya_sdk::arc4::Bool::new(false),
     };
-    avm_sdk::log(flags.to_bytes());
+    puya_sdk::log(flags.to_bytes());
     1
 }
 
@@ -35,5 +35,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

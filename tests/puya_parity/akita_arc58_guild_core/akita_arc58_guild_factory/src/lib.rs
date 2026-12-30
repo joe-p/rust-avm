@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{PaymentTxn, Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{PaymentTxn, Transaction, TransactionBase};
+use puya_sdk::{
     AppId,
     Arc4Codec,
     Bytes,
@@ -26,10 +26,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "GuildFactory",
     avm_version = "13",
     state_totals(global_bytes = 56, global_uints = 8)
@@ -45,7 +45,7 @@ impl AkitaBaseState for GuildFactory {}
 impl FeeGeneratorState for GuildFactory {}
 impl ProgramRegistryState for GuildFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "GuildFactory",
 )]
 impl GuildFactory {
@@ -87,7 +87,7 @@ impl GuildFactory {
     // Program registry methods
     // =========================================================================
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initProgram(&self, mbrPayment: PaymentTxn, programName: String, size: u64) {
         let name = programName;
         self.validate_program_name(name);
@@ -106,7 +106,7 @@ impl GuildFactory {
         self.initialize_program(mbrPayment, name, size);
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -128,7 +128,7 @@ impl GuildFactory {
         self.consensus_factory.set(consensusFactory);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
         logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
@@ -137,7 +137,7 @@ impl GuildFactory {
         self.akita_dao_escrow().set(config);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initBoxedContract(&self, version: String, size: u64) {
         logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
@@ -184,7 +184,7 @@ impl GuildFactory {
             .resize(size);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn loadBoxedContract(&self, offset: u64, data: Bytes) {
         logged_assert!(
             offset % GUILD_FACTORY_PUSH_CHUNK_SIZE == 0,
@@ -214,7 +214,7 @@ impl GuildFactory {
     // Guild factory methods
     // =========================================================================
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateGuild(&self, guild: AppId) {
         self.require_program(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
         let (creator, exists) = intrinsics::app_global_get_ex_bytes(
@@ -222,7 +222,7 @@ impl GuildFactory {
             Bytes::from_str(GS_KEY_CREATOR),
         );
         logged_assert!(
-            exists && tx::sender() == avm_sdk::Address::from_bytes(creator),
+            exists && tx::sender() == puya_sdk::Address::from_bytes(creator),
             "errGcrt"
         );
 
@@ -248,7 +248,7 @@ impl GuildFactory {
         intrinsics::itxn_submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newGuild(
         &self,
         payment: PaymentTxn,
@@ -315,12 +315,12 @@ impl GuildFactory {
     // Read-only methods
     // =========================================================================
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn guildCreateFee(&self) -> u64 {
         self.getGuildCreateFee()
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn cost(&self, consensusName: String) -> u64 {
         self.require_program(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY));
         self.guildMbr() + self.consensusCost(consensusName) + self.getGuildCreateFee()

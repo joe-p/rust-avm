@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, UInt64};
-use avm_sdk::{
+use puya_sdk::arc4::{self, UInt64};
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, StaticArray, String, BigUInt, approval,
     arc4_struct, assert, clear, global,
 };
@@ -32,7 +32,7 @@ pub fn approval() -> u64 {
     // 1. NativeStruct
     let ns = NativeStruct { a: 1, b: true };
     let ns_enc = arc4::encode(ns);
-    assert(ns_enc == Bytes::from_slice(avm_sdk::hex!("000000000000000180")));
+    assert(ns_enc == Bytes::from_slice(puya_sdk::hex!("000000000000000180")));
     assert(arc4::decode::<NativeStruct>(ns_enc) == ns);
 
     // 2. Arc4Struct (dynamic)
@@ -44,7 +44,7 @@ pub fn approval() -> u64 {
 
     // 3. u64
     let u_enc = arc4::encode(42u64);
-    assert(u_enc == Bytes::from_slice(avm_sdk::hex!("000000000000002a")));
+    assert(u_enc == Bytes::from_slice(puya_sdk::hex!("000000000000002a")));
     assert(arc4::decode::<u64>(u_enc) == 42);
 
     // 4. BigUInt
@@ -55,12 +55,12 @@ pub fn approval() -> u64 {
 
     // 5. String
     let s_enc = arc4::encode(String::from_str("hello"));
-    assert(s_enc == Bytes::from_slice(avm_sdk::hex!("000568656c6c6f")));
+    assert(s_enc == Bytes::from_slice(puya_sdk::hex!("000568656c6c6f")));
     assert(arc4::decode::<String>(s_enc) == String::from_str("hello"));
 
     // 6. Bytes
     let by_enc = arc4::encode(Bytes::from_slice(&[1, 2, 3]));
-    assert(by_enc == Bytes::from_slice(avm_sdk::hex!("0003010203")));
+    assert(by_enc == Bytes::from_slice(puya_sdk::hex!("0003010203")));
     assert(arc4::decode::<Bytes>(by_enc) == Bytes::from_slice(&[1, 2, 3]));
 
     // 7. bool
@@ -77,28 +77,28 @@ pub fn approval() -> u64 {
 
     // 9. AssetId
     let as_enc = arc4::encode(AssetId(42));
-    assert(as_enc == Bytes::from_slice(avm_sdk::hex!("000000000000002a")));
+    assert(as_enc == Bytes::from_slice(puya_sdk::hex!("000000000000002a")));
     assert(arc4::decode::<AssetId>(as_enc) == AssetId(42));
 
     // 10. AppId
     let ap_enc = arc4::encode(AppId(123));
-    assert(ap_enc == Bytes::from_slice(avm_sdk::hex!("000000000000007b")));
+    assert(ap_enc == Bytes::from_slice(puya_sdk::hex!("000000000000007b")));
     assert(arc4::decode::<AppId>(ap_enc) == AppId(123));
 
     // 11. arc4::UInt64
     let a64_enc = arc4::encode(UInt64::from_u64(42));
-    assert(a64_enc == Bytes::from_slice(avm_sdk::hex!("000000000000002a")));
+    assert(a64_enc == Bytes::from_slice(puya_sdk::hex!("000000000000002a")));
     assert(arc4::decode::<UInt64>(a64_enc) == UInt64::from_u64(42));
 
     // 12. arc4::String
     let as4_enc = arc4::encode(arc4::String::from_str("hello"));
-    assert(as4_enc == Bytes::from_slice(avm_sdk::hex!("000568656c6c6f")));
+    assert(as4_enc == Bytes::from_slice(puya_sdk::hex!("000568656c6c6f")));
     assert(arc4::decode::<arc4::String>(as4_enc) == arc4::String::from_str("hello"));
 
     // 13. Native tuple (u64, u64)
     let t_enc = arc4::encode((1u64, 2u64));
     assert(
-        t_enc == Bytes::from_slice(avm_sdk::hex!("00000000000000010000000000000002")),
+        t_enc == Bytes::from_slice(puya_sdk::hex!("00000000000000010000000000000002")),
     );
     assert(arc4::decode::<(u64, u64)>(t_enc) == (1u64, 2u64));
 
@@ -126,5 +126,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

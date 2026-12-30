@@ -2,7 +2,7 @@
 //! and tagged enum (`Option<u64>`) pattern matching.
 #![no_std]
 
-use avm_macros::approval;
+use puya_macros::approval;
 use core::panic::PanicInfo;
 
 #[panic_handler]

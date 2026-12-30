@@ -4,9 +4,9 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::AbiAssetTransfer;
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::AbiAssetTransfer;
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, GlobalState, String, crypto, global, intrinsics, tx,
 };
 
@@ -76,7 +76,7 @@ pub const ERR_INVALID_UPGRADE: &str = "errIupg";
 // ARC-4 types (`rewards/types.ts`)
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 #[allow(non_snake_case)]
 pub struct DisbursementDetails {
@@ -106,7 +106,7 @@ pub struct DisbursementDetails {
 
 /// `UserAllocationsKey`: key of the user-allocation box map.
 /// Field order is significant (ARC-4 encoding: address || asset || disbursementID).
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 #[allow(non_snake_case)]
 pub struct UserAllocationsKey {
@@ -118,7 +118,7 @@ pub struct UserAllocationsKey {
     pub disbursementID: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 #[allow(non_snake_case)]
 pub struct RewardsMBRData {
@@ -145,11 +145,11 @@ pub fn disbursement_box_mbr(title_length: u64, note_length: u64) -> u64 {
 
 /// Assert a grouped payment is a plain transfer: no close-out and no rekey.
 pub fn assert_plain_payment(txn: PaymentTxn) {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.close_remainder_to() == global::zero_address(),
         "errNcls"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.rekey_to() == global::zero_address(),
         "errNrky"
     );
@@ -158,18 +158,18 @@ pub fn assert_plain_payment(txn: PaymentTxn) {
 /// Assert a grouped payment is exactly `amount` µALGO to `receiver`, from any payer.
 pub fn assert_exact_payment(txn: PaymentTxn, receiver: Address, amount: u64) {
     assert_plain_payment(txn);
-    avm_sdk::logged_assert!(txn.receiver() == receiver, "errIpmr");
-    avm_sdk::logged_assert!(txn.amount() == amount, "errIpma");
+    puya_sdk::logged_assert!(txn.receiver() == receiver, "errIpmr");
+    puya_sdk::logged_assert!(txn.amount() == amount, "errIpma");
 }
 
 /// Assert a grouped payment is a plain transfer from `sender`.
 pub fn assert_safe_payment(txn: PaymentTxn, sender: Address) {
-    avm_sdk::logged_assert!(txn.sender() == sender, "errIpms");
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(txn.sender() == sender, "errIpms");
+    puya_sdk::logged_assert!(
         txn.close_remainder_to() == global::zero_address(),
         "errNcls"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.rekey_to() == global::zero_address(),
         "errNrky"
     );
@@ -178,22 +178,22 @@ pub fn assert_safe_payment(txn: PaymentTxn, sender: Address) {
 /// Assert a grouped payment is exactly `amount` µALGO from `sender` to `receiver`.
 pub fn assert_bound_payment(txn: PaymentTxn, sender: Address, receiver: Address, amount: u64) {
     assert_safe_payment(txn, sender);
-    avm_sdk::logged_assert!(txn.receiver() == receiver, "errIpmr");
-    avm_sdk::logged_assert!(txn.amount() == amount, "errIpma");
+    puya_sdk::logged_assert!(txn.receiver() == receiver, "errIpmr");
+    puya_sdk::logged_assert!(txn.amount() == amount, "errIpma");
 }
 
 /// Assert a grouped asset transfer is a plain transfer from `sender`.
 pub fn assert_safe_asset_transfer(txn: AssetTransferTxn, sender: Address) {
-    avm_sdk::logged_assert!(txn.sender() == sender, "errIpms");
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(txn.sender() == sender, "errIpms");
+    puya_sdk::logged_assert!(
         txn.asset_sender() == global::zero_address(),
         "errNclw"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.asset_close_to() == global::zero_address(),
         "errNcls"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         txn.rekey_to() == global::zero_address(),
         "errNrky"
     );
@@ -208,9 +208,9 @@ pub fn assert_bound_asset_transfer(
     amount: u64,
 ) {
     assert_safe_asset_transfer(txn, sender);
-    avm_sdk::logged_assert!(txn.asset_receiver() == receiver, "errIare");
-    avm_sdk::logged_assert!(txn.xfer_asset() == asset, "errIast");
-    avm_sdk::logged_assert!(txn.asset_amount() == amount, "errIaam");
+    puya_sdk::logged_assert!(txn.asset_receiver() == receiver, "errIare");
+    puya_sdk::logged_assert!(txn.xfer_asset() == asset, "errIast");
+    puya_sdk::logged_assert!(txn.asset_amount() == amount, "errIaam");
 }
 
 // --- Sponsored storage (`utils/functions.ts`) --------------------------------
@@ -274,8 +274,8 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by all Akita
-/// contracts in this group through `#[avm_sdk::contract]` state traits.
-#[avm_sdk::contract]
+/// contracts in this group through `#[puya_sdk::contract]` state traits.
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -286,18 +286,18 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` trait getters.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.getAkitaDAOWallet().address(),
             "errNdao"
         );
         self.akita_dao().set(AppId(akitaDAO));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn opUp(&self) {}
 
     fn getAkitaDAOWallet(&self) -> AppId {
@@ -311,9 +311,9 @@ pub trait AkitaBase: AkitaBaseState {
 }
 
 /// `BaseRewards` MBR calculation shared across Akita rewards contracts.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait BaseRewards {
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     fn mbr(&self, title: String, note: String) -> RewardsMBRData {
         RewardsMBRData {
             disbursements: MIN_DISBURSEMENTS_MBR
@@ -324,15 +324,15 @@ pub trait BaseRewards {
 }
 
 /// `ContractWithOptIn` opt-in flow shared across Akita contracts.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait ContractWithOptIn {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn optIn(&self, payment: PaymentTxn, asset: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpmr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() == global::asset_opt_in_min_balance(),
             "errIpma"
         );

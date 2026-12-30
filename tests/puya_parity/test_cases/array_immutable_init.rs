@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{FixedArray, ImmutableArray, ReferenceArray, assert, contract, method};
+use puya_sdk::{FixedArray, ImmutableArray, ReferenceArray, assert, contract, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

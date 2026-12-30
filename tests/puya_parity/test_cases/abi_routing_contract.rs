@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::arc4::{AbiAssetTransfer, Address, Byte, UInt8, UInt64};
-use avm_sdk::gtxn::PaymentTxn;
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, Address, Byte, UInt8, UInt64};
+use puya_sdk::gtxn::PaymentTxn;
+use puya_sdk::{
     AppId, AssetId, Bytes, GlobalState, LocalState, StaticArray, String, assert, bare, contract,
     global, init, method, tx,
 };
@@ -31,11 +31,11 @@ impl Reference {
         )));
         self.creator.set(tx::sender());
         self.app.set(AppId(123));
-        let sig1 = Bytes::from_slice(avm_sdk::selector!("get(uint64,byte[])byte[]"));
+        let sig1 = Bytes::from_slice(puya_sdk::selector!("get(uint64,byte[])byte[]"));
         assert(!sig1.is_empty());
         assert(
-            Bytes::from_slice(avm_sdk::selector!("opt_in(uint64,byte[])void"))
-                == Bytes::from_slice(avm_sdk::selector!("opt_in(uint64,byte[])void")),
+            Bytes::from_slice(puya_sdk::selector!("opt_in(uint64,byte[])void"))
+                == Bytes::from_slice(puya_sdk::selector!("opt_in(uint64,byte[])void")),
         );
     }
 
@@ -74,7 +74,7 @@ impl Reference {
         create = "require"
     )]
     pub fn bare_abi_config(&self) {
-        avm_sdk::log(Bytes::from_str("Hello World"));
+        puya_sdk::log(Bytes::from_str("Hello World"));
     }
 
     #[method]
@@ -237,5 +237,5 @@ impl Reference {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

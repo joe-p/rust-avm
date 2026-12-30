@@ -1,14 +1,14 @@
 #![no_std]
 
-use avm_sdk::{Address, AssetId, BoxMap, Bytes, TxnType, assert, global, gtxn, itxn, log, ops, tx};
-use avm_sdk::gtxn::TransactionBase;
+use puya_sdk::{Address, AssetId, BoxMap, Bytes, TxnType, assert, global, gtxn, itxn, log, ops, tx};
+use puya_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ListingKey {
     pub owner: Address,
@@ -16,7 +16,7 @@ pub struct ListingKey {
     pub nonce: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ListingValue {
     pub deposited: u64,
@@ -26,14 +26,14 @@ pub struct ListingValue {
     pub bid_unitary_price: u64,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct DigitalMarketplaceWithImmStruct {
     listings: BoxMap<ListingKey, ListingValue>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl DigitalMarketplaceWithImmStruct {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         log(Bytes::from_slice(b"init"));
     }
@@ -51,12 +51,12 @@ impl DigitalMarketplaceWithImmStruct {
         amount_to_be_paid
     }
 
-    #[avm_sdk::method(readonly = true, name = "getListingsMbr")]
+    #[puya_sdk::method(readonly = true, name = "getListingsMbr")]
     pub fn get_listings_mbr(&self) -> u64 {
         self.listings_box_mbr()
     }
 
-    #[avm_sdk::method(name = "allowAsset")]
+    #[puya_sdk::method(name = "allowAsset")]
     pub fn allow_asset(&self, mbr_pay: gtxn::PaymentTransaction, asset: AssetId) {
         assert(!global::current_application_address().is_opted_in_asset(asset));
         assert(mbr_pay.receiver() == global::current_application_address());
@@ -71,7 +71,7 @@ impl DigitalMarketplaceWithImmStruct {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "firstDeposit")]
+    #[puya_sdk::method(name = "firstDeposit")]
     pub fn first_deposit(
         &mut self,
         mbr_pay: gtxn::PaymentTransaction,
@@ -106,7 +106,7 @@ impl DigitalMarketplaceWithImmStruct {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deposit(&mut self, xfer: gtxn::AssetTransferTransaction, nonce: u64) {
         let key = ListingKey {
             owner: tx::sender(),
@@ -130,7 +130,7 @@ impl DigitalMarketplaceWithImmStruct {
         );
     }
 
-    #[avm_sdk::method(name = "setPrice")]
+    #[puya_sdk::method(name = "setPrice")]
     pub fn set_price(&mut self, asset: AssetId, nonce: u64, unitary_price: u64) {
         let key = ListingKey {
             owner: tx::sender(),
@@ -150,7 +150,7 @@ impl DigitalMarketplaceWithImmStruct {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn buy(
         &mut self,
         owner: Address,
@@ -192,7 +192,7 @@ impl DigitalMarketplaceWithImmStruct {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn withdraw(&mut self, asset: AssetId, nonce: u64) {
         let key = ListingKey {
             owner: tx::sender(),
@@ -229,7 +229,7 @@ impl DigitalMarketplaceWithImmStruct {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bid(
         &mut self,
         owner: Address,
@@ -274,7 +274,7 @@ impl DigitalMarketplaceWithImmStruct {
         );
     }
 
-    #[avm_sdk::method(name = "acceptBid")]
+    #[puya_sdk::method(name = "acceptBid")]
     pub fn accept_bid(&mut self, asset: AssetId, nonce: u64) {
         let key = ListingKey {
             owner: tx::sender(),

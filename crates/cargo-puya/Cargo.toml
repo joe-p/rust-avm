@@ -1,0 +1,13 @@
+[package]
+name = "cargo-puya"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cargo build driver for compiling Rust smart contracts to Algorand AVM TEAL"
+
+[[bin]]
+name = "cargo-puya"
+path = "src/main.rs"
+
+[dev-dependencies]
+insta = "1.43.1"

@@ -2,7 +2,7 @@
 
 #![no_std]
 
-use avm_sdk::{Bytes, assert, crypto, global, lsig, template_var, tx};
+use puya_sdk::{Bytes, assert, crypto, global, lsig, template_var, tx};
 
 #[path = "../../common.rs"]
 mod common;
@@ -10,14 +10,14 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const PASSKEY_RPID_HASH_LENGTH: u64 = 32;
 const PASSKEY_FLAGS_OFFSET: u64 = 32;
 const PASSKEY_REQUIRED_FLAGS: u64 = 5;
 
-#[avm_sdk::logicsig]
+#[puya_sdk::logicsig]
 pub fn secp256r1_passkey() -> bool {
     let x = template_var::<Bytes>("X");
     let y = template_var::<Bytes>("Y");

@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Byte};
-use avm_sdk::{DynamicArray, contract, method};
+use puya_sdk::arc4::{self, Byte};
+use puya_sdk::{DynamicArray, contract, method};
 
 #[contract]
 pub struct Arc4DynamicStringArrayContract;
@@ -30,5 +30,5 @@ impl Arc4DynamicStringArrayContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     AvmString, Bytes, OnCompletion, TxnType, approval, assert, clear, global, log, ops,
 };
 

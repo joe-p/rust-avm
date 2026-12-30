@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{GlobalState, contract, init, logged_assert, logged_err, method};
+use puya_sdk::{GlobalState, contract, init, logged_assert, logged_err, method};
 
 #[contract]
 pub struct LoggedErrors {
@@ -50,5 +50,5 @@ impl LoggedErrors {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

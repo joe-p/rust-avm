@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case, unused_variables)]
 
-use avm_sdk::{Address, AppId, Array, Bytes, FixedBytes, GlobalState, String, intrinsics, selector};
+use puya_sdk::{Address, AppId, Array, Bytes, FixedBytes, GlobalState, String, intrinsics, selector};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,7 +12,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 type GuildProposalAction = (u8, Bytes);
@@ -65,19 +65,19 @@ const USEPLUGIN_SEL: &[u8; 4] = &[0xc1, 0xd6, 0x56, 0x50];
 
 const _: &[u8; 4] = selector!("cost(string)uint64");
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct GuildPlugin {
     factory: GlobalState<u64>,
     guild: GlobalState<u64>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl GuildPlugin {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, factory: u64, guild: u64) {
-        avm_sdk::logged_assert!(factory > 0, "errGnff");
+        puya_sdk::logged_assert!(factory > 0, "errGnff");
         if guild > 0 {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 AppId(guild).creator() == AppId(factory).address(),
                 "errGnff"
             );
@@ -87,21 +87,21 @@ impl GuildPlugin {
     }
 
     fn requireGuild(&self, guild: u64) {
-        avm_sdk::logged_assert!(guild != 0, "errGnff");
+        puya_sdk::logged_assert!(guild != 0, "errGnff");
         if self.guild.get() > 0 {
-            avm_sdk::logged_assert!(guild == self.guild.get(), "errGnff");
+            puya_sdk::logged_assert!(guild == self.guild.get(), "errGnff");
         }
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(guild).creator() == AppId(self.factory.get()).address(),
             "errGnff"
         );
     }
 
     fn requireWithinQuote(&self, cost: u64, maxCost: u64) {
-        avm_sdk::logged_assert!(cost <= maxCost, "errGcle");
+        puya_sdk::logged_assert!(cost <= maxCost, "errGcle");
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newGuild(
         &self,
         wallet: u64,
@@ -111,7 +111,7 @@ impl GuildPlugin {
         governanceConfig: Bytes,
         maxCost: u64,
     ) -> GuildDeployment {
-        avm_sdk::logged_assert!(self.guild.get() == 0, "errGnff");
+        puya_sdk::logged_assert!(self.guild.get() == 0, "errGnff");
         let sender = get_controlled_spending_account(wallet);
         let factoryId = self.factory.get();
 
@@ -137,7 +137,7 @@ impl GuildPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn createGuild(
         &self,
@@ -153,7 +153,7 @@ impl GuildPlugin {
         actions: Array<GuildProposalAction>,
         maxCost: u64,
     ) -> GuildCreated {
-        avm_sdk::logged_assert!(self.guild.get() == 0, "errGnff");
+        puya_sdk::logged_assert!(self.guild.get() == 0, "errGnff");
         let sender = get_controlled_spending_account(wallet);
         let factoryId = self.factory.get();
         let factoryAddr = AppId(factoryId).address();
@@ -251,7 +251,7 @@ impl GuildPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn configureConsensus(
         &self,
         wallet: u64,
@@ -278,7 +278,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setup(
         &self,
         wallet: u64,
@@ -309,7 +309,7 @@ impl GuildPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setProposalSettings(
         &self,
         wallet: u64,
@@ -328,7 +328,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setProposalActionLimit(
         &self,
         wallet: u64,
@@ -345,7 +345,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setConsensusActionSettings(
         &self,
         wallet: u64,
@@ -364,7 +364,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setFeeAsset(
         &self,
         wallet: u64,
@@ -391,7 +391,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn lockPluginSet(&self, wallet: u64, rekeyBack: bool, guild: u64) {
         self.requireGuild(guild);
         let sender = get_controlled_spending_account(wallet);
@@ -401,7 +401,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn partiallyInitialize(&self, wallet: u64, rekeyBack: bool, guild: u64) {
         self.requireGuild(guild);
         let sender = get_controlled_spending_account(wallet);
@@ -411,7 +411,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initialize(&self, wallet: u64, rekeyBack: bool, guild: u64) {
         self.requireGuild(guild);
         let sender = get_controlled_spending_account(wallet);
@@ -421,7 +421,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn newProposal(
         &self,
@@ -454,7 +454,7 @@ impl GuildPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn newProposalWithFeeAsset(
         &self,
@@ -476,7 +476,7 @@ impl GuildPlugin {
         app_arg(actions);
         submit();
         let cost: GuildProposalCost = abi_return::<GuildProposalCost>();
-        avm_sdk::logged_assert!(cost.8 == feeAsset, "errGcle");
+        puya_sdk::logged_assert!(cost.8 == feeAsset, "errGcle");
         self.requireWithinQuote(cost.0, maxCost);
         self.requireWithinQuote(cost.2, maxFee);
 
@@ -493,7 +493,7 @@ impl GuildPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn editProposalWithFeeAsset(
         &self,
@@ -522,7 +522,7 @@ impl GuildPlugin {
         app_arg(actions);
         submit();
         let cost: GuildProposalCost = abi_return::<GuildProposalCost>();
-        avm_sdk::logged_assert!(cost.8 == feeAsset, "errGcle");
+        puya_sdk::logged_assert!(cost.8 == feeAsset, "errGcle");
         let algoTopUp = if cost.0 > proposal.7 { cost.0 - proposal.7 } else { 0 };
         let tokenTopUp = if feeAsset != 0 && cost.2 > proposal.9 {
             cost.2 - proposal.9
@@ -564,7 +564,7 @@ impl GuildPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn editProposal(
         &self,
@@ -615,7 +615,7 @@ impl GuildPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteProposal(
         &self,
         wallet: u64,
@@ -632,7 +632,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn submitProposal(
         &self,
         wallet: u64,
@@ -651,7 +651,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn voteProposal(
         &self,
@@ -684,7 +684,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeProposal(
         &self,
         wallet: u64,
@@ -701,7 +701,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cleanupProposalConsensus(
         &self,
         wallet: u64,
@@ -721,7 +721,7 @@ impl GuildPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cancelProposal(
         &self,
         wallet: u64,
@@ -738,7 +738,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn executeProposal(
         &self,
         wallet: u64,
@@ -755,7 +755,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn usePluginAsSigner(
         &self,
@@ -772,7 +772,7 @@ impl GuildPlugin {
         let sender = get_controlled_spending_account(wallet);
         let (consensus, exists) =
             intrinsics::app_global_get_ex_u64(guild, Bytes::from_slice(b"consensus"));
-        avm_sdk::logged_assert!(exists, "errGnff");
+        puya_sdk::logged_assert!(exists, "errGnff");
 
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), consensus, Some(rekeyTo));
@@ -785,7 +785,7 @@ impl GuildPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn sweep(&self, wallet: u64, rekeyBack: bool, guild: u64) -> u64 {
         self.requireGuild(guild);
         let sender = get_controlled_spending_account(wallet);
@@ -796,6 +796,6 @@ impl GuildPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn opUp(&self, wallet: u64, rekeyBack: bool, nonce: u64) {}
 }

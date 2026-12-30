@@ -12,10 +12,10 @@ fn add_u8(a: u8, b: u8) -> u8 {
     a + b
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub fn approval() -> u64 {
     add_u8(20, 22) as u64
 }
 
-#[avm_macros::clear]
+#[puya_macros::clear]
 pub fn clear() {}

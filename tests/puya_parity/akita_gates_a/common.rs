@@ -4,8 +4,8 @@
 
 #![allow(dead_code, non_upper_case_globals, non_snake_case)]
 
-use avm_sdk::arc4::{self, UInt8};
-use avm_sdk::{
+use puya_sdk::arc4::{self, UInt8};
+use puya_sdk::{
     Address, AppId, Array, Bytes, FixedBytes, GlobalState, String, crypto, global, intrinsics,
     ops, tx,
 };
@@ -93,27 +93,27 @@ pub const errImportsClosed: &str = "errIcls";
 pub const errInvalidGateID: &str = "errIgid";
 
 // Cross-contract selectors.
-pub const CHECK_SELECTOR: &[u8; 4] = avm_sdk::selector!("check(address,uint64,byte[])bool");
+pub const CHECK_SELECTOR: &[u8; 4] = puya_sdk::selector!("check(address,uint64,byte[])bool");
 pub const CHECK_FOR_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("checkFor((address,uint64,address),uint64,byte[])bool");
-pub const COST_SELECTOR: &[u8; 4] = avm_sdk::selector!("cost(byte[])uint64");
-pub const REGISTER_SELECTOR: &[u8; 4] = avm_sdk::selector!("register(pay,byte[])uint64");
-pub const GET_ENTRY_SELECTOR: &[u8; 4] = avm_sdk::selector!("getEntry(uint64)byte[]");
-pub const ESCROW_GET_SELECTOR: &[u8; 4] = avm_sdk::selector!("get(address)byte[]");
+    puya_sdk::selector!("checkFor((address,uint64,address),uint64,byte[])bool");
+pub const COST_SELECTOR: &[u8; 4] = puya_sdk::selector!("cost(byte[])uint64");
+pub const REGISTER_SELECTOR: &[u8; 4] = puya_sdk::selector!("register(pay,byte[])uint64");
+pub const GET_ENTRY_SELECTOR: &[u8; 4] = puya_sdk::selector!("getEntry(uint64)byte[]");
+pub const ESCROW_GET_SELECTOR: &[u8; 4] = puya_sdk::selector!("get(address)byte[]");
 pub const DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getGovernanceParticipation(address)(uint64,uint64,uint64)");
+    puya_sdk::selector!("getGovernanceParticipation(address)(uint64,uint64,uint64)");
 pub const SOCIAL_GET_META_EXISTS_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getMetaExists(address)bool");
+    puya_sdk::selector!("getMetaExists(address)bool");
 pub const SOCIAL_GET_META_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
+    puya_sdk::selector!("getMeta(address)(bool,uint64,uint64,uint64,uint64,uint64,uint64,bool,uint64,uint64,uint64)");
 pub const MODERATION_ACTIVITY_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("moderatorActivity(address)(bool,uint64,uint64,uint64,uint64)");
+    puya_sdk::selector!("moderatorActivity(address)(bool,uint64,uint64,uint64,uint64)");
 pub const META_VERIFY_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("verify(address,string,byte[32],byte[32][],uint64)bool");
+    puya_sdk::selector!("verify(address,string,byte[32],byte[32][],uint64)bool");
 pub const NFD_REGISTRY_IS_VALID_SELECTOR: &[u8; 4] =
-    avm_sdk::selector!("isValidNfdAppId(string,uint64)bool");
-pub const NFD_READ_FIELD_SELECTOR: &[u8; 4] = avm_sdk::selector!("readField(byte[])byte[]");
-pub const POLL_HAS_VOTED_SELECTOR: &[u8; 4] = avm_sdk::selector!("hasVoted(address)bool");
+    puya_sdk::selector!("isValidNfdAppId(string,uint64)bool");
+pub const NFD_READ_FIELD_SELECTOR: &[u8; 4] = puya_sdk::selector!("readField(byte[])byte[]");
+pub const POLL_HAS_VOTED_SELECTOR: &[u8; 4] = puya_sdk::selector!("hasVoted(address)bool");
 
 // ============================================================================
 // ARC-4 types
@@ -124,7 +124,7 @@ pub type GateFilter = (u64, u64, arc4::UInt8);
 pub type GateFilterEntry = (u64, u64, u64, arc4::UInt8);
 pub type Proof = Array<FixedBytes<32>>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GateCtx {
@@ -133,7 +133,7 @@ pub struct GateCtx {
     pub spender: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GateFilterEntryWithArgs {
@@ -144,14 +144,14 @@ pub struct GateFilterEntryWithArgs {
     pub args: Bytes,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AkitaReferrerGateRegistryInfo {
     pub referrer: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AssetGateRegistryInfo {
@@ -160,7 +160,7 @@ pub struct AssetGateRegistryInfo {
     pub value: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GovernanceParticipationGateRegistryInfo {
@@ -168,7 +168,7 @@ pub struct GovernanceParticipationGateRegistryInfo {
     pub minVotes: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ModeratorActivityGateRegistryInfo {
@@ -176,7 +176,7 @@ pub struct ModeratorActivityGateRegistryInfo {
     pub epochsBack: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MerkleAddressGateRegistryInfo {
@@ -184,7 +184,7 @@ pub struct MerkleAddressGateRegistryInfo {
     pub name: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MerkleAssetGateRegistryInfo {
@@ -192,7 +192,7 @@ pub struct MerkleAssetGateRegistryInfo {
     pub name: String,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MerkleAssetGateCheckParams {
@@ -200,14 +200,14 @@ pub struct MerkleAssetGateCheckParams {
     pub proof: Proof,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PollGateRegistryInfo {
     pub poll: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[allow(non_snake_case)]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct OperatorAndValue {
@@ -336,7 +336,7 @@ pub fn sender() -> Address {
 // ============================================================================
 
 /// Classic `AkitaBaseContract` storage (`version`, `akitaDAO`) shared by the gate contracts.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -347,7 +347,7 @@ pub trait AkitaBaseState {
 }
 
 /// Shared storage for the 17 full gate sub-gates.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait GateBaseState: AkitaBaseState {
     /// the registry id cursor
     #[state(name = "registryCursor")]
@@ -363,7 +363,7 @@ pub trait GateBaseState: AkitaBaseState {
 }
 
 /// Shared storage for `NFDGate` (no registry cursor).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait NFDGateState: AkitaBaseState {
     /// the registration input shape
     #[state(name = "registrationShape")]
@@ -375,34 +375,34 @@ pub trait NFDGateState: AkitaBaseState {
 }
 
 /// Classic Akita base methods used by `Gate` and `NFDGate`.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
 
 /// Shared default methods for the 17 full gate sub-gates.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait GateBase: GateBaseState {
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 
     /// Allocates the next registry id from the shared cursor.

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{arc4_struct, contract, method};
+use puya_sdk::{arc4_struct, contract, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -8,7 +8,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 }
 
 pub mod sub {
-    use avm_sdk::arc4_struct;
+    use puya_sdk::arc4_struct;
 
     #[arc4_struct]
     #[derive(Copy, Clone, PartialEq, Eq)]

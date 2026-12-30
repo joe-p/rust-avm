@@ -2,7 +2,7 @@
 //! chained `&mut` reborrows, and `&mut` to a field of a `#[packed]` struct.
 #![no_std]
 
-use avm_sdk::{approval, packed};
+use puya_sdk::{approval, packed};
 use core::panic::PanicInfo;
 
 #[panic_handler]

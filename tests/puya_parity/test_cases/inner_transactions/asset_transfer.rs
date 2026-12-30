@@ -1,18 +1,18 @@
 #![no_std]
 
-use avm_sdk::{Bytes, TxnType, global, itxn};
+use puya_sdk::{Bytes, TxnType, global, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct CreateAndTransferContract;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl CreateAndTransferContract {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn create_and_transfer(&self) {
         let app_addr = global::current_application_address();
         itxn::begin();

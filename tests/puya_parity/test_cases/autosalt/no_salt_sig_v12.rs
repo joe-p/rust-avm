@@ -2,10 +2,10 @@
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig(avm_version = 12, autosalt = false)]
+#[puya_macros::logicsig(avm_version = 12, autosalt = false)]
 pub fn no_salt_sig_v12() -> u64 {
     2
 }

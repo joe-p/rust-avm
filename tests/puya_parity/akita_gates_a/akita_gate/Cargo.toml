@@ -7,7 +7,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-avm-macros = { path = "../../../../crates/avm-macros" }
-avm-sdk = { path = "../../../../crates/avm-sdk" }
+puya-macros = { path = "../../../../crates/puya-macros" }
+puya-sdk = { path = "../../../../crates/puya-sdk" }
 
 [workspace]

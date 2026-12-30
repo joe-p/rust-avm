@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, AppId, Array, Bytes, FixedBytes, GlobalState, String, intrinsics, selector,
 };
 
@@ -14,7 +14,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 type StakeEntry = (u64, u64, Array<FixedBytes<32>>);
@@ -47,7 +47,7 @@ const GATE_MUST_CHECK: &[u8; 4] = selector!("mustCheck(address,uint64,byte[][])v
 const GATE_MUST_CHECK_FOR: &[u8; 4] =
     selector!("mustCheckFor((address,uint64,address),uint64,byte[][])void");
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct StakingPoolPlugin {
     version: GlobalState<String>,
     #[state(key = "pool_factory")]
@@ -56,9 +56,9 @@ pub struct StakingPoolPlugin {
     akita_dao: GlobalState<u64>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl StakingPoolPlugin {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version.set(version);
         self.factory.set(factory);
@@ -142,7 +142,7 @@ impl StakingPoolPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newPool(
         &self,
         wallet: u64,
@@ -183,9 +183,9 @@ impl StakingPoolPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initPool(&self, wallet: u64, rekeyBack: bool, poolID: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(poolID).creator() == AppId(self.factory.get()).address(),
             "errNvpl"
         );
@@ -197,9 +197,9 @@ impl StakingPoolPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deletePool(&self, wallet: u64, rekeyBack: bool, appId: u64) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == AppId(self.factory.get()).address(),
             "errNvpl"
         );
@@ -212,7 +212,7 @@ impl StakingPoolPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addReward(
         &self,
         wallet: u64,
@@ -221,7 +221,7 @@ impl StakingPoolPlugin {
         reward: AddRewardParams,
         amount: u64,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == AppId(self.factory.get()).address(),
             "errNvpl"
         );
@@ -237,7 +237,7 @@ impl StakingPoolPlugin {
             app_arg(reward);
             submit();
         } else {
-            if !appAddr.is_opted_in_asset(avm_sdk::AssetId(reward.asset)) {
+            if !appAddr.is_opted_in_asset(puya_sdk::AssetId(reward.asset)) {
                 begin_app_call(Some(sender), appId, None);
                 app_selector(POOL_OPT_IN_COST);
                 app_arg(reward.asset);
@@ -261,7 +261,7 @@ impl StakingPoolPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizePool(
         &self,
         wallet: u64,
@@ -271,7 +271,7 @@ impl StakingPoolPlugin {
         startTimestamp: u64,
         endTimestamp: u64,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(poolID).creator() == AppId(self.factory.get()).address(),
             "errNvpl"
         );
@@ -285,7 +285,7 @@ impl StakingPoolPlugin {
         submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn enter(
         &self,
         wallet: u64,
@@ -294,7 +294,7 @@ impl StakingPoolPlugin {
         entries: Array<StakeEntry>,
         args: GateArgs,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(appId).creator() == AppId(self.factory.get()).address(),
             "errNvpl"
         );
@@ -342,7 +342,7 @@ impl StakingPoolPlugin {
         }
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn mbr(&self, winningTickets: u64) -> StakingPoolMBRData {
         staking_pool_mbr(winningTickets)
     }

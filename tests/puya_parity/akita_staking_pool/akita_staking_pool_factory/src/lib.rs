@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiCall, AbiPayment, Arc4Codec};
-use avm_sdk::gtxn::PaymentTxn;
-use avm_sdk::{
+use puya_sdk::arc4::{AbiCall, AbiPayment, Arc4Codec};
+use puya_sdk::gtxn::PaymentTxn;
+use puya_sdk::{
     Address,
     AppId,
     Bytes,
@@ -25,12 +25,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const STAKING_POOL_CLEAR_PROGRAM: &[u8] = &[0x0b, 0x81, 0x01, 0x43];
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "StakingPoolFactory",
     state_totals(global_uints = 8, global_bytes = 56)
 )]
@@ -40,7 +40,7 @@ impl AkitaBaseState for StakingPoolFactory {}
 impl FeeGeneratorState for StakingPoolFactory {}
 impl FactoryState for StakingPoolFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "StakingPoolFactory",
 )]
 impl StakingPoolFactory {
@@ -187,7 +187,7 @@ impl StakingPoolFactory {
     // Life cycle methods
     // ========================================================================
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -205,7 +205,7 @@ impl StakingPoolFactory {
     // Pool factory methods
     // ========================================================================
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newPool(
         &self,
         payment: PaymentTxn,
@@ -235,7 +235,7 @@ impl StakingPoolFactory {
         )
     }
 
-    #[avm_sdk::method(name = "newPool")]
+    #[puya_sdk::method(name = "newPool")]
     pub fn legacyNewPool(
         &self,
         payment: PaymentTxn,
@@ -263,7 +263,7 @@ impl StakingPoolFactory {
         )
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deletePool(&self, appId: u64) {
         logged_assert!(
             AppId(appId).creator() == global::current_application_address(),
@@ -292,7 +292,7 @@ impl StakingPoolFactory {
         );
     }
 
-    #[avm_sdk::method(readonly, name = "newPoolCost")]
+    #[puya_sdk::method(readonly, name = "newPoolCost")]
     pub fn hintedNewPoolCost(&self, wallet: u64) -> u64 {
         let mut referral_mbr = 0u64;
         if self.poolCreationFee() > 0 {
@@ -302,7 +302,7 @@ impl StakingPoolFactory {
         self.poolCost(referral_mbr)
     }
 
-    #[avm_sdk::method(readonly, name = "newPoolCost")]
+    #[puya_sdk::method(readonly, name = "newPoolCost")]
     pub fn legacyNewPoolCost(&self) -> u64 {
         let mut referral_mbr = 0u64;
         if self.poolCreationFee() > 0 {
@@ -311,7 +311,7 @@ impl StakingPoolFactory {
         self.poolCost(referral_mbr)
     }
 
-    #[avm_sdk::method(readonly)]
+    #[puya_sdk::method(readonly)]
     pub fn mbr(&self, winningTickets: u64) -> StakingPoolMBRData {
         StakingPoolMBRData {
             entries: POOL_ENTRIES_BASE_MBR,

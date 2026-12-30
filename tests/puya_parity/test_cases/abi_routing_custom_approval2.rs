@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{assert, contract, init, tx};
+use puya_sdk::{assert, contract, init, tx};
 
 #[contract]
 pub struct CustomApproval2;
@@ -19,5 +19,5 @@ impl CustomApproval2 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

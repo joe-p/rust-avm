@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, AppId, Array, Bytes, FixedBytes, GlobalState, String};
+use puya_sdk::{Address, AppId, Array, Bytes, FixedBytes, GlobalState, String};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,10 +12,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaDAOPlugin",
 )]
 pub struct AkitaDAOPlugin {
@@ -23,14 +23,14 @@ pub struct AkitaDAOPlugin {
     dao_app_id: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "AkitaDAOPlugin")]
+#[puya_sdk::contract(name = "AkitaDAOPlugin")]
 impl AkitaDAOPlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, daoAppID: u64) {
         self.dao_app_id.set(AppId(daoAppID));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setup(&self, wallet: u64, rekeyBack: bool, nickname: String, salt: FixedBytes<32>) {
         let sender = get_controlled_spending_account(AppId(wallet));
         let dao = self.dao_app_id.value();
@@ -46,7 +46,7 @@ impl AkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newProposal(
         &self,
         wallet: u64,
@@ -84,7 +84,7 @@ impl AkitaDAOPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editProposal(
         &self,
         wallet: u64,
@@ -108,7 +108,7 @@ impl AkitaDAOPlugin {
         let status = proposal.0;
         let feesPaid = proposal.6;
 
-        avm_sdk::logged_assert!(status == PROPOSAL_STATUS_DRAFT, "errIpst");
+        puya_sdk::logged_assert!(status == PROPOSAL_STATUS_DRAFT, "errIpst");
 
         let costs: ProposalCostInfo = app_call_ret::<_, ProposalCostInfo>(
             true,
@@ -148,7 +148,7 @@ impl AkitaDAOPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn submitProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         let dao = self.dao_app_id.value();
@@ -164,7 +164,7 @@ impl AkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn voteProposal(
         &self,
         wallet: u64,
@@ -207,7 +207,7 @@ impl AkitaDAOPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         let dao = self.dao_app_id.value();
@@ -223,7 +223,7 @@ impl AkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn executeProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         let dao = self.dao_app_id.value();
@@ -239,7 +239,7 @@ impl AkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         let dao = self.dao_app_id.value();
@@ -255,7 +255,7 @@ impl AkitaDAOPlugin {
         );
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn cancelProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
         let dao = self.dao_app_id.value();

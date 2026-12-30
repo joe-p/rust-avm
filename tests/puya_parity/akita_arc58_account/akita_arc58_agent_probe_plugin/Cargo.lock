@@ -6,17 +6,17 @@ version = 4
 name = "akita_arc58_agent_probe_plugin"
 version = "0.1.0"
 dependencies = [
- "avm-macros",
- "avm-sdk",
+ "puya-macros",
+ "puya-sdk",
 ]
 
 [[package]]
-name = "avm-macros"
+name = "puya-macros"
 version = "0.1.0"
 
 [[package]]
-name = "avm-sdk"
+name = "puya-sdk"
 version = "0.1.0"
 dependencies = [
- "avm-macros",
+ "puya-macros",
 ]

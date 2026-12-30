@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, PaymentTxn};
+use puya_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, OnCompletion, TxnType,
     global, intrinsics, itxn, logged_assert, tx,
 };
@@ -17,10 +17,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SocialClaim",
 )]
 pub struct SocialClaim {
@@ -36,9 +36,9 @@ pub struct SocialClaim {
     gifts: BoxMap<GiftKey, Gift>,
 }
 
-#[avm_sdk::contract(name = "SocialClaim")]
+#[puya_sdk::contract(name = "SocialClaim")]
 impl SocialClaim {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         welcome: AppId,
@@ -55,20 +55,20 @@ impl SocialClaim {
         self.manager.set(manager);
     }
 
-    #[avm_sdk::method(name = "setAttestor")]
+    #[puya_sdk::method(name = "setAttestor")]
     pub fn setAttestor(&self, attestor: FixedBytes<32>) {
         self.requireManager();
         self.attestor.set(attestor);
     }
 
-    #[avm_sdk::method(name = "setManager")]
+    #[puya_sdk::method(name = "setManager")]
     pub fn setManager(&self, manager: Address) {
         self.requireManager();
         logged_assert!(manager != Address::zero(), "socialClaimInvalidManager");
         self.manager.set(manager);
     }
 
-    #[avm_sdk::method(name = "bind", events = ["SocialClaimBound"])]
+    #[puya_sdk::method(name = "bind", events = ["SocialClaimBound"])]
     pub fn bind(
         &self,
         mbrPayment: PaymentTxn,
@@ -130,7 +130,7 @@ impl SocialClaim {
         wallet
     }
 
-    #[avm_sdk::method(name = "contribute", events = ["SocialClaimContributed"])]
+    #[puya_sdk::method(name = "contribute", events = ["SocialClaimContributed"])]
     pub fn contribute(
         &self,
         mbrPayment: PaymentTxn,
@@ -152,7 +152,7 @@ impl SocialClaim {
         logged_assert!(self.pending.exists(subject), "socialClaimNotPending");
         self.requireTtl(ttl);
 
-        let payments = arc4::decode::<avm_sdk::Array<PayParams>>(payCall.app_args(3));
+        let payments = arc4::decode::<puya_sdk::Array<PayParams>>(payCall.app_args(3));
         logged_assert!(payments.len() == 1, "socialClaimNotOnePayment");
         let payment = payments.get(0);
         let wallet = self.pending.get(subject);
@@ -195,7 +195,7 @@ impl SocialClaim {
         });
     }
 
-    #[avm_sdk::method(name = "claim", events = ["SocialClaimClaimed"])]
+    #[puya_sdk::method(name = "claim", events = ["SocialClaimClaimed"])]
     pub fn claim(
         &self,
         subject: FixedBytes<32>,
@@ -220,7 +220,7 @@ impl SocialClaim {
             .concat(subject.as_bytes())
             .concat(newAdmin.as_bytes())
             .concat(Bytes::from_u64(expires));
-        avm_sdk::ensure_budget(SOCIAL_CLAIM_VERIFY_BUDGET);
+        puya_sdk::ensure_budget(SOCIAL_CLAIM_VERIFY_BUDGET);
         let attestor = Address::from_bytes_unchecked(self.attestor.value().as_bytes());
         logged_assert!(
             intrinsics::ed25519_verify_bare(message, signature.as_bytes(), attestor),
@@ -239,7 +239,7 @@ impl SocialClaim {
         });
     }
 
-    #[avm_sdk::method(
+    #[puya_sdk::method(
         name = "refund",
         events = ["SocialClaimDropped", "SocialClaimRefunded"]
     )]
@@ -309,7 +309,7 @@ impl SocialClaim {
         });
     }
 
-    #[avm_sdk::method(name = "prune")]
+    #[puya_sdk::method(name = "prune")]
     pub fn prune(&self, subject: FixedBytes<32>, senderWallet: u64, asset: u64) {
         logged_assert!(
             !self.pending.exists(subject),
@@ -328,13 +328,13 @@ impl SocialClaim {
         }
     }
 
-    #[avm_sdk::method(name = "getPending", readonly)]
+    #[puya_sdk::method(name = "getPending", readonly)]
     pub fn getPending(&self, subject: FixedBytes<32>) -> u64 {
         logged_assert!(self.pending.exists(subject), "socialClaimNotPending");
         self.pending.get(subject)
     }
 
-    #[avm_sdk::method(name = "getGift", readonly)]
+    #[puya_sdk::method(name = "getGift", readonly)]
     pub fn getGift(&self, subject: FixedBytes<32>, senderWallet: u64, asset: u64) -> Gift {
         let key = GiftKey {
             subject,

@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
+use puya_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, GlobalState, String, TxnType, assert, global,
     intrinsics, itxn, tx,
 };
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Auction",
 )]
 pub struct Auction {
@@ -146,8 +146,8 @@ fn pcg64_unbounded(state0: u64, state1: u64) -> (u64, u64, u64) {
 fn pcg64_random_one(state0: u64, state1: u64, lower_bound: u64, upper_bound: u64) -> u64 {
     let _ = state0;
     let _ = state1;
-    avm_sdk::logged_assert!(upper_bound > 1, "errIrbd");
-    avm_sdk::logged_assert!(lower_bound < upper_bound - 1, "errIrbd");
+    puya_sdk::logged_assert!(upper_bound > 1, "errIrbd");
+    puya_sdk::logged_assert!(lower_bound < upper_bound - 1, "errIrbd");
     let absolute_bound = upper_bound - lower_bound;
     let threshold = uint64_twos(absolute_bound) % absolute_bound;
     let mut s0 = state0;
@@ -162,11 +162,11 @@ fn pcg64_random_one(state0: u64, state1: u64, lower_bound: u64, upper_bound: u64
     }
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Auction",
 )]
 impl Auction {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.vrf_failure_count.set(0);
         self.refund_count.set(0);
@@ -220,7 +220,7 @@ impl Auction {
             self.weights.box_at(box_num).resize((slot + 1) * 8);
             return;
         }
-        avm_sdk::logged_assert!(box_num < MAX_WEIGHTS_BOXES, "errTmpt");
+        puya_sdk::logged_assert!(box_num < MAX_WEIGHTS_BOXES, "errTmpt");
         let _ = self.weights.box_at(box_num).create_with_size(8);
         self.weight_totals.resize((box_num + 1) * 8);
         self.weights_box_count.set(box_num + 1);
@@ -293,7 +293,7 @@ impl Auction {
     fn assert_not_self_outbid(&self) {
         if self.bid_fee.value() > 0 && self.bid_id.value() > 1 {
             let last_bid = self.bids.get(self.bid_id.value() - 1);
-            avm_sdk::logged_assert!(last_bid.account != tx::sender(), "errCobs");
+            puya_sdk::logged_assert!(last_bid.account != tx::sender(), "errCobs");
         }
     }
 
@@ -303,7 +303,7 @@ impl Auction {
     }
 
     fn assert_gated(&self, gate_idx: u64, legacy: bool, wallet: u64) {
-        avm_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
+        puya_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
         let passed = if legacy {
             let origin = legacy_origin_or_txn_sender(legacy_wallet_of(
                 self.akita_dao().value(),
@@ -324,12 +324,12 @@ impl Auction {
                 self.gate_id.value(),
             )
         };
-        avm_sdk::logged_assert!(passed, "errFgte");
+        puya_sdk::logged_assert!(passed, "errFgte");
     }
 
     fn assert_ungated(&self) {
-        avm_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
-        avm_sdk::logged_assert!(self.gate_id.value() == 0, "errHgte");
+        puya_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
+        puya_sdk::logged_assert!(self.gate_id.value() == 0, "errHgte");
     }
 
     fn bid_mbr(&self) -> u64 {
@@ -418,7 +418,7 @@ impl Auction {
             itxn::field_fee(0);
             itxn::submit();
         } else {
-            let mut allocations = avm_sdk::Array::<(Address, u64)>::new();
+            let mut allocations = puya_sdk::Array::<(Address, u64)>::new();
             allocations.push((buyer, prize_amount));
             let _ = create_instant_disbursement(
                 self.akita_dao().value(),
@@ -449,7 +449,7 @@ impl Auction {
             self.send_bid_asset(receiver, amount);
             return 0;
         }
-        let mut allocations = avm_sdk::Array::<(Address, u64)>::new();
+        let mut allocations = puya_sdk::Array::<(Address, u64)>::new();
         allocations.push((receiver, amount));
         let (_id, cost) = create_instant_disbursement(
             self.akita_dao().value(),
@@ -547,7 +547,7 @@ impl Auction {
             } else {
                 MAX_BOX_SKIPS_PER_CALL
             };
-            avm_sdk::ensure_budget(count * 60 + 300);
+            puya_sdk::ensure_budget(count * 60 + 300);
         }
 
         while skipped < MAX_BOX_SKIPS_PER_CALL
@@ -617,11 +617,11 @@ impl Auction {
         let mbr = self.bid_mbr() + sponsor_cost(payment.sender(), tx::sender());
         let minimum_bid_amount = self.get_minimum_bid_amount_impl();
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.amount() >= minimum_bid_amount + mbr,
             "errIpay"
         );
@@ -642,24 +642,24 @@ impl Auction {
         let id = self.new_bid_id();
         let mbr = self.bid_mbr() + sponsor_cost(payment.sender(), tx::sender());
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(payment.amount() == mbr, "errIpay");
+        puya_sdk::logged_assert!(payment.amount() == mbr, "errIpay");
 
         let bid_amount = asset_xfer.asset_amount();
         let minimum_bid_amount = self.get_minimum_bid_amount_impl();
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             asset_xfer.asset_receiver() == global::current_application_address(),
             "errIxfr"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             asset_xfer.asset_amount() >= minimum_bid_amount,
             "errIxfr"
         );
-        avm_sdk::logged_assert!(asset_xfer.xfer_asset().0 == self.bid_asset.value(), "errIxfr");
+        puya_sdk::logged_assert!(asset_xfer.xfer_asset().0 == self.bid_asset.value(), "errIxfr");
 
         self.record_bid(id, bid_amount, marketplace);
         record_payer(self.bids.box_key(id), payment.sender(), tx::sender());
@@ -674,7 +674,7 @@ impl Auction {
 
     // LIFE CYCLE METHODS ---------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         prize: u64,
@@ -694,7 +694,7 @@ impl Auction {
         akitaConfig: AkitaConfig,
         sellerReferrer: Address,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 != 0,
             "errMbff"
         );
@@ -703,7 +703,7 @@ impl Auction {
         self.is_prize_box.set(isPrizeBox);
         self.prize_claimed.set(false);
         if bidAsset != 0 {
-            avm_sdk::logged_assert!(AssetId(bidAsset).total() > 0, "errIast");
+            puya_sdk::logged_assert!(AssetId(bidAsset).total() > 0, "errIast");
         }
         self.bid_asset.set(bidAsset);
         self.bid_fee.set(bidFee);
@@ -718,7 +718,7 @@ impl Auction {
         self.marketplace.set(marketplace);
         self.seller_referrer.set(sellerReferrer);
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             AppId(akitaConfig.akitaDAO).address() != global::zero_address(),
             "errIapp"
         );
@@ -738,25 +738,25 @@ impl Auction {
             .set(fees.auctionComposablePercentage);
     }
 
-    #[avm_sdk::method(name = "init")]
+    #[puya_sdk::method(name = "init")]
     pub fn init_auction(&self, payment: PaymentTransaction, weightListLength: u64) {
         let _ = weightListLength;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == global::creator_address(),
             "errMbff"
         );
-        avm_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
+        puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(payment.amount() == self.mbr().weights, "errIpay");
+        puya_sdk::logged_assert!(payment.amount() == self.mbr().weights, "errIpay");
         let _ = self.weight_totals.create(0);
     }
 
-    #[avm_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
     pub fn delete_application(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == global::creator_address(),
             "errMbff"
         );
@@ -765,18 +765,18 @@ impl Auction {
         } else {
             0
         };
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.refund_count.value() == expected_refund_count,
             "errNarc"
         );
-        avm_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
+        puya_sdk::logged_assert!(
             self.bid_fee.value() == 0 || self.raffle_prize_claimed.value(),
             "errRwhc"
         );
         let refunds_complete = self.bid_id.value() == self.refund_mbr_cursor.value();
-        avm_sdk::logged_assert!(refunds_complete, "errNarc");
-        avm_sdk::logged_assert!(self.weights_box_count.value() == 0, "errShbb");
+        puya_sdk::logged_assert!(refunds_complete, "errNarc");
+        puya_sdk::logged_assert!(self.weights_box_count.value() == 0, "errShbb");
         let _ = self.weight_totals.delete();
 
         let current_app = global::current_application_address();
@@ -809,17 +809,17 @@ impl Auction {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "cancel", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "cancel", allow_actions = ["DeleteApplication"])]
     pub fn cancel(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == global::creator_address(),
             "errMbff"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() < self.start_timestamp.value(),
             "errAast"
         );
-        avm_sdk::logged_assert!(self.weights_box_count.value() == 0, "errShbb");
+        puya_sdk::logged_assert!(self.weights_box_count.value() == 0, "errShbb");
         let _ = self.weight_totals.delete();
 
         self.return_prize_to_seller();
@@ -842,11 +842,11 @@ impl Auction {
 
     // AUCTION METHODS ------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "gatedBid")]
+    #[puya_sdk::method(name = "gatedBid")]
     pub fn gated_bid(
         &self,
         payment: PaymentTransaction,
-        gateTxn: avm_sdk::gtxn::AppCallTxn,
+        gateTxn: puya_sdk::gtxn::AppCallTxn,
         marketplace: Address,
         wallet: u64,
     ) {
@@ -854,29 +854,29 @@ impl Auction {
         self.create_bid(payment, marketplace);
     }
 
-    #[avm_sdk::method(name = "gatedBid")]
+    #[puya_sdk::method(name = "gatedBid")]
     pub fn legacy_gated_bid(
         &self,
         payment: PaymentTransaction,
-        gateTxn: avm_sdk::gtxn::AppCallTxn,
+        gateTxn: puya_sdk::gtxn::AppCallTxn,
         marketplace: Address,
     ) {
         self.assert_gated(gateTxn.group_index(), true, 0);
         self.create_bid(payment, marketplace);
     }
 
-    #[avm_sdk::method(name = "bid")]
+    #[puya_sdk::method(name = "bid")]
     pub fn bid(&self, payment: PaymentTransaction, marketplace: Address) {
         self.assert_ungated();
         self.create_bid(payment, marketplace);
     }
 
-    #[avm_sdk::method(name = "gatedBidAsa")]
+    #[puya_sdk::method(name = "gatedBidAsa")]
     pub fn gated_bid_asa(
         &self,
         payment: PaymentTransaction,
         assetXfer: AssetTransferTxn,
-        gateTxn: avm_sdk::gtxn::AppCallTxn,
+        gateTxn: puya_sdk::gtxn::AppCallTxn,
         marketplace: Address,
         wallet: u64,
     ) {
@@ -884,19 +884,19 @@ impl Auction {
         self.create_bid_asa(payment, assetXfer, marketplace);
     }
 
-    #[avm_sdk::method(name = "gatedBidAsa")]
+    #[puya_sdk::method(name = "gatedBidAsa")]
     pub fn legacy_gated_bid_asa(
         &self,
         payment: PaymentTransaction,
         assetXfer: AssetTransferTxn,
-        gateTxn: avm_sdk::gtxn::AppCallTxn,
+        gateTxn: puya_sdk::gtxn::AppCallTxn,
         marketplace: Address,
     ) {
         self.assert_gated(gateTxn.group_index(), true, 0);
         self.create_bid_asa(payment, assetXfer, marketplace);
     }
 
-    #[avm_sdk::method(name = "bidAsa")]
+    #[puya_sdk::method(name = "bidAsa")]
     pub fn bid_asa(
         &self,
         payment: PaymentTransaction,
@@ -907,7 +907,7 @@ impl Auction {
         self.create_bid_asa(payment, assetXfer, marketplace);
     }
 
-    #[avm_sdk::method(name = "refundBid")]
+    #[puya_sdk::method(name = "refundBid")]
     pub fn refund_bid(&self, id: u64) {
         let (receiver, return_amount) = self.mark_refunded(id);
         if self.bid_asset.value() == 0 {
@@ -918,10 +918,10 @@ impl Auction {
     }
 
     fn mark_refunded(&self, id: u64) -> (Address, u64) {
-        avm_sdk::logged_assert!(id < self.bid_id.value() - 1, "errCrmr");
-        avm_sdk::logged_assert!(self.bids.exists(id), "errBnfd");
+        puya_sdk::logged_assert!(id < self.bid_id.value() - 1, "errCrmr");
+        puya_sdk::logged_assert!(self.bids.exists(id), "errBnfd");
         let mut bid = self.bids.get(id);
-        avm_sdk::logged_assert!(!bid.refunded, "errBarf");
+        puya_sdk::logged_assert!(!bid.refunded, "errBarf");
         bid.refunded = true;
         self.bids.set(id, bid);
 
@@ -939,19 +939,19 @@ impl Auction {
         );
     }
 
-    #[avm_sdk::method(name = "raffle")]
+    #[puya_sdk::method(name = "raffle")]
     pub fn raffle(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() > self.end_timestamp.value(),
             "errAhne"
         );
-        avm_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
-        avm_sdk::logged_assert!(self.winning_ticket.value() == 0, "errWadr");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
+        puya_sdk::logged_assert!(self.winning_ticket.value() == 0, "errWadr");
+        puya_sdk::logged_assert!(
             self.raffle_winner.value() == global::zero_address(),
             "errWafd"
         );
-        avm_sdk::logged_assert!(!self.raffle_prize_claimed.value(), "errRapc");
+        puya_sdk::logged_assert!(!self.raffle_prize_claimed.value(), "errRapc");
 
         if self.raffle_round.value() == 0 {
             self.exclude_winner_weight();
@@ -967,7 +967,7 @@ impl Auction {
             return;
         }
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::round() >= self.raffle_round.value() + BEACON_LAG_ROUNDS,
             "errNetm"
         );
@@ -976,7 +976,7 @@ impl Auction {
         let seed: Bytes = AbiCall::new(AppId(vrf_beacon), SEL_VRF_BEACON_GET).args((self.raffle_round.value(), self.salt.value())).submit_ret::<Bytes>();
 
         if seed.len() == 0 {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 global::round() >= self.raffle_round.value() + BEACON_MAX_WAIT_ROUNDS,
                 "errBnrd"
             );
@@ -997,15 +997,15 @@ impl Auction {
         self.winning_ticket.set(win);
     }
 
-    #[avm_sdk::method(name = "findWinner")]
+    #[puya_sdk::method(name = "findWinner")]
     pub fn find_winner(&self, mut iterationAmount: u64) {
-        avm_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
+        puya_sdk::logged_assert!(
             global::latest_timestamp() > self.end_timestamp.value(),
             "errAhne"
         );
-        avm_sdk::logged_assert!(self.winning_ticket.value() != 0, "errWnnf");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.winning_ticket.value() != 0, "errWnnf");
+        puya_sdk::logged_assert!(
             self.raffle_winner.value() == global::zero_address(),
             "errWafd"
         );
@@ -1037,7 +1037,7 @@ impl Auction {
             iterationAmount = remaining_in_chunk;
         }
 
-        avm_sdk::ensure_budget(iterationAmount * 60);
+        puya_sdk::ensure_budget(iterationAmount * 60);
 
         let winning_ticket = self.winning_ticket.value();
         let weights_box = self.weights.box_at(starting_index / CHUNK_SIZE);
@@ -1059,16 +1059,16 @@ impl Auction {
         });
     }
 
-    #[avm_sdk::method(name = "refundMBR")]
+    #[puya_sdk::method(name = "refundMBR")]
     pub fn refund_mbr(&self, mut iterationAmount: u64) {
-        avm_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
+        puya_sdk::logged_assert!(
             self.bid_fee.value() == 0
                 || self.raffle_winner.value() != global::zero_address()
                 || self.raffle_prize_claimed.value(),
             "errWnfd"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.bid_id.value() != self.refund_mbr_cursor.value(),
             "errArfc"
         );
@@ -1079,7 +1079,7 @@ impl Auction {
             iterationAmount = remainder;
         }
 
-        avm_sdk::ensure_budget(iterationAmount * 220);
+        puya_sdk::ensure_budget(iterationAmount * 220);
 
         let mbr = self.mbr();
         let bids_fee = mbr.bids;
@@ -1124,13 +1124,13 @@ impl Auction {
             .set(self.refund_mbr_cursor.value() + iterationAmount);
     }
 
-    #[avm_sdk::method(name = "claimPrize")]
+    #[puya_sdk::method(name = "claimPrize")]
     pub fn claim_prize(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() > self.end_timestamp.value(),
             "errAhne"
         );
-        avm_sdk::logged_assert!(!self.prize_claimed.value(), "errPacl");
+        puya_sdk::logged_assert!(!self.prize_claimed.value(), "errPacl");
 
         if self.bid_id.value() == 1 {
             self.return_prize_to_seller();
@@ -1151,13 +1151,13 @@ impl Auction {
         self.prize_claimed.set(true);
     }
 
-    #[avm_sdk::method(name = "claimRafflePrize")]
+    #[puya_sdk::method(name = "claimRafflePrize")]
     pub fn claim_raffle_prize(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.raffle_winner.value() != global::zero_address(),
             "errWnfd"
         );
-        avm_sdk::logged_assert!(!self.raffle_prize_claimed.value(), "errRapc");
+        puya_sdk::logged_assert!(!self.raffle_prize_claimed.value(), "errRapc");
 
         let pool = self.raffle_pool();
         let fees = get_nft_fees(self.akita_dao().value());
@@ -1174,23 +1174,23 @@ impl Auction {
         self.raffle_prize_claimed.set(true);
     }
 
-    #[avm_sdk::method(name = "clearWeightsBoxes")]
+    #[puya_sdk::method(name = "clearWeightsBoxes")]
     pub fn clear_weights_boxes(&self, iterationAmount: u64) -> u64 {
         let _ = iterationAmount;
         let pre_start_cancel = tx::sender() == self.seller.value()
             && self.bid_id.value() == 1
             && global::latest_timestamp() < self.start_timestamp.value();
         if !pre_start_cancel {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 global::latest_timestamp() > self.end_timestamp.value(),
                 "errAhne"
             );
-            avm_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
+            puya_sdk::logged_assert!(
                 self.bid_fee.value() == 0 || self.raffle_prize_claimed.value(),
                 "errRnpc"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 self.bid_id.value() == self.refund_mbr_cursor.value(),
                 "errNarc"
             );
@@ -1211,7 +1211,7 @@ impl Auction {
 
     // READ ONLY METHODS ----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "mbr", readonly)]
+    #[puya_sdk::method(name = "mbr", readonly)]
     pub fn mbr(&self) -> AuctionMBRData {
         AuctionMBRData {
             bids: AUCTION_MBR_BIDS + self.refund_deposit(),
@@ -1221,17 +1221,17 @@ impl Auction {
         }
     }
 
-    #[avm_sdk::method(name = "isLive", readonly)]
+    #[puya_sdk::method(name = "isLive", readonly)]
     pub fn is_live(&self) -> bool {
         self.is_live_impl()
     }
 
-    #[avm_sdk::method(name = "hasBid", readonly)]
+    #[puya_sdk::method(name = "hasBid", readonly)]
     pub fn has_bid(&self, address: Address) -> bool {
         self.bids_by_address.exists(address)
     }
 
-    #[avm_sdk::method(name = "getMinimumBidAmount", readonly)]
+    #[puya_sdk::method(name = "getMinimumBidAmount", readonly)]
     pub fn get_minimum_bid_amount(&self) -> u64 {
         self.get_minimum_bid_amount_impl()
     }

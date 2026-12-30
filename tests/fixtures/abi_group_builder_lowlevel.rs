@@ -2,9 +2,9 @@
 //! contracts produce identical approval TEAL.
 #![no_std]
 
-use avm_sdk::arc4::{Arc4Codec, abi_return};
-use avm_sdk::arc4_struct;
-use avm_sdk::{
+use puya_sdk::arc4::{Arc4Codec, abi_return};
+use puya_sdk::arc4_struct;
+use puya_sdk::{
     Address,
     AppId,
     AssetId,
@@ -19,7 +19,7 @@ use avm_sdk::{
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[arc4_struct]
@@ -32,14 +32,14 @@ pub struct Receipt {
 #[contract]
 pub trait Peer {
     #[method]
-    fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64;
+    fn peer_pay(&self, pay: puya_sdk::gtxn::PaymentTxn, value: u64) -> u64;
 
     #[method]
     fn peer_multi(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
-        axfer: avm_sdk::gtxn::AssetTransferTxn,
-        acfg: avm_sdk::gtxn::AssetConfigTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
+        axfer: puya_sdk::gtxn::AssetTransferTxn,
+        acfg: puya_sdk::gtxn::AssetConfigTxn,
         value: u64,
     ) -> Receipt;
 
@@ -105,16 +105,16 @@ macro_rules! raw_app_call_after_next_args {
 #[contract]
 impl AbiGroupBuilder {
     #[method]
-    pub fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64 {
+    pub fn peer_pay(&self, pay: puya_sdk::gtxn::PaymentTxn, value: u64) -> u64 {
         pay.amount() + value
     }
 
     #[method]
     pub fn peer_multi(
         &self,
-        pay: avm_sdk::gtxn::PaymentTxn,
-        axfer: avm_sdk::gtxn::AssetTransferTxn,
-        acfg: avm_sdk::gtxn::AssetConfigTxn,
+        pay: puya_sdk::gtxn::PaymentTxn,
+        axfer: puya_sdk::gtxn::AssetTransferTxn,
+        acfg: puya_sdk::gtxn::AssetConfigTxn,
         value: u64,
     ) -> Receipt {
         Receipt {
@@ -133,7 +133,7 @@ impl AbiGroupBuilder {
 
     #[method]
     pub fn peer_touch(&self, value: u64) {
-        avm_sdk::assert(value != 0);
+        puya_sdk::assert(value != 0);
     }
 
     #[method]

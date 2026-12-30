@@ -1,12 +1,12 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox, assert};
+use puya_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type ArrayBool = Array<bool>;
 pub type Bytes4096 = FixedBytes<4096>;
 pub type LargeBytes = Array<Bytes4096>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StructWithArrayBool {
     pub padding: LargeBytes,
@@ -16,15 +16,15 @@ pub struct StructWithArrayBool {
     pub trailing: Array<u64>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct StructArrayBoolContract {
     #[state(key = "box")]
     box_: StateBox<StructWithArrayBool>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl StructArrayBoolContract {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bootstrap(&self) {
         let mut trailing = Array::new();
         trailing.push(42u64);
@@ -39,32 +39,32 @@ impl StructArrayBoolContract {
         self.verify(ArrayBool::new());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn append(&self, value: bool) {
         self.box_.field_arr().append(value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn concat(&self, array: ArrayBool) {
         self.box_.field_arr().extend(array);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pop(&self) -> bool {
         self.box_.field_arr().pop()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get(&self, idx: u64) -> bool {
         self.box_.field_arr().get_item(idx)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set(&self, idx: u64, value: bool) {
         self.box_.field_arr().set_item(idx, value);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn verify(&self, expected: ArrayBool) {
         assert(self.box_.field_arr().read_all() == expected);
         assert(!self.box_.field_a().get());
@@ -79,5 +79,5 @@ impl StructArrayBoolContract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

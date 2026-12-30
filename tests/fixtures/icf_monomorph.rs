@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{AppId, AssetId};
+use puya_sdk::{AppId, AssetId};
 use core::panic::PanicInfo;
 
 #[panic_handler]

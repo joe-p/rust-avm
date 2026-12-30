@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt8};
-use avm_sdk::{Bytes, approval, assert, clear};
+use puya_sdk::arc4::{self, Bool, Byte, DynamicBytes, UInt8};
+use puya_sdk::{Bytes, approval, assert, clear};
 
 type TestTuple = (UInt8, UInt8, arc4::String, arc4::String, UInt8);
 type TestBooleanPacking = (
@@ -27,7 +27,7 @@ pub fn approval() -> u64 {
         arc4::String::from_str("world"),
         UInt8::from_u64(255),
     );
-    let expected_hex = Bytes::from_slice(avm_sdk::hex!("01020007000eff000568656c6c6f0005776f726c64"));
+    let expected_hex = Bytes::from_slice(puya_sdk::hex!("01020007000eff000568656c6c6f0005776f726c64"));
     let encoded = arc4::encode(t);
     assert(encoded == expected_hex);
     let decoded: TestTuple = arc4::decode(encoded);
@@ -47,7 +47,7 @@ pub fn approval() -> u64 {
         UInt8::from_u64(16),
     );
     let packed_enc = arc4::encode(packed_bools);
-    assert(packed_enc == Bytes::from_slice(avm_sdk::hex!("04bd8010")));
+    assert(packed_enc == Bytes::from_slice(puya_sdk::hex!("04bd8010")));
     let unpacked: TestBooleanPacking = arc4::decode(packed_enc);
     assert(unpacked.0 == UInt8::from_u64(4));
     assert(unpacked.10 == UInt8::from_u64(16));
@@ -69,5 +69,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

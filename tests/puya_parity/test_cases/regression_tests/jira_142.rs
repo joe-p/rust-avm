@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::UInt64;
-use avm_sdk::{arc4_struct, contract, method};
+use puya_sdk::arc4::UInt64;
+use puya_sdk::{arc4_struct, contract, method};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -24,11 +24,11 @@ impl Jira142 {
         if my_struct.foo > UInt64::from_u64(100) {
             some_subroutine(&mut my_struct);
         }
-        avm_sdk::log(my_struct.to_bytes());
+        puya_sdk::log(my_struct.to_bytes());
     }
 }
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

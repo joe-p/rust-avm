@@ -3,8 +3,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{AppId, DynamicArray, String, global};
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{AppId, DynamicArray, String, global};
 
 #[path = "../../common.rs"]
 mod common;
@@ -12,17 +12,17 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AbstractedAccountMBR",
 )]
 pub struct AbstractedAccountMBR {}
 
-#[avm_sdk::contract(name = "AbstractedAccountMBR")]
+#[puya_sdk::contract(name = "AbstractedAccountMBR")]
 impl AbstractedAccountMBR {
-    #[avm_sdk::method(name = "mbr", readonly)]
+    #[puya_sdk::method(name = "mbr", readonly)]
     pub fn mbr(
         &self,
         appId: u64,

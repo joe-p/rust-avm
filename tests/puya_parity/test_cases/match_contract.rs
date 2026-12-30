@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Address, Bytes, GlobalState, BigUInt, address, approval, clear, log, tx,
 };
 

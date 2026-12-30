@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction};
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, TxnType, global, tx,
 };
 
@@ -16,7 +16,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const FINALIZE_ASSETS_ARG_INDEX: u64 = 1;
@@ -27,7 +27,7 @@ const FINALIZE_TERMS_MIN_OUTPUT_OFFSET: u64 = 3;
 const FINALIZE_TERMS_BENEFICIARY_OFFSET: u64 = 29;
 const FINALIZE_TERMS_REFERRER_OFFSET: u64 = 61;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "HaystackRouterPlugin",
 )]
 pub struct HaystackRouterPlugin {
@@ -39,9 +39,9 @@ pub struct HaystackRouterPlugin {
     referrer_treasury: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "HaystackRouterPlugin")]
+#[puya_sdk::contract(name = "HaystackRouterPlugin")]
 impl HaystackRouterPlugin {
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         router: AppId,
@@ -74,46 +74,46 @@ impl HaystackRouterPlugin {
                 continue;
             }
             let routerCall = AppCallTxn::from_group_index(i);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 routerCall.on_completion() == OnCompletion::NoOp as u64,
                 "errIhrc"
             );
-            avm_sdk::logged_assert!(routerCall.num_app_args() > 0, "errIhrc");
+            puya_sdk::logged_assert!(routerCall.num_app_args() > 0, "errIhrc");
             if routerCall.app_args(0) != self.router_method.get().as_bytes() {
-                avm_sdk::logged_assert!(i < fundingTxnIndex, "errIhrc");
+                puya_sdk::logged_assert!(i < fundingTxnIndex, "errIhrc");
                 i += 1;
                 continue;
             }
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 !foundRouterCall && i == fundingTxnIndex + 1,
                 "errIhfd"
             );
-            avm_sdk::logged_assert!(routerCall.num_app_args() > FINALIZE_TERMS_ARG_INDEX, "errIhrc");
+            puya_sdk::logged_assert!(routerCall.num_app_args() > FINALIZE_TERMS_ARG_INDEX, "errIhrc");
 
             let assets = routerCall.app_args(FINALIZE_ASSETS_ARG_INDEX);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 assets.len() >= 18 && assets.extract_u16(0) >= 2,
                 "errIhrc"
             );
-            avm_sdk::logged_assert!(assets.extract_u64(2) == asset, "errIhfd");
-            avm_sdk::logged_assert!(assets.extract_u64(10) == outputAsset, "errIhoa");
+            puya_sdk::logged_assert!(assets.extract_u64(2) == asset, "errIhfd");
+            puya_sdk::logged_assert!(assets.extract_u64(10) == outputAsset, "errIhoa");
 
             let terms = routerCall.app_args(FINALIZE_TERMS_ARG_INDEX);
-            avm_sdk::logged_assert!(terms.len() == FINALIZE_TERMS_LENGTH, "errIhrc");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(terms.len() == FINALIZE_TERMS_LENGTH, "errIhrc");
+            puya_sdk::logged_assert!(
                 terms.extract(0, 3) == Bytes::from_slice(&FINALIZE_TERMS_HEADER),
                 "errIhrc"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 terms.extract(FINALIZE_TERMS_MIN_OUTPUT_OFFSET, 8)
                     == Bytes::from_u64(minOutputAmount),
                 "errIhmo"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 terms.extract(FINALIZE_TERMS_BENEFICIARY_OFFSET, 32) == sender.as_bytes(),
                 "errIhra"
             );
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 terms.extract(FINALIZE_TERMS_REFERRER_OFFSET, 32)
                     == self.referrer.get().as_bytes(),
                 "errIhbi"
@@ -121,7 +121,7 @@ impl HaystackRouterPlugin {
             foundRouterCall = true;
             i += 1;
         }
-        avm_sdk::logged_assert!(foundRouterCall, "errIhtr");
+        puya_sdk::logged_assert!(foundRouterCall, "errIhtr");
     }
 
     fn find_funding_txn_index(&self, asset: u64, amount: u64) -> u64 {
@@ -142,7 +142,7 @@ impl HaystackRouterPlugin {
                     i += 1;
                     continue;
                 }
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     payment.close_remainder_to() == Address::zero(),
                     "errIhfd"
                 );
@@ -155,11 +155,11 @@ impl HaystackRouterPlugin {
                     i += 1;
                     continue;
                 }
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     transfer.asset_sender() == Address::zero(),
                     "errIhfd"
                 );
-                avm_sdk::logged_assert!(
+                puya_sdk::logged_assert!(
                     transfer.asset_close_to() == Address::zero(),
                     "errIhfd"
                 );
@@ -167,12 +167,12 @@ impl HaystackRouterPlugin {
                 i += 1;
                 continue;
             }
-            avm_sdk::logged_assert!(funding.rekey_to() == Address::zero(), "errIhfd");
-            avm_sdk::logged_assert!(fundingTxnIndex == global::group_size(), "errIhfd");
+            puya_sdk::logged_assert!(funding.rekey_to() == Address::zero(), "errIhfd");
+            puya_sdk::logged_assert!(fundingTxnIndex == global::group_size(), "errIhfd");
             fundingTxnIndex = i;
             i += 1;
         }
-        avm_sdk::logged_assert!(fundingTxnIndex < global::group_size(), "errIhfd");
+        puya_sdk::logged_assert!(fundingTxnIndex < global::group_size(), "errIhfd");
         fundingTxnIndex
     }
 
@@ -186,7 +186,7 @@ impl HaystackRouterPlugin {
         outputAsset: u64,
         minOutputAmount: u64,
     ) {
-        avm_sdk::logged_assert!(amount > 0, "errIhfd");
+        puya_sdk::logged_assert!(amount > 0, "errIhfd");
         let fundingTxnIndex = self.find_funding_txn_index(asset, amount);
         let fundingAccount = Transaction(fundingTxnIndex).sender();
         self.assert_router_call(
@@ -211,7 +211,7 @@ impl HaystackRouterPlugin {
         }
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn swap(
         &self,
         wallet: AppId,

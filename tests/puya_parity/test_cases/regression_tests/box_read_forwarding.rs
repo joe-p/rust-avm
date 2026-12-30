@@ -1,31 +1,31 @@
 #![no_std]
 
-use avm_sdk::{Array, BoxRef, Bytes, StateBox, arc4, assert, tx};
+use puya_sdk::{Array, BoxRef, Bytes, StateBox, arc4, assert, tx};
 
 pub type UInt64Array = Array<arc4::UInt64>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Inner {
     pub x: arc4::UInt64,
     pub arr: UInt64Array,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NativeInner {
     pub x: u64,
     pub arr: Array<u64>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct NativeOuter {
     pub y: u64,
     pub inner: NativeInner,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct BoxReadForwarding {
     b: BoxRef,
     a: StateBox<UInt64Array>,
@@ -35,9 +35,9 @@ pub struct BoxReadForwarding {
     o: StateBox<NativeOuter>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl BoxReadForwarding {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn run_all(&self) {
         self.b.put(Bytes::from_slice(b"abcd"));
         self.a.set(UInt64Array::from((
@@ -79,7 +79,7 @@ impl BoxReadForwarding {
         self.native_field_copy_iterated_while_modified();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pad(&self) {}
 
     #[inline(never)]
@@ -235,5 +235,5 @@ impl BoxReadForwarding {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

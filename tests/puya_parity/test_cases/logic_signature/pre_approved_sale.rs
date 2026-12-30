@@ -1,14 +1,14 @@
 #![no_std]
 
-use avm_sdk::{Address, AssetId, assert, global, gtxn, template_var};
-use avm_sdk::gtxn::TransactionBase;
+use puya_sdk::{Address, AssetId, assert, global, gtxn, template_var};
+use puya_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 pub fn pre_approved_sale() -> bool {
     let pay_txn = gtxn::PaymentTransaction::from_group_index(0);
     let asset_txn = gtxn::AssetTransferTransaction::from_group_index(1);

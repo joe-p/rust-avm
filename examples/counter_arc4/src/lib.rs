@@ -1,7 +1,7 @@
 //! Phase 3 ARC-4 / ARC-56 contract example: Counter + BoxMap user ledger.
 #![no_std]
 
-use avm_sdk::{Address, BoxMap, GlobalState, assert, contract, global, packed, tx};
+use puya_sdk::{Address, BoxMap, GlobalState, assert, contract, global, packed, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]

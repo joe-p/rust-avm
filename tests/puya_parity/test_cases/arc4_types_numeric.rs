@@ -1,9 +1,9 @@
 #![no_std]
 
-use avm_sdk::arc4::{
+use puya_sdk::arc4::{
     self, BigUFixed, BigUIntN, Byte, UFixed, UInt, UInt8, UInt16, UInt32, UInt64, UInt512,
 };
-use avm_sdk::{Bytes, OnCompletion, BigUInt, approval, assert, clear, tx};
+use puya_sdk::{Bytes, OnCompletion, BigUInt, approval, assert, clear, tx};
 
 type Decimal = UFixed<64, 10>;
 
@@ -27,18 +27,18 @@ pub fn approval() -> u64 {
     assert(cond512.as_u64() > 0);
     assert(from_args.as_u64() == tx::num_app_args());
 
-    let d1: Decimal = avm_sdk::ufixed!("145.6853943940", 64, 10);
+    let d1: Decimal = puya_sdk::ufixed!("145.6853943940", 64, 10);
     assert(d1.as_bytes() == Bytes::from_u64(1456853943940));
     assert(d1.len() == 8);
-    assert(avm_sdk::ufixed!("145.0", 64, 10).as_bytes() == Bytes::from_u64(1450000000000));
-    assert(avm_sdk::ufixed!("1e3", 64, 10).as_bytes() == Bytes::from_u64(10000000000000));
-    assert(avm_sdk::ufixed!("1.0", 64, 10).as_bytes() == Bytes::from_u64(10000000000));
-    assert(avm_sdk::ufixed!("0.0", 64, 10) == Decimal::default());
-    assert(avm_sdk::ufixed!("0.00000001", 64, 10).as_bytes() == Bytes::from_u64(100));
-    assert(avm_sdk::ufixed!("1E-9", 64, 10).as_bytes() == Bytes::from_u64(10));
-    assert(avm_sdk::ufixed!("0.0000000001", 64, 10).as_bytes() == Bytes::from_u64(1));
+    assert(puya_sdk::ufixed!("145.0", 64, 10).as_bytes() == Bytes::from_u64(1450000000000));
+    assert(puya_sdk::ufixed!("1e3", 64, 10).as_bytes() == Bytes::from_u64(10000000000000));
+    assert(puya_sdk::ufixed!("1.0", 64, 10).as_bytes() == Bytes::from_u64(10000000000));
+    assert(puya_sdk::ufixed!("0.0", 64, 10) == Decimal::default());
+    assert(puya_sdk::ufixed!("0.00000001", 64, 10).as_bytes() == Bytes::from_u64(100));
+    assert(puya_sdk::ufixed!("1E-9", 64, 10).as_bytes() == Bytes::from_u64(10));
+    assert(puya_sdk::ufixed!("0.0000000001", 64, 10).as_bytes() == Bytes::from_u64(1));
     assert(
-        avm_sdk::ufixed!("1844674407.3709551615", 64, 10).as_bytes() == Bytes::from_u64(u64::MAX),
+        puya_sdk::ufixed!("1844674407.3709551615", 64, 10).as_bytes() == Bytes::from_u64(u64::MAX),
     );
 
     let max_512_bytes = !Bytes::bzero(64);
@@ -73,5 +73,5 @@ pub fn clear() -> u64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

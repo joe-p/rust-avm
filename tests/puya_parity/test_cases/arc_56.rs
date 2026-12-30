@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::arc4::{self, Address, DynamicBytes, UInt8, UInt64};
-use avm_sdk::{
+use puya_sdk::arc4::{self, Address, DynamicBytes, UInt8, UInt64};
+use puya_sdk::{
     BoxMap, Bytes, DynamicArray, GlobalState, LocalState, StateBox, StaticArray, String,
     arc4_struct, assert, bare, contract, event, method,
 };
@@ -107,7 +107,7 @@ impl Contract {
             bar: UInt8::from_u64(42),
         });
         arc4::emit_raw(
-            avm_sdk::selector!("Anonymous(string,(byte[],uint8))"),
+            puya_sdk::selector!("Anonymous(string,(byte[],uint8))"),
             (
                 String::from_str("hello"),
                 SharedStruct {
@@ -122,7 +122,7 @@ impl Contract {
     pub fn conditional_emit(&self, should_emit: bool) {
         if should_emit {
             arc4::emit_raw(
-                avm_sdk::selector!("Anonymous2((uint64,uint64),(byte[],uint8))"),
+                puya_sdk::selector!("Anonymous2((uint64,uint64),(byte[],uint8))"),
                 (
                     EventOnly {
                         x: UInt64::from_u64(42),
@@ -173,5 +173,5 @@ impl Contract {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Array, GlobalState, LocalState, StateBox, arc4_struct, contract, method, tx};
+use puya_sdk::{Array, GlobalState, LocalState, StateBox, arc4_struct, contract, method, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

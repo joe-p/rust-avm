@@ -1,7 +1,7 @@
 #![no_std]
 
-use avm_sdk::itxn;
-use avm_sdk::{AppId, Arc4Codec, Bytes, TxnType, assert, contract, method, selector, template_var};
+use puya_sdk::itxn;
+use puya_sdk::{AppId, Arc4Codec, Bytes, TxnType, assert, contract, method, selector, template_var};
 
 #[contract]
 pub struct ReferenceApp;
@@ -40,5 +40,5 @@ impl ReferenceApp {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

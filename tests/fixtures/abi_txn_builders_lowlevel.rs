@@ -2,19 +2,19 @@
 //! contracts produce identical TEAL.
 #![no_std]
 
-use avm_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, OnCompletion, TxnType, itxn};
+use puya_sdk::{Address, AppId, Arc4Codec, AssetId, Bytes, OnCompletion, TxnType, itxn};
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(avm_version = 12)]
+#[puya_sdk::contract(avm_version = 12)]
 pub struct AbiTxnBuilders;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl AbiTxnBuilders {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn payment(
         &self,
@@ -37,7 +37,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn asset_transfer(
         &self,
@@ -64,7 +64,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn asset_config(
         &self,
@@ -101,7 +101,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn asset_freeze(
         &self,
@@ -124,7 +124,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn key_registration(
         &self,
@@ -155,7 +155,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn application_call(
         &self,
@@ -190,7 +190,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn application_call_pages(&self) {
         itxn::begin();
         itxn::field_approval_program_pages(Bytes::from_slice(b"\x0a\x81"));
@@ -204,7 +204,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn abi_call_fields(
         &self,
@@ -222,7 +222,7 @@ impl AbiTxnBuilders {
         asset_b: AssetId,
         other_app: AppId,
     ) {
-        let selector = avm_sdk::selector!("with_fields(uint64,address)void");
+        let selector = puya_sdk::selector!("with_fields(uint64,address)void");
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
         itxn::field_receiver(receiver);
@@ -255,9 +255,9 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn abi_call_pages(&self, app_id: AppId, sender: Address, account: Address) {
-        let selector = avm_sdk::selector!("pages()void");
+        let selector = puya_sdk::selector!("pages()void");
         itxn::begin();
         itxn::field_application_id(app_id);
         itxn::field_application_args(Bytes::from_slice(selector));
@@ -273,7 +273,7 @@ impl AbiTxnBuilders {
         itxn::submit();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn abi_call_group_all_kinds(
         &self,
         app_id: AppId,
@@ -281,7 +281,7 @@ impl AbiTxnBuilders {
         asset: AssetId,
         other_app: AppId,
     ) {
-        let selector = avm_sdk::selector!("group_all()void");
+        let selector = puya_sdk::selector!("group_all()void");
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
         itxn::field_receiver(receiver);

@@ -1,11 +1,11 @@
 #![no_std]
 
-use avm_sdk::arc4::AbiPayment;
-use avm_sdk::{assert, itxn, tx};
+use puya_sdk::arc4::AbiPayment;
+use puya_sdk::{assert, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[derive(Copy, Clone)]
@@ -19,12 +19,12 @@ struct Hmmm {
     bar: PaymentResult,
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct ItxnNamedTuple;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl ItxnNamedTuple {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn named_tuple_itxn(&self, amt: u64) {
         AbiPayment::new(tx::sender(), amt).submit();
         let hmm = Hmmm {
@@ -36,7 +36,7 @@ impl ItxnNamedTuple {
         assert(hmm.bar.amount == 0);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn named_tuple_itxn2(&self, amt: u64) {
         AbiPayment::new(tx::sender(), amt).submit();
         let txn = Hmmm {
@@ -49,7 +49,7 @@ impl ItxnNamedTuple {
         assert(txn.amount == 0);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn named_tuple_itxn3(&self, amt: u64) {
         AbiPayment::new(tx::sender(), amt).submit();
         let hmmm = Hmmm {

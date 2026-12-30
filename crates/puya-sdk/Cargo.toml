@@ -1,0 +1,9 @@
+[package]
+name = "puya-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "no_std Algorand AVM SDK types, storage primitives, and intrinsics"
+
+[dependencies]
+puya-macros = { path = "../puya-macros" }

@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::gtxn::{AppCallTxn, PaymentTransaction};
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::gtxn::{AppCallTxn, PaymentTransaction};
+use puya_sdk::{
     Address, Array, BoxMap, Bytes, GlobalState, String, TxnType, global, intrinsics, itxn, tx,
 };
 
@@ -15,10 +15,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Poll",
 )]
 pub struct Poll {
@@ -63,11 +63,11 @@ pub struct Poll {
 
 impl AkitaBaseState for Poll {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Poll",
 )]
 impl Poll {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.votes_one.set(0);
         self.votes_two.set(0);
@@ -102,20 +102,20 @@ impl Poll {
         if poll_type == POLL_TYPE_SINGLE_CHOICE as u64
             || poll_type == POLL_TYPE_SINGLE_CHOICE_IMPACT as u64
         {
-            avm_sdk::logged_assert!(votes.len() == 1, "errIvct");
+            puya_sdk::logged_assert!(votes.len() == 1, "errIvct");
             let vote = votes.get(0);
-            avm_sdk::logged_assert!(vote <= self.option_count.value() - 1, "errIvop");
+            puya_sdk::logged_assert!(vote <= self.option_count.value() - 1, "errIvop");
             self.add_impact_to_option(vote, impact);
         } else {
-            avm_sdk::logged_assert!(votes.len() <= self.max_selected.value(), "errIvct");
+            puya_sdk::logged_assert!(votes.len() <= self.max_selected.value(), "errIvct");
             let len = votes.len();
             let mut i: u64 = 0;
             while i < len {
                 let vote = votes.get(i);
-                avm_sdk::logged_assert!(vote <= self.option_count.value() - 1, "errIvop");
+                puya_sdk::logged_assert!(vote <= self.option_count.value() - 1, "errIvop");
                 let mut j = i + 1;
                 while j < len {
-                    avm_sdk::logged_assert!(vote != votes.get(j), "errIvop");
+                    puya_sdk::logged_assert!(vote != votes.get(j), "errIvop");
                     j += 1;
                 }
                 self.add_impact_to_option(vote, impact);
@@ -127,7 +127,7 @@ impl Poll {
         self.box_count.set(self.box_count.value() + 1);
     }
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(
         &self,
         akitaDAO: u64,
@@ -139,13 +139,13 @@ impl Poll {
         options: Array<String>,
         gateID: u64,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 != 0,
             "errBdep"
         );
-        avm_sdk::logged_assert!(global::latest_timestamp() < endTime, "errIetm");
+        puya_sdk::logged_assert!(global::latest_timestamp() < endTime, "errIetm");
         let pt = r#type.as_u64();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             pt == POLL_TYPE_SINGLE_CHOICE as u64
                 || pt == POLL_TYPE_MULTIPLE_CHOICE as u64
                 || pt == POLL_TYPE_SINGLE_CHOICE_IMPACT as u64
@@ -160,7 +160,7 @@ impl Poll {
         self.funder.set(funder);
         self.question.set(question);
 
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             options.len() >= 2 && options.len() <= 5,
             "errIopc"
         );
@@ -168,7 +168,7 @@ impl Poll {
         if pt == POLL_TYPE_MULTIPLE_CHOICE as u64
             || pt == POLL_TYPE_MULTIPLE_CHOICE_IMPACT as u64
         {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 maxSelected >= 2 && maxSelected <= options.len() - 1,
                 "errImxs"
             );
@@ -191,13 +191,13 @@ impl Poll {
         }
     }
 
-    #[avm_sdk::method(name = "deleteBoxes")]
+    #[puya_sdk::method(name = "deleteBoxes")]
     pub fn delete_boxes(&self, addresses: Array<Address>) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() > self.end_time.value(),
             "errPact"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.funder.value().account,
             "errNcre"
         );
@@ -206,7 +206,7 @@ impl Poll {
         let mut i: u64 = 0;
         while i < len {
             let address = addresses.get(i);
-            avm_sdk::logged_assert!(self.votes.exists(address), "errNvot");
+            puya_sdk::logged_assert!(self.votes.exists(address), "errNvot");
             let record = self.votes.box_key(address);
             let _ = self.votes.delete(address);
             let (receiver, amount) = release_deposit(record, address, POLL_VOTES_MBR);
@@ -226,17 +226,17 @@ impl Poll {
         }
     }
 
-    #[avm_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
     pub fn delete_application(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == global::creator_address(),
             "errMcff"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() > self.end_time.value(),
             "errPact"
         );
-        avm_sdk::logged_assert!(self.box_count.value() == 0, "errShvb");
+        puya_sdk::logged_assert!(self.box_count.value() == 0, "errShvb");
 
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
@@ -245,26 +245,26 @@ impl Poll {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "gatedVote")]
+    #[puya_sdk::method(name = "gatedVote")]
     pub fn gated_vote(
         &self,
         mbrPayment: PaymentTransaction,
         gateTxn: AppCallTxn,
         votes: Array<u64>,
     ) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() <= self.end_time.value(),
             "errPend"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.votes.exists(tx::sender()),
             "errAvot"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             votes.len() <= 5 && votes.len() >= 1,
             "errIvot"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             gate_check(
                 gateTxn.group_index(),
                 self.akita_dao().value(),
@@ -274,11 +274,11 @@ impl Poll {
             "errFgte"
         );
         assert_plain_payment(mbrPayment);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.amount()
                 == POLL_VOTES_MBR + sponsor_cost(mbrPayment.sender(), tx::sender()),
             "errIpay"
@@ -292,27 +292,27 @@ impl Poll {
         );
     }
 
-    #[avm_sdk::method(name = "vote")]
+    #[puya_sdk::method(name = "vote")]
     pub fn vote(&self, mbrPayment: PaymentTransaction, votes: Array<u64>) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::latest_timestamp() <= self.end_time.value(),
             "errPend"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.votes.exists(tx::sender()),
             "errAvot"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             votes.len() <= 5 && votes.len() >= 1,
             "errIvot"
         );
-        avm_sdk::logged_assert!(self.gate_id.value() == 0, "errHgte");
+        puya_sdk::logged_assert!(self.gate_id.value() == 0, "errHgte");
         assert_plain_payment(mbrPayment);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.amount()
                 == POLL_VOTES_MBR + sponsor_cost(mbrPayment.sender(), tx::sender()),
             "errIpay"
@@ -326,7 +326,7 @@ impl Poll {
         );
     }
 
-    #[avm_sdk::method(name = "hasVoted", readonly)]
+    #[puya_sdk::method(name = "hasVoted", readonly)]
     pub fn has_voted(&self, user: Address) -> bool {
         self.votes.exists(user)
     }

@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{assert, scratch};
+use puya_sdk::{assert, scratch};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 fn count_odd(f: bool) -> u64 {
@@ -21,18 +21,18 @@ fn count_odd(f: bool) -> u64 {
     scratch::load_u64(1)
 }
 
-#[avm_sdk::contract(scratch_slots = "0,1")]
+#[puya_sdk::contract(scratch_slots = "0,1")]
 pub struct InlinedConstantBranchLoop;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl InlinedConstantBranchLoop {
-    #[avm_sdk::approval]
+    #[puya_sdk::approval]
     pub fn approval_program(&self) -> bool {
         assert(count_odd(false) == 3);
         true
     }
 
-    #[avm_sdk::clear]
+    #[puya_sdk::clear]
     pub fn clear_state_program(&self) -> bool {
         true
     }

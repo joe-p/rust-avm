@@ -4,7 +4,7 @@
 //! array mutations should be rewritten into in-place box_extract/box_replace/
 //! box_resize/box_splice operations by Puya's aggregate box pass.
 
-use avm_sdk::{Array, StateBox, arc4_struct, contract, method};
+use puya_sdk::{Array, StateBox, arc4_struct, contract, method};
 
 #[arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -55,5 +55,5 @@ impl BoxArrayFusion {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
+use puya_sdk::{
     Address,
     AppId,
     Arc4Codec,
@@ -35,7 +35,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[derive(Copy, Clone)]
@@ -46,7 +46,7 @@ struct RoyaltyAmounts {
     seller: u64,
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Raffle",
     avm_version = "11",
 )]
@@ -116,7 +116,7 @@ pub struct Raffle {
 impl AkitaBaseState for Raffle {}
 impl FeeGeneratorState for Raffle {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Raffle",
 )]
 impl Raffle {
@@ -311,7 +311,7 @@ impl Raffle {
             } else {
                 MAX_BOX_SKIPS_PER_CALL
             };
-            avm_sdk::ensure_budget(skips * 60 + 300);
+            puya_sdk::ensure_budget(skips * 60 + 300);
         }
 
         while skipped < MAX_BOX_SKIPS_PER_CALL
@@ -481,7 +481,7 @@ impl Raffle {
 
     // ---- LIFE CYCLE METHODS ----
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         prize: u64,
@@ -549,7 +549,7 @@ impl Raffle {
         self.find_winner_cursors.set(FindWinnerCursors { index: 0, amountIndex: 1 });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn init(&self, payment: PaymentTxn, weightListLength: u64) {
         let _ = weightListLength;
         logged_assert!(
@@ -564,7 +564,7 @@ impl Raffle {
         let _ = self.weight_totals.create(0);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setMinEntries(&self, minEntries: u64) {
         logged_assert!(tx::sender() == self.seller.get(), "errNslr");
         logged_assert!(self.entry_count.get() == 0, "errAent");
@@ -575,7 +575,7 @@ impl Raffle {
         self.min_entries.set(minEntries);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn refundMBR(&self, iterationAmount: u64) {
         logged_assert!(self.prize_claimed.get() != 0, "errPncl");
         logged_assert!(
@@ -595,7 +595,7 @@ impl Raffle {
         };
 
         let entryTotalMBR = self.entry_deposit();
-        avm_sdk::ensure_budget(iteration_amount * 260);
+        puya_sdk::ensure_budget(iteration_amount * 260);
 
         let mut n: u64 = 0;
         while n < iteration_amount {
@@ -622,7 +622,7 @@ impl Raffle {
             .set(self.refund_mbr_cursor.get() + iteration_amount);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn clearWeightsBoxes(&self) -> u64 {
         logged_assert!(self.prize_claimed.get() != 0, "errPncl");
         logged_assert!(
@@ -641,7 +641,7 @@ impl Raffle {
         returnAmount
     }
 
-    #[avm_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
     pub fn deleteApplication(&self) {
         logged_assert!(
             tx::sender() == global::creator_address(),
@@ -696,7 +696,7 @@ impl Raffle {
 
     // ---- RAFFLE METHODS ----
 
-    #[avm_sdk::method(name = "gatedEnter")]
+    #[puya_sdk::method(name = "gatedEnter")]
     pub fn gatedEnter(
         &self,
         gateTxn: AppCallTxn,
@@ -708,7 +708,7 @@ impl Raffle {
         self.enter_impl(payment, marketplace, true);
     }
 
-    #[avm_sdk::method(name = "gatedEnter")]
+    #[puya_sdk::method(name = "gatedEnter")]
     pub fn legacyGatedEnter(
         &self,
         gateTxn: AppCallTxn,
@@ -719,12 +719,12 @@ impl Raffle {
         self.enter_impl(payment, marketplace, true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn enter(&self, payment: PaymentTxn, marketplace: Address) {
         self.enter_impl(payment, marketplace, false);
     }
 
-    #[avm_sdk::method(name = "gatedEnterAsa")]
+    #[puya_sdk::method(name = "gatedEnterAsa")]
     pub fn gatedEnterAsa(
         &self,
         gateTxn: AppCallTxn,
@@ -737,7 +737,7 @@ impl Raffle {
         self.enter_asa_impl(payment, assetXfer, marketplace, true);
     }
 
-    #[avm_sdk::method(name = "gatedEnterAsa")]
+    #[puya_sdk::method(name = "gatedEnterAsa")]
     pub fn legacyGatedEnterAsa(
         &self,
         gateTxn: AppCallTxn,
@@ -749,7 +749,7 @@ impl Raffle {
         self.enter_asa_impl(payment, assetXfer, marketplace, true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn enterAsa(
         &self,
         payment: PaymentTxn,
@@ -759,24 +759,24 @@ impl Raffle {
         self.enter_asa_impl(payment, assetXfer, marketplace, false);
     }
 
-    #[avm_sdk::method(name = "gatedAdd")]
+    #[puya_sdk::method(name = "gatedAdd")]
     pub fn gatedAdd(&self, gateTxn: AppCallTxn, payment: PaymentTxn, wallet: u64) {
         self.assert_gate(gateTxn, false, wallet);
         self.add_impl(payment, true);
     }
 
-    #[avm_sdk::method(name = "gatedAdd")]
+    #[puya_sdk::method(name = "gatedAdd")]
     pub fn legacyGatedAdd(&self, gateTxn: AppCallTxn, payment: PaymentTxn) {
         self.assert_gate(gateTxn, true, 0);
         self.add_impl(payment, true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn add(&self, payment: PaymentTxn) {
         self.add_impl(payment, false);
     }
 
-    #[avm_sdk::method(name = "gatedAddAsa")]
+    #[puya_sdk::method(name = "gatedAddAsa")]
     pub fn gatedAddAsa(
         &self,
         gateTxn: AppCallTxn,
@@ -787,18 +787,18 @@ impl Raffle {
         self.add_asa_impl(assetXfer, true);
     }
 
-    #[avm_sdk::method(name = "gatedAddAsa")]
+    #[puya_sdk::method(name = "gatedAddAsa")]
     pub fn legacyGatedAddAsa(&self, gateTxn: AppCallTxn, assetXfer: AssetTransferTxn) {
         self.assert_gate(gateTxn, true, 0);
         self.add_asa_impl(assetXfer, true);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addAsa(&self, assetXfer: AssetTransferTxn) {
         self.add_asa_impl(assetXfer, false);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn raffle(&self) {
         logged_assert!(
             global::latest_timestamp() > self.end_timestamp.get(),
@@ -854,7 +854,7 @@ impl Raffle {
         self.winning_ticket.set(rngResult);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn findWinner(&self, iterationAmount: u64) {
         logged_assert!(
             global::latest_timestamp() > self.end_timestamp.get(),
@@ -895,7 +895,7 @@ impl Raffle {
         if iteration_amount > remainingInChunk {
             iteration_amount = remainingInChunk;
         }
-        avm_sdk::ensure_budget(iteration_amount * 40);
+        puya_sdk::ensure_budget(iteration_amount * 40);
 
         let winningTicket = self.winning_ticket.get();
         let key = self.weights.box_key(startingIndex / CHUNK_SIZE);
@@ -917,7 +917,7 @@ impl Raffle {
         });
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn claimRafflePrize(&self) {
         let winner = self.winner.get();
         logged_assert!(winner != global::zero_address(), "errWnfd");
@@ -975,7 +975,7 @@ impl Raffle {
 
     // ---- READ ONLY METHODS ----
 
-    #[avm_sdk::method(readonly = true)]
+    #[puya_sdk::method(readonly = true)]
     pub fn mbr(&self) -> RaffleMBRData {
         RaffleMBRData {
             entries: self.entry_deposit() - ENTRIES_BY_ADDRESS_MBR,
@@ -984,13 +984,13 @@ impl Raffle {
         }
     }
 
-    #[avm_sdk::method(name = "isLive", readonly = true)]
+    #[puya_sdk::method(name = "isLive", readonly = true)]
     pub fn isLive(&self) -> bool {
         global::latest_timestamp() >= self.start_timestamp.get()
             && global::latest_timestamp() <= self.end_timestamp.get()
     }
 
-    #[avm_sdk::method(name = "getState")]
+    #[puya_sdk::method(name = "getState")]
     pub fn getState(&self) -> RaffleState {
         RaffleState {
             ticketAsset: self.ticket_asset.get(),

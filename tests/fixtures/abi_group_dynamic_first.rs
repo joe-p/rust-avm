@@ -3,13 +3,13 @@
 //! no closures/runtime arrays.
 #![no_std]
 
-use avm_sdk::arc4::{AbiGroup, AbiPayment};
-use avm_sdk::arc4_struct;
-use avm_sdk::{Address, AppId, contract};
+use puya_sdk::arc4::{AbiGroup, AbiPayment};
+use puya_sdk::arc4_struct;
+use puya_sdk::{Address, AppId, contract};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[arc4_struct]
@@ -49,7 +49,7 @@ impl DynamicFirst {
     ) -> u64 {
         let group = AbiGroup::new().push_if(flag, AbiPayment::new(receiver, amount));
         group
-            .call(crate::__avm_client_Target::record(target, value))
+            .call(crate::__puya_client_Target::record(target, value))
             .submit_ret()
             .total
     }
@@ -63,7 +63,7 @@ impl DynamicFirst {
         value: u64,
     ) -> u64 {
         let group = AbiGroup::new_counted().push(AbiPayment::new(receiver, amount));
-        let (ret, receipt) = crate::__avm_client_Target::record(target, value)
+        let (ret, receipt) = crate::__puya_client_Target::record(target, value)
             .with_group(group)
             .submit_ret_receipt();
         ret.total + receipt.app_call_group_index + receipt.group_size

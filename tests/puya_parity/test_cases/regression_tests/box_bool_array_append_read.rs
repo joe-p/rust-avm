@@ -1,19 +1,19 @@
 #![no_std]
 
-use avm_sdk::{Array, ReferenceArray, StateBox, arc4, assert};
+use puya_sdk::{Array, ReferenceArray, StateBox, arc4, assert};
 
 pub type BoolArray = Array<arc4::Bool>;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct BoxBoolArrayAppendRead {
     boxed: StateBox<BoolArray>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl BoxBoolArrayAppendRead {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_round_trip(&self) {
-        avm_sdk::ensure_budget(40_000);
+        puya_sdk::ensure_budget(40_000);
         let n = 17u64;
         self.boxed.set(BoolArray::new());
         let view = self.boxed.as_view();
@@ -64,7 +64,7 @@ impl BoxBoolArrayAppendRead {
         assert(!view.get_item(n + 3).native() && view.get_item(n + 4).native());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn box_out_of_bounds(&self) -> bool {
         self.boxed.set(BoolArray::from((
             arc4::Bool::new(true),
@@ -76,5 +76,5 @@ impl BoxBoolArrayAppendRead {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

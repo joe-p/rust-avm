@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Arc4Vec, Bytes, FixedBytes, GlobalState, BigUInt, contract, crypto, method};
+use puya_sdk::{Arc4Vec, Bytes, FixedBytes, GlobalState, BigUInt, contract, crypto, method};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

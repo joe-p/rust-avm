@@ -5,9 +5,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiPayment;
-use avm_sdk::gtxn::{PaymentTransaction, Transaction};
-use avm_sdk::{
+use puya_sdk::arc4::AbiPayment;
+use puya_sdk::gtxn::{PaymentTransaction, Transaction};
+use puya_sdk::{
     AppId,
     Arc4Codec,
     Bytes,
@@ -26,17 +26,17 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-const CREATE_CONSENSUS: &[u8; 4] = avm_sdk::selector!("create(byte[])void");
+const CREATE_CONSENSUS: &[u8; 4] = puya_sdk::selector!("create(byte[])void");
 
 /// Compiled-inside `GuildConsensusCreateStub.clearStateProgram` template
 /// (`#pragma version 13; pushint 1; return`, base64 `DYEBQw==`).
 const CLEAR_STUB_PROGRAM: [u8; 4] = [0x0d, 0x81, 0x01, 0x43];
 const CLEAR_STUB_PROGRAM_LEN: u64 = 4;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "GuildConsensusFactory",
     avm_version = 13,
     state_totals(global_bytes = 56, global_uints = 8)
@@ -46,15 +46,15 @@ pub struct GuildConsensusFactory {}
 impl AkitaBaseState for GuildConsensusFactory {}
 impl ProgramRegistryState for GuildConsensusFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "GuildConsensusFactory",
 )]
 impl GuildConsensusFactory {
     // LIFE CYCLE METHODS ---------------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !version.is_empty() && akitaDAO.0 > 0,
             "errGfcf"
         );
@@ -64,7 +64,7 @@ impl GuildConsensusFactory {
 
     // PROGRAM REGISTRY METHODS ---------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "initProgram")]
+    #[puya_sdk::method(name = "initProgram")]
     pub fn init_program(
         &self,
         mbrPayment: PaymentTransaction,
@@ -73,29 +73,29 @@ impl GuildConsensusFactory {
     ) {
         let name = programName;
         self.validate_program_name(name);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             name != String::from_str("guild"),
             "errGfty"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.programs().exists(name),
             "errGfex"
         );
         self.initialize_program(mbrPayment, name, size);
     }
 
-    #[avm_sdk::method(name = "newConsensus")]
+    #[puya_sdk::method(name = "newConsensus")]
     pub fn new_consensus(
         &self,
         payment: PaymentTransaction,
         consensusName: String,
         governanceConfig: Bytes,
     ) -> AppId {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 != 0,
             "errGfac"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             payment_matches(
                 payment,
                 global::caller_application_address(),
@@ -136,15 +136,15 @@ impl GuildConsensusFactory {
         consensus
     }
 
-    #[avm_sdk::method(name = "cost", readonly)]
+    #[puya_sdk::method(name = "cost", readonly)]
     pub fn cost(&self, consensusName: String) -> u64 {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             consensusName != String::from_str("guild"),
             "errGfty"
         );
         self.require_program(consensusName);
         let first_byte = self.programs().box_at(consensusName).extract(0, 1);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             intrinsics::btoi(first_byte) == 13,
             "errGfcf"
         );

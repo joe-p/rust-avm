@@ -1,24 +1,24 @@
 #![no_std]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{
     Address, AppId, Arc4Codec, AssetId, Bytes, DynamicBytes, String, TxnType, BigUInt, arc4, assert,
     global, itxn,
 };
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LogMessage {
     pub level: u64,
     pub message: String,
 }
 
-#[avm_macros::arc4_struct]
+#[puya_macros::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LogStruct {
     pub level: arc4::UInt64,
@@ -27,24 +27,24 @@ pub struct LogStruct {
 
 #[inline(always)]
 fn call_echo(app: AppId, s: &str) -> arc4::String {
-    AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+    AbiCall::new(app, puya_macros::selector!("echo(string)string"))
         .args((arc4::String::from_str(s),))
         .submit_ret::<arc4::String>()
 }
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct Greeter;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl Greeter {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_is_a_b(&self, a: Bytes, b: Bytes, app: AppId) {
-        AbiCall::new(app, avm_macros::selector!("is_a_b(byte[],byte[])void"))
+        AbiCall::new(app, puya_macros::selector!("is_a_b(byte[],byte[])void"))
             .args((a, b))
             .submit();
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_method_selector_kinds(&self, app: AppId) {
         assert(call_echo(app, "test1").native() == String::from_str("echo: test1"));
         assert(call_echo(app, "test2").native() == String::from_str("echo: test2"));
@@ -53,10 +53,10 @@ impl Greeter {
         assert(call_echo(app, "test5").native() == String::from_str("echo: test5"));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_method_overload(&self, app: AppId) {
         // Lazy `itxn.abi_call(...).submit()` does not decode LastLog unless `.result` is read.
-        AbiCall::new(app, avm_macros::selector!("echo(string)string"))
+        AbiCall::new(app, puya_macros::selector!("echo(string)string"))
             .args((arc4::String::from_str("typed + ignore"),))
             .submit();
         assert(
@@ -68,9 +68,9 @@ impl Greeter {
         assert(res.native() == String::from_str("echo: tuple"));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_native_uint64(&self, app: AppId) {
-        let sel = avm_macros::selector!("echo_native_uint64(uint64)uint64");
+        let sel = puya_macros::selector!("echo_native_uint64(uint64)uint64");
         let r1 = AbiCall::new(app, sel).args((1u64,)).submit_ret::<u64>();
         assert(r1 == 2);
         let r2 = AbiCall::new(app, sel)
@@ -79,18 +79,18 @@ impl Greeter {
         assert(r2 == r1);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_native_biguint(&self, app: AppId) {
-        let sel = avm_macros::selector!("echo_native_biguint(uint512)uint512");
+        let sel = puya_macros::selector!("echo_native_biguint(uint512)uint512");
         let r1 = AbiCall::new(app, sel)
             .args((BigUInt::from_u64(2),))
             .submit_ret::<BigUInt>();
         assert(r1 == BigUInt::from_u64(3));
         // Max-width uint512: (2^512 - 2) + 1 == 2^512 - 1
-        let max_minus_1 = BigUInt::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
+        let max_minus_1 = BigUInt::from_bytes_unchecked(Bytes::from_slice(puya_macros::hex!(
             "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
         )));
-        let max_u512 = BigUInt::from_bytes_unchecked(Bytes::from_slice(avm_macros::hex!(
+        let max_u512 = BigUInt::from_bytes_unchecked(Bytes::from_slice(puya_macros::hex!(
             "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         )));
         let r_max = AbiCall::new(app, sel)
@@ -99,7 +99,7 @@ impl Greeter {
         assert(r_max == max_u512);
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_resource_encoding(&self, app_to_call: AppId, asset: AssetId) {
         let app = global::current_application_id();
         let acc = global::current_application_address();
@@ -109,7 +109,7 @@ impl Greeter {
         itxn::field_assets(asset);
         itxn::field_applications(app);
         itxn::field_accounts(acc);
-        itxn::field_application_args(Bytes::from_slice(avm_macros::selector!(
+        itxn::field_application_args(Bytes::from_slice(puya_macros::selector!(
             "echo_resource_by_index(asset,application,account)(uint64,uint64,address)"
         )));
         itxn::field_application_args(0u8.arc4_encode());
@@ -120,7 +120,7 @@ impl Greeter {
         assert(arc4::abi_return::<(AssetId, AppId, Address)>() == (asset, app, acc));
     }
 
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_arc4_struct(&self, app: AppId) {
         let log_s = LogStruct {
             level: arc4::UInt64::from_u64(1),
@@ -128,7 +128,7 @@ impl Greeter {
         };
         let res = AbiCall::new(
             app,
-            avm_macros::selector!("echo_log_struct((uint64,string))(uint64,string)"),
+            puya_macros::selector!("echo_log_struct((uint64,string))(uint64,string)"),
         )
         .args((log_s,))
         .submit_ret::<LogStruct>();

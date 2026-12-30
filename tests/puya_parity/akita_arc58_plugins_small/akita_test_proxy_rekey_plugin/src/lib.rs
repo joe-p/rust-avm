@@ -3,7 +3,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, AppId, Array, Arc4Codec, Bytes, TxnType, global, itxn, selector};
+use puya_sdk::{Address, AppId, Array, Arc4Codec, Bytes, TxnType, global, itxn, selector};
 
 #[path = "../../common.rs"]
 mod common;
@@ -11,17 +11,17 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const PAY_SELECTOR: &[u8; 4] = selector!("pay(uint64,bool,(address,uint64,uint64)[])void");
 
-#[avm_sdk::contract(name = "TestProxyRekeyPlugin")]
+#[puya_sdk::contract(name = "TestProxyRekeyPlugin")]
 pub struct TestProxyRekeyPlugin {}
 
-#[avm_sdk::contract(name = "TestProxyRekeyPlugin")]
+#[puya_sdk::contract(name = "TestProxyRekeyPlugin")]
 impl TestProxyRekeyPlugin {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn proxyPay(
         &self,
         wallet: AppId,

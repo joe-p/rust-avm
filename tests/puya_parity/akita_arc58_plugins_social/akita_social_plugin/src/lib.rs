@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::Arc4Codec;
-use avm_sdk::crypto;
-use avm_sdk::{
+use puya_sdk::Arc4Codec;
+use puya_sdk::crypto;
+use puya_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, intrinsics,
 };
 
@@ -16,7 +16,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 type GateArgs = DynamicArray<Bytes>;
@@ -27,24 +27,24 @@ struct CreatorDetails {
     gateID: u64,
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialPlugin",
 )]
 pub struct AkitaSocialPlugin {}
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaSocialPluginTail {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
         mbr_data(r#ref.len(), refTypeName.len(), refTypeSchema.len())
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn payWallMbr(&self, paywall: ViewPayWallValue) -> u64 {
         pay_wall_mbr_value(paywall)
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     fn checkTipMbrRequirements(
         &self,
         akitaDAO: u64,
@@ -57,7 +57,7 @@ pub trait AkitaSocialPluginTail {
 
 impl AkitaBaseState for AkitaSocialPlugin {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AkitaSocialPlugin",
 )]
 impl AkitaSocialPlugin {
@@ -92,23 +92,23 @@ impl AkitaSocialPlugin {
     fn ref_key(&self, ty: u64, r#ref: Bytes) -> FixedBytes<32> {
         match ty {
             REF_TYPE_POST => {
-                avm_sdk::logged_assert!(r#ref.len() == 32, "errIrfl");
+                puya_sdk::logged_assert!(r#ref.len() == 32, "errIrfl");
                 FixedBytes::<32>::from_bytes_unchecked(r#ref)
             }
             REF_TYPE_ASSET => {
-                avm_sdk::logged_assert!(r#ref.len() == 8, "errIrfl");
+                puya_sdk::logged_assert!(r#ref.len() == 8, "errIrfl");
                 let asset = AssetId(intrinsics::btoi(r#ref));
-                avm_sdk::logged_assert!(asset.total() > 0, "errIast");
+                puya_sdk::logged_assert!(asset.total() > 0, "errIast");
                 FixedBytes::<32>::from_bytes_unchecked(r#ref.concat(Bytes::bzero(24)))
             }
             REF_TYPE_ADDRESS => {
-                avm_sdk::logged_assert!(r#ref.len() == 32, "errIrfl");
+                puya_sdk::logged_assert!(r#ref.len() == 32, "errIrfl");
                 FixedBytes::<32>::from_bytes_unchecked(r#ref)
             }
             REF_TYPE_APP => {
-                avm_sdk::logged_assert!(r#ref.len() == 8, "errIrfl");
+                puya_sdk::logged_assert!(r#ref.len() == 8, "errIrfl");
                 let app = AppId(intrinsics::btoi(r#ref));
-                avm_sdk::logged_assert!(app.approval_program().len() > 0, "errIapp");
+                puya_sdk::logged_assert!(app.approval_program().len() > 0, "errIapp");
                 FixedBytes::<32>::from_bytes_unchecked(r#ref.concat(Bytes::bzero(24)))
             }
             _ => FixedBytes::<32>::from_bytes_unchecked(crypto::sha256(
@@ -224,13 +224,13 @@ impl AkitaSocialPlugin {
         tip_referral_quote(self.akita_dao().get().0, wallet, creator)
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(AppId(akitaDAO));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn post(
         &self,
         wallet: AppId,
@@ -266,7 +266,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editPost(
         &self,
         wallet: AppId,
@@ -299,7 +299,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn gatedReply(
         &self,
@@ -354,7 +354,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn reply(
         &self,
@@ -404,7 +404,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gatedEditReply(
         &self,
         wallet: AppId,
@@ -459,7 +459,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editReply(
         &self,
         wallet: AppId,
@@ -509,7 +509,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn vote(
         &self,
         wallet: AppId,
@@ -563,7 +563,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn editVote(&self, wallet: AppId, rekeyBack: bool, r#ref: FixedBytes<32>, flip: bool) {
         let sender = get_controlled_spending_account(wallet);
         let social = self.social_app();
@@ -604,7 +604,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gatedReact(
         &self,
         wallet: AppId,
@@ -661,7 +661,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn react(&self, wallet: AppId, rekeyBack: bool, r#ref: Bytes, r#type: u64, NFT: u64) {
         let sender = get_controlled_spending_account(wallet);
         let ref_bytes = self.ref_key(r#type, r#ref);
@@ -706,7 +706,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteReaction(&self, wallet: AppId, rekeyBack: bool, r#ref: FixedBytes<32>, NFT: u64) {
         let sender = get_controlled_spending_account(wallet);
         let social = self.social_app();
@@ -717,7 +717,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn gatedFollow(
         &self,
         wallet: AppId,
@@ -757,7 +757,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn follow(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
         let graph = self.graph_app();
@@ -770,7 +770,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unfollow(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
         let graph = self.graph_app();
@@ -780,7 +780,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn block(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
         let graph = self.graph_app();
@@ -793,7 +793,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unblock(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
         let graph = self.graph_app();
@@ -816,21 +816,21 @@ impl AkitaSocialPlugin {
         sender
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addModerator(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_ADD_MODERATOR);
         push_arg(address);
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn removeModerator(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_REMOVE_MODERATOR);
         push_arg(address);
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn ban(&self, wallet: AppId, rekeyBack: bool, address: Address, expiration: u64) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_BAN);
         push_arg(address);
@@ -838,21 +838,21 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn flagPost(&self, wallet: AppId, rekeyBack: bool, r#ref: FixedBytes<32>) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_FLAG_POST);
         push_arg(r#ref);
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unflagPost(&self, wallet: AppId, rekeyBack: bool, r#ref: FixedBytes<32>) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_UNFLAG_POST);
         push_arg(r#ref);
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setModeratorContentFlags(
         &self,
         wallet: AppId,
@@ -866,14 +866,14 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn unban(&self, wallet: AppId, rekeyBack: bool, address: Address) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_UNBAN);
         push_arg(address);
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn addAction(
         &self,
         wallet: AppId,
@@ -887,14 +887,14 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn removeAction(&self, wallet: AppId, rekeyBack: bool, actionAppID: u64) {
         let _ = self.moderation_call(wallet, rekeyBack, SEL_MOD_REMOVE_ACTION);
         push_arg(actionAppID);
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn initMeta(
         &self,
         wallet: AppId,
@@ -922,7 +922,7 @@ impl AkitaSocialPlugin {
         abi_return::<u64>()
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn setMetaWallet(&self, wallet: AppId, rekeyBack: bool) {
         let sender = get_controlled_spending_account(wallet);
         let social = self.social_app();
@@ -932,7 +932,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn updateMeta(
         &self,
@@ -979,7 +979,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateSubscriptionStateModifier(
         &self,
         wallet: AppId,
@@ -1015,7 +1015,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn commitStakingImpact(
         &self,
         wallet: AppId,
@@ -1056,7 +1056,7 @@ impl AkitaSocialPlugin {
         submit_inner();
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn registerRefType(
         &self,
         wallet: AppId,

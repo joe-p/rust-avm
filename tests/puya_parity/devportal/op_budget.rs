@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{
+use puya_sdk::{
     Bytes, OpUpFeeSource, contract, crypto, ensure_budget, ensure_budget_with_fee_source, method,
 };
 
@@ -60,5 +60,5 @@ impl OpBudget {
 
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

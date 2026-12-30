@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Bytes, GlobalState, OnCompletion, TxnType, assert, global, itxn, tx};
+use puya_sdk::{Bytes, GlobalState, OnCompletion, TxnType, assert, global, itxn, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const LOG_1ST_ARG_AND_APPROVE: &[u8] = &[0x09, 0x36, 0x1a, 0x00, 0xb0, 0x81, 0x01];
@@ -220,7 +220,7 @@ fn test4() {
     assert(itxn::clear_state_program_page(0) == approval_1);
 }
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub extern "C" fn approval() -> u64 {
     if tx::application_id() == 0 {
         name_state().set(Bytes::empty());
@@ -240,7 +240,7 @@ pub extern "C" fn approval() -> u64 {
     1
 }
 
-#[avm_macros::clear]
+#[puya_macros::clear]
 pub extern "C" fn clear() -> u64 {
     1
 }

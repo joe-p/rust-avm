@@ -1,15 +1,15 @@
 #![no_std]
 
-use avm_sdk::{Bytes, OnCompletion, TxnType, itxn};
+use puya_sdk::{Bytes, OnCompletion, TxnType, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const ALWAYS_APPROVE: &[u8] = &[0x09, 0x81, 0x01];
 
-#[avm_macros::approval]
+#[puya_macros::approval]
 pub extern "C" fn approval() -> u64 {
     let note = Bytes::from_str("ABCDE");
     let prog = Bytes::from_slice(ALWAYS_APPROVE);
@@ -47,14 +47,14 @@ pub extern "C" fn approval() -> u64 {
         }
         itxn::field_fee(0);
         itxn::submit();
-        avm_sdk::log(itxn::note());
-        avm_sdk::log(Bytes::from_u64(itxn::num_app_args()));
+        puya_sdk::log(itxn::note());
+        puya_sdk::log(Bytes::from_u64(itxn::num_app_args()));
         i += 1;
     }
     1
 }
 
-#[avm_macros::clear]
+#[puya_macros::clear]
 pub extern "C" fn clear() -> u64 {
     1
 }

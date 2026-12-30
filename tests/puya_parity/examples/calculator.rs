@@ -1,6 +1,6 @@
 #![no_std]
 
-use avm_sdk::{Bytes, abort, approval, assert, clear, log, log_val, tx};
+use puya_sdk::{Bytes, abort, approval, assert, clear, log, log_val, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

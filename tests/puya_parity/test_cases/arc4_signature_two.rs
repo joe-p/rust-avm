@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::arc4::{Address, Bool, UFixed, UInt32, UInt64};
-use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
-use avm_sdk::{AppId, AssetId, Bytes, DynamicArray, FixedBytes, StaticArray, contract, method};
+use puya_sdk::arc4::{Address, Bool, UFixed, UInt32, UInt64};
+use puya_sdk::gtxn::{AppCallTxn, PaymentTxn};
+use puya_sdk::{AppId, AssetId, Bytes, DynamicArray, FixedBytes, StaticArray, contract, method};
 
 #[contract]
 pub struct ContractTwo;
@@ -14,8 +14,8 @@ impl ContractTwo {
 
     #[method]
     pub fn test(&self) -> bool {
-        Bytes::from_slice(avm_sdk::selector!("some_method()uint64"))
-            == Bytes::from_slice(avm_sdk::selector!("some_method()uint64"))
+        Bytes::from_slice(puya_sdk::selector!("some_method()uint64"))
+            == Bytes::from_slice(puya_sdk::selector!("some_method()uint64"))
     }
 
     #[method(resource_encoding = "index")]
@@ -68,5 +68,5 @@ impl ContractTwo {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

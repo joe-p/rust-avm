@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
-use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiPayment};
+use puya_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
+use puya_sdk::{
     Address,
     AppId,
     Array,
@@ -28,7 +28,7 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[inline(always)]
@@ -41,7 +41,7 @@ fn stake_as_tuple(s: Stake) -> (u64, u64, u64, u64) {
     (s.amount, s.lastUpdate, s.expiration, s.weightedAge)
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Staking",
 )]
 pub struct Staking {
@@ -61,19 +61,19 @@ pub struct Staking {
 
 impl AkitaBaseState for Staking {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "Staking",
 )]
 impl Staking {
     // LIFE CYCLE METHODS -------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn init(&self) {
         logged_assert!(tx::sender() == global::creator_address(), "errNcre");
         logged_assert!(!self.totals.exists(0), "errInit");
@@ -342,7 +342,7 @@ impl Staking {
 
     // STAKING METHODS ----------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "optIn")]
+    #[puya_sdk::method(name = "optIn")]
     pub fn opt_in(&self, payment: PaymentTransaction, asset: u64) {
         logged_assert!(
             !global::current_application_address().is_opted_in_asset(AssetId(asset)),
@@ -374,7 +374,7 @@ impl Staking {
         );
     }
 
-    #[avm_sdk::method(name = "stake")]
+    #[puya_sdk::method(name = "stake")]
     pub fn stake(
         &self,
         payment: PaymentTransaction,
@@ -498,7 +498,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "stakeAsa")]
+    #[puya_sdk::method(name = "stakeAsa")]
     pub fn stake_asa(
         &self,
         payment: PaymentTransaction,
@@ -648,7 +648,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "withdraw")]
+    #[puya_sdk::method(name = "withdraw")]
     pub fn withdraw(&self, asset: u64, r#type: u8) {
         logged_assert!(
             r#type == STAKING_TYPE_HARD || r#type == STAKING_TYPE_LOCK,
@@ -691,7 +691,7 @@ impl Staking {
         self.stakes.delete(sk);
     }
 
-    #[avm_sdk::method(name = "checkpointExpiredLock")]
+    #[puya_sdk::method(name = "checkpointExpiredLock")]
     pub fn checkpoint_expired_lock(&self, address: Address, asset: u64) -> bool {
         let sk = StakeKey {
             address,
@@ -713,7 +713,7 @@ impl Staking {
         true
     }
 
-    #[avm_sdk::method(name = "createHeartbeat")]
+    #[puya_sdk::method(name = "createHeartbeat")]
     pub fn create_heartbeat(&self, address: Address, asset: u64) {
         logged_assert!(
             tx::sender() == self.heartbeat_manager_address.value(),
@@ -760,7 +760,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "checkpointSoftStake")]
+    #[puya_sdk::method(name = "checkpointSoftStake")]
     pub fn checkpoint_soft_stake(&self, address: Address, asset: u64) -> StakeCheck {
         let sk = StakeKey {
             address,
@@ -783,7 +783,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "commitAppSoftStake")]
+    #[puya_sdk::method(name = "commitAppSoftStake")]
     pub fn commit_app_soft_stake(
         &self,
         payment: PaymentTransaction,
@@ -851,7 +851,7 @@ impl Staking {
             .set(key, self.calculateUpdatedAppStake(current, newAmount));
     }
 
-    #[avm_sdk::method(name = "checkpointAppSoftStake")]
+    #[puya_sdk::method(name = "checkpointAppSoftStake")]
     pub fn checkpoint_app_soft_stake(
         &self,
         app: u64,
@@ -896,7 +896,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "updateSettings")]
+    #[puya_sdk::method(name = "updateSettings")]
     pub fn update_settings(&self, payment: PaymentTransaction, asset: u64, value: u64) {
         let (akta, bones) = self.governanceAssets();
         if asset != 0 && (asset == akta || asset == bones) {
@@ -937,7 +937,7 @@ impl Staking {
         self.settings.set(asset, value);
     }
 
-    #[avm_sdk::method(name = "setHeartbeatManager")]
+    #[puya_sdk::method(name = "setHeartbeatManager")]
     pub fn set_heartbeat_manager(&self, manager: Address) {
         logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
@@ -946,7 +946,7 @@ impl Staking {
         self.heartbeat_manager_address.set(manager);
     }
 
-    #[avm_sdk::method(name = "closeSoftStake")]
+    #[puya_sdk::method(name = "closeSoftStake")]
     pub fn close_soft_stake(&self, asset: u64) {
         let sk = StakeKey {
             address: tx::sender(),
@@ -961,7 +961,7 @@ impl Staking {
         AbiPayment::new(receiver, refund).submit();
     }
 
-    #[avm_sdk::method(name = "closeHeartbeat")]
+    #[puya_sdk::method(name = "closeHeartbeat")]
     pub fn close_heartbeat(&self, asset: u64) {
         let sk = StakeKey {
             address: tx::sender(),
@@ -986,7 +986,7 @@ impl Staking {
         AbiPayment::new(receiver, refund).submit();
     }
 
-    #[avm_sdk::method(name = "releaseAppStake")]
+    #[puya_sdk::method(name = "releaseAppStake")]
     pub fn release_app_stake(&self, app: u64, address: Address, asset: u64) {
         let key = AppStakeKey {
             app,
@@ -1005,7 +1005,7 @@ impl Staking {
         AbiPayment::new(address, APP_STAKES_MBR).submit();
     }
 
-    #[avm_sdk::method(name = "reclaimAppStake")]
+    #[puya_sdk::method(name = "reclaimAppStake")]
     pub fn reclaim_app_stake(&self, address: Address, asset: u64) {
         logged_assert!(global::caller_application_id().0 != 0, "errAcrq");
         let key = AppStakeKey {
@@ -1021,12 +1021,12 @@ impl Staking {
 
     // READ ONLY METHODS --------------------------------------------------------------------
 
-    #[avm_sdk::method(name = "optInCost", readonly)]
+    #[puya_sdk::method(name = "optInCost", readonly)]
     pub fn opt_in_cost(&self) -> u64 {
         TOTALS_MBR + global::asset_opt_in_min_balance()
     }
 
-    #[avm_sdk::method(name = "stakeCost", readonly)]
+    #[puya_sdk::method(name = "stakeCost", readonly)]
     pub fn stake_cost(&self, asset: u64, r#type: u8) -> u64 {
         let sk = StakeKey {
             address: tx::sender(),
@@ -1047,7 +1047,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "appStakeCost", readonly)]
+    #[puya_sdk::method(name = "appStakeCost", readonly)]
     pub fn app_stake_cost(&self, address: Address, asset: u64) -> u64 {
         logged_assert!(global::caller_application_id().0 != 0, "errAcrq");
         let key = AppStakeKey {
@@ -1062,7 +1062,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "getTimeLeft", readonly)]
+    #[puya_sdk::method(name = "getTimeLeft", readonly)]
     pub fn get_time_left(&self, address: Address, asset: u64) -> u64 {
         let sk = StakeKey {
             address,
@@ -1079,7 +1079,7 @@ impl Staking {
         expiration - global::latest_timestamp()
     }
 
-    #[avm_sdk::method(name = "mustGetTimeLeft", readonly)]
+    #[puya_sdk::method(name = "mustGetTimeLeft", readonly)]
     pub fn must_get_time_left(&self, address: Address, asset: u64) -> u64 {
         let sk = StakeKey {
             address,
@@ -1092,12 +1092,12 @@ impl Staking {
         expiration - global::latest_timestamp()
     }
 
-    #[avm_sdk::method(name = "getInfo", readonly)]
+    #[puya_sdk::method(name = "getInfo", readonly)]
     pub fn get_info(&self, address: Address, stake: StakeInfo) -> Stake {
         self.getInfoOrEmpty(address, stake)
     }
 
-    #[avm_sdk::method(name = "mustGetInfo", readonly)]
+    #[puya_sdk::method(name = "mustGetInfo", readonly)]
     pub fn must_get_info(&self, address: Address, stake: StakeInfo) -> Stake {
         let sk = StakeKey {
             address,
@@ -1108,12 +1108,12 @@ impl Staking {
         self.clampSoft(address, stake.asset, stake.r#type, self.stakes.get(sk))
     }
 
-    #[avm_sdk::method(name = "getWeightedStake", readonly)]
+    #[puya_sdk::method(name = "getWeightedStake", readonly)]
     pub fn get_weighted_stake(&self, address: Address, asset: u64) -> WeightedStake {
         self.getWeightedStakeForApp(address, asset, 0, true)
     }
 
-    #[avm_sdk::method(name = "softCheck", readonly)]
+    #[puya_sdk::method(name = "softCheck", readonly)]
     pub fn soft_check(&self, address: Address, asset: u64) -> StakeCheck {
         let sk = StakeKey {
             address,
@@ -1146,7 +1146,7 @@ impl Staking {
         }
     }
 
-    #[avm_sdk::method(name = "getAppWeightedStake", readonly)]
+    #[puya_sdk::method(name = "getAppWeightedStake", readonly)]
     pub fn get_app_weighted_stake(
         &self,
         app: u64,
@@ -1157,7 +1157,7 @@ impl Staking {
         self.getWeightedStakeForApp(address, asset, app, acceptInherited)
     }
 
-    #[avm_sdk::method(name = "getInfoAtLeast", readonly)]
+    #[puya_sdk::method(name = "getInfoAtLeast", readonly)]
     pub fn get_info_at_least(
         &self,
         address: Address,
@@ -1201,7 +1201,7 @@ impl Staking {
         results
     }
 
-    #[avm_sdk::method(name = "getEscrowInfo", readonly)]
+    #[puya_sdk::method(name = "getEscrowInfo", readonly)]
     pub fn get_escrow_info(&self, address: Address, asset: u64) -> Escrow {
         let sk = StakeKey {
             address,
@@ -1227,7 +1227,7 @@ impl Staking {
         Escrow { hard, lock }
     }
 
-    #[avm_sdk::method(name = "getHeartbeat", readonly)]
+    #[puya_sdk::method(name = "getHeartbeat", readonly)]
     pub fn get_heartbeat(&self, address: Address, asset: u64) -> Heartbeats {
         let hbk = HeartbeatKey { address, asset };
         if !self.heartbeats.exists(hbk) {
@@ -1236,14 +1236,14 @@ impl Staking {
         self.heartbeats.get(hbk)
     }
 
-    #[avm_sdk::method(name = "mustGetHeartbeat", readonly)]
+    #[puya_sdk::method(name = "mustGetHeartbeat", readonly)]
     pub fn must_get_heartbeat(&self, address: Address, asset: u64) -> Heartbeats {
         let hbk = HeartbeatKey { address, asset };
         logged_assert!(self.heartbeats.exists(hbk), "errHbnf");
         self.heartbeats.get(hbk)
     }
 
-    #[avm_sdk::method(name = "getHeartbeatAverage", readonly)]
+    #[puya_sdk::method(name = "getHeartbeatAverage", readonly)]
     pub fn get_heartbeat_average(
         &self,
         address: Address,
@@ -1253,7 +1253,7 @@ impl Staking {
         self.getHeartbeatAverage(address, asset, includeEscrowed)
     }
 
-    #[avm_sdk::method(name = "mustGetHeartbeatAverage", readonly)]
+    #[puya_sdk::method(name = "mustGetHeartbeatAverage", readonly)]
     pub fn must_get_heartbeat_average(
         &self,
         address: Address,
@@ -1286,7 +1286,7 @@ impl Staking {
         total / count
     }
 
-    #[avm_sdk::method(name = "getInfoList", readonly)]
+    #[puya_sdk::method(name = "getInfoList", readonly)]
     pub fn get_info_list(
         &self,
         address: Address,
@@ -1315,7 +1315,7 @@ impl Staking {
         results
     }
 
-    #[avm_sdk::method(name = "mustGetInfoList", readonly)]
+    #[puya_sdk::method(name = "mustGetInfoList", readonly)]
     pub fn must_get_info_list(
         &self,
         address: Address,
@@ -1340,7 +1340,7 @@ impl Staking {
         results
     }
 
-    #[avm_sdk::method(name = "stakeCheck", readonly)]
+    #[puya_sdk::method(name = "stakeCheck", readonly)]
     pub fn stake_check(
         &self,
         address: Address,
@@ -1376,7 +1376,7 @@ impl Staking {
         true
     }
 
-    #[avm_sdk::method(name = "getTotals", readonly)]
+    #[puya_sdk::method(name = "getTotals", readonly)]
     pub fn get_totals(&self, assets: Array<u64>) -> Array<(u64, u64, u64)> {
         let mut results = Array::<(u64, u64, u64)>::new();
         let mut i: u64 = 0;
@@ -1388,7 +1388,7 @@ impl Staking {
         results
     }
 
-    #[avm_sdk::method(name = "getSettings", readonly)]
+    #[puya_sdk::method(name = "getSettings", readonly)]
     pub fn get_settings(&self, assets: Array<u64>) -> Array<(u64, bool)> {
         let mut results = Array::<(u64, bool)>::new();
         let mut i: u64 = 0;

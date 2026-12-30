@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "avm-macros"
-version = "0.1.0"
-
-[[package]]
 name = "hello_arith"
 version = "0.1.0"
 dependencies = [
- "avm-macros",
+ "puya-macros",
 ]
+
+[[package]]
+name = "puya-macros"
+version = "0.1.0"

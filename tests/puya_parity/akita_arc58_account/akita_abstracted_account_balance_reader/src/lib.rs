@@ -4,8 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::{Address, AppId, AssetId, DynamicArray, GlobalState, intrinsics};
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::{Address, AppId, AssetId, DynamicArray, GlobalState, intrinsics};
 
 #[path = "../../common.rs"]
 mod common;
@@ -13,10 +13,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "AbstractedAccountBalanceReader",
 )]
 pub struct AbstractedAccountBalanceReader {
@@ -24,14 +24,14 @@ pub struct AbstractedAccountBalanceReader {
     akita_dao: GlobalState<AppId>,
 }
 
-#[avm_sdk::contract(name = "AbstractedAccountBalanceReader")]
+#[puya_sdk::contract(name = "AbstractedAccountBalanceReader")]
 impl AbstractedAccountBalanceReader {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64) {
         self.akita_dao.set(AppId(akitaDAO));
     }
 
-    #[avm_sdk::method(name = "balance", readonly)]
+    #[puya_sdk::method(name = "balance", readonly)]
     pub fn balance(&self, address: Address, assets: DynamicArray<u64>) -> DynamicArray<u64> {
         let mut amounts = DynamicArray::<u64>::new();
         let mut i = 0u64;

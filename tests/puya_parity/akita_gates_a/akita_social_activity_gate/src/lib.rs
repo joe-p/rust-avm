@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(unused_variables)]
 
-use avm_sdk::arc4::AbiCall;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiCall;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert,
 };
 
@@ -16,12 +16,12 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const RegisterByteLength: u64 = 9;
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SocialActivityGate",
 )]
 #[allow(non_snake_case)]
@@ -33,12 +33,12 @@ pub struct SocialActivityGate {
 impl AkitaBaseState for SocialActivityGate {}
 impl GateBaseState for SocialActivityGate {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "SocialActivityGate",
 )]
 #[allow(non_snake_case)]
 impl SocialActivityGate {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.registry_cursor().set(1);
         self.registration_shape().set(String::from_str("(uint8,uint64)"));
@@ -76,18 +76,18 @@ impl SocialActivityGate {
         compare_op(last_active, op, since)
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "cost")]
+    #[puya_sdk::method(name = "cost")]
     pub fn cost(&self, args: Bytes) -> u64 {
         OperatorAndValueRegistryMBR
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, mbrPayment: PaymentTransaction, args: Bytes) -> u64 {
         logged_assert!(args.len() == RegisterByteLength, "errIarg");
         logged_assert!(
@@ -102,19 +102,19 @@ impl SocialActivityGate {
         id
     }
 
-    #[avm_sdk::method(name = "check")]
+    #[puya_sdk::method(name = "check")]
     pub fn check(&self, caller: Address, registryID: u64, args: Bytes) -> bool {
         logged_assert!(args.len() == 0, "errIarg");
         let info = self.registry.get(registryID);
         self.activity_gate(caller, info.op, info.value)
     }
 
-    #[avm_sdk::method(name = "getRegistrationShape", readonly)]
+    #[puya_sdk::method(name = "getRegistrationShape", readonly)]
     pub fn get_registration_shape(&self, shape: OperatorAndValue) -> OperatorAndValue {
         shape
     }
 
-    #[avm_sdk::method(name = "getEntry", readonly)]
+    #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
         arc4::encode(self.registry.get(registryID))
     }

@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn};
-use avm_sdk::{
+use puya_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
+use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn};
+use puya_sdk::{
     Address,
     AppId,
     Arc4Codec,
@@ -28,14 +28,14 @@ use avm_sdk::{
 mod common;
 use common::*;
 
-avm_sdk::compile_contract!(pub struct RaffleChild = "raffle");
+puya_sdk::compile_contract!(pub struct RaffleChild = "raffle");
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "RaffleFactory",
     avm_version = "11",
     state_totals(global_uints = 8, global_bytes = 56)
@@ -46,7 +46,7 @@ impl AkitaBaseState for RaffleFactory {}
 impl FeeGeneratorState for RaffleFactory {}
 impl FactoryState for RaffleFactory {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "RaffleFactory",
 )]
 impl RaffleFactory {
@@ -243,7 +243,7 @@ impl RaffleFactory {
 
     // ---- LIFE CYCLE METHODS ----
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(
         &self,
         version: String,
@@ -259,7 +259,7 @@ impl RaffleFactory {
 
     // ---- RAFFLE FACTORY METHODS ----
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newRaffle(
         &self,
         payment: PaymentTxn,
@@ -317,7 +317,7 @@ impl RaffleFactory {
         raffleApp.0
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newPrizeBoxRaffle(
         &self,
         prizeBoxTransferTxn: AppCallTxn,
@@ -366,7 +366,7 @@ impl RaffleFactory {
         raffleApp.0
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn deleteRaffle(&self, appId: u64) {
         logged_assert!(
             AppId(appId).creator() == global::current_application_address(),
@@ -388,7 +388,7 @@ impl RaffleFactory {
 
     // ---- READ ONLY METHODS ----
 
-    #[avm_sdk::method(name = "newRaffleCost", readonly = true)]
+    #[puya_sdk::method(name = "newRaffleCost", readonly = true)]
     pub fn newRaffleCost(
         &self,
         isPrizeBox: bool,

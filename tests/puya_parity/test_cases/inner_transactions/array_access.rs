@@ -1,20 +1,20 @@
 #![no_std]
 
-use avm_sdk::{Bytes, TxnType, arc4, assert, itxn};
+use puya_sdk::{Bytes, TxnType, arc4, assert, itxn};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 const ALWAYS_APPROVE: &[u8] = &[0x09, 0x81, 0x01];
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 pub struct ArrayAccessContract;
 
-#[avm_macros::contract]
+#[puya_macros::contract]
 impl ArrayAccessContract {
-    #[avm_macros::method]
+    #[puya_macros::method]
     pub fn test_branching_array_call(&self, maybe: arc4::Bool) {
         let prog = Bytes::from_slice(ALWAYS_APPROVE);
         if maybe.native() {

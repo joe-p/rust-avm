@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::AbiAssetTransfer;
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::AbiAssetTransfer;
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, Array, AssetId, Bytes, GlobalState, OnCompletion, TxnType, assert, global,
     intrinsics, itxn, logged_assert, tx,
 };
@@ -16,10 +16,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "PrizeBox",
 )]
 pub struct PrizeBox {
@@ -29,16 +29,16 @@ pub struct PrizeBox {
     funder: GlobalState<FunderInfo>,
 }
 
-#[avm_sdk::contract(name = "PrizeBox")]
+#[puya_sdk::contract(name = "PrizeBox")]
 impl PrizeBox {
-    #[avm_sdk::method(name = "create", create = "require")]
+    #[puya_sdk::method(name = "create", create = "require")]
     pub fn create(&self, owner: Address, funder: FunderInfo) {
         self.owner.set(owner);
         self.optin_count.set(0);
         self.funder.set(funder);
     }
 
-    #[avm_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
+    #[puya_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
     pub fn delete_application(&self, caller: Address) {
         logged_assert!(tx::sender() == global::creator_address(), "errMbff");
         logged_assert!(caller == self.owner.value(), "errNown");
@@ -50,7 +50,7 @@ impl PrizeBox {
         itxn::submit();
     }
 
-    #[avm_sdk::method(name = "optin")]
+    #[puya_sdk::method(name = "optin")]
     pub fn optin(&self, payment: PaymentTransaction, asset: u64) {
         logged_assert!(tx::sender() == self.owner.value(), "errNown");
         logged_assert!(
@@ -80,13 +80,13 @@ impl PrizeBox {
         self.optin_count.set(self.optin_count.value() + 1);
     }
 
-    #[avm_sdk::method(name = "transfer")]
+    #[puya_sdk::method(name = "transfer")]
     pub fn transfer(&self, newOwner: Address) {
         logged_assert!(tx::sender() == self.owner.value(), "errNown");
         self.owner.set(newOwner);
     }
 
-    #[avm_sdk::method(name = "withdraw")]
+    #[puya_sdk::method(name = "withdraw")]
     pub fn withdraw(&self, assets: Array<(u64, u64)>) {
         logged_assert!(tx::sender() == self.owner.value(), "errNown");
 

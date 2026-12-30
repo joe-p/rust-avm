@@ -4,9 +4,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
-use avm_sdk::gtxn::{PaymentTxn, Transaction};
-use avm_sdk::{
+use puya_sdk::arc4;
+use puya_sdk::gtxn::{PaymentTxn, Transaction};
+use puya_sdk::{
     Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, String, TxnType, global,
     intrinsics, itxn,
 };
@@ -17,10 +17,10 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "RevenueManagerPlugin",
 )]
 pub struct RevenueManagerPlugin {
@@ -38,7 +38,7 @@ pub struct RevenueManagerPlugin {
 
 impl AkitaBaseState for RevenueManagerPlugin {}
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "RevenueManagerPlugin",
 )]
 impl RevenueManagerPlugin {
@@ -47,8 +47,8 @@ impl RevenueManagerPlugin {
     }
 
     fn validateEscrowName(&self, escrow: String) {
-        avm_sdk::logged_assert!(escrow.len() != 0, "errNesc");
-        avm_sdk::logged_assert!(escrow.len() <= REVENUE_ESCROW_NAME_MAX_BYTES, "errEnlg");
+        puya_sdk::logged_assert!(escrow.len() != 0, "errNesc");
+        puya_sdk::logged_assert!(escrow.len() <= REVENUE_ESCROW_NAME_MAX_BYTES, "errEnlg");
     }
 
     fn validateWallet(&self, wallet: AppId) {
@@ -62,11 +62,11 @@ impl RevenueManagerPlugin {
             && has_factory
             && factory_app == factory.0
             && wallet.creator() == factory.address();
-        avm_sdk::logged_assert!(ok, "errIwal");
+        puya_sdk::logged_assert!(ok, "errIwal");
     }
 
     fn requireDaoWallet(&self, wallet: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             wallet.0 == app_global_u64(self.akita_dao().get().0, KEY_WALLET),
             "errForb"
         );
@@ -74,7 +74,7 @@ impl RevenueManagerPlugin {
 
     fn namedEscrowAddress(&self, wallet: AppId, escrow: String) -> Address {
         let info = get_escrow_info(wallet, escrow);
-        avm_sdk::logged_assert!(info.1 != Address::zero(), "errNesc");
+        puya_sdk::logged_assert!(info.1 != Address::zero(), "errNesc");
         info.1
     }
 
@@ -85,15 +85,15 @@ impl RevenueManagerPlugin {
             return get_origin_account(AppId(rw));
         }
         let info = get_escrow_info(AppId(rw), rescrow);
-        avm_sdk::logged_assert!(info.1 != Address::zero(), "errRnes");
+        puya_sdk::logged_assert!(info.1 != Address::zero(), "errRnes");
         info.1
     }
 
     fn referencedSplits(&self, splitRef: SplitRef) -> DynamicArray<Split> {
-        avm_sdk::logged_assert!(splitRef.app != 0 && splitRef.key.len() > 0, "errIsrf");
+        puya_sdk::logged_assert!(splitRef.app != 0 && splitRef.key.len() > 0, "errIsrf");
         let (ref_splits_bytes, exists) =
             intrinsics::app_global_get_ex_bytes(splitRef.app, splitRef.key);
-        avm_sdk::logged_assert!(exists, "errNsrf");
+        puya_sdk::logged_assert!(exists, "errNsrf");
         arc4::decode::<DynamicArray<Split>>(ref_splits_bytes)
     }
 
@@ -105,7 +105,7 @@ impl RevenueManagerPlugin {
         if self.splits.exists(key) {
             return self.splits.get(key);
         }
-        avm_sdk::logged_assert!(self.split_refs.exists(key), "errSpor");
+        puya_sdk::logged_assert!(self.split_refs.exists(key), "errSpor");
         self.referencedSplits(self.split_refs.get(key))
     }
 
@@ -120,14 +120,14 @@ impl RevenueManagerPlugin {
             let ty = split.1;
             let value = split.2;
             let is_last = i == len - 1;
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 ty == SPLIT_TYPE_PERCENTAGE
                     || ty == SPLIT_TYPE_FLAT
                     || ty == SPLIT_TYPE_REMAINDER,
                 "errIspt"
             );
             self.splitReceiverAddress(split.0);
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 value > 0 || ty == SPLIT_TYPE_REMAINDER,
                 "errSpvr"
             );
@@ -136,31 +136,31 @@ impl RevenueManagerPlugin {
             } else if ty == SPLIT_TYPE_FLAT {
                 has_flat = true;
             } else if ty == SPLIT_TYPE_REMAINDER {
-                avm_sdk::logged_assert!(is_last, "errRmlt");
-                avm_sdk::logged_assert!(value == 0, "errRmvz");
+                puya_sdk::logged_assert!(is_last, "errRmlt");
+                puya_sdk::logged_assert!(value == 0, "errRmvz");
                 has_remainder = true;
             }
             i += 1;
         }
-        avm_sdk::logged_assert!(total_percentage <= DIVISOR, "errPcgt");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(total_percentage <= DIVISOR, "errPcgt");
+        puya_sdk::logged_assert!(
             total_percentage != DIVISOR || !has_remainder,
             "errPcrm"
         );
-        avm_sdk::logged_assert!(!has_flat || has_remainder, "errFprm");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(!has_flat || has_remainder, "errFprm");
+        puya_sdk::logged_assert!(
             has_remainder || total_percentage == DIVISOR,
             "errSptr"
         );
     }
 
-    #[avm_sdk::method(create = "require")]
+    #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
         self.version().set(version);
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn optIn(
         &self,
         wallet: AppId,
@@ -172,10 +172,10 @@ impl RevenueManagerPlugin {
         let escrow = get_escrow_name(wallet);
         self.validateEscrowName(escrow);
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
-        avm_sdk::logged_assert!(assets.len() > 0, "errAlem");
-        avm_sdk::logged_assert!(mbrPayment.receiver() == sender, "errIpay");
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(assets.len() > 0, "errAlem");
+        puya_sdk::logged_assert!(mbrPayment.receiver() == sender, "errIpay");
+        puya_sdk::logged_assert!(
             mbrPayment.amount() >= global::asset_opt_in_min_balance() * assets.len(),
             "errIpay"
         );
@@ -183,15 +183,15 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let mut info = self.escrows.get(key);
         let source = info.source;
         let initiator = Transaction::from_group_index(get_rekey_index(wallet)).sender();
         let caller_app = global::caller_application_id().0;
         let is_child = caller_app != 0 && AppId(caller_app).creator() == source;
-        avm_sdk::logged_assert!(source == initiator || is_child, "errForb");
-        avm_sdk::logged_assert!(info.optinAllowed, "errNeso");
-        avm_sdk::logged_assert!(info.phase == ESCROW_PHASE_IDLE, "errEnid");
+        puya_sdk::logged_assert!(source == initiator || is_child, "errForb");
+        puya_sdk::logged_assert!(info.optinAllowed, "errNeso");
+        puya_sdk::logged_assert!(info.phase == ESCROW_PHASE_IDLE, "errEnid");
 
         let len = assets.len();
         let mut i = 0u64;
@@ -202,9 +202,9 @@ impl RevenueManagerPlugin {
                 escrow,
                 asset,
             };
-            avm_sdk::logged_assert!(asset != 0, "errIast");
-            avm_sdk::logged_assert!(!self.managed_assets.exists(asset_key), "errAarg");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(asset != 0, "errIast");
+            puya_sdk::logged_assert!(!self.managed_assets.exists(asset_key), "errAarg");
+            puya_sdk::logged_assert!(
                 !sender.is_opted_in_asset(AssetId(asset)),
                 "errAopt"
             );
@@ -228,7 +228,7 @@ impl RevenueManagerPlugin {
         self.escrows.set(key, info);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newReceiveEscrow(
         &self,
         wallet: AppId,
@@ -246,12 +246,12 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
         self.validateEscrowName(escrow);
         let _ = self.namedEscrowAddress(wallet, escrow);
-        avm_sdk::logged_assert!(!self.escrows.exists(key), "errEres");
-        avm_sdk::logged_assert!(splits.len() > 0, "errSpem");
-        avm_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
+        puya_sdk::logged_assert!(!self.escrows.exists(key), "errEres");
+        puya_sdk::logged_assert!(splits.len() > 0, "errSpem");
+        puya_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
         self.validateSplits(splits);
         self.escrows.set(
             key,
@@ -270,7 +270,7 @@ impl RevenueManagerPlugin {
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn newReceiveEscrowWithRef(
         &self,
         wallet: AppId,
@@ -288,13 +288,13 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
         self.validateEscrowName(escrow);
         let _ = self.namedEscrowAddress(wallet, escrow);
-        avm_sdk::logged_assert!(!self.escrows.exists(key), "errEres");
+        puya_sdk::logged_assert!(!self.escrows.exists(key), "errEres");
         let referenced_splits = self.referencedSplits(splitRef);
-        avm_sdk::logged_assert!(referenced_splits.len() > 0, "errSpem");
-        avm_sdk::logged_assert!(referenced_splits.len() <= 10, "errSpgt");
+        puya_sdk::logged_assert!(referenced_splits.len() > 0, "errSpem");
+        puya_sdk::logged_assert!(referenced_splits.len() <= 10, "errSpgt");
         self.validateSplits(referenced_splits);
         self.escrows.set(
             key,
@@ -313,7 +313,7 @@ impl RevenueManagerPlugin {
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     #[allow(clippy::too_many_arguments)]
     pub fn migrateReceiveEscrow(
         &self,
@@ -333,39 +333,39 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
         self.validateEscrowName(escrow);
-        avm_sdk::logged_assert!(!self.escrows.exists(key), "errEres");
+        puya_sdk::logged_assert!(!self.escrows.exists(key), "errEres");
         let escrow_address = self.namedEscrowAddress(wallet, escrow);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             receiveEscrow.phase == ESCROW_PHASE_IDLE && receiveEscrow.allocationCounter == 0,
             "errEnid"
         );
         let latest = global::latest_timestamp();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             receiveEscrow.creationDate > 0
                 && receiveEscrow.creationDate <= latest
                 && receiveEscrow.lastDisbursement <= latest,
             "errImmd"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             receiveEscrow.optinCount == assets.len(),
             "errMacm"
         );
         if useSplitRef {
-            avm_sdk::logged_assert!(splits.len() == 0, "errSpor");
+            puya_sdk::logged_assert!(splits.len() == 0, "errSpor");
             let referenced_splits = self.referencedSplits(splitRef);
-            avm_sdk::logged_assert!(referenced_splits.len() > 0, "errSpem");
-            avm_sdk::logged_assert!(referenced_splits.len() <= 10, "errSpgt");
+            puya_sdk::logged_assert!(referenced_splits.len() > 0, "errSpem");
+            puya_sdk::logged_assert!(referenced_splits.len() <= 10, "errSpgt");
             self.validateSplits(referenced_splits);
             self.split_refs.set(key, splitRef);
         } else {
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 splitRef.app == 0 && splitRef.key.len() == 0,
                 "errSpor"
             );
-            avm_sdk::logged_assert!(splits.len() > 0, "errSpem");
-            avm_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
+            puya_sdk::logged_assert!(splits.len() > 0, "errSpem");
+            puya_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
             self.validateSplits(splits);
             self.splits.set(key, splits);
         }
@@ -379,9 +379,9 @@ impl RevenueManagerPlugin {
                 escrow,
                 asset,
             };
-            avm_sdk::logged_assert!(asset != 0, "errIast");
-            avm_sdk::logged_assert!(!self.managed_assets.exists(asset_key), "errAarg");
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(asset != 0, "errIast");
+            puya_sdk::logged_assert!(!self.managed_assets.exists(asset_key), "errAarg");
+            puya_sdk::logged_assert!(
                 escrow_address.is_opted_in_asset(AssetId(asset)),
                 "errIast"
             );
@@ -392,34 +392,34 @@ impl RevenueManagerPlugin {
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn startEscrowDisbursement(&self, wallet: AppId, rekeyBack: bool) {
         self.validateWallet(wallet);
         let escrow = get_escrow_name(wallet);
         self.validateEscrowName(escrow);
         let escrow_address = self.namedEscrowAddress(wallet, escrow);
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
-        avm_sdk::logged_assert!(sender == escrow_address, "errCame");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(sender == escrow_address, "errCame");
         let key = WalletEscrowKey {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let mut info = self.escrows.get(key);
-        avm_sdk::logged_assert!(info.phase == ESCROW_PHASE_IDLE, "errEnid");
-        avm_sdk::logged_assert!(info.allocationCounter == 0, "errEnid");
-        avm_sdk::logged_assert!(info.allocatable, "errEnal");
+        puya_sdk::logged_assert!(info.phase == ESCROW_PHASE_IDLE, "errEnid");
+        puya_sdk::logged_assert!(info.allocationCounter == 0, "errEnid");
+        puya_sdk::logged_assert!(info.allocatable, "errEnal");
         let latest = global::latest_timestamp();
         let latest_window = latest - ((latest - info.creationDate) % ONE_DAY);
-        avm_sdk::logged_assert!(latest_window > info.lastDisbursement, "errEnrd");
+        puya_sdk::logged_assert!(latest_window > info.lastDisbursement, "errEnrd");
         info.phase = ESCROW_PHASE_ALLOCATION;
         info.lastDisbursement = latest_window;
         self.escrows.set(key, info);
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn processEscrowAllocation(
         &self,
         wallet: AppId,
@@ -431,25 +431,25 @@ impl RevenueManagerPlugin {
         self.validateEscrowName(escrow);
         let escrow_address = self.namedEscrowAddress(wallet, escrow);
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
-        avm_sdk::logged_assert!(sender == escrow_address, "errCame");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(sender == escrow_address, "errCame");
         let key = WalletEscrowKey {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let mut info = self.escrows.get(key);
         let allocation_counter = info.allocationCounter;
-        avm_sdk::logged_assert!(info.phase == ESCROW_PHASE_ALLOCATION, "errEnap");
-        avm_sdk::logged_assert!(ids.len() > 0, "errAlem");
+        puya_sdk::logged_assert!(info.phase == ESCROW_PHASE_ALLOCATION, "errEnap");
+        puya_sdk::logged_assert!(ids.len() > 0, "errAlem");
         let total_assets_to_process = info.optinCount + 1;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             allocation_counter + ids.len() <= total_assets_to_process,
             "errTmas"
         );
         let splits = self.resolveSplits(wallet, escrow);
-        avm_sdk::logged_assert!(splits.len() > 0, "errSpem");
-        avm_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
+        puya_sdk::logged_assert!(splits.len() > 0, "errSpem");
+        puya_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
         self.validateSplits(splits);
 
         let ids_len = ids.len();
@@ -460,7 +460,7 @@ impl RevenueManagerPlugin {
                 escrow: escrow_address,
                 asset,
             };
-            avm_sdk::logged_assert!(!self.receive_assets.exists(receive_key), "errAala");
+            puya_sdk::logged_assert!(!self.receive_assets.exists(receive_key), "errAala");
             let balance: u64;
             let mut frozen = false;
             if asset == 0 {
@@ -471,11 +471,11 @@ impl RevenueManagerPlugin {
                     escrow,
                     asset,
                 };
-                avm_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
+                puya_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
                 let (b, opted_in) =
                     intrinsics::asset_holding_balance(sender, AssetId(asset));
                 balance = b;
-                avm_sdk::logged_assert!(opted_in, "errIast");
+                puya_sdk::logged_assert!(opted_in, "errIast");
                 frozen = intrinsics::asset_holding_frozen(sender, AssetId(asset)).0;
             }
 
@@ -500,7 +500,7 @@ impl RevenueManagerPlugin {
                 } else {
                     0
                 };
-                avm_sdk::logged_assert!(amount <= remaining, "errOval");
+                puya_sdk::logged_assert!(amount <= remaining, "errOval");
                 remaining -= amount;
                 if amount != 0 {
                     let receiver_address = self.splitReceiverAddress(receiver);
@@ -550,11 +550,11 @@ impl RevenueManagerPlugin {
     fn requireDaoMainAccount(&self, wallet: AppId) {
         self.requireDaoWallet(wallet);
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
-        avm_sdk::logged_assert!(sender == get_origin_account(wallet), "errForb");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(sender == get_origin_account(wallet), "errForb");
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn skipEscrowAllocation(
         &self,
         wallet: AppId,
@@ -570,13 +570,13 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let mut info = self.escrows.get(key);
         let allocation_counter = info.allocationCounter;
-        avm_sdk::logged_assert!(info.phase == ESCROW_PHASE_ALLOCATION, "errEnap");
-        avm_sdk::logged_assert!(ids.len() > 0, "errAlem");
+        puya_sdk::logged_assert!(info.phase == ESCROW_PHASE_ALLOCATION, "errEnap");
+        puya_sdk::logged_assert!(ids.len() > 0, "errAlem");
         let total_assets_to_process = info.optinCount + 1;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             allocation_counter + ids.len() <= total_assets_to_process,
             "errTmas"
         );
@@ -588,14 +588,14 @@ impl RevenueManagerPlugin {
                 escrow: escrow_address,
                 asset,
             };
-            avm_sdk::logged_assert!(!self.receive_assets.exists(receive_key), "errAala");
+            puya_sdk::logged_assert!(!self.receive_assets.exists(receive_key), "errAala");
             if asset != 0 {
                 let asset_key = ManagedAssetKey {
                     wallet: wallet.0,
                     escrow,
                     asset,
                 };
-                avm_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
+                puya_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
             }
             let _ = self.receive_assets.box_at(receive_key).create();
             i += 1;
@@ -608,7 +608,7 @@ impl RevenueManagerPlugin {
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn removeManagedAsset(
         &self,
         wallet: AppId,
@@ -623,9 +623,9 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let mut info = self.escrows.get(key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             info.phase == ESCROW_PHASE_IDLE && info.allocationCounter == 0,
             "errEnid"
         );
@@ -634,14 +634,14 @@ impl RevenueManagerPlugin {
             escrow,
             asset,
         };
-        avm_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
+        puya_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
         let _ = self.managed_assets.delete(asset_key);
         info.optinCount -= 1;
         self.escrows.set(key, info);
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn updateSplits(
         &self,
         wallet: AppId,
@@ -656,14 +656,14 @@ impl RevenueManagerPlugin {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let info = self.escrows.get(key);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             info.phase == ESCROW_PHASE_IDLE && info.allocationCounter == 0,
             "errEnid"
         );
-        avm_sdk::logged_assert!(splits.len() > 0, "errSpem");
-        avm_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
+        puya_sdk::logged_assert!(splits.len() > 0, "errSpem");
+        puya_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
         self.validateSplits(splits);
         if self.split_refs.exists(key) {
             let _ = self.split_refs.delete(key);
@@ -675,7 +675,7 @@ impl RevenueManagerPlugin {
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn finalizeEscrowDisbursement(
         &self,
         wallet: AppId,
@@ -687,21 +687,21 @@ impl RevenueManagerPlugin {
         self.validateEscrowName(escrow);
         let escrow_address = self.namedEscrowAddress(wallet, escrow);
         let sender = get_spending_account(wallet);
-        avm_sdk::logged_assert!(self.controls(sender), "errForb");
-        avm_sdk::logged_assert!(sender == escrow_address, "errCame");
+        puya_sdk::logged_assert!(self.controls(sender), "errForb");
+        puya_sdk::logged_assert!(sender == escrow_address, "errCame");
         let key = WalletEscrowKey {
             wallet: wallet.0,
             escrow,
         };
-        avm_sdk::logged_assert!(self.escrows.exists(key), "errNres");
+        puya_sdk::logged_assert!(self.escrows.exists(key), "errNres");
         let mut info = self.escrows.get(key);
         let allocation_counter = info.allocationCounter;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             info.phase == ESCROW_PHASE_FINALIZATION,
             "errEnfp"
         );
-        avm_sdk::logged_assert!(ids.len() > 0, "errAlem");
-        avm_sdk::logged_assert!(ids.len() <= allocation_counter, "errTmas");
+        puya_sdk::logged_assert!(ids.len() > 0, "errAlem");
+        puya_sdk::logged_assert!(ids.len() <= allocation_counter, "errTmas");
         let ids_len = ids.len();
         let mut i = 0u64;
         while i < ids_len {
@@ -710,7 +710,7 @@ impl RevenueManagerPlugin {
                 escrow: escrow_address,
                 asset,
             };
-            avm_sdk::logged_assert!(self.receive_assets.exists(receive_key), "errAnal");
+            puya_sdk::logged_assert!(self.receive_assets.exists(receive_key), "errAnal");
             let _ = self.receive_assets.delete(receive_key);
             i += 1;
         }

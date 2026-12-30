@@ -2,12 +2,12 @@
 //! constant-index transaction argument wrappers still fold to immediate `txna`.
 #![no_std]
 
-use avm_sdk::{Bytes, GlobalState, assert, contract, method, tx};
+use puya_sdk::{Bytes, GlobalState, assert, contract, method, tx};
 use core::panic::PanicInfo;
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[contract]

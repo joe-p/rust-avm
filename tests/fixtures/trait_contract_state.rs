@@ -1,6 +1,6 @@
 #![no_std]
 
-//! Spike fixture for trait-based `#[avm_sdk::contract]`:
+//! Spike fixture for trait-based `#[puya_sdk::contract]`:
 //! - `BaseState` trait with all supported storage handle getters (`GlobalState`, `LocalState`,
 //!   `GlobalMap`, `LocalMap`, `Box`, `BoxRef`, `BoxMap`, `BoxVec`), a raw-identifier getter
 //!   (`r#type` -> canonical key `"type"`), explicit `key_type`/`value_type` overrides, and a
@@ -12,7 +12,7 @@
 //! - contract with direct `#[state]` fields, empty trait impls, and an explicit method
 //!   override
 
-use avm_sdk::{
+use puya_sdk::{
     Address,
     Box,
     BoxMap,
@@ -200,7 +200,7 @@ impl EmptyState for TraitStateContract {}
     name = "TraitStateContract",
 )]
 impl TraitStateContract {
-    #[avm_sdk::init]
+    #[puya_sdk::init]
     pub fn init(&mut self) {
         self.version().set(1);
         self.fee_bps().set(30);
@@ -241,5 +241,5 @@ impl MetaOps for TraitStateContract {}
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

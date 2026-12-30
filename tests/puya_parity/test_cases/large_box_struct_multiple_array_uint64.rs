@@ -1,12 +1,12 @@
 #![no_std]
 
-use avm_sdk::{Array, FixedBytes, StateBox, assert};
+use puya_sdk::{Array, FixedBytes, StateBox, assert};
 
 pub type ArrayU64 = Array<u64>;
 pub type Bytes4096 = FixedBytes<4096>;
 pub type LargeBytes = Array<Bytes4096>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StructWithMultipleArrays {
     pub a: u64,
@@ -27,15 +27,15 @@ fn inc_array(mut new: ArrayU64, inc: u64) -> ArrayU64 {
     new
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub struct StructMultipleArrayUInt64 {
     #[state(key = "box")]
     box_: StateBox<StructWithMultipleArrays>,
 }
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl StructMultipleArrayUInt64 {
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn bootstrap(&self) {
         self.box_.set(StructWithMultipleArrays {
             a: 1,
@@ -49,21 +49,21 @@ impl StructMultipleArrayUInt64 {
         self.verify(ArrayU64::new());
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn append(&self, value: u64) {
         self.box_.field_arr1().append(value);
         self.box_.field_arr2().append(value + 1);
         self.box_.field_arr3().append(value + 2);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn concat(&self, array: ArrayU64) {
         self.box_.field_arr1().extend(array);
         self.box_.field_arr2().extend(inc_array(array, 1));
         self.box_.field_arr3().extend(inc_array(array, 2));
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn pop(&self) -> u64 {
         let result = self.box_.field_arr1().pop();
         assert(self.box_.field_arr2().pop() == result + 1);
@@ -71,7 +71,7 @@ impl StructMultipleArrayUInt64 {
         result
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn get(&self, idx: u64) -> u64 {
         let result = self.box_.field_arr1().get_item(idx);
         assert(self.box_.field_arr2().get_item(idx) == result + 1);
@@ -79,16 +79,16 @@ impl StructMultipleArrayUInt64 {
         result
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn set(&self, idx: u64, value: u64) {
         self.box_.field_arr1().set_item(idx, value);
         self.box_.field_arr2().set_item(idx, value + 1);
         self.box_.field_arr3().set_item(idx, value + 2);
     }
 
-    #[avm_sdk::method]
+    #[puya_sdk::method]
     pub fn verify(&self, expected: ArrayU64) {
-        avm_sdk::ensure_budget(2000);
+        puya_sdk::ensure_budget(2000);
         assert(self.box_.field_arr1().read_all() == expected);
         assert(self.box_.field_arr2().read_all() == inc_array(expected, 1));
         assert(self.box_.field_arr3().read_all() == inc_array(expected, 2));
@@ -101,5 +101,5 @@ impl StructMultipleArrayUInt64 {
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }

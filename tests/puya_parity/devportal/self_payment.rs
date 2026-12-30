@@ -1,14 +1,14 @@
 #![no_std]
 
-use avm_sdk::{Bytes, crypto, global, gtxn, template_var, tx};
-use avm_sdk::gtxn::TransactionBase;
+use puya_sdk::{Bytes, crypto, global, gtxn, template_var, tx};
+use puya_sdk::gtxn::TransactionBase;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-#[avm_macros::logicsig]
+#[puya_macros::logicsig]
 pub fn self_payment() -> bool {
     let current_txn = gtxn::PaymentTransaction::from_group_index(tx::group_index());
     current_txn.receiver() == current_txn.sender()

@@ -1,10 +1,10 @@
 #![no_std]
 
-use avm_sdk::{Bytes, BigUInt, global, intrinsics, log, ops, scratch, tx};
+use puya_sdk::{Bytes, BigUInt, global, intrinsics, log, ops, scratch, tx};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
 #[inline(never)]
@@ -12,12 +12,12 @@ fn runtime_biguint() -> BigUInt {
     BigUInt::from_u64(1)
 }
 
-#[avm_sdk::contract(scratch_slots = "0")]
+#[puya_sdk::contract(scratch_slots = "0")]
 pub struct StaticallyFailingOps;
 
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 impl StaticallyFailingOps {
-    #[avm_sdk::approval]
+    #[puya_sdk::approval]
     #[allow(arithmetic_overflow, unconditional_panic)]
     pub fn approval_program(&self) -> bool {
         let runtime_bytes = tx::app_arg(0);
@@ -153,7 +153,7 @@ impl StaticallyFailingOps {
         true
     }
 
-    #[avm_sdk::clear]
+    #[puya_sdk::clear]
     pub fn clear_state_program(&self) -> bool {
         true
     }

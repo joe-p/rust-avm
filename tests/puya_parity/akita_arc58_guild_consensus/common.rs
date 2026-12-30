@@ -4,9 +4,9 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiPayment};
-use avm_sdk::gtxn::{PaymentTransaction, Transaction};
-use avm_sdk::{
+use puya_sdk::arc4::{self, AbiPayment};
+use puya_sdk::gtxn::{PaymentTransaction, Transaction};
+use puya_sdk::{
     Address, AppId, Arc4Codec, Array, BoxMap, Bytes, FixedBytes, GlobalState, OnCompletion,
     StorageKey, String, TxnType, global, intrinsics, ops, tx,
 };
@@ -186,7 +186,7 @@ pub const ERR_GUILD_FACTORY_INVALID_TYPE: &str = "errGfty";
 // ARC-4 types
 // ============================================================================
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildProposalSettings {
     pub fee: u64,
@@ -197,7 +197,7 @@ pub struct GuildProposalSettings {
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildConsensusRequirements {
     pub participation: u64,
@@ -205,7 +205,7 @@ pub struct GuildConsensusRequirements {
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildVoteTotals {
     pub approvals: u64,
@@ -213,14 +213,14 @@ pub struct GuildVoteTotals {
     pub abstains: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildVoteKey {
     pub proposalID: u64,
     pub voter: Address,
 }
 
-#[doc(alias = "__avm_arc4_struct")]
+#[doc(alias = "__puya_arc4_struct")]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildVote {
     pub r#type: arc4::UInt8,
@@ -237,13 +237,13 @@ impl GuildVote {
     }
 }
 
-impl avm_sdk::Arc4Codec for GuildVote {
+impl puya_sdk::Arc4Codec for GuildVote {
     const IS_DYNAMIC: bool = false;
     const FIXED_LEN: u64 = 9;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
-        avm_sdk::assert(bytes.len() == 9);
+        puya_sdk::assert(bytes.len() == 9);
         Self {
             r#type: arc4::UInt8::arc4_decode(bytes.extract(0, 1)),
             power: u64::arc4_decode(bytes.extract(1, 8)),
@@ -272,7 +272,7 @@ impl avm_sdk::Arc4Codec for GuildVote {
     }
 }
 
-impl avm_sdk::Packable for GuildVote {
+impl puya_sdk::Packable for GuildVote {
     const ENCODED_LEN: u64 = 9;
 
     #[inline(always)]
@@ -291,7 +291,7 @@ impl avm_sdk::Packable for GuildVote {
     }
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildConsensusBallot {
     pub resolved: bool,
@@ -303,7 +303,7 @@ pub struct GuildConsensusBallot {
     pub votes: GuildVoteTotals,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct GuildConsensusResult {
     pub approved: bool,
@@ -315,59 +315,59 @@ pub struct GuildConsensusResult {
 
 // --- Fixed signer types -----------------------------------------------------
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerMember {
     pub account: Address,
     pub weight: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerConsensusConfig {
     pub threshold: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerConsensusConfiguration {
     pub mode: arc4::UInt8,
     pub members: Array<FixedSignerMember>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerActionAddMembers {
     pub mode: arc4::UInt8,
     pub members: Array<FixedSignerMember>,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerActionRemoveMember {
     pub member: Address,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerActionSetMemberWeight {
     pub member: Address,
     pub weight: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerActionSetThreshold {
     pub threshold: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerActionSetWeightMode {
     pub mode: arc4::UInt8,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerMemberState {
     pub weight: u64,
@@ -375,21 +375,21 @@ pub struct FixedSignerMemberState {
     pub slot: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerMemberHistoryKey {
     pub account: Address,
     pub since: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerMemberHistory {
     pub weight: u64,
     pub until: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct FixedSignerMemberSnapshot {
     pub epoch: u64,
@@ -398,14 +398,14 @@ pub struct FixedSignerMemberSnapshot {
 
 // --- Locked token / staking types -------------------------------------------
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StakeInfo {
     pub asset: u64,
     pub r#type: arc4::UInt8,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct Stake {
     pub amount: u64,
@@ -414,7 +414,7 @@ pub struct Stake {
     pub weightedAge: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct TotalsInfo {
     pub locked: u64,
@@ -422,14 +422,14 @@ pub struct TotalsInfo {
     pub liveLockedStake: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SettingsCheck {
     pub value: u64,
     pub exists: bool,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct LockedTokenConsensusConfig {
     pub staking: u64,
@@ -437,7 +437,7 @@ pub struct LockedTokenConsensusConfig {
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct ConsensusActionSetMinimumApprovals {
     pub minimumApprovals: u64,
@@ -445,7 +445,7 @@ pub struct ConsensusActionSetMinimumApprovals {
 
 // --- Subscription types -----------------------------------------------------
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionOffering {
     pub interval: u64,
@@ -459,62 +459,62 @@ pub struct SubscriptionOffering {
 
 pub type SubscriptionConsensusConfiguration = Array<SubscriptionOffering>;
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionConsensusConfig {
     pub subscriptions: u64,
     pub minimumApprovals: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionActionSetOfferingWeight {
     pub serviceID: u64,
     pub weight: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionActionRemoveOffering {
     pub serviceID: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionOfferingState {
     pub weight: u64,
     pub since: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionOfferingHistoryKey {
     pub serviceID: u64,
     pub since: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionOfferingCheckpoint {
     pub weight: u64,
     pub until: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionBallotSnapshot {
     pub epoch: u64,
     pub openedAt: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionKey {
     pub address: Address,
     pub id: u64,
 }
 
-#[avm_sdk::arc4_struct]
+#[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SubscriptionInfoWithExistence {
     pub exists: bool,
@@ -552,7 +552,7 @@ pub fn product_at_least(a: u64, b: u64, c: u64, d: u64) -> bool {
 }
 
 pub fn validate_settings_base(settings: GuildProposalSettings) {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         settings.duration > 0
             && settings.duration <= MAX_GUILD_VOTING_DURATION
             && settings.power <= MAX_GUILD_PROPOSAL_POWER
@@ -565,7 +565,7 @@ pub fn validate_settings_base(settings: GuildProposalSettings) {
 
 #[inline(always)]
 pub fn consensus_action_code(data: Bytes) -> u64 {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         data.len() > 0,
         "errGcac"
     );
@@ -580,7 +580,7 @@ pub fn consensus_action_payload(data: Bytes) -> Bytes {
 fn read_guild_setting(guild: AppId, key: &[u8]) -> GuildProposalSettings {
     let (encoded, exists) =
         intrinsics::app_global_get_ex_bytes(guild.0, Bytes::from_slice(key));
-    avm_sdk::logged_assert!(exists, "errGset");
+    puya_sdk::logged_assert!(exists, "errGset");
     GuildProposalSettings::arc4_decode(encoded)
 }
 
@@ -659,9 +659,9 @@ pub fn record_vote_impl<P: StorageKey, Q: StorageKey>(
     vote: arc4::UInt8,
     power: u64,
 ) {
-    avm_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
+    puya_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
     let mut ballot = ballots.get(proposalID);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         !ballot.resolved && global::latest_timestamp() <= ballot.votingEnd,
         "errGpst"
     );
@@ -669,7 +669,7 @@ pub fn record_vote_impl<P: StorageKey, Q: StorageKey>(
     let key = GuildVoteKey { proposalID, voter };
     let changing = votes.exists(key);
     let required_amount = if changing { 0 } else { GUILD_VOTE_MBR };
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         payment_matches(
             mbrPayment,
             guild.address(),
@@ -678,7 +678,7 @@ pub fn record_vote_impl<P: StorageKey, Q: StorageKey>(
         ),
         "errGpay"
     );
-    avm_sdk::logged_assert!(power > 0, "errGpwr");
+    puya_sdk::logged_assert!(power > 0, "errGpwr");
 
     if changing {
         let previous = votes.get(key);
@@ -693,7 +693,7 @@ pub fn record_vote_impl<P: StorageKey, Q: StorageKey>(
     }
 
     let turnout = ballot.votes.approvals + ballot.votes.rejections + ballot.votes.abstains;
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         power <= MAX_UINT64 - turnout,
         "errGwgt"
     );
@@ -706,7 +706,7 @@ pub fn record_vote_impl<P: StorageKey, Q: StorageKey>(
     } else if vote_code == VOTE_ABSTAIN {
         ballot.votes.abstains += power;
     } else {
-        avm_sdk::logged_err!("errGvot");
+        puya_sdk::logged_err!("errGvot");
     }
     if !changing {
         ballot.voteCount += 1;
@@ -726,16 +726,16 @@ pub fn open_ballot_impl<P: StorageKey>(
     eligiblePower: u64,
     ballotMbr: u64,
 ) {
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         !ballots.exists(proposalID) && votingEnd > global::latest_timestamp(),
         "errGpst"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         requirements.participation <= ONE_HUNDRED_PERCENT
             && requirements.approval <= ONE_HUNDRED_PERCENT,
         "errGset"
     );
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         payment_matches(
             mbrPayment,
             guild.address(),
@@ -771,9 +771,9 @@ pub fn demonstrated_approvals_impl<P: StorageKey>(
     if !activated {
         return MAX_UINT64;
     }
-    avm_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
+    puya_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
     let ballot = ballots.get(proposalID);
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(
         ballot.resolved && ballot.approved,
         "errGpst"
     );
@@ -784,10 +784,10 @@ pub fn resolve_ballot_impl<P: StorageKey>(
     ballots: BoxMap<u64, GuildConsensusBallot, P>,
     proposalID: u64,
 ) -> GuildConsensusResult {
-    avm_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
+    puya_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
     let mut ballot = ballots.get(proposalID);
-    avm_sdk::logged_assert!(!ballot.resolved, "errGpst");
-    avm_sdk::logged_assert!(
+    puya_sdk::logged_assert!(!ballot.resolved, "errGpst");
+    puya_sdk::logged_assert!(
         ballot.eligiblePower > 0 || ballot.requirements.participation == 0,
         "errGsnp"
     );
@@ -799,7 +799,7 @@ pub fn resolve_ballot_impl<P: StorageKey>(
     let approved = meets_requirements(ballot, approvals, rejections, turnout);
     ballot.approved = approved;
     if global::latest_timestamp() <= ballot.votingEnd {
-        avm_sdk::logged_assert!(decided_early(ballot, approved), "errGopn");
+        puya_sdk::logged_assert!(decided_early(ballot, approved), "errGopn");
     }
     ballot.resolved = true;
     ballots.set(proposalID, ballot);
@@ -819,9 +819,9 @@ pub fn cleanup_ballot_impl<P: StorageKey, Q: StorageKey>(
     proposalID: u64,
     voters: Array<Address>,
 ) -> u64 {
-    avm_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
+    puya_sdk::logged_assert!(ballots.exists(proposalID), "errGprp");
     let mut ballot = ballots.get(proposalID);
-    avm_sdk::logged_assert!(ballot.resolved, "errGpst");
+    puya_sdk::logged_assert!(ballot.resolved, "errGpst");
 
     let mut reclaimed = 0u64;
     let count = voters.len();
@@ -831,7 +831,7 @@ pub fn cleanup_ballot_impl<P: StorageKey, Q: StorageKey>(
             proposalID,
             voter: voters.get(i),
         };
-        avm_sdk::logged_assert!(votes.exists(key), "errGvmg");
+        puya_sdk::logged_assert!(votes.exists(key), "errGvmg");
         let _ = votes.delete(key);
         ballot.voteCount -= 1;
         reclaimed += GUILD_VOTE_MBR;
@@ -857,8 +857,8 @@ pub fn cleanup_ballot_impl<P: StorageKey, Q: StorageKey>(
 // ============================================================================
 
 /// `GuildConsensusBase` storage: shared by the consensus policy contracts through a
-/// `#[avm_sdk::contract]` state trait.
-#[avm_sdk::contract]
+/// `#[puya_sdk::contract]` state trait.
+#[puya_sdk::contract]
 pub trait GuildConsensusState {
     /// Guild permanently paired with this consensus application.
     fn guild(&self) -> GlobalState<AppId>;
@@ -882,10 +882,10 @@ pub trait GuildConsensusState {
 
 /// Shared consensus ABI methods and internal helpers; variant-specific methods stay explicit
 /// on each contract (or override these defaults where needed).
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait GuildConsensusBase: GuildConsensusState {
     fn initialize_consensus(&self) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 != 0
                 && global::caller_application_address() == global::creator_address(),
             "errGfac"
@@ -894,7 +894,7 @@ pub trait GuildConsensusBase: GuildConsensusState {
 
     fn require_guild(&self) {
         let (guild, has_guild) = self.guild().maybe();
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             has_guild && global::caller_application_id() == guild,
             "errGprp"
         );
@@ -929,15 +929,15 @@ pub trait GuildConsensusBase: GuildConsensusState {
         );
     }
 
-    #[avm_sdk::method(name = "bindGuild")]
+    #[puya_sdk::method(name = "bindGuild")]
     fn bind_guild(&self, guild: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 != 0
                 && (global::caller_application_address() == global::creator_address()
                     || guild.creator() == global::caller_application_address()),
             "errGfac"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !self.guild().exists() && guild.0 > 0,
             "errGwst"
         );
@@ -945,14 +945,14 @@ pub trait GuildConsensusBase: GuildConsensusState {
             guild.0,
             Bytes::from_slice(GS_KEY_GUILD_CONSENSUS),
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             exists && consensusID == global::current_application_id().0,
             "errGprp"
         );
         self.guild().set(guild);
     }
 
-    #[avm_sdk::method(name = "cleanupBallot")]
+    #[puya_sdk::method(name = "cleanupBallot")]
     fn cleanup_ballot(&self, proposalID: u64, voters: Array<Address>) -> u64 {
         self.require_guild();
         cleanup_ballot_impl(
@@ -964,28 +964,28 @@ pub trait GuildConsensusBase: GuildConsensusState {
         )
     }
 
-    #[avm_sdk::method(name = "getBallot", readonly)]
+    #[puya_sdk::method(name = "getBallot", readonly)]
     fn get_ballot(&self, proposalID: u64) -> GuildConsensusBallot {
-        avm_sdk::logged_assert!(self.ballots().exists(proposalID), "errGprp");
+        puya_sdk::logged_assert!(self.ballots().exists(proposalID), "errGprp");
         self.ballots().get(proposalID)
     }
 
-    #[avm_sdk::method(name = "voteMbr", readonly)]
+    #[puya_sdk::method(name = "voteMbr", readonly)]
     fn vote_mbr(&self) -> u64 {
         GUILD_VOTE_MBR
     }
 
-    #[avm_sdk::method(name = "hasVoted", readonly)]
+    #[puya_sdk::method(name = "hasVoted", readonly)]
     fn has_voted(&self, proposalID: u64, voter: Address) -> bool {
         self.votes().exists(GuildVoteKey { proposalID, voter })
     }
 
-    #[avm_sdk::method(name = "ballotMbr", readonly)]
+    #[puya_sdk::method(name = "ballotMbr", readonly)]
     fn ballot_mbr(&self) -> u64 {
         GUILD_CONSENSUS_BALLOT_MBR
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }
 
@@ -993,21 +993,21 @@ pub trait GuildConsensusBase: GuildConsensusState {
 // Shared factory contract traits (state getters + method defaults)
 // ============================================================================
 
-pub const SEL_INIT_PROGRAM: &[u8; 4] = avm_sdk::selector!("initProgram(pay,string,uint64)void");
-pub const SEL_LOAD_PROGRAM: &[u8; 4] = avm_sdk::selector!("loadProgram(uint64,byte[])void");
+pub const SEL_INIT_PROGRAM: &[u8; 4] = puya_sdk::selector!("initProgram(pay,string,uint64)void");
+pub const SEL_LOAD_PROGRAM: &[u8; 4] = puya_sdk::selector!("loadProgram(uint64,byte[])void");
 
 /// `GuildProgramRegistry` storage: shared by guild factory contracts.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait ProgramRegistryState {
     #[state(key_prefix = "p")]
     fn programs(&self) -> BoxMap<String, Bytes>;
 }
 
 /// Shared program-registry helpers and ABI methods.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait ProgramRegistryBase: ProgramRegistryState {
     fn validate_program_name(&self, name: String) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             !name.is_empty() && name.len() <= MAX_GUILD_PROGRAM_NAME_BYTES,
             "errGfty"
         );
@@ -1015,7 +1015,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
 
     fn require_program(&self, name: String) {
         self.validate_program_name(name);
-        avm_sdk::logged_assert!(self.programs().exists(name), "errCnst");
+        puya_sdk::logged_assert!(self.programs().exists(name), "errCnst");
     }
 
     fn program_chunk(&self, name: String, offset: u64) -> Bytes {
@@ -1044,18 +1044,18 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
         size: u64,
     ) {
         self.validate_program_name(programName);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             size > 0 && size <= MAX_GUILD_APPROVAL_PROGRAM_SIZE,
             "errGfcf"
         );
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address()
                 && mbrPayment.amount() == self.program_funding(programName, size),
             "errGfpy"
         );
 
         let chunks = (size + PROGRAM_UPLOAD_CHUNK_SIZE - 1) / PROGRAM_UPLOAD_CHUNK_SIZE;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::group_index() + chunks < global::group_size(),
             "errIcor"
         );
@@ -1068,7 +1068,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
             } else {
                 remaining
             };
-            avm_sdk::logged_assert!(
+            puya_sdk::logged_assert!(
                 txn.type_enum() == TxnType::ApplicationCall as u64
                     && txn.application_id() == global::current_application_id()
                     && txn.on_completion() == OnCompletion::NoOp as u64
@@ -1088,19 +1088,19 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
         }
     }
 
-    #[avm_sdk::method(name = "loadProgram")]
+    #[puya_sdk::method(name = "loadProgram")]
     fn load_program(&self, offset: u64, data: Bytes) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             offset % PROGRAM_UPLOAD_CHUNK_SIZE == 0,
             "errIcor"
         );
         let previousCalls = offset / PROGRAM_UPLOAD_CHUNK_SIZE + 1;
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::group_index() >= previousCalls,
             "errIcor"
         );
         let txn = Transaction::from_group_index(tx::group_index() - previousCalls);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             txn.type_enum() == TxnType::ApplicationCall as u64
                 && txn.application_id() == global::current_application_id()
                 && txn.on_completion() == OnCompletion::NoOp as u64
@@ -1111,20 +1111,20 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
         );
         let name = String::from_bytes_unchecked(txn.app_args(1).extract_from(2));
         self.require_program(name);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             self.programs().length(name) == intrinsics::btoi(txn.app_args(2)),
             "errGfcf"
         );
         self.programs().box_at(name).replace(offset, data);
     }
 
-    #[avm_sdk::method(name = "programMbr", readonly)]
+    #[puya_sdk::method(name = "programMbr", readonly)]
     fn program_mbr(&self, programName: String, size: u64) -> u64 {
         self.validate_program_name(programName);
         2_500 + 400 * (1 + programName.len() + size)
     }
 
-    #[avm_sdk::method(name = "programFunding", readonly)]
+    #[puya_sdk::method(name = "programFunding", readonly)]
     fn program_funding(&self, programName: String, size: u64) -> u64 {
         let requested = self.program_mbr(programName, size);
         if !self.programs().exists(programName) {
@@ -1136,7 +1136,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
 }
 
 /// `AkitaBaseContract` storage: shared by Akita contracts through a state trait.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     fn version(&self) -> GlobalState<String>;
@@ -1147,7 +1147,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` / `UpgradeableAkitaBaseContract` methods.
-#[avm_sdk::contract]
+#[puya_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     fn get_akita_dao_wallet(&self) -> AppId {
         let dao = self.akita_dao().value();
@@ -1158,9 +1158,9 @@ pub trait AkitaBase: AkitaBaseState {
         AppId(wallet_id)
     }
 
-    #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
+    #[puya_sdk::method(allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
@@ -1170,22 +1170,22 @@ pub trait AkitaBase: AkitaBaseState {
             Bytes::from_slice(AKITA_DAO_PLUGIN_APP_LIST_KEY),
         );
         let update_plugin = plugins.extract_u64(16);
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             global::caller_application_id().0 == update_plugin,
             "errIupg"
         );
         self.version().set(newVersion);
     }
 
-    #[avm_sdk::method(name = "updateAkitaDAO")]
+    #[puya_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: AppId) {
-        avm_sdk::logged_assert!(
+        puya_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
         self.akita_dao().set(akitaDAO);
     }
 
-    #[avm_sdk::method(name = "opUp")]
+    #[puya_sdk::method(name = "opUp")]
     fn op_up(&self) {}
 }

@@ -3,9 +3,9 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{AbiCall, AbiPayment};
-use avm_sdk::gtxn::PaymentTransaction;
-use avm_sdk::{
+use puya_sdk::arc4::{AbiCall, AbiPayment};
+use puya_sdk::gtxn::PaymentTransaction;
+use puya_sdk::{
     Address, AppId, Arc4Create, Array, BoxMap, Bytes, OnCompletion, TxnType, assert, global,
     intrinsics, itxn, logged_assert, selector, tx,
 };
@@ -16,15 +16,15 @@ use common::*;
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
-    avm_sdk::abort()
+    puya_sdk::abort()
 }
 
-avm_sdk::compile_contract!(pub struct Escrow = "escrow");
+puya_sdk::compile_contract!(pub struct Escrow = "escrow");
 
 const ESCROW_REKEY_SELECTOR: &[u8; 4] = selector!("rekey(address)void");
 const ESCROW_DELETE_SELECTOR: &[u8; 4] = selector!("delete()void");
 
-#[avm_sdk::contract(
+#[puya_sdk::contract(
     name = "EscrowFactory",
 )]
 pub struct EscrowFactory {
@@ -32,7 +32,7 @@ pub struct EscrowFactory {
     wallet_ids_by_accounts: BoxMap<Bytes, Bytes>,
 }
 
-#[avm_sdk::contract(name = "EscrowFactory")]
+#[puya_sdk::contract(name = "EscrowFactory")]
 impl EscrowFactory {
     fn mbr(&self, length: u64) -> u64 {
         MIN_WALLET_IDS_BY_ACCOUNTS_MBR + length * BOX_COST_PER_BYTE
@@ -47,7 +47,7 @@ impl EscrowFactory {
         }
     }
 
-    #[avm_sdk::method(name = "new")]
+    #[puya_sdk::method(name = "new")]
     pub fn new(&self, payment: PaymentTransaction) -> u64 {
         let nonAppCaller = global::caller_application_id().0 == 0;
         let creator = self.getCreator();
@@ -78,7 +78,7 @@ impl EscrowFactory {
         newEscrow.0
     }
 
-    #[avm_sdk::method(name = "register")]
+    #[puya_sdk::method(name = "register")]
     pub fn register(&self, payment: PaymentTransaction, app: u64) {
         logged_assert!(global::caller_application_id().0 != 0, "errOapp");
         logged_assert!(
@@ -112,7 +112,7 @@ impl EscrowFactory {
         self.wallet_ids_by_accounts.set(appAddress, creator);
     }
 
-    #[avm_sdk::method(name = "delete")]
+    #[puya_sdk::method(name = "delete")]
     pub fn delete(&self, id: u64) {
         let caller = global::caller_application_id().0;
         let key = bytes16(AppId(id).address());
@@ -159,22 +159,22 @@ impl EscrowFactory {
         AbiPayment::new(receiver, refundAmount).submit();
     }
 
-    #[avm_sdk::method(name = "cost", readonly)]
+    #[puya_sdk::method(name = "cost", readonly)]
     pub fn cost(&self) -> u64 {
         MIN_PAGES + GLOBAL_STATE_KEY_BYTES_COST + global::min_balance()
     }
 
-    #[avm_sdk::method(name = "registerCost", readonly)]
+    #[puya_sdk::method(name = "registerCost", readonly)]
     pub fn register_cost(&self) -> u64 {
         self.mbr(8)
     }
 
-    #[avm_sdk::method(name = "exists", readonly)]
+    #[puya_sdk::method(name = "exists", readonly)]
     pub fn exists(&self, address: Address) -> bool {
         self.wallet_ids_by_accounts.exists(bytes16(address))
     }
 
-    #[avm_sdk::method(name = "get", readonly)]
+    #[puya_sdk::method(name = "get", readonly)]
     pub fn get(&self, address: Address) -> Bytes {
         let key = bytes16(address);
         if !self.wallet_ids_by_accounts.exists(key) {
@@ -183,14 +183,14 @@ impl EscrowFactory {
         self.wallet_ids_by_accounts.get(key)
     }
 
-    #[avm_sdk::method(name = "mustGet", readonly)]
+    #[puya_sdk::method(name = "mustGet", readonly)]
     pub fn must_get(&self, address: Address) -> Bytes {
         let key = bytes16(address);
         logged_assert!(self.wallet_ids_by_accounts.exists(key), "errNact");
         self.wallet_ids_by_accounts.get(key)
     }
 
-    #[avm_sdk::method(name = "getList", readonly)]
+    #[puya_sdk::method(name = "getList", readonly)]
     pub fn get_list(&self, addresses: Array<Address>) -> Array<Bytes> {
         let mut apps = Array::<Bytes>::new();
         let mut i: u64 = 0;
@@ -207,7 +207,7 @@ impl EscrowFactory {
         apps
     }
 
-    #[avm_sdk::method(name = "mustGetList", readonly)]
+    #[puya_sdk::method(name = "mustGetList", readonly)]
     pub fn must_get_list(&self, addresses: Array<Address>) -> Array<Bytes> {
         let mut apps = Array::<Bytes>::new();
         let mut i: u64 = 0;
