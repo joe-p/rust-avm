@@ -73,40 +73,50 @@ where local algod is reachable (`http://localhost:4001`) you may also run
 ## Storage-aware contract composition
 
 For Akita groups whose contracts share base storage (for example `AkitaBaseContract`'s
-`version`/`akita_dao`, or shared `BaseRewards` state), declare the shared storage in the group's
-`common.rs` with `#[avm_sdk::contract_state]`, flatten it into each contract, and put stateful
-base methods on an `#[avm_sdk::interface]` trait with a `Deref<Target = BaseState>` supertrait:
+`version`/`akita_dao`, or shared `BaseRewards` state), declare the shared storage as a
+`#[avm_sdk::contract_state]` state trait in the group's `common.rs`, implement it with an empty
+impl on each contract, and put stateful base methods on an `#[avm_sdk::interface]` trait with the
+state trait as supertrait:
 
 ```rust
 #[avm_sdk::contract_state]
-pub struct AkitaBaseState {
+pub trait AkitaBaseState {
+    /// the current version of the contract
     #[state(key = "version")]
-    pub version: GlobalState<u64>,
+    fn version(&self) -> GlobalState<u64>;
+
+    /// the app ID of the Akita DAO
     #[state(key = "akita_dao")]
-    pub akita_dao: GlobalState<AppId>,
-    // GlobalMap/LocalState/BoxMap/Box/BoxRef/BoxVec fields work the same way
+    fn akitaDAO(&self) -> GlobalState<AppId>;
+    // GlobalMap/LocalState/BoxMap/Box/BoxRef/BoxVec getters work the same way:
+    // `#[state(key = "...")]` / `#[state(key_prefix = "...")] fn getter(&self) -> Handle;`
 }
 
 #[avm_sdk::interface]
-pub trait AkitaBase: core::ops::Deref<Target = AkitaBaseState> {
+pub trait AkitaBase: AkitaBaseState {
     #[method]
-    fn update_akita_dao(&mut self, dao: AppId) {
-        // default body accesses flattened storage through `Deref`
-        self.akita_dao.set(dao);
+    fn updateAkitaDAO(&self, akitaDAO: u64) {
+        // default bodies call state getters directly
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     #[method]
-    fn op_up(&mut self) {}
+    fn opUp(&self) {}
 
-    fn dao_wallet(&self) -> Address { /* helper using self.akita_dao */ }
+    /// non-state helper default methods can call getters too
+    fn dao_id(&self) -> AppId {
+        self.akitaDAO().get()
+    }
 }
 
 #[avm_sdk::contract(name = "Rewards")]
 pub struct Rewards {
-    #[flatten]
-    pub base: AkitaBaseState,
-    // contract-specific #[state(...)] fields...
+    // contract-specific #[state(...)] fields stay direct on the contract struct
+    #[state(key = "disbursement_id")]
+    disbursementID: GlobalState<u64>,
 }
+
+impl AkitaBaseState for Rewards {}
 
 #[avm_sdk::contract(
     name = "Rewards",
@@ -117,7 +127,7 @@ impl Rewards {
     #[avm_sdk::init]
     pub fn init(&mut self) {
         // initialValue is still assigned explicitly here
-        self.version.set(1);
+        self.version().set(1);
     }
 }
 
@@ -130,27 +140,40 @@ inherited interface methods, matching Akita TS derived-first reference order; th
 
 Rules of thumb for ports:
 
-- One `#[flatten]` field gives automatic `Deref`/`DerefMut` to that base, so `self.version`,
-  base helpers, and default trait methods work transparently; nested chains
-  (`Rewards -> MidState -> AkitaBaseState`) auto-deref transitively.
-- Multiple `#[flatten]` fields generate no `Deref` (ambiguous); access each base via its field
-  name (`self.rewards_base.foo`, `self.opt_in.bar`) or nest states into one chain.
-- The trait supertrait must match the contract's flatten target (`Deref<Target = AkitaBaseState>`
-  when flattening `AkitaBaseState` directly; use `Deref<Target = MidState>` for a nested
-  chain). Supertrait traits skip generated typed C2C clients.
-- Prefer `contract_state` for shared storage structs and `#[interface]` default bodies for shared
-  method behavior; there is no C3 MRO. Resolve named overrides explicitly with an inherent
-  `#[method]` or `impl Trait for Contract`, and use `interface_stub_impl!` for default-only
-  interfaces.
-- ARC-56 keys/maps and schema counts are collected recursively in declared field order, so keep
-  key strings/prefixes and field declaration order matching the TypeScript reference; explicit
-  `state_totals(...)` on the contract still overrides auto-computed totals.
-- Duplicate state keys/prefixes or storage field names across flattened bases fail compilation
-  with backend diagnostics; rename fields/keys or share one base state struct instead.
-- `akita_rewards` is the migrated reference example: `common.rs` defines `AkitaBaseState`
-  (`version`, `akitaDAO`), `AkitaBase: Deref<Target = AkitaBaseState>`, `BaseRewards`, and
-  `ContractWithOptIn`; `Rewards` flattens `AkitaBaseState` after its own `disbursementID` field
-  (preserving ARC-56 key order) and uses `interface_stub_impl!` for the default-only traits.
+- Define shared storage on `#[avm_sdk::contract_state]` traits in `common.rs`; each `#[state]`
+  getter takes only `&self`, has no parameters/body, and returns a supported storage handle
+  (`GlobalState`, `LocalState`, `GlobalMap`, `LocalMap`, `Box`/`StateBox`/`AvmBox`, `BoxRef`,
+  `BoxMap`, `BoxVec`). `key`, `key_prefix`, `key_type`, and `value_type` attributes keep the same
+  semantics as contract fields. Non-state helper default methods, visibility, supertraits, and
+  generic state traits (e.g. `trait State<T>`) are preserved; malformed state declarations fail
+  compilation.
+- Implement each state trait with an empty impl (`impl AkitaBaseState for Rewards {}`). Compose
+  multiple state traits directly via multiple impls and/or via trait supertraits
+  (`trait FactoryState: AkitaBaseState + FeeState`). There is no one-`#[flatten]` limit and no
+  `Deref`/`DerefMut` target required; interface default bodies and contract methods call getters
+  directly as `self.version()` / `self.akitaDAO()`.
+- State traits are plain `#[contract_state]` traits; ABI traits remain `#[interface]` with
+  state-trait supertraits (`trait AkitaBase: AkitaBaseState`) and call `self.<getter>()` in default
+  bodies. As with other supertrait interfaces, `#[interface]` skips the generated typed C2C client.
+- Prefer state traits for shared storage and `#[interface]` default bodies for shared method
+  behavior; there is no C3 MRO. Resolve named overrides explicitly with an inherent `#[method]`
+  or `impl Trait for Contract`, and use `interface_stub_impl!` for default-only interfaces.
+- ARC-56 keys/maps and schema counts are aggregated across direct contract `#[state]` fields plus
+  all implemented state traits and their supertraits (deduped by trait DefId, so diamonds count
+  once). Keep key strings/prefixes, field names, and declaration order matching the TypeScript
+  reference; explicit `state_totals(...)` on the contract still overrides auto-computed totals.
+  Duplicate state keys/prefixes or storage field names across direct fields and state traits fail
+  compilation with backend diagnostics. Constant-key validation still applies to trait getters.
+- Raw-identifier getters (e.g. `r#type`) canonicalize to `type` for key/field names.
+- Legacy struct `#[contract_state]` + `#[flatten]` + generated `Deref` remains supported
+  temporarily for backward compatibility but is deprecated; prefer state traits for new
+  migrations.
+- `akita_rewards` is the migrated reference example: `common.rs` defines trait `AkitaBaseState`
+  (`version()`, `akitaDAO()`), `AkitaBase: AkitaBaseState`, `BaseRewards`, and
+  `ContractWithOptIn`; `Rewards` implements `AkitaBaseState` with an empty impl and keeps its
+  direct contract fields unchanged (`disbursementID`, `disbursements`, `userAllocations`), using
+  `interface_stub_impl!` for the default-only traits. Its migration produced byte-identical
+  approval/clear TEAL and byte-identical ARC-56 JSON vs the previous struct/flatten baseline.
   Migrate other groups incrementally with this pattern while preserving each reference artifact's
   state-key and method declaration order.
 

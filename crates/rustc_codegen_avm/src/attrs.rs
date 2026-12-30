@@ -5,6 +5,7 @@
 //! unstable features or `unsafe` attributes in contract crates.
 
 use rustc_attr_ir::find_attr;
+use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
 use rustc_middle::ty::TyCtxt;
 
@@ -61,11 +62,24 @@ pub fn contract_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
         .find_map(|s| s.strip_prefix("__avm_contract:").map(str::to_string))
 }
 
-/// Returns `true` if `def_id` is a `#[avm_sdk::contract_state]` struct.
+/// Returns `true` if `def_id` is marked with `#[avm_sdk::contract_state]` metadata.
+///
+/// Accepts both `contract_state` structs and `contract_state` traits (the marker is encoded
+/// as `#[doc(alias = "__avm_contract_state")]` on either item kind).
 pub fn is_contract_state(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
     doc_aliases(tcx, def_id)
         .iter()
         .any(|s| s == "__avm_contract_state")
+}
+
+/// Returns `true` if `def_id` is a `#[avm_sdk::contract_state]` trait.
+pub fn is_contract_state_trait(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    tcx.def_kind(def_id) == DefKind::Trait && is_contract_state(tcx, def_id)
+}
+
+/// Strips a Rust raw-identifier prefix (`r#type` -> `type`) for canonical name matching.
+pub fn canonical_ident_name(name: &str) -> &str {
+    name.strip_prefix("r#").unwrap_or(name)
 }
 
 /// Parses a flattened-field metadata alias `__avm_flatten:<field_name>`.
@@ -372,7 +386,7 @@ pub fn bare_action_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<BareActionAttr
 
 #[cfg(test)]
 mod tests {
-    use super::parse_flatten_alias;
+    use super::{canonical_ident_name, parse_flatten_alias};
 
     #[test]
     fn parses_flatten_alias_names() {
@@ -384,5 +398,12 @@ mod tests {
         assert_eq!(parse_flatten_alias("__avm_flatten:"), None);
         assert_eq!(parse_flatten_alias("__avm_contract_state"), None);
         assert_eq!(parse_flatten_alias("__avm_storage:global:foo:key"), None);
+    }
+
+    #[test]
+    fn canonical_ident_name_strips_raw_prefix() {
+        assert_eq!(canonical_ident_name("r#type"), "type");
+        assert_eq!(canonical_ident_name("type"), "type");
+        assert_eq!(canonical_ident_name("akitaDAO"), "akitaDAO");
     }
 }

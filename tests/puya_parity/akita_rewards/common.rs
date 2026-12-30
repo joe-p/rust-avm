@@ -274,34 +274,35 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by all Akita
-/// contracts in this group through `#[avm_sdk::contract_state]` + `#[flatten]`.
+/// contracts in this group through `#[avm_sdk::contract_state]` state traits.
 #[avm_sdk::contract_state]
-pub struct AkitaBaseState {
+pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
-    pub version: GlobalState<String>,
+    fn version(&self) -> GlobalState<String>;
+
     /// the app ID of the Akita DAO
     #[state(key = "akita_dao")]
-    pub akitaDAO: GlobalState<AppId>,
+    fn akitaDAO(&self) -> GlobalState<AppId>;
 }
 
-/// `AkitaBaseContract` methods; default bodies reach the flattened `AkitaBaseState` via `Deref`.
+/// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` trait getters.
 #[avm_sdk::interface]
-pub trait AkitaBase: core::ops::Deref<Target = AkitaBaseState> {
+pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
         avm_sdk::logged_assert!(
             tx::sender() == self.getAkitaDAOWallet().address(),
             "errNdao"
         );
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
     fn opUp(&self) {}
 
     fn getAkitaDAOWallet(&self) -> AppId {
-        let dao = self.akitaDAO.value();
+        let dao = self.akitaDAO().value();
         let (wallet_id, _) = intrinsics::app_global_get_ex_u64(
             dao.0,
             Bytes::from_slice(AKITA_DAO_WALLET_KEY),

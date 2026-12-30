@@ -92,10 +92,16 @@ pub fn contract(attr: TokenStream, item: TokenStream) -> TokenStream {
     contract::expand_contract(attr, item)
 }
 
-/// Marks a struct as an embeddable contract state container: processes `#[state(...)]` storage
-/// handles exactly like a `#[contract]` struct, supports `#[flatten]` nested state structs,
-/// and generates `__avm_init()` plus `StorageKey` markers, but emits no approval/clear
-/// entrypoints, router, or deployable-contract marker. Takes no arguments.
+/// Marks a struct or trait as an embeddable contract state container.
+///
+/// On a `struct`: processes `#[state(...)]` storage handles exactly like a `#[contract]` struct,
+/// supports `#[flatten]` nested state structs, and generates `__avm_init()` plus `StorageKey`
+/// markers, but emits no approval/clear entrypoints, router, or deployable-contract marker.
+///
+/// On a `trait`: turns `#[state(...)] fn getter(&self) -> StorageHandle;` declarations into
+/// default getter methods backed by generated `pub` ZST `StorageKey` markers plus
+/// `__avm_storage:*` metadata aliases, while preserving helper methods, supertraits, generics,
+/// and visibility. Takes no arguments.
 #[proc_macro_attribute]
 pub fn contract_state(attr: TokenStream, item: TokenStream) -> TokenStream {
     contract::expand_contract_state(attr, item)

@@ -726,3 +726,170 @@ impl BothFlatten {
         "no field `alpha`",
     );
 }
+
+#[test]
+fn rejects_state_trait_method_with_body() {
+    assert_compile_fail_with_sdk(
+        "reject_state_trait_method_body",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{GlobalState, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait BadBodyState {
+    #[state(key = "x")]
+    fn x(&self) -> GlobalState<u64> {
+        avm_sdk::GlobalState::<u64>::new(b"x")
+    }
+}
+"#,
+        "body",
+    );
+}
+
+#[test]
+fn rejects_state_trait_method_with_parameters() {
+    assert_compile_fail_with_sdk(
+        "reject_state_trait_method_params",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{GlobalState, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait BadParamState {
+    #[state(key = "x")]
+    fn x(&self, extra: u64) -> GlobalState<u64>;
+}
+"#,
+        "parameter",
+    );
+}
+
+#[test]
+fn rejects_state_trait_method_with_mut_receiver() {
+    assert_compile_fail_with_sdk(
+        "reject_state_trait_method_mut_receiver",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{GlobalState, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait BadReceiverState {
+    #[state(key = "x")]
+    fn x(&mut self) -> GlobalState<u64>;
+}
+"#,
+        "&self",
+    );
+}
+
+#[test]
+fn rejects_state_trait_method_with_unsupported_return_type() {
+    assert_compile_fail_with_sdk(
+        "reject_state_trait_method_return",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::contract_state;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait BadReturnState {
+    #[state(key = "x")]
+    fn x(&self) -> u64;
+}
+"#,
+        "storage handle",
+    );
+}
+
+#[test]
+fn rejects_contract_state_on_unsupported_item() {
+    assert_compile_fail_with_sdk(
+        "reject_contract_state_on_fn",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::contract_state;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub fn not_a_state() {}
+"#,
+        "can only be applied",
+    );
+}
+
+#[test]
+fn rejects_duplicate_storage_key_across_state_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_duplicate_state_trait_key",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{GlobalState, contract, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait DupKeyState {
+    #[state(key = "shared")]
+    fn trait_value(&self) -> GlobalState<u64>;
+}
+
+#[contract]
+pub struct DupKeyTraitContract {
+    #[state(key = "shared")]
+    pub direct_value: GlobalState<u64>,
+}
+
+impl DupKeyState for DupKeyTraitContract {}
+
+#[contract]
+impl DupKeyTraitContract {
+    #[method]
+    pub fn ping(&self) -> u64 { 1 }
+}
+"#,
+        "duplicate global state key",
+    );
+}
+
+#[test]
+fn rejects_duplicate_storage_field_across_state_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_duplicate_state_trait_field",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{GlobalState, contract, contract_state};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract_state]
+pub trait DupFieldState {
+    #[state(key = "trait_key")]
+    fn shared(&self) -> GlobalState<u64>;
+}
+
+#[contract]
+pub struct DupFieldTraitContract {
+    #[state(key = "direct_key")]
+    pub shared: GlobalState<u64>,
+}
+
+impl DupFieldState for DupFieldTraitContract {}
+
+#[contract]
+impl DupFieldTraitContract {
+    #[method]
+    pub fn ping(&self) -> u64 { 1 }
+}
+"#,
+        "duplicate storage field name",
+    );
+}

@@ -29,9 +29,8 @@ pub struct Rewards {
     /// the disbursement id cursor
     #[state(key = "disbursement_id")]
     disbursementID: GlobalState<u64>,
-    /// the shared Akita base state (`version`, `akitaDAO`)
-    #[flatten]
-    akita: AkitaBaseState,
+    // The shared Akita base state (`version`, `akitaDAO`) comes from the
+    // `AkitaBaseState` trait implemented below.
 
     // BOXES
     /// the disbursement map of tokens; key = uint64 disbursement id
@@ -41,6 +40,8 @@ pub struct Rewards {
     #[state(key_prefix = "u")]
     userAllocations: BoxMap<UserAllocationsKey, u64>,
 }
+
+impl AkitaBaseState for Rewards {}
 
 #[avm_sdk::contract(
     name = "Rewards",
@@ -263,8 +264,8 @@ impl Rewards {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.version.set(version);
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.version().set(version);
+        self.akitaDAO().set(AppId(akitaDAO));
     }
 
     // REWARDS METHODS ------------------------------------------------------------------------------

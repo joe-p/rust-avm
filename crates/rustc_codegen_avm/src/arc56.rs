@@ -634,6 +634,194 @@ impl StorageMetaCollector {
             }
         }
     }
+
+    /// Discovers `#[avm_sdk::contract_state]` traits implemented for `contract_did` in the
+    /// local crate and collects their storage metadata (recursively following supertraits,
+    /// deduplicating by trait `DefId`).
+    fn collect_state_traits<'tcx>(
+        &mut self,
+        tcx: TyCtxt<'tcx>,
+        ctx: &mut Arc56TypeCtx<'tcx>,
+        contract_did: DefId,
+        default_key_type: &str,
+    ) {
+        let typing_env = TypingEnv::fully_monomorphized();
+        let mut roots: Vec<ty::TraitRef<'tcx>> = Vec::new();
+        for &impl_def_id in tcx.trait_impls_in_crate(LOCAL_CRATE) {
+            let Some(trait_ref) = tcx.impl_opt_trait_ref(impl_def_id) else {
+                continue;
+            };
+            let trait_ref = trait_ref.skip_binder();
+            if !attrs::is_contract_state_trait(tcx, trait_ref.def_id) {
+                continue;
+            }
+            let self_ty = tcx.normalize_erasing_regions(
+                typing_env,
+                tcx.type_of(impl_def_id).instantiate_identity(),
+            );
+            if let ty::Adt(adt_def, _) = self_ty.kind()
+                && adt_def.did() == contract_did
+            {
+                roots.push(
+                    tcx.normalize_erasing_regions(typing_env, ty::Unnormalized::new(trait_ref)),
+                );
+            }
+        }
+        // Keep discovery deterministic while preserving local impl order for the same trait.
+        roots.sort_by_cached_key(|trait_ref| {
+            crate::lower::canonical_def_path(tcx, trait_ref.def_id)
+        });
+
+        let mut visited: HashSet<DefId> = HashSet::new();
+        for trait_ref in roots {
+            self.collect_state_trait(tcx, ctx, &trait_ref, default_key_type, &mut visited);
+        }
+    }
+
+    fn collect_state_trait<'tcx>(
+        &mut self,
+        tcx: TyCtxt<'tcx>,
+        ctx: &mut Arc56TypeCtx<'tcx>,
+        trait_ref: &ty::TraitRef<'tcx>,
+        default_key_type: &str,
+        visited: &mut HashSet<DefId>,
+    ) {
+        let trait_did = trait_ref.def_id;
+        if !attrs::is_contract_state_trait(tcx, trait_did) {
+            return;
+        }
+        if !visited.insert(trait_did) {
+            return;
+        }
+        let trait_path = crate::lower::canonical_def_path(tcx, trait_did);
+        let storage_attrs = attrs::storage_attrs(tcx, trait_did);
+        if !storage_attrs.is_empty() {
+            let typing_env = TypingEnv::fully_monomorphized();
+            let methods: Vec<DefId> = tcx
+                .associated_items(trait_did)
+                .in_definition_order()
+                .filter(|item| item.is_fn())
+                .map(|item| item.def_id)
+                .collect();
+            for s_attr in &storage_attrs {
+                let Some((expected_adt_suffixes, required_type_args)) =
+                    expected_trait_storage_handle(&s_attr.kind)
+                else {
+                    self.errors.push(format!(
+                        "state trait \"{trait_path}\" has unknown storage kind \"{}\" for field \"{}\"",
+                        s_attr.kind, s_attr.field_name
+                    ));
+                    continue;
+                };
+                let method_did = methods.iter().copied().find(|&method_did| {
+                    trait_method_name_matches(
+                        tcx.item_name(method_did).as_str(),
+                        &s_attr.field_name,
+                    )
+                });
+                let Some(method_did) = method_did else {
+                    self.errors.push(format!(
+                        "state trait \"{trait_path}\" has storage metadata for field \"{}\" but no matching trait method with that name",
+                        s_attr.field_name
+                    ));
+                    continue;
+                };
+                let fn_sig = tcx
+                    .instantiate_and_normalize_erasing_regions(
+                        trait_ref.args,
+                        typing_env,
+                        tcx.fn_sig(method_did),
+                    )
+                    .skip_binder();
+                let return_ty = fn_sig.output();
+                let ty::Adt(adt_def, gen_args) = return_ty.kind() else {
+                    self.errors.push(format!(
+                        "state trait \"{trait_path}\" field \"{}\" method \"{}\" must return a supported storage handle ADT, but its return type is not an ADT",
+                        s_attr.field_name,
+                        tcx.item_name(method_did).as_str(),
+                    ));
+                    continue;
+                };
+                let adt_path = crate::lower::canonical_def_path(tcx, adt_def.did());
+                if !expected_adt_suffixes
+                    .iter()
+                    .any(|suffix| adt_path.ends_with(suffix))
+                {
+                    self.errors.push(format!(
+                        "state trait \"{trait_path}\" field \"{}\" method \"{}\" has unsupported storage handle return type \"{adt_path}\" for storage kind \"{}\"",
+                        s_attr.field_name,
+                        tcx.item_name(method_did).as_str(),
+                        s_attr.kind,
+                    ));
+                    continue;
+                }
+                if gen_args.types().count() < required_type_args {
+                    self.errors.push(format!(
+                        "state trait \"{trait_path}\" field \"{}\" method \"{}\" returns storage handle \"{adt_path}\" with too few type arguments for storage kind \"{}\"",
+                        s_attr.field_name,
+                        tcx.item_name(method_did).as_str(),
+                        s_attr.kind,
+                    ));
+                    continue;
+                }
+                self.record_storage_attr(
+                    tcx,
+                    ctx,
+                    s_attr,
+                    return_ty,
+                    default_key_type,
+                    &trait_path,
+                );
+            }
+        }
+
+        let typing_env = TypingEnv::fully_monomorphized();
+        let supertraits: Vec<ty::TraitRef<'tcx>> = tcx
+            .explicit_implied_clauses_of(trait_did)
+            .iter_instantiated_copied(tcx, trait_ref.args)
+            .filter_map(|item| {
+                let (clause, _span) = item.unzip();
+                let clause = tcx.normalize_erasing_regions(typing_env, clause);
+                match clause.kind().skip_binder() {
+                    ty::ClauseKind::Trait(predicate)
+                        if predicate.polarity == ty::ClausePolarity::Positive
+                            && attrs::is_contract_state_trait(
+                                tcx,
+                                predicate.trait_ref.def_id,
+                            ) =>
+                    {
+                        Some(predicate.trait_ref)
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+        for supertrait in supertraits {
+            self.collect_state_trait(tcx, ctx, &supertrait, default_key_type, visited);
+        }
+    }
+}
+
+/// Matches a trait associated method's canonical name against a storage metadata field name
+/// (normalizing raw identifiers such as `r#type` on either side).
+fn trait_method_name_matches(method_name: &str, field_name: &str) -> bool {
+    attrs::canonical_ident_name(method_name) == attrs::canonical_ident_name(field_name)
+}
+
+/// Returns the accepted canonical-path suffixes and minimum value/key type arg count for a
+/// state trait storage metadata `kind`.
+fn expected_trait_storage_handle(kind: &str) -> Option<(&'static [&'static str], usize)> {
+    match kind {
+        "global" => Some((&["::storage::GlobalState"], 1)),
+        "global_map" => Some((&["::storage::GlobalMap"], 2)),
+        "local" => Some((&["::storage::LocalState"], 1)),
+        "local_map" => Some((&["::storage::LocalMap"], 2)),
+        "box" => Some((&["::storage::StateBox", "::storage::Box"], 1)),
+        "box_ref" => Some((&["::storage::BoxRef"], 0)),
+        "box_map" => Some((&["::storage::BoxMap"], 2)),
+        "box_vec" => Some((&["::storage::BoxVec"], 1)),
+        _ => None,
+    }
 }
 
 /// Emits an ARC-56 JSON string if the local crate defines a `#[avm_macros::contract]`.
@@ -922,6 +1110,7 @@ pub fn emit_arc56_json<'tcx>(
             &default_key_type,
             &mut stack,
         );
+        collector.collect_state_traits(tcx, &mut ctx, struct_did, &default_key_type);
         global_ints = collector.global_ints;
         global_bytes = collector.global_bytes;
         local_ints = collector.local_ints;
@@ -2151,6 +2340,36 @@ fn base64_encode(input: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raw_ident_trait_method_names_match_storage_field_names() {
+        assert!(trait_method_name_matches("type", "type"));
+        assert!(trait_method_name_matches("type", "r#type"));
+        assert!(trait_method_name_matches("r#type", "type"));
+        assert!(trait_method_name_matches("akitaDAO", "akitaDAO"));
+        assert!(!trait_method_name_matches("type", "other"));
+    }
+
+    #[test]
+    fn state_trait_storage_kinds_map_to_expected_handles() {
+        assert_eq!(
+            expected_trait_storage_handle("global"),
+            Some((&["::storage::GlobalState"][..], 1))
+        );
+        assert_eq!(
+            expected_trait_storage_handle("box_map"),
+            Some((&["::storage::BoxMap"][..], 2))
+        );
+        assert_eq!(
+            expected_trait_storage_handle("box"),
+            Some((&["::storage::StateBox", "::storage::Box"][..], 1))
+        );
+        assert_eq!(
+            expected_trait_storage_handle("box_ref"),
+            Some((&["::storage::BoxRef"][..], 0))
+        );
+        assert_eq!(expected_trait_storage_handle("bogus"), None);
+    }
 
     #[test]
     fn encodes_base64_rfc4648_vectors() {

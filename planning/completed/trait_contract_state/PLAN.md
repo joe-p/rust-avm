@@ -34,14 +34,68 @@ pub trait AkitaBaseState {
 The goal is to test whether this trait-based form is a cleaner, more idiomatic
 replacement for `contract_state` structs + `#[flatten]` + generated `Deref` before
 starting the Akita/xGov rollout in
-[`../inheritance_ergonomics_migration/PLAN.md`](../inheritance_ergonomics_migration/PLAN.md).
+[`../../todo/trait_state_rollout/PLAN.md`](../../todo/trait_state_rollout/PLAN.md).
 
-**Status:** prototype / not started  
+**Status:** completed — GO (2026-12-30; no commit hash yet)
 **Dependencies:** completed feature
-[`../../completed/inheritance_ergonomics/PLAN.md`](../../completed/inheritance_ergonomics/PLAN.md),
+[`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md),
 `method_order = "explicit_first"` on `#[contract]` impls.
 
 ---
+
+## Decision & outcome
+
+**Decision: GO (2026-12-30).** Trait-based `#[avm_sdk::contract_state]` state traits are now
+the standard for shared storage. Legacy struct `#[contract_state]` + `#[flatten]` + generated
+`Deref`/`DerefMut` is retained temporarily as a deprecated compatibility mechanism for existing
+users/fixtures; existing flatten fixtures and tests (`inheritance_ergonomics`,
+`inheritance_multi_flatten`, `inheritance_nested`, `inheritance_equiv_*`) stay as legacy
+coverage and are not the recommended pattern.
+
+Evidence from the prototype and migrated reference:
+
+- `akita_rewards` was migrated to state trait `AkitaBaseState` (`version()`, `akitaDAO()`) +
+  `AkitaBase: AkitaBaseState`; `Rewards` uses an empty `impl AkitaBaseState for Rewards {}`
+  and keeps its direct contract-specific fields unchanged.
+- Approval/clear TEAL are byte-identical to the pre-migration struct/flatten baseline (SHA-256
+  prefix: approval `9b433d85be9ad0db…`, clear `70ccadd8047b95c0…`); ARC-56 JSON is
+  byte-identical (SHA-256 prefix `3f45856cc53a8bb0…`).
+- `PUYA_PARITY_FILTER=akita_rewards` parity test passed; parity suite 98/98 after migration;
+  `compare.py` shows no regression (`akita_rewards` 5243 B baseline vs 5127 B rust-avm, algod
+  `OK`); localnet `verify_teal.sh` passed.
+- New feature coverage: `tests/fixtures/trait_contract_state.rs` (all supported storage handle
+  getters, raw-identifier getter, key/value overrides, helper default method, multiple state
+  traits + supertrait diamond, interface supertraits with default ABI bodies, explicit
+  override, explicit-first ordering, direct contract fields),
+  `tests/fixtures/trait_contract_state_generic.rs` (generic state trait instantiated for
+  `u64`), `crates/cargo-avm/tests/trait_contract_state.rs` (ARC-56/TEAL integration
+  assertions), and compile-fail coverage in `crates/cargo-avm/tests/validation_errors.rs`
+  (malformed state-trait methods/items, unsupported `#[contract_state]` item, duplicate
+  key/field across direct fields and state traits).
+
+Implementation summary:
+
+- `crates/avm-macros/src/{contract.rs,lib.rs}`: `#[contract_state]` dispatches struct vs
+  trait; trait expansion emits `pub` ZST `__AvmKey_<Trait>_<canonical_field>` `StorageKey`
+  markers, `__avm_contract_state`/`__avm_storage:*`/key/value-type aliases, and
+  `#[inline(always)]` default getters returning `from_key(...)` (or `new(...)` for custom-key
+  handles), preserving helper defaults, visibility, docs, supertraits, generics, and raw
+  identifiers; malformed getters/traits produce `compile_err` diagnostics.
+- `crates/rustc_codegen_avm/src/{attrs.rs,arc56.rs}`: `is_contract_state_trait` plus state
+  trait discovery (`tcx.trait_impls_in_crate`) for the contract, recursive supertrait
+  collection deduped by trait `DefId` (diamond-safe), getter return types instantiated with
+  the impl trait-ref generic args (generic state traits supported), merged with
+  direct/flattened storage, duplicate key/prefix/field diagnostics across all sources,
+  explicit `state_totals(...)` authoritative, and existing constant key validation unchanged.
+- Final verification gate in this run: workspace build, `avm-macros` tests,
+  `rustc_codegen_avm --lib` tests, cargo-avm `trait_contract_state` /
+  `inheritance_ergonomics` / `validation_errors` tests, and the full `puya_parity` suite
+  passed.
+
+Residual legacy compatibility: struct `#[contract_state]` + `#[flatten]` + generated `Deref`
+and its backend flatten traversal remain temporarily; their removal, fixture migration, and
+the Akita/xGov rollout are tracked in
+[`../../todo/trait_state_rollout/PLAN.md`](../../todo/trait_state_rollout/PLAN.md).
 
 ## 2. Motivation & Expected Benefits
 
@@ -285,11 +339,11 @@ In `crates/rustc_codegen_avm/src/{attrs.rs,arc56.rs}`:
 
 ### Phase 0 — Baseline capture & spike fixtures
 
-- [ ] Capture current baseline from the struct/flatten implementation for `akita_rewards`
+- [x] Capture current baseline from the struct/flatten implementation for `akita_rewards`
       and the inheritance fixtures: approval/clear TEAL, assembled `.bin`, ARC-56 JSON, state
       keys/maps/schema, method order, bytecode sizes. Store as test expectations or a temporary
       baseline directory outside git or in test assertions.
-- [ ] Add a transient/spike fixture pair under `tests/fixtures/` (or temporary target staging)
+- [x] Add a transient/spike fixture pair under `tests/fixtures/` (or temporary target staging)
       modeled on `inheritance_ergonomics.rs`:
       - state trait with `GlobalState`, `LocalState`, `GlobalMap`, `LocalMap`, `Box`,
         `BoxRef`, `BoxMap`, `BoxVec` getters and helper default method;
@@ -299,7 +353,7 @@ In `crates/rustc_codegen_avm/src/{attrs.rs,arc56.rs}`:
       - explicit contract override/interface override;
       - multiple state traits and a supertrait chain/diamond;
       - optional generic state trait form (`State<u64>` / `State<AppId>`).
-- [ ] Add compile-fail cases for malformed state traits (body on `#[state]` method, bad return
+- [x] Add compile-fail cases for malformed state traits (body on `#[state]` method, bad return
       type, params, duplicate key/name diagnostics across direct fields + state traits).
 
 **Exit criteria:** fixture source and expected failure diagnostics defined; baseline artifacts
@@ -307,8 +361,8 @@ recorded for equivalence checks.
 
 ### Phase 1 — Macro: `#[contract_state]` on traits
 
-- [ ] Refactor storage type classification and key marker injection into reusable helpers.
-- [ ] Implement trait expansion:
+- [x] Refactor storage type classification and key marker injection into reusable helpers.
+- [x] Implement trait expansion:
   - parse trait items, preserve non-`#[state]` helper methods and supertraits;
   - transform `#[state(...)] fn name(&self) -> Handle;` into a default method returning
     `Handle::from_key(marker)` (or custom-key `new(...)` where applicable), with
@@ -318,8 +372,8 @@ recorded for equivalence checks.
   - keep struct-based `contract_state`/`#[flatten]` compiling during the spike for direct
     comparison;
   - validate unsupported forms with clear `compile_err` messages.
-- [ ] Add macro unit/compile tests for trait expansion and diagnostics.
-- [ ] Verify a state trait + interface supertrait compiles and routes calls with
+- [x] Add macro unit/compile tests for trait expansion and diagnostics.
+- [x] Verify a state trait + interface supertrait compiles and routes calls with
       `method_order = "explicit_first"`.
 
 **Exit criteria:** state trait fixture compiles, expands correctly (`-Zunpretty=expanded`),
@@ -327,17 +381,17 @@ and `impl StateTrait for Contract {}` satisfies interface supertrait bounds.
 
 ### Phase 2 — Backend: recursive trait storage collection
 
-- [ ] Add trait marker/state metadata helpers in `attrs.rs` / `arc56.rs`.
-- [ ] Implement trait-impl discovery for the contract, supertrait DFS/dedup, method return type
+- [x] Add trait marker/state metadata helpers in `attrs.rs` / `arc56.rs`.
+- [x] Implement trait-impl discovery for the contract, supertrait DFS/dedup, method return type
       instantiation (including generic trait args if Phase 3 generic spike succeeds), and reuse
       the existing storage metadata/schema/key/map collector logic.
-- [ ] Merge direct struct storage + state-trait storage; preserve existing ordering guarantees
+- [x] Merge direct struct storage + state-trait storage; preserve existing ordering guarantees
       and `state_totals(...)` override behavior.
-- [ ] Keep duplicate key/prefix/field-name diagnostics across both sources; add diagnostics for
+- [x] Keep duplicate key/prefix/field-name diagnostics across both sources; add diagnostics for
       malformed/unresolvable state trait metadata.
-- [ ] Confirm constant key-length validation still catches invalid state keys/box keys from
+- [x] Confirm constant key-length validation still catches invalid state keys/box keys from
       trait methods via normal IR validation.
-- [ ] Add backend unit tests where practical (metadata parsing/instantiation helpers) and
+- [x] Add backend unit tests where practical (metadata parsing/instantiation helpers) and
       integration coverage through the spike fixture.
 
 **Exit criteria:** ARC-56 emitted for the trait-state fixture includes state schema, keys/maps,
@@ -346,10 +400,10 @@ still pass.
 
 ### Phase 3 — Equivalence & ergonomics evaluation
 
-- [ ] Migrate the spike fixture and `akita_rewards` to the trait-based form (state trait +
+- [x] Migrate the spike fixture and `akita_rewards` to the trait-based form (state trait +
       empty impl + `self.<getter>()` calls); keep the existing flatten fixture/baseline for
       comparison.
-- [ ] Verify:
+- [x] Verify:
   - semantic ARC-56 equality (method order/args/returns, state keys/maps/schema, events);
   - approval/clear TEAL and `.bin` equality (or document exact diff if only non-semantic);
   - `PUYA_PARITY_FILTER=akita_rewards` parity test passes;
@@ -357,7 +411,7 @@ still pass.
   - local algod compiles changed TEAL via `tests/localnet/verify_teal.sh`;
   - multiple state traits, supertrait diamond, helper default methods, explicit overrides,
     and generic state traits (if implemented) work.
-- [ ] Evaluate ergonomics vs flatten:
+- [x] Evaluate ergonomics vs flatten:
   - getter call syntax (`self.version()`) vs field syntax;
   - empty trait impl boilerplate (`impl State for Contract {}`);
   - method/getter name collisions and diagnostics;
@@ -371,22 +425,24 @@ green.
 
 Decide **go / no-go** and record the rationale in this plan/commit:
 
-- **Go:** trait-based `contract_state` is the standard.
-  - Update
-    [`../inheritance_ergonomics_migration/PLAN.md`](../inheritance_ergonomics_migration/PLAN.md)
-    to use state traits/supertraits instead of `#[flatten]`/`Deref`/nested flatten chains.
-  - Migrate remaining in-repo users (`akita_rewards`, inheritance fixtures/tests) to the
-    trait form.
+- **Go:** trait-based `contract_state` is the standard (selected).
+  - Update the rollout plan
+    ([`../../todo/trait_state_rollout/PLAN.md`](../../todo/trait_state_rollout/PLAN.md))
+    to use state traits/supertraits instead of `#[flatten]`/`Deref`/nested flatten chains
+    and to remove the legacy struct/flatten implementation.
+  - Migrate remaining in-repo user `akita_rewards` to the trait form; keep legacy
+    struct/flatten fixtures and tests for backward-compatibility coverage.
   - Decide whether to remove `#[flatten]`/`Deref`/struct `contract_state` support and the
     backend flatten traversal, or keep them temporarily deprecated with a compatibility note.
+    Decision: keep them temporarily deprecated with a compatibility note.
   - Update `AGENTS.md`, `tests/puya_parity/akita_PORTING.md`, and SDK docs.
-- **No-go:** struct + `#[flatten]` remains the rollout mechanism.
+- **No-go:** struct + `#[flatten]` remains the rollout mechanism (not selected).
   - Remove spike-only dead code/tests or isolate helpers; keep the trait prototype notes/risks
     in this plan for future reference.
   - Do not change the existing migration plan.
 
-- [ ] Run the final verification gate (see §6) after any permanent landing.
-- [ ] Mark checkboxes in this plan and update/move the plan as appropriate.
+- [x] Run the final verification gate (see §6) after any permanent landing.
+- [x] Mark checkboxes in this plan and update/move the plan as appropriate.
 
 ---
 
@@ -421,6 +477,10 @@ cargo +nightly-2026-12-27 test --offline
 cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity
 python3 tests/puya_parity/compare.py
 ```
+
+**Completed 2026-12-30:** workspace build, `avm-macros` tests, `rustc_codegen_avm --lib`
+tests, cargo-avm `trait_contract_state` / `inheritance_ergonomics` / `validation_errors`
+tests, and the full `puya_parity` suite passed.
 
 ---
 

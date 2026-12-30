@@ -915,6 +915,65 @@ struct StorageFieldSpec {
     flatten_ty: Option<String>,
 }
 
+/// Parsed `#[state(...)]` options shared by struct fields and state-trait methods.
+#[derive(Clone, Debug, Default)]
+struct StateAttrOptions {
+    key: Option<String>,
+    key_type: Option<String>,
+    value_type: Option<String>,
+}
+
+/// Parses `#[state(...)]` key/key_type/value_type options.
+///
+/// `strict` is used for `#[contract_state]` trait methods: unknown options or options missing a
+/// string value are rejected. Struct fields keep the legacy lenient behavior (ignoring
+/// unknown/malformed options so existing fixtures with extra metadata keys still compile).
+fn parse_state_attr_options(
+    args: &[TokenTree],
+    ctx: &str,
+    strict: bool,
+) -> Result<StateAttrOptions, TokenStream> {
+    let mut opts = StateAttrOptions::default();
+    for (k, v) in parse_attr_kv(args) {
+        match k.as_str() {
+            "key" | "prefix" | "key_prefix" => match v {
+                Some(val) => opts.key = Some(val),
+                None if strict => {
+                    return Err(compile_err(&format!(
+                        "`#[state]` option `{k}` on {ctx} requires a string value"
+                    )));
+                }
+                None => {}
+            },
+            "key_type" => match v {
+                Some(val) => opts.key_type = Some(val),
+                None if strict => {
+                    return Err(compile_err(&format!(
+                        "`#[state]` option `key_type` on {ctx} requires a string value"
+                    )));
+                }
+                None => {}
+            },
+            "value_type" => match v {
+                Some(val) => opts.value_type = Some(val),
+                None if strict => {
+                    return Err(compile_err(&format!(
+                        "`#[state]` option `value_type` on {ctx} requires a string value"
+                    )));
+                }
+                None => {}
+            },
+            other if strict => {
+                return Err(compile_err(&format!(
+                    "unknown option `{other}` in #[state] on {ctx} (expected key, prefix, key_prefix, key_type, or value_type)"
+                )));
+            }
+            _ => {}
+        }
+    }
+    Ok(opts)
+}
+
 fn storage_type_head(ty_tokens: &[TokenTree]) -> Option<String> {
     // Find the last ident before `<` (e.g. `avm_sdk::GlobalState<u64>` -> `GlobalState`).
     let mut last_ident = None;
@@ -1050,6 +1109,178 @@ fn inject_zst_key_param(
     Some(out)
 }
 
+fn escape_attr_string(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn escape_storage_key_metadata(key: &str) -> String {
+    escape_attr_string(key).replace(':', "\\\\:")
+}
+
+fn zst_key_def(zst_key_ident: &str, escaped_key: &str) -> String {
+    format!(
+        r#"
+#[doc(hidden)]
+#[allow(non_camel_case_types)]
+#[derive(Copy, Clone)]
+pub struct {zst_key_ident};
+
+impl avm_sdk::StorageKey for {zst_key_ident} {{
+    #[inline(always)]
+    fn key_bytes(self) -> avm_sdk::Bytes {{
+        avm_sdk::Bytes::from_slice(b"{escaped_key}")
+    }}
+}}
+"#
+    )
+}
+
+fn storage_metadata_aliases(
+    field_name: &str,
+    kind: &str,
+    key: &str,
+    key_type: Option<&str>,
+    value_type: Option<&str>,
+) -> String {
+    let mut attrs = String::new();
+    let safe_key = escape_storage_key_metadata(key);
+    attrs.push_str(&format!(
+        "#[doc(alias = \"__avm_storage:{kind}:{field_name}:{safe_key}\")]\n"
+    ));
+    if let Some(kt) = key_type {
+        let safe = escape_attr_string(kt);
+        attrs.push_str(&format!(
+            "#[doc(alias = \"__avm_storage_key_type:{field_name}:{safe}\")]\n"
+        ));
+    }
+    if let Some(vt) = value_type {
+        let safe = escape_attr_string(vt);
+        attrs.push_str(&format!(
+            "#[doc(alias = \"__avm_storage_value_type:{field_name}:{safe}\")]\n"
+        ));
+    }
+    attrs
+}
+
+/// Rewrites a supported storage-handle type to append the generated ZST key marker (or falls
+/// back to a runtime key constructor when the user already supplied a custom key type) and
+/// returns `(getter_constructor_expr, rewritten_type_tokens)`.
+fn rewrite_storage_handle_type(
+    kind: Option<&str>,
+    ty_tokens: &[TokenTree],
+    zst_key_ident: &str,
+    escaped_key: &str,
+) -> (String, Option<Vec<TokenTree>>) {
+    match kind {
+        Some("global") => {
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, zst_key_ident) {
+                (
+                    format!("avm_sdk::GlobalState::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (
+                    format!("avm_sdk::GlobalState::new(b\"{escaped_key}\")"),
+                    None,
+                )
+            }
+        }
+        Some("global_map") => {
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, zst_key_ident) {
+                (
+                    format!("avm_sdk::GlobalMap::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (
+                    format!("avm_sdk::GlobalMap::new(b\"{escaped_key}\")"),
+                    None,
+                )
+            }
+        }
+        Some("local") => {
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, zst_key_ident) {
+                (
+                    format!("avm_sdk::LocalState::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (
+                    format!("avm_sdk::LocalState::new(b\"{escaped_key}\")"),
+                    None,
+                )
+            }
+        }
+        Some("local_map") => {
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, zst_key_ident) {
+                (
+                    format!("avm_sdk::LocalMap::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (
+                    format!("avm_sdk::LocalMap::new(b\"{escaped_key}\")"),
+                    None,
+                )
+            }
+        }
+        Some("box") => {
+            let box_ctor = if storage_type_head(ty_tokens).as_deref() == Some("Box") {
+                "avm_sdk::Box"
+            } else {
+                "avm_sdk::StateBox"
+            };
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, zst_key_ident) {
+                (
+                    format!("{box_ctor}::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (format!("{box_ctor}::new(b\"{escaped_key}\")"), None)
+            }
+        }
+        Some("box_ref") => {
+            let has_angle = ty_tokens
+                .iter()
+                .any(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == '<'));
+            if !has_angle {
+                let mut out = ty_tokens.to_vec();
+                out.push(TokenTree::Punct(Punct::new('<', Spacing::Alone)));
+                let key_ts: TokenStream = zst_key_ident.parse().expect("valid key ident");
+                out.extend(key_ts);
+                out.push(TokenTree::Punct(Punct::new('>', Spacing::Alone)));
+                (
+                    format!("avm_sdk::BoxRef::from_key({zst_key_ident})"),
+                    Some(out),
+                )
+            } else {
+                (format!("avm_sdk::BoxRef::new(b\"{escaped_key}\")"), None)
+            }
+        }
+        Some("box_map") => {
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, zst_key_ident) {
+                (
+                    format!("avm_sdk::BoxMap::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (format!("avm_sdk::BoxMap::new(b\"{escaped_key}\")"), None)
+            }
+        }
+        Some("box_vec") => {
+            if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, zst_key_ident) {
+                (
+                    format!("avm_sdk::BoxVec::from_key({zst_key_ident})"),
+                    Some(rewritten),
+                )
+            } else {
+                (format!("avm_sdk::BoxVec::new(b\"{escaped_key}\")"), None)
+            }
+        }
+        _ => ("core::default::Default::default()".to_string(), None),
+    }
+}
+
 fn build_contract_meta_attrs(
     attr_tokens: &[TokenTree],
     rust_struct_name: &str,
@@ -1182,8 +1413,8 @@ fn expand_contract_struct(
     )
 }
 
-/// Expands a `#[avm_sdk::contract_state]` struct (embeddable storage container with no
-/// deployable contract entrypoints).
+/// Expands a `#[avm_sdk::contract_state]` struct (legacy embeddable storage container) or
+/// trait (state getters) with no deployable contract entrypoints.
 pub fn expand_contract_state(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
     if !attr_tokens.is_empty() {
@@ -1211,23 +1442,329 @@ pub fn expand_contract_state(attr: TokenStream, item: TokenStream) -> TokenStrea
     }
 
     let Some(TokenTree::Ident(kw)) = tokens.get(i) else {
-        return compile_err("#[avm_sdk::contract_state] can only be applied to a `struct`");
+        return compile_err(
+            "#[avm_sdk::contract_state] can only be applied to a `struct` or `trait`",
+        );
     };
-    if kw.to_string() != "struct" {
-        return compile_err("#[avm_sdk::contract_state] can only be applied to a `struct`");
+    match kw.to_string().as_str() {
+        "struct" => {
+            let Some(TokenTree::Ident(struct_name)) = tokens.get(i + 1) else {
+                return compile_err("#[avm_sdk::contract_state] expected a struct name");
+            };
+            let name_str = struct_name.to_string();
+            let meta_attrs = "#[doc(alias = \"__avm_contract_state\")]\n".to_string();
+            expand_state_struct(
+                &tokens,
+                i,
+                &name_str,
+                meta_attrs,
+                "#[avm_sdk::contract_state]",
+            )
+        }
+        "trait" => expand_contract_state_trait(&tokens, i),
+        _ => compile_err(
+            "#[avm_sdk::contract_state] can only be applied to a `struct` or `trait`",
+        ),
     }
-    let Some(TokenTree::Ident(struct_name)) = tokens.get(i + 1) else {
-        return compile_err("#[avm_sdk::contract_state] expected a struct name");
+}
+
+/// Finds the `fn` keyword of a trait item, accepting leading qualifiers such as `async`,
+/// `unsafe`, `const`, `extern`, `default`, and visibility tokens. Returns `None` for non-function
+/// items.
+fn find_trait_fn_keyword(item_tokens: &[TokenTree]) -> Option<usize> {
+    let mut i = 0;
+    while i < item_tokens.len() {
+        match &item_tokens[i] {
+            TokenTree::Ident(id) if id.to_string() == "fn" => return Some(i),
+            TokenTree::Ident(id)
+                if matches!(
+                    id.to_string().as_str(),
+                    "pub" | "unsafe" | "async" | "const" | "extern" | "default"
+                ) =>
+            {
+                let is_pub = id.to_string() == "pub";
+                i += 1;
+                if is_pub
+                    && matches!(
+                        item_tokens.get(i),
+                        Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis
+                    )
+                {
+                    i += 1;
+                }
+                if matches!(item_tokens.get(i), Some(TokenTree::Literal(_))) {
+                    // `extern "C" fn ...`
+                    i += 1;
+                }
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Expands `#[avm_sdk::contract_state]` on a trait declaration into storage-handle getter
+/// default methods plus ZST key markers and `__avm_storage:*` metadata aliases.
+fn expand_contract_state_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream {
+    let Some(TokenTree::Ident(trait_name_ident)) = tokens.get(trait_pos + 1) else {
+        return compile_err("#[avm_sdk::contract_state] expected a trait name");
     };
-    let name_str = struct_name.to_string();
-    let meta_attrs = "#[doc(alias = \"__avm_contract_state\")]\n".to_string();
-    expand_state_struct(
-        &tokens,
-        i,
-        &name_str,
-        meta_attrs,
-        "#[avm_sdk::contract_state]",
-    )
+    let trait_name = trait_name_ident.to_string();
+    let Some(body_rel) = tokens[trait_pos + 2..]
+        .iter()
+        .position(|tt| matches!(tt, TokenTree::Group(g) if g.delimiter() == Delimiter::Brace))
+    else {
+        return compile_err("#[avm_sdk::contract_state] expected a trait body `{ ... }`");
+    };
+    let body_pos = trait_pos + 2 + body_rel;
+    let TokenTree::Group(body_group) = &tokens[body_pos] else {
+        unreachable!()
+    };
+    let body_tokens: Vec<TokenTree> = body_group.stream().into_iter().collect();
+
+    let mut transformed_body = TokenStream::new();
+    let mut marker_defs = String::new();
+    let mut alias_attrs = String::from("#[doc(alias = \"__avm_contract_state\")]\n");
+
+    let mut i = 0;
+    while i < body_tokens.len() {
+        let mut state_attrs: Vec<Vec<TokenTree>> = Vec::new();
+        let mut has_state_attr = false;
+        let mut kept_attrs: Vec<TokenTree> = Vec::new();
+        while i < body_tokens.len() {
+            if let Some((attr_name, args, next)) = parse_outer_attr(&body_tokens, i) {
+                if attr_name == "state" {
+                    has_state_attr = true;
+                    state_attrs.push(args.unwrap_or_default());
+                    i = next;
+                    continue;
+                }
+                kept_attrs.extend_from_slice(&body_tokens[i..next]);
+                i = next;
+                continue;
+            }
+            break;
+        }
+        if i >= body_tokens.len() {
+            if has_state_attr || !kept_attrs.is_empty() {
+                return compile_err(&format!(
+                    "#[avm_sdk::contract_state] could not parse trait `{trait_name}` item (unexpected end after attributes)"
+                ));
+            }
+            break;
+        }
+
+        let sig_start = i;
+        let mut item_end = i;
+        let mut terminated = false;
+        while item_end < body_tokens.len() {
+            match &body_tokens[item_end] {
+                TokenTree::Group(g) if g.delimiter() == Delimiter::Brace => {
+                    item_end += 1;
+                    terminated = true;
+                    break;
+                }
+                TokenTree::Punct(p) if p.as_char() == ';' => {
+                    item_end += 1;
+                    terminated = true;
+                    break;
+                }
+                _ => item_end += 1,
+            }
+        }
+        if !terminated {
+            return compile_err(&format!(
+                "#[avm_sdk::contract_state] could not parse trait `{trait_name}` item (missing `;` or body)"
+            ));
+        }
+        if !has_state_attr {
+            transformed_body.extend(kept_attrs);
+            transformed_body.extend(body_tokens[sig_start..item_end].iter().cloned());
+            i = item_end;
+            continue;
+        }
+
+        let item_tokens = &body_tokens[sig_start..item_end];
+        let last_is_body = matches!(
+            item_tokens.last(),
+            Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace
+        );
+        let last_is_semi = matches!(
+            item_tokens.last(),
+            Some(TokenTree::Punct(p)) if p.as_char() == ';'
+        );
+
+        let Some(fn_idx) = find_trait_fn_keyword(item_tokens) else {
+            return compile_err(&format!(
+                "`#[state]` can only be applied to trait methods (`fn` items) in `{trait_name}`"
+            ));
+        };
+        let Some(TokenTree::Ident(fn_name_ident)) = item_tokens.get(fn_idx + 1) else {
+            return compile_err(&format!(
+                "#[avm_sdk::contract_state] expected a method name after `fn` in trait `{trait_name}`"
+            ));
+        };
+        let rust_method_name = fn_name_ident.to_string();
+        let field_name = strip_raw_ident(&rust_method_name).to_string();
+        let method_label = format!("{trait_name}::{field_name}");
+
+        for tt in &item_tokens[..fn_idx] {
+            if let TokenTree::Ident(id) = tt {
+                let qualifier = id.to_string();
+                if matches!(
+                    qualifier.as_str(),
+                    "async" | "unsafe" | "const" | "extern" | "default"
+                ) {
+                    return compile_err(&format!(
+                        "`#[state]` method `{method_label}` cannot use the `{qualifier}` qualifier"
+                    ));
+                }
+            }
+        }
+        if matches!(item_tokens.get(fn_idx + 2), Some(TokenTree::Punct(p)) if p.as_char() == '<')
+        {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` cannot have generic parameters or a `where` clause"
+            ));
+        }
+        let params_idx = fn_idx + 2;
+        let Some(TokenTree::Group(params_group)) = item_tokens.get(params_idx) else {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` expected a parameter list `(&self)`"
+            ));
+        };
+        if params_group.delimiter() != Delimiter::Parenthesis {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` expected a parameter list `(&self)`"
+            ));
+        }
+        let param_tokens: Vec<TokenTree> = params_group.stream().into_iter().collect();
+        let param_chunks = split_top_level_commas(&param_tokens);
+        let valid_receiver = param_chunks.len() == 1 && {
+            let compact: String = tokens_to_string(&param_chunks[0])
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect();
+            compact == "&self"
+        };
+        if !valid_receiver {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` must take exactly one `&self` receiver and no other parameters"
+            ));
+        }
+
+        if last_is_body {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` must be a declaration without a body (ending in `;`)"
+            ));
+        }
+        if !last_is_semi {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` must end with `;` (no body)"
+            ));
+        }
+
+        let semi_idx = item_tokens.len() - 1;
+        let after_params = &item_tokens[params_idx + 1..semi_idx];
+        if after_params
+            .iter()
+            .any(|tt| matches!(tt, TokenTree::Ident(id) if id.to_string() == "where"))
+        {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` cannot have generic parameters or a `where` clause"
+            ));
+        }
+        let is_arrow = matches!(after_params.first(), Some(TokenTree::Punct(p)) if p.as_char() == '-')
+            && matches!(after_params.get(1), Some(TokenTree::Punct(p)) if p.as_char() == '>');
+        if !is_arrow {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` is missing a return type; expected `-> <storage handle>` with a supported storage handle (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`, `AvmBox`, `BoxRef`, `BoxMap`, or `BoxVec`)"
+            ));
+        }
+        let ret_tokens = &after_params[2..];
+        if ret_tokens.is_empty() {
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` is missing a return type; expected `-> <storage handle>` with a supported storage handle (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`, `AvmBox`, `BoxRef`, `BoxMap`, or `BoxVec`)"
+            ));
+        }
+        let Some(kind) = classify_storage_type(ret_tokens) else {
+            let ret_display = tokens_to_string(ret_tokens);
+            return compile_err(&format!(
+                "`#[state]` method `{method_label}` returns unsupported storage handle type `{ret_display}`; supported storage handles are `GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`/`AvmBox`, `BoxRef`, `BoxMap`, and `BoxVec`"
+            ));
+        };
+
+        let mut opts = StateAttrOptions::default();
+        for args in &state_attrs {
+            match parse_state_attr_options(args, &format!("method `{method_label}`"), true) {
+                Ok(parsed) => {
+                    if let Some(val) = parsed.key {
+                        opts.key = Some(val);
+                    }
+                    if let Some(val) = parsed.key_type {
+                        opts.key_type = Some(val);
+                    }
+                    if let Some(val) = parsed.value_type {
+                        opts.value_type = Some(val);
+                    }
+                }
+                Err(e) => return e,
+            }
+        }
+        let key = opts.key.unwrap_or_else(|| field_name.clone());
+        let escaped_key = escape_attr_string(&key);
+        let zst_key_ident = format!("__AvmKey_{trait_name}_{field_name}");
+        let (ctor_expr, rewritten_ty) =
+            rewrite_storage_handle_type(Some(kind), ret_tokens, &zst_key_ident, &escaped_key);
+        if rewritten_ty.is_some() {
+            marker_defs.push_str(&zst_key_def(&zst_key_ident, &escaped_key));
+        }
+        alias_attrs.push_str(&storage_metadata_aliases(
+            &field_name,
+            kind,
+            &key,
+            opts.key_type.as_deref(),
+            opts.value_type.as_deref(),
+        ));
+
+        transformed_body.extend(kept_attrs);
+        transformed_body.extend(
+            "#[inline(always)]\n"
+                .parse::<TokenStream>()
+                .expect("valid inline attribute"),
+        );
+        transformed_body.extend(item_tokens[..=params_idx].iter().cloned());
+        transformed_body.extend("->".parse::<TokenStream>().expect("valid return arrow"));
+        if let Some(new_ty) = rewritten_ty {
+            transformed_body.extend(new_ty);
+        } else {
+            transformed_body.extend(ret_tokens.iter().cloned());
+        }
+        let body_ts: TokenStream = format!("{{ {ctor_expr} }}")
+            .parse()
+            .expect("valid generated storage getter body");
+        transformed_body.extend(body_ts);
+        i = item_end;
+    }
+
+    let mut out = TokenStream::new();
+    if !marker_defs.is_empty() {
+        let marker_ts: TokenStream = marker_defs
+            .parse()
+            .expect("valid generated storage key marker definitions");
+        out.extend(marker_ts);
+    }
+    let alias_ts: TokenStream = alias_attrs
+        .parse()
+        .expect("valid generated contract_state trait metadata attributes");
+    out.extend(alias_ts);
+    out.extend(tokens[..body_pos].iter().cloned());
+    out.extend(std::iter::once(TokenTree::Group(Group::new(
+        Delimiter::Brace,
+        transformed_body,
+    ))));
+    out.extend(tokens[body_pos + 1..].iter().cloned());
+    out
 }
 
 /// Shared struct expansion for `#[contract]` and `#[contract_state]`.
@@ -1284,14 +1821,19 @@ fn expand_state_struct(
                 if attr_name == "state" {
                     has_state_attr = true;
                     if let Some(arg_toks) = args {
-                        for (k, v) in parse_attr_kv(&arg_toks) {
-                            let Some(val) = v else { continue };
-                            match k.as_str() {
-                                "key" | "prefix" | "key_prefix" => custom_key = Some(val),
-                                "key_type" => custom_key_type = Some(val),
-                                "value_type" => custom_value_type = Some(val),
-                                _ => {}
+                        match parse_state_attr_options(&arg_toks, "struct field", false) {
+                            Ok(opts) => {
+                                if let Some(val) = opts.key {
+                                    custom_key = Some(val);
+                                }
+                                if let Some(val) = opts.key_type {
+                                    custom_key_type = Some(val);
+                                }
+                                if let Some(val) = opts.value_type {
+                                    custom_value_type = Some(val);
+                                }
                             }
+                            Err(e) => return e,
                         }
                     }
                     i = next;
@@ -1343,7 +1885,7 @@ fn expand_state_struct(
         let field_name = strip_raw_ident(&rust_field_name).to_string();
         let ty_tokens = &kept_tokens[j + 2..];
         let key = custom_key.unwrap_or_else(|| field_name.clone());
-        let escaped_key = key.replace('\\', "\\\\").replace('"', "\\\"");
+        let escaped_key = escape_attr_string(&key);
         let kind_opt = classify_storage_type(ty_tokens);
 
         if is_flatten {
@@ -1373,135 +1915,15 @@ fn expand_state_struct(
                 Some(ty_str),
             )
         } else {
-            let (ctor_expr, rewritten_ty) = match kind_opt {
-            Some("global") => {
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
-                    (
-                        format!("avm_sdk::GlobalState::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (
-                        format!("avm_sdk::GlobalState::new(b\"{escaped_key}\")"),
-                        None,
-                    )
-                }
-            }
-            Some("global_map") => {
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, &zst_key_ident) {
-                    (
-                        format!("avm_sdk::GlobalMap::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (
-                        format!("avm_sdk::GlobalMap::new(b\"{escaped_key}\")"),
-                        None,
-                    )
-                }
-            }
-            Some("local") => {
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
-                    (
-                        format!("avm_sdk::LocalState::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (
-                        format!("avm_sdk::LocalState::new(b\"{escaped_key}\")"),
-                        None,
-                    )
-                }
-            }
-            Some("local_map") => {
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, &zst_key_ident) {
-                    (
-                        format!("avm_sdk::LocalMap::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (
-                        format!("avm_sdk::LocalMap::new(b\"{escaped_key}\")"),
-                        None,
-                    )
-                }
-            }
-            Some("box") => {
-                let box_ctor = if storage_type_head(ty_tokens).as_deref() == Some("Box") {
-                    "avm_sdk::Box"
-                } else {
-                    "avm_sdk::StateBox"
-                };
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
-                    (
-                        format!("{box_ctor}::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (format!("{box_ctor}::new(b\"{escaped_key}\")"), None)
-                }
-            }
-            Some("box_ref") => {
-                let has_angle = ty_tokens
-                    .iter()
-                    .any(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == '<'));
-                if !has_angle {
-                    let mut out = ty_tokens.to_vec();
-                    out.push(TokenTree::Punct(Punct::new('<', Spacing::Alone)));
-                    let key_ts: TokenStream = zst_key_ident.parse().expect("valid key ident");
-                    out.extend(key_ts);
-                    out.push(TokenTree::Punct(Punct::new('>', Spacing::Alone)));
-                    (
-                        format!("avm_sdk::BoxRef::from_key({zst_key_ident})"),
-                        Some(out),
-                    )
-                } else {
-                    (format!("avm_sdk::BoxRef::new(b\"{escaped_key}\")"), None)
-                }
-            }
-            Some("box_map") => {
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 2, &zst_key_ident) {
-                    (
-                        format!("avm_sdk::BoxMap::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (format!("avm_sdk::BoxMap::new(b\"{escaped_key}\")"), None)
-                }
-            }
-            Some("box_vec") => {
-                if let Some(rewritten) = inject_zst_key_param(ty_tokens, 1, &zst_key_ident) {
-                    (
-                        format!("avm_sdk::BoxVec::from_key({zst_key_ident})"),
-                        Some(rewritten),
-                    )
-                } else {
-                    (format!("avm_sdk::BoxVec::new(b\"{escaped_key}\")"), None)
-                }
-            }
-            _ => ("core::default::Default::default()".to_string(), None),
-            };
+            let (ctor_expr, rewritten_ty) =
+                rewrite_storage_handle_type(kind_opt, ty_tokens, &zst_key_ident, &escaped_key);
             (ctor_expr, rewritten_ty, None)
         };
 
         if let Some(new_ty) = rewritten_ty {
             kept_tokens.truncate(j + 2);
             kept_tokens.extend(new_ty);
-            zst_key_defs.push_str(&format!(
-                r#"
-#[doc(hidden)]
-#[allow(non_camel_case_types)]
-#[derive(Copy, Clone)]
-pub struct {zst_key_ident};
-
-impl avm_sdk::StorageKey for {zst_key_ident} {{
-    #[inline(always)]
-    fn key_bytes(self) -> avm_sdk::Bytes {{
-        avm_sdk::Bytes::from_slice(b"{escaped_key}")
-    }}
-}}
-"#
-            ));
+            zst_key_defs.push_str(&zst_key_def(&zst_key_ident, &escaped_key));
         }
 
         let spec = StorageFieldSpec {
@@ -1530,29 +1952,13 @@ impl avm_sdk::StorageKey for {zst_key_ident} {{
                 spec.field_name
             ));
         } else if spec.kind != "other" {
-            let safe_key = spec
-                .key
-                .replace('\\', "\\\\")
-                .replace('"', "\\\"")
-                .replace(':', "\\\\:");
-            alias_attrs.push_str(&format!(
-                "#[doc(alias = \"__avm_storage:{}:{}:{}\")]\n",
-                spec.kind, spec.field_name, safe_key
+            alias_attrs.push_str(&storage_metadata_aliases(
+                &spec.field_name,
+                spec.kind,
+                &spec.key,
+                spec.key_type.as_deref(),
+                spec.value_type.as_deref(),
             ));
-            if let Some(kt) = &spec.key_type {
-                let safe = kt.replace('\\', "\\\\").replace('"', "\\\"");
-                alias_attrs.push_str(&format!(
-                    "#[doc(alias = \"__avm_storage_key_type:{}:{}\")]\n",
-                    spec.field_name, safe
-                ));
-            }
-            if let Some(vt) = &spec.value_type {
-                let safe = vt.replace('\\', "\\\\").replace('"', "\\\"");
-                alias_attrs.push_str(&format!(
-                    "#[doc(alias = \"__avm_storage_value_type:{}:{}\")]\n",
-                    spec.field_name, safe
-                ));
-            }
         }
     }
 
