@@ -1161,12 +1161,12 @@ pub fn subscription_paid_up(start_date: u64, interval: u64, last_payment: u64) -
 
 
 // ============================================================================
-// Shared Akita base state and interfaces
+// Shared Akita base contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`) shared by the
 /// contracts in this group.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -1178,7 +1178,7 @@ pub trait AkitaBaseState {
 }
 
 /// `FeeGeneratorContract` storage: the Akita base state plus the configured DAO escrow.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the named DAO escrow this contract routes fees to (name + app)
     #[state(key = "akita_escrow")]
@@ -1186,7 +1186,7 @@ pub trait FeeGeneratorState: AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
@@ -1217,7 +1217,7 @@ pub trait AkitaBase: AkitaBaseState {
 }
 
 /// `FeeGeneratorContract` methods; default bodies reach the shared `FeeGeneratorState` getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
     #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
@@ -1257,7 +1257,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
 }
 
 /// `HyperSwap` shared storage-cost query (appended after the Akita base methods).
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait HyperSwapMbr {
     #[avm_sdk::method(readonly)]
     fn mbr(&self) -> HyperSwapMBRData {
@@ -1274,7 +1274,7 @@ pub trait HyperSwapMbr {
 }
 
 /// `AkitaSocialGraph` helpers appended after the Akita base methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait SocialGraphMbr {
     #[avm_sdk::method]
     fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {

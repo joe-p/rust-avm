@@ -2,7 +2,6 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{
     ApplicationCallTransaction, AssetTransferTransaction, PaymentTransaction,
 };
@@ -42,8 +41,6 @@ impl FactoryState for Marketplace {}
 
 #[avm_sdk::contract(
     name = "Marketplace",
-    interfaces = [FactoryBase],
-    method_order = "explicit_first"
 )]
 impl Marketplace {
     fn listingCost(
@@ -758,4 +755,4 @@ impl Marketplace {
     }
 }
 
-interface_stub_impl!(FactoryBase for Marketplace);
+impl FactoryBase for Marketplace {}

@@ -7,8 +7,21 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Bytes, FixedBytes, OnCompletion, String, TxnType,
-    global, interface_stub_impl, itxn, logged_assert, selector, tx,
+    Address,
+    AppId,
+    Arc4Codec,
+    Array,
+    AssetId,
+    Bytes,
+    FixedBytes,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    itxn,
+    logged_assert,
+    selector,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -40,8 +53,6 @@ impl FactoryState for RaffleFactory {}
 
 #[avm_sdk::contract(
     name = "RaffleFactory",
-    interfaces = [FactoryBase, FeeGeneratorBase, AkitaBase, RaffleFactoryBase],
-    method_order = "explicit_first"
 )]
 impl RaffleFactory {
     // ---- CHILD PROGRAM HELPERS ----
@@ -397,7 +408,7 @@ impl RaffleFactory {
 
 }
 
-interface_stub_impl!(FactoryBase for RaffleFactory);
-interface_stub_impl!(FeeGeneratorBase for RaffleFactory);
-interface_stub_impl!(AkitaBase for RaffleFactory);
-interface_stub_impl!(RaffleFactoryBase for RaffleFactory);
+impl FactoryBase for RaffleFactory {}
+impl FeeGeneratorBase for RaffleFactory {}
+impl AkitaBase for RaffleFactory {}
+impl RaffleFactoryBase for RaffleFactory {}

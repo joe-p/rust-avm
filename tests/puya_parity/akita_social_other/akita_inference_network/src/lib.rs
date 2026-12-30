@@ -6,8 +6,19 @@
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, global,
-    interface_stub_impl, intrinsics, itxn, tx,
+    Address,
+    AppId,
+    Array,
+    AssetId,
+    BoxMap,
+    Bytes,
+    FixedBytes,
+    GlobalState,
+    String,
+    global,
+    intrinsics,
+    itxn,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -62,8 +73,6 @@ impl FeeGeneratorState for InferenceNetwork {}
 
 #[avm_sdk::contract(
     name = "InferenceNetwork",
-    interfaces = [FeeGeneratorBase],
-    method_order = "explicit_first"
 )]
 impl InferenceNetwork {
     #[avm_sdk::init]
@@ -1143,7 +1152,7 @@ impl InferenceNetwork {
 
 }
 
-interface_stub_impl!(FeeGeneratorBase for InferenceNetwork);
+impl FeeGeneratorBase for InferenceNetwork {}
 
 fn id_of(principal: Address, request: FixedBytes<32>) -> FixedBytes<32> {
     FixedBytes::<32>::from_bytes_unchecked(avm_sdk::crypto::sha256(

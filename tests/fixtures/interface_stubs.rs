@@ -1,8 +1,8 @@
 #![no_std]
 
-use avm_sdk::{Address, Bytes, GlobalState, contract, interface, interface_stub_impl};
+use avm_sdk::{Address, Bytes, GlobalState, contract};
 
-#[interface]
+#[contract]
 pub trait CounterInterface {
     #[method(create = "require")]
     fn create(&self);
@@ -20,7 +20,7 @@ pub trait CounterInterface {
     fn echo_addr(&self, who: Address, data: Bytes) -> Bytes;
 }
 
-#[interface]
+#[contract]
 pub trait ExtraInterface {
     #[method(name = "named_ping")]
     fn ping(&self, value: u64) -> u64;
@@ -35,7 +35,7 @@ pub struct ViaStub {
     counter: GlobalState<u64>,
 }
 
-#[contract(interfaces = [CounterInterface, ExtraInterface])]
+#[contract]
 impl ViaStub {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -48,7 +48,7 @@ impl ViaStub {
     }
 }
 
-interface_stub_impl!(CounterInterface for ViaStub);
+impl CounterInterface for ViaStub {}
 
 impl ExtraInterface for ViaStub {
     fn ping(&self, value: u64) -> u64 {

@@ -27,7 +27,7 @@ pub struct AuctionPlugin {
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AuctionPluginTail {
     #[avm_sdk::method(readonly)]
     fn mbr(&self) -> AuctionMBRData {
@@ -44,8 +44,6 @@ impl AkitaBaseState for AuctionPlugin {}
 
 #[avm_sdk::contract(
     name = "AuctionPlugin",
-    interfaces = [AkitaBase, AuctionPluginTail],
-    method_order = "explicit_first"
 )]
 impl AuctionPlugin {
     #[avm_sdk::method(create = "require")]
@@ -547,5 +545,5 @@ impl AuctionPlugin {
 
 }
 
-avm_sdk::interface_stub_impl!(AkitaBase for AuctionPlugin);
-avm_sdk::interface_stub_impl!(AuctionPluginTail for AuctionPlugin);
+impl AkitaBase for AuctionPlugin {}
+impl AuctionPluginTail for AuctionPlugin {}

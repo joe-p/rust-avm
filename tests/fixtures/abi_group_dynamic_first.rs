@@ -5,7 +5,7 @@
 
 use avm_sdk::arc4::{AbiGroup, AbiPayment};
 use avm_sdk::arc4_struct;
-use avm_sdk::{Address, AppId, contract, interface, interface_stub_impl};
+use avm_sdk::{Address, AppId, contract};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -19,7 +19,7 @@ pub struct Receipt {
     pub who: Address,
 }
 
-#[interface]
+#[contract]
 pub trait Target {
     #[method]
     fn record(&self, value: u64) -> Receipt;
@@ -28,7 +28,7 @@ pub trait Target {
 #[contract]
 pub struct DynamicFirst;
 
-#[contract(interfaces = [Target])]
+#[contract]
 impl DynamicFirst {
     #[method]
     pub fn record(&self, value: u64) -> Receipt {
@@ -70,4 +70,4 @@ impl DynamicFirst {
     }
 }
 
-interface_stub_impl!(Target for DynamicFirst);
+impl Target for DynamicFirst {}

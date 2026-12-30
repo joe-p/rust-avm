@@ -6,8 +6,20 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, BigUInt, BoxMap, Bytes, GlobalState, String, assert, global,
-    interface_stub_impl, intrinsics, logged_assert, tx,
+    Address,
+    AppId,
+    Array,
+    AssetId,
+    BigUInt,
+    BoxMap,
+    Bytes,
+    GlobalState,
+    String,
+    assert,
+    global,
+    intrinsics,
+    logged_assert,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -52,8 +64,6 @@ impl AkitaBaseState for Staking {}
 
 #[avm_sdk::contract(
     name = "Staking",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl Staking {
     // LIFE CYCLE METHODS -------------------------------------------------------------------
@@ -1397,4 +1407,4 @@ impl Staking {
     }
 }
 
-interface_stub_impl!(AkitaBase for Staking);
+impl AkitaBase for Staking {}

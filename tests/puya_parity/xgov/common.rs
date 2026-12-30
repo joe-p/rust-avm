@@ -509,7 +509,7 @@ pub struct VotingState {
 // reference `config.py` declarations.
 // ============================================================================
 
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait XgovRegistryConfigState {
     // Role-Based Access Control (RBAC)
     #[state(key = "xgov_council")]
@@ -597,13 +597,13 @@ pub trait XgovRegistryConfigState {
 // ============================================================================
 // XGovRegistryInterface (puyapy `smart_contracts/interfaces/xgov_registry.py`)
 //
-// Shared ABI/interface definition for registry implementations and mocks. The
-// `#[avm_sdk::interface]` macro supplies default stubs, dispatch, selectors and ARC-56
-// metadata; contracts override custom behavior in a normal trait impl and opt into router
-// dispatch with `#[avm_sdk::contract(interfaces = [XGovRegistryInterface])]`.
+// Shared contract-trait definition for registry implementations and mocks. The
+// `#[avm_sdk::contract]` macro supplies default stubs, dispatch, selectors and ARC-56
+// metadata; contracts override custom behavior in a normal trait impl and are discovered
+// dispatch with `#[avm_sdk::contract]`.
 // ============================================================================
 
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait XGovRegistryInterface {
     #[avm_sdk::method(create = "require")]
     fn create(&self);

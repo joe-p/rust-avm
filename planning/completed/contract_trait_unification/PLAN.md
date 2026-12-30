@@ -295,7 +295,7 @@ New focused fixtures/tests to add (or extend existing `trait_contract_state*`,
 
 ## 4. Execution Phases
 
-**Status:** planning / not started  
+**Status:** completed (2026-12-30)  
 **Scope:** `crates/avm-macros`, `crates/avm-sdk`, `crates/rustc_codegen_avm`, `tests/fixtures`,
 `crates/cargo-avm/tests`, active docs/ADRs, `tests/puya_parity/**`  
 **Dependencies:** completed `trait_state_rollout`, `trait_contract_state`, and
@@ -303,12 +303,12 @@ New focused fixtures/tests to add (or extend existing `trait_contract_state*`,
 
 ### Phase 0 — Baseline, method-order removal, comparator & backend spike
 
-- [ ] Remove `method_order` before unified-trait work: delete option parsing in
+- [x] Remove `method_order` before unified-trait work: delete option parsing in
       `#[contract]` impl and reject supplied `method_order` with a clear removed-option
       diagnostic; remove `__avm_contract_method_order` metadata alias and backend
       `explicit_first` ARC-56 branching; delete `method_order` attributes from fixtures and
       parity contracts; update active docs.
-- [ ] Make `tests/puya_parity/arc56_compare.py` method-order-insensitive: compare the
+- [x] Make `tests/puya_parity/arc56_compare.py` method-order-insensitive: compare the
       `methods` list as a name-keyed collection of complete method objects (match by ABI
       method name; exact recursive equality of every method field, still order-sensitive for
       method `args`/`returns` and struct fields). Report missing/extra/duplicate names and
@@ -317,78 +317,78 @@ New focused fixtures/tests to add (or extend existing `trait_contract_state*`,
       Update comparator help/docstring and remove order-sensitive Rust test assertions
       (`crates/cargo-avm/tests/trait_contract_state.rs`, `interface_stubs.rs`,
       `typed_abi_clients.rs`, etc.) to compare method maps/objects or member presence.
-- [ ] Add a small comparator self-check/fixture proving two ARC-56 objects with reordered
+- [x] Add a small comparator self-check/fixture proving two ARC-56 objects with reordered
       `methods` compare equal while changed method objects still fail.
-- [ ] Capture pre-change baseline artifacts/hashes for:
+- [x] Capture pre-change baseline artifacts/hashes for:
   `tests/fixtures/trait_contract_state.rs`, `trait_contract_state_generic.rs`,
   `trait_contract_state_variance.rs`, `trait_state_equiv_{trait,direct}.rs`,
   `interface_stubs.rs`, `typed_abi_clients*.rs`, all parity `akita_*`/`xgov` artifacts, and
   representative snapshots under `target/baseline-contract-trait-unify/`.
-- [ ] Add ADR documenting unified `#[contract]` traits, implicit trait-impl discovery,
+- [x] Add ADR documenting unified `#[contract]` traits, implicit trait-impl discovery,
   backend intrinsic dispatch lowering, ordering rules, and removal of `contract_state` /
   `interface` / `interface_stub_impl!`.
-- [ ] Spike backend intrinsic lowering on one simple two-trait fixture (macro-shaped router +
+- [x] Spike backend intrinsic lowering on one simple two-trait fixture (macro-shaped router +
   backend-discovered dispatch instances) and verify `cargo test -p cargo-avm --test
   trait_contract_state`-style fixture compiles and matches old TEAL shape. Confirm trait impl
   order API (`tcx.trait_impls_in_crate` vs local definition order) is deterministic and
   matches source impl order.
-- [ ] Confirm/decide non-ZST contract shell behavior (likely forbid non-ZST shell fields with
+- [x] Confirm/decide non-ZST contract shell behavior (likely forbid non-ZST shell fields with
   clear diagnostic) and generic method trait diagnostics; record in ADR.
 
 ### Phase 1 — Unified macro trait expansion
 
-- [ ] Extend `#[contract]` to traits, combining `expand_contract_state_trait` + interface
+- [x] Extend `#[contract]` to traits, combining `expand_contract_state_trait` + interface
   trait behavior; add `__avm_contract_trait` marker and `__avm_contract_trait_dispatch`.
-- [ ] Implement validation/rewriting for `#[state]` + `#[method]` + helpers + supertraits,
+- [x] Implement validation/rewriting for `#[state]` + `#[method]` + helpers + supertraits,
   raw identifiers, generics rules, and typed client generation with supertrait marker impls.
-- [ ] Update `#[contract]` inherent impl expansion: reject `interfaces` and `method_order`,
+- [x] Update `#[contract]` inherent impl expansion: reject `interfaces` and `method_order`,
   emit backend dispatch/has_create intrinsics, keep explicit/bare/init/clear/custom approval
   behavior and clients.
-- [ ] Add hidden SDK intrinsic stubs and remove `contract_state`, `interface`,
+- [x] Add hidden SDK intrinsic stubs and remove `contract_state`, `interface`,
   `interface_stub_impl!` exports/macros.
-- [ ] Update macro unit tests and compile-fail diagnostics.
+- [x] Update macro unit tests and compile-fail diagnostics.
 
 ### Phase 2 — Backend discovery, ARC-56 & runtime dispatch
 
-- [ ] Replace attrs markers with `is_contract_trait`; implement shared trait-impl discovery
+- [x] Replace attrs markers with `is_contract_trait`; implement shared trait-impl discovery
   (local + cross-crate, supertrait DFS/dedup/cycle guard, generic state instantiation,
   deterministic internal traversal order).
-- [ ] Rework `arc56.rs` method/state/event collection onto shared discovery; preserve explicit
+- [x] Rework `arc56.rs` method/state/event collection onto shared discovery; preserve explicit
   overrides, schema totals/keys/maps, event scoping, struct filtering; drop all
   `method_order`/`__avm_contract_method_order` handling.
-- [ ] Implement backend intrinsic lowering for trait dispatch chain and `has_create`
+- [x] Implement backend intrinsic lowering for trait dispatch chain and `has_create`
   constant; pre-enqueue dispatch instances in call-graph lowering/validation.
-- [ ] Add unit/integration coverage for dispatch order, fallthrough, overrides, create modes,
+- [x] Add unit/integration coverage for dispatch order, fallthrough, overrides, create modes,
   custom approval, and cross-crate/generic cases; verify TEAL shape/bytecode closeness against
   baseline fixtures.
 
 ### Phase 3 — Migrate fixtures, tests, docs and parity contracts
 
-- [ ] Migrate all `tests/fixtures/**`, `crates/cargo-avm/tests/**`, and `tests/puya_parity/**`
+- [x] Migrate all `tests/fixtures/**`, `crates/cargo-avm/tests/**`, and `tests/puya_parity/**`
   from `#[contract_state]`/`#[interface]`/`interface_stub_impl!`/`interfaces = [...]`.
-- [ ] Remove all parity `method_order` attributes and run parity with the order-insensitive
+- [x] Remove all parity `method_order` attributes and run parity with the order-insensitive
   ARC-56 comparator; no trait-order adjustments are required for parity, though impl order
   can remain as-authored for deterministic dispatch/emission.
-- [ ] Update active docs (`AGENTS.md`, `tests/puya_parity/akita_PORTING.md`, macro rustdoc,
+- [x] Update active docs (`AGENTS.md`, `tests/puya_parity/akita_PORTING.md`, macro rustdoc,
   fixture comments) to the unified trait model; keep historical completed plans unchanged
   except where links/status require note.
-- [ ] Update validation tests for removed attrs/options and new diagnostics; grep gate for
+- [x] Update validation tests for removed attrs/options and new diagnostics; grep gate for
   `contract_state|interface_stub_impl|interfaces =|method_order|trait_order|__avm_interface|__avm_contract_state|__avm_contract_method_order`
   (only historical plans/reference or intentional migration-error text allowed).
 
 ### Phase 4 — Verification & closeout
 
-- [ ] `cargo +nightly-2026-12-27 build --offline`
-- [ ] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
-- [ ] `cargo +nightly-2026-12-27 test --offline`
-- [ ] `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity`
-- [ ] `python3 tests/puya_parity/compare.py`
-- [ ] Compare all baseline fixture/parity ARC-56 JSON and TEAL/bin artifacts: semantic ARC-56
+- [x] `cargo +nightly-2026-12-27 build --offline`
+- [x] `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings`
+- [x] `cargo +nightly-2026-12-27 test --offline`
+- [x] `cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity`
+- [x] `python3 tests/puya_parity/compare.py`
+- [x] Compare all baseline fixture/parity ARC-56 JSON and TEAL/bin artifacts: semantic ARC-56
   equivalence required; TEAL/bin should be identical or documented minimal diffs explained by
   backend dispatch lowering/order; no ABI or state drift.
-- [ ] `tests/localnet/verify_teal.sh` on representative unified trait, parity gate, guild,
+- [x] `tests/localnet/verify_teal.sh` on representative unified trait, parity gate, guild,
   factory, and xGov artifacts if algod reachable.
-- [ ] Record bytecode delta summary in `BENCHMARKS.md` via `compare.py` and update/move this
+- [x] Record bytecode delta summary in `BENCHMARKS.md` via `compare.py` and update/move this
   plan to `planning/completed/contract_trait_unification/PLAN.md` with checkboxes and links
   fixed.
 
@@ -440,3 +440,26 @@ Exit criteria:
   ordering metadata remains.
 - Trait-state yet identical behavior for existing parity contracts; only documented bytecode
   deltas.
+
+---
+
+## Completion Notes (2026-12-30)
+
+- Implemented unified `#[avm_sdk::contract]` traits (state getters + ABI methods + helper defaults + supertraits) with automatic backend discovery in `crates/rustc_codegen_avm/src/contract_traits.rs` shared by ARC-56 and lowering; removed `#[contract_state]`, `#[interface]`, `interface_stub_impl!`, `interfaces = [...]`, and `method_order`.
+- Hidden dispatch intrinsics `__avm_contract_traits_dispatch` / `__avm_contract_traits_have_create` lower to sequential trait-dispatch calls / create-mode folding; no-trait contracts fold the fallback to the baseline router instruction stream.
+- Typed clients for methods on supertrait traits use `<dyn Trait as Trait>::method` selector resolution (no marker impls required for transitive supertraits); plain traits keep `__AvmClientMarker`.
+- Comparator (`tests/puya_parity/arc56_compare.py`) is method-order-insensitive by ABI name and supports distinct same-name ABI overloads as complete-object multisets while still rejecting identical/ambiguous duplicates, overload count mismatches, missing/extra methods, and field diffs by method name. `--self-check` covers 16 cases.
+- Verification executed:
+  - `cargo +nightly-2026-12-27 build --offline` — pass
+  - `cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings` — pass
+  - `cargo +nightly-2026-12-27 test --offline` — pass (including `puya_parity` 445 contracts, 98/98 ARC-56 compare, 2 skipped no-reference LogicSigs; focused trait/interface/client/validation tests; 18 snapshots; 80 backend unit tests)
+  - `python3 tests/puya_parity/arc56_compare.py --self-check` — 16/16 pass; parity summary 98 compared / 98 passed / 0 diffs
+  - `ALGOD_URL=http://localhost:4001 python3 tests/puya_parity/compare.py` — regenerated `BENCHMARKS.md`; algod `445/445` compiled cleanly
+  - `tests/localnet/verify_teal.sh` — pass on `trait_contract_unified`, `trait_contract_create_custom_approval`, `akita_gate`, `akita_arc58_guild_factory`, and `xgov_registry_mock` approval TEAL
+- Baseline comparison (`target/baseline-contract-trait-unify/` captured before changes):
+  - ARC-56 semantic equality: 295/295 parity and 8/8 focused fixture documents unchanged (0 diffs).
+  - Parity clear TEAL: 424/424 byte-identical.
+  - Parity approval TEAL: 190 byte-identical, 157 label-numbering-only diffs, 11 operand-only (constant-pool/stack-slot renumbering) diffs, 66 trait-bearing-contract diffs from backend-discovered dispatch lowering/ordering; no ABI or state drift. No-trait contracts keep the same opcode class sequence; full-size deltas are recorded in `BENCHMARKS.md` (algod-verified).
+  - `trait_state_equiv_{trait,direct}` pair remains byte-identical in test checks.
+- Representative/edge coverage added: `tests/fixtures/trait_contract_unified.rs`, `trait_contract_supertrait_client.rs`, `trait_contract_create_custom_approval.rs`, `trait_contract_default_bare_create.rs`, `non_zst_contract_shell.rs`, plus cross-crate trait discovery/generic-state tests and compile-fail diagnostics in `crates/cargo-avm/tests/{trait_contract_state,typed_abi_clients,validation_errors}.rs`.
+- ADR: `planning/adrs/0002-unified-contract-traits.md`; spike details: `planning/completed/contract_trait_unification/SPIKE_NOTES.md`.

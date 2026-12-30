@@ -52,7 +52,7 @@ main_block@15:
     concat
     log
 
-main_block@20:
+main_block@23:
     pushint 1
     return
 
@@ -63,7 +63,7 @@ main_block@10:
     itob
     concat
     log
-    b main_block@20
+    b main_block@23
 
 main_block@5:
     bytec_1 // 0x151f7c75
@@ -83,7 +83,7 @@ main_block@5:
     itob
     concat
     log
-    b main_block@20
+    b main_block@23
 
 main_block@1:
     txn ApplicationID
@@ -98,4 +98,4 @@ main_block@1:
     bytec_2 // 0x6f776e6572
     txn Sender
     app_global_put
-    b main_block@20
+    b main_block@23

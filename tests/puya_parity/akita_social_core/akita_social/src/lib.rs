@@ -8,8 +8,18 @@
 use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::{AssetTransferTransaction, ApplicationCallTransaction, PaymentTransaction};
 use avm_sdk::{
-    Address, AppId, AssetId, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String, global,
-    interface_stub_impl, intrinsics, tx,
+    Address,
+    AppId,
+    AssetId,
+    BoxMap,
+    Bytes,
+    DynamicArray,
+    FixedBytes,
+    GlobalState,
+    String,
+    global,
+    intrinsics,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -1139,8 +1149,6 @@ impl AkitaBaseState for AkitaSocial {}
 
 #[avm_sdk::contract(
     name = "AkitaSocial",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl AkitaSocial {
     #[avm_sdk::init]
@@ -2031,4 +2039,4 @@ impl AkitaSocial {
 
 }
 
-interface_stub_impl!(AkitaBase for AkitaSocial);
+impl AkitaBase for AkitaSocial {}

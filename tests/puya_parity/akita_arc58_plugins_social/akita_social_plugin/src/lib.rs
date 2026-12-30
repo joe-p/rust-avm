@@ -33,7 +33,7 @@ struct CreatorDetails {
 )]
 pub struct AkitaSocialPlugin {}
 
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaSocialPluginTail {
     #[avm_sdk::method]
     fn mbr(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
@@ -60,8 +60,6 @@ impl AkitaBaseState for AkitaSocialPlugin {}
 
 #[avm_sdk::contract(
     name = "AkitaSocialPlugin",
-    interfaces = [AkitaBase, AkitaSocialPluginTail],
-    method_order = "explicit_first"
 )]
 impl AkitaSocialPlugin {
     fn social_app(&self) -> AppId {
@@ -1082,5 +1080,5 @@ impl AkitaSocialPlugin {
 
 }
 
-avm_sdk::interface_stub_impl!(AkitaBase for AkitaSocialPlugin);
-avm_sdk::interface_stub_impl!(AkitaSocialPluginTail for AkitaSocialPlugin);
+impl AkitaBase for AkitaSocialPlugin {}
+impl AkitaSocialPluginTail for AkitaSocialPlugin {}

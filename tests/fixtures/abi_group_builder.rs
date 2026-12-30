@@ -12,7 +12,12 @@ use avm_sdk::arc4::{
 };
 use avm_sdk::arc4_struct;
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, contract, interface, interface_stub_impl, selector,
+    Address,
+    AppId,
+    AssetId,
+    Bytes,
+    contract,
+    selector,
 };
 
 #[panic_handler]
@@ -27,7 +32,7 @@ pub struct Receipt {
     pub who: Address,
 }
 
-#[interface]
+#[contract]
 pub trait Peer {
     #[method]
     fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64;
@@ -51,7 +56,7 @@ pub trait Peer {
 #[contract]
 pub struct AbiGroupBuilder;
 
-#[contract(interfaces = [Peer])]
+#[contract]
 impl AbiGroupBuilder {
     // ---- target methods (router reverse-offset txn decoding is exercised by these) ----
     #[method]
@@ -279,4 +284,4 @@ impl AbiGroupBuilder {
 
 }
 
-interface_stub_impl!(Peer for AbiGroupBuilder);
+impl Peer for AbiGroupBuilder {}

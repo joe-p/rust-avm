@@ -332,11 +332,11 @@ pub fn sender() -> Address {
 }
 
 // ============================================================================
-// Shared gate state and interface defaults
+// Shared gate contract traits (state getters + method defaults)
 // ============================================================================
 
 /// Classic `AkitaBaseContract` storage (`version`, `akitaDAO`) shared by the gate contracts.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -348,7 +348,7 @@ pub trait AkitaBaseState {
 }
 
 /// Shared storage for the 17 full gate sub-gates.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait GateBaseState: AkitaBaseState {
     /// the registry id cursor
     #[state(key = "registry_cursor")]
@@ -364,7 +364,7 @@ pub trait GateBaseState: AkitaBaseState {
 }
 
 /// Shared storage for `NFDGate` (no registry cursor).
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait NFDGateState: AkitaBaseState {
     /// the registration input shape
     #[state(key = "registration_shape")]
@@ -376,7 +376,7 @@ pub trait NFDGateState: AkitaBaseState {
 }
 
 /// Classic Akita base methods used by `Gate` and `NFDGate`.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
@@ -392,7 +392,7 @@ pub trait AkitaBase: AkitaBaseState {
 }
 
 /// Shared default methods for the 17 full gate sub-gates.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait GateBase: GateBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {

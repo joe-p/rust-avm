@@ -73,13 +73,16 @@ where local algod is reachable (`http://localhost:4001`) you may also run
 ## Storage-aware contract composition
 
 For Akita groups whose contracts share base storage (for example `AkitaBaseContract`'s
-`version`/`akita_dao`, or shared `BaseRewards` state), declare the shared storage as a
-`#[avm_sdk::contract_state]` state trait in the group's `common.rs`, implement it with an empty
-impl on each contract, and put stateful base methods on an `#[avm_sdk::interface]` trait with the
-state trait as supertrait:
+`version`/`akita_dao`, or shared `BaseRewards` state), declare shared traits annotated with
+`#[avm_sdk::contract]` in the group's `common.rs`. A contract trait may declare `#[state]`
+getters, `#[method]` ABI methods (declarations or default bodies), plain non-ABI helper defaults,
+and supertraits; implement the trait with an ordinary empty impl on each contract
+(`impl AkitaBase for Rewards {}`) or override methods with a normal trait impl. The backend
+discovers implemented contract traits automatically; there is no trait-list attribute on the
+contract impl:
 
 ```rust
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -92,7 +95,7 @@ pub trait AkitaBaseState {
     // `#[state(key = "...")]` / `#[state(key_prefix = "...")] fn getter(&self) -> Handle;`
 }
 
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
@@ -117,12 +120,10 @@ pub struct Rewards {
 }
 
 impl AkitaBaseState for Rewards {}
+impl AkitaBase for Rewards {}
+impl BaseRewards for Rewards {}
 
-#[avm_sdk::contract(
-    name = "Rewards",
-    interfaces = [AkitaBase, BaseRewards],
-    method_order = "explicit_first"
-)]
+#[avm_sdk::contract(name = "Rewards")]
 impl Rewards {
     #[avm_sdk::init]
     pub fn init(&mut self) {
@@ -130,62 +131,62 @@ impl Rewards {
         self.version().set(1);
     }
 }
-
-avm_sdk::interface_stub_impl!(AkitaBase for Rewards);
 ```
 
-The `method_order = "explicit_first"` option makes ARC-56 list contract-only methods before
-inherited interface methods, matching Akita TS derived-first reference order; the default
-(`"interfaces_first"`) matches puyapy interface-first references.
+ARC-56 method array order is not semantically significant: the comparator matches complete
+method objects by ABI name, and emission uses deterministic trait/impl declaration order with
+contract-only explicit methods appended. There is no ordering option on `#[contract]`; supplying
+a legacy ordering option is rejected.
 
 Rules of thumb for ports:
 
-- Define shared storage on `#[avm_sdk::contract_state]` traits in `common.rs`; each `#[state]`
-  getter takes only `&self`, has no parameters/body, and returns a supported storage handle
+- Define shared storage on `#[avm_sdk::contract]` traits in `common.rs`; each `#[state]` getter
+  takes only `&self`, has no parameters/body, and returns a supported storage handle
   (`GlobalState`, `LocalState`, `GlobalMap`, `LocalMap`, `Box`/`StateBox`/`AvmBox`, `BoxRef`,
   `BoxMap`, `BoxVec`). `key`, `key_prefix`, `key_type`, and `value_type` attributes keep the same
   semantics as contract fields. Non-state helper default methods, visibility, supertraits, and
-  generic state traits (e.g. `trait State<T>`) are preserved; malformed state declarations fail
-  compilation.
-- Implement each state trait with an empty impl (`impl AkitaBaseState for Rewards {}`). Compose
-  multiple state traits directly via multiple impls and/or via trait supertraits
-  (`trait FactoryState: AkitaBaseState + FeeState`). State traits are the only
-  `#[contract_state]` form; legacy struct `#[contract_state]`, `#[flatten]`, and generated
-  `Deref`/`DerefMut` are rejected with migration diagnostics. Interface default bodies and
-  contract methods call getters directly as `self.version()` / `self.akitaDAO()`.
-- State traits are plain `#[contract_state]` traits; ABI traits remain `#[interface]` with
-  state-trait supertraits (`trait AkitaBase: AkitaBaseState`) and call `self.<getter>()` in default
-  bodies. As with other supertrait interfaces, `#[interface]` skips the generated typed C2C client.
-- Prefer state traits for shared storage and `#[interface]` default bodies for shared method
-  behavior; there is no C3 MRO. Resolve named overrides explicitly with an inherent `#[method]`
-  or `impl Trait for Contract`, and use `interface_stub_impl!` for default-only interfaces.
+  generic state-only traits (e.g. `trait State<T>`) are preserved; malformed state declarations
+  and generic method-bearing traits fail compilation.
+- Implement each trait with an empty impl (`impl AkitaBaseState for Rewards {}`) or override
+  individual default methods with a normal trait impl. Compose multiple traits directly via
+  multiple impls and/or via trait supertraits (`trait FactoryState: AkitaBaseState + FeeState`).
+  Backend discovery dedupes trait `DefId`s across supertrait chains/diamonds, so shared state and
+  methods appear once. Legacy `#[flatten]`, generated `Deref`/`DerefMut`, and non-zero-sized
+  contract shells are rejected. Trait default bodies and contract methods call storage getters
+  directly as `self.version()` / `self.akitaDAO()`.
+- ABI methods live on the same `#[avm_sdk::contract]` traits as `#[method]` items; default bodies
+  call `self.<getter>()` and helper defaults. Trait declarations without bodies receive the
+  default stub. Prefer contract traits for shared storage and default method behavior; there is
+  no C3 MRO. Resolve named overrides explicitly with a trait impl method or an inherent
+  `#[method]` (inherent explicit methods take precedence over trait methods at runtime and in
+  ARC-56 metadata).
 - ARC-56 keys/maps and schema counts are aggregated across direct contract `#[state]` fields plus
-  all implemented state traits and their supertraits (deduped by trait DefId, so diamonds count
+  all implemented contract traits and their supertraits (deduped by trait DefId, so diamonds count
   once). Keep key strings/prefixes, field names, and declaration order matching the TypeScript
   reference; explicit `state_totals(...)` on the contract still overrides auto-computed totals.
-  Duplicate state keys/prefixes or storage field names across direct fields and state traits fail
+  Duplicate state keys/prefixes or storage field names across direct fields and trait storage fail
   compilation with backend diagnostics. Constant-key validation still applies to trait getters.
 - Raw-identifier getters (e.g. `r#type`) canonicalize to `type` for key/field names.
-- Shared base-state / interface naming convention for new per-group migrations:
+- Shared base-state / method trait naming convention for new per-group migrations:
   `AkitaBaseState` / `AkitaBase`, `FeeGeneratorState` / `FeeGeneratorBase`,
   `FactoryState` / `FactoryBase`, `GateBaseState` / `GateBase`, and
-  `GuildConsensusState` / `GuildConsensusBase` (state trait plus `#[interface]` trait with
-  defaults, both defined group-local in `common.rs`).
+  `GuildConsensusState` / `GuildConsensusBase` (state traits plus derived method traits, both
+  defined group-local in `common.rs`).
 - `akita_rewards` is the migrated reference example: `common.rs` defines trait `AkitaBaseState`
   (`version()`, `akitaDAO()`), `AkitaBase: AkitaBaseState`, `BaseRewards`, and
-  `ContractWithOptIn`; `Rewards` implements `AkitaBaseState` with an empty impl and keeps its
-  direct contract fields unchanged (`disbursementID`, `disbursements`, `userAllocations`), using
-  `interface_stub_impl!` for the default-only traits. Its migration produced byte-identical
-  approval/clear TEAL and byte-identical ARC-56 JSON across the migration.
-  Migrate other groups incrementally with this pattern while preserving each reference artifact's
-  state-key and method declaration order.
+  `ContractWithOptIn`; `Rewards` implements them with empty impls and keeps its direct contract
+  fields unchanged (`disbursementID`, `disbursements`, `userAllocations`). Its migration produced
+  byte-identical approval/clear TEAL and byte-identical ARC-56 JSON across the original trait
+  rollout. Migrate other groups incrementally with this pattern while preserving each reference
+  artifact's state-key names and method signatures; declaration order stays deterministic but
+  ARC-56 method array order is not semantically significant.
 
 ## Trait-state rollout outcome
 
-All shared storage/base-method rollouts use group-local `#[avm_sdk::contract_state]`
-state traits plus `#[interface]` defaults with `method_order = "explicit_first"`. No
-contract uses the removed struct `#[contract_state]`, `#[flatten]`, or generated `Deref`
-form.
+All shared storage/base-method rollouts use group-local `#[avm_sdk::contract]` traits with
+`#[state]` getters and `#[method]` defaults. No contract uses legacy split trait attributes,
+`#[flatten]`, or generated `Deref` forms, and ARC-56 methods are compared order-insensitively by
+name.
 
 | Group(s) | Shared state/method traits |
 |---|---|
@@ -203,7 +204,7 @@ form.
 | `akita_raffle_collectible` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
 | `akita_staking` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
 | `akita_staking_pool` | `AkitaBaseState`/`AkitaBase`, `FeeGeneratorState`/`FeeGeneratorBase`, `FactoryState`/`FactoryBase` |
-| `xgov` | `XgovRegistryConfigState` (32 shared getters for `XGovRegistry` + `XgovRegistryMock`; no supertrait on `XGovRegistryInterface`) |
+| `xgov` | `XgovRegistryConfigState` (32 shared getters for `XGovRegistry` + `XgovRegistryMock`; `XGovRegistryInterface` stays a separate method trait) |
 
 Factory traits are defined group-locally in each group's `common.rs` (`FactoryState:
 FeeGeneratorState` with `childContractVersion` + `boxedContract` getters and `FactoryBase`
@@ -229,10 +230,10 @@ Explicit outliers/standalone contracts (no shared factory trait):
   stubs have no shared state trait (only trivial or no shared storage).
 
 ARC-56 comparison and validation pass for all 100 Akita/xGov entries. Bytecode deltas are
-recorded per contract in `BENCHMARKS.md`; approval deltas are dominated by interface
-fallback dispatch overhead (shared method bodies are emitted once as trait defaults, while
-the generated interface router adds selector routing), and clear programs are unchanged on migrated contracts (preserved 119/96-byte programs).
-No semantic/ABI drift was accepted.
+recorded per contract in `BENCHMARKS.md`; approval deltas are dominated by trait-dispatch
+overhead (shared method bodies are emitted once as trait defaults, while the generated router
+adds selector routing), and clear programs are unchanged on migrated contracts (preserved
+119/96-byte programs). No semantic/ABI drift was accepted.
 
 ## `manifest.tsv` snippet format
 

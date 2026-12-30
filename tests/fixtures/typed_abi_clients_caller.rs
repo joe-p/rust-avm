@@ -1,9 +1,9 @@
 //! Cross-crate contract fixture using `typed_abi_common::__avm_client_ExternalVault` and
-//! implementing the external interface for ARC-56/router composition.
+//! implementing the external contract trait for automatic ARC-56/router discovery.
 #![no_std]
 
 use avm_sdk::arc4::{AbiPayment, InnerTxnFee};
-use avm_sdk::{Address, AppId, Bytes, contract, interface_stub_impl};
+use avm_sdk::{Address, AppId, Bytes, contract};
 use typed_abi_common::{ExternalVault, Quote, TransferAmount};
 
 #[panic_handler]
@@ -14,7 +14,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[contract]
 pub struct ExternalCaller;
 
-#[contract(interfaces = [ExternalVault])]
+#[contract]
 impl ExternalCaller {
     #[method]
     pub fn forward_deposit(
@@ -57,4 +57,4 @@ impl ExternalCaller {
     }
 }
 
-interface_stub_impl!(ExternalVault for ExternalCaller);
+impl ExternalVault for ExternalCaller {}

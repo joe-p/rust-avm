@@ -35,8 +35,6 @@ impl FactoryState for PollFactory {}
 
 #[avm_sdk::contract(
     name = "PollFactory",
-    interfaces = [FactoryBase],
-    method_order = "explicit_first"
 )]
 impl PollFactory {
     #[avm_sdk::method(name = "create", create = "require")]
@@ -155,4 +153,4 @@ impl PollFactory {
     }
 }
 
-avm_sdk::interface_stub_impl!(FactoryBase for PollFactory);
+impl FactoryBase for PollFactory {}

@@ -9,7 +9,6 @@ use avm_sdk::{
     Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -37,8 +36,6 @@ impl GateBaseState for SocialActivityGate {}
 
 #[avm_sdk::contract(
     name = "SocialActivityGate",
-    interfaces = [GateBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl SocialActivityGate {
@@ -124,4 +121,4 @@ impl SocialActivityGate {
     }
 }
 
-interface_stub_impl!(GateBase for SocialActivityGate);
+impl GateBase for SocialActivityGate {}

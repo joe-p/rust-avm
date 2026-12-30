@@ -4,11 +4,20 @@
 //! approval/clear TEAL, and assembled bytecode to `trait_state_equiv_direct.rs`.
 
 use avm_sdk::{
-    Address, Box, BoxMap, BoxRef, BoxVec, Bytes, GlobalMap, GlobalState, LocalState, contract,
-    contract_state, tx,
+    Address,
+    Box,
+    BoxMap,
+    BoxRef,
+    BoxVec,
+    Bytes,
+    GlobalMap,
+    GlobalState,
+    LocalState,
+    contract,
+    tx,
 };
 
-#[contract_state]
+#[contract]
 pub trait EquivBaseState {
     #[state(key = "version")]
     fn version(&self) -> GlobalState<u64>;

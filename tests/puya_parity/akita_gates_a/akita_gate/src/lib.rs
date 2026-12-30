@@ -10,7 +10,6 @@ use avm_sdk::{
     logged_assert, tx,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -46,8 +45,6 @@ impl AkitaBaseState for Gate {}
 
 #[avm_sdk::contract(
     name = "Gate",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl Gate {
@@ -389,4 +386,4 @@ impl Gate {
     pub fn op_up(&self) {}
 }
 
-interface_stub_impl!(AkitaBase for Gate);
+impl AkitaBase for Gate {}

@@ -5,8 +5,16 @@
 use avm_sdk::arc4::{Arc4Codec, abi_return};
 use avm_sdk::arc4_struct;
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, OnCompletion, TxnType, contract, global, interface,
-    interface_stub_impl, itxn, selector,
+    Address,
+    AppId,
+    AssetId,
+    Bytes,
+    OnCompletion,
+    TxnType,
+    contract,
+    global,
+    itxn,
+    selector,
 };
 
 #[panic_handler]
@@ -21,7 +29,7 @@ pub struct Receipt {
     pub who: Address,
 }
 
-#[interface]
+#[contract]
 pub trait Peer {
     #[method]
     fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64;
@@ -94,7 +102,7 @@ macro_rules! raw_app_call_after_next_args {
     }};
 }
 
-#[contract(interfaces = [Peer])]
+#[contract]
 impl AbiGroupBuilder {
     #[method]
     pub fn peer_pay(&self, pay: avm_sdk::gtxn::PaymentTxn, value: u64) -> u64 {
@@ -361,4 +369,4 @@ impl AbiGroupBuilder {
 
 }
 
-interface_stub_impl!(Peer for AbiGroupBuilder);
+impl Peer for AbiGroupBuilder {}

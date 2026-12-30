@@ -200,18 +200,18 @@ pub struct AkitaAppList {
 }
 
 // ============================================================================
-// ARC-4 interfaces & generated typed call clients
+// ARC-4 contract method traits & generated typed call clients
 // ============================================================================
 
-/// ARC-58 registry interface used for plugin lookup (`arc58_getPlugins`).
-#[avm_sdk::interface]
+/// ARC-58 registry contract trait used for plugin lookup (`arc58_getPlugins`).
+#[avm_sdk::contract]
 pub trait Arc58Registry {
     #[method(name = "arc58_getPlugins")]
     fn get_plugins(&self, keys: DynamicArray<PluginKey>) -> DynamicArray<PluginInfo>;
 }
 
-/// NFD registry contract interface (`mintNfd`, constraints, pricing and link calls).
-#[avm_sdk::interface]
+/// NFD registry contract trait (`mintNfd`, constraints, pricing and link calls).
+#[avm_sdk::contract]
 pub trait NfdRegistry {
     #[method(name = "isValidNfdAppId")]
     fn is_valid_nfd_app_id(&self, nfd_name: String, nfd_app_id: u64) -> bool;
@@ -244,8 +244,8 @@ pub trait NfdRegistry {
     fn set_address_primary_nfd(&self, nfd_name: String, nfd_app_id: u64, address: Address);
 }
 
-/// NFD instance contract interface (field, sale, purchase, lock and renew calls).
-#[avm_sdk::interface]
+/// NFD instance contract trait (field, sale, purchase, lock and renew calls).
+#[avm_sdk::contract]
 pub trait NfdInstance {
     #[method(name = "deleteFields")]
     fn delete_fields(&self, field_names: DynamicArray<Bytes>);

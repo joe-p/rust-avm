@@ -870,14 +870,14 @@ pub fn expand_contract(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
     let tokens: Vec<TokenTree> = item.into_iter().collect();
 
-    // Skip leading attributes/visibility to distinguish `struct` vs `impl`.
+    // Skip leading attributes/visibility to distinguish `struct`, `impl`, and `trait`.
     let mut i = 0;
     while i < tokens.len() {
         if let Some((_, _, next)) = parse_outer_attr(&tokens, i) {
             i = next;
             continue;
         }
-        if matches!(&tokens[i], TokenTree::Ident(id) if matches!(id.to_string().as_str(), "pub" | "unsafe")) {
+        if matches!(&tokens[i], TokenTree::Ident(id) if matches!(id.to_string().as_str(), "pub" | "unsafe" | "auto")) {
             i += 1;
             if i < tokens.len() && matches!(&tokens[i], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis) {
                 i += 1;
@@ -894,7 +894,17 @@ pub fn expand_contract(attr: TokenStream, item: TokenStream) -> TokenStream {
         Some(TokenTree::Ident(id)) if id.to_string() == "impl" => {
             expand_contract_impl(&attr_tokens, &tokens, i)
         }
-        _ => compile_err("#[avm_macros::contract] must be applied to a `struct` or `impl` block"),
+        Some(TokenTree::Ident(id)) if id.to_string() == "trait" => {
+            if !attr_tokens.is_empty() {
+                return compile_err(
+                    "`#[avm_sdk::contract]` on a trait does not accept arguments; put shell options such as `name` on the concrete contract struct or `#[contract] impl` block",
+                );
+            }
+            expand_contract_trait(&tokens, i)
+        }
+        _ => compile_err(
+            "#[avm_macros::contract] must be applied to a `struct`, `impl` block, or `trait`",
+        ),
     }
 }
 
@@ -921,7 +931,7 @@ struct StateAttrOptions {
 
 /// Parses `#[state(...)]` key/key_type/value_type options.
 ///
-/// `strict` is used for `#[contract_state]` trait methods: unknown options or options missing a
+/// `strict` is used for `#[contract]` trait getters: unknown options or options missing a
 /// string value are rejected. Direct contract struct fields keep the lenient behavior (ignoring
 /// unknown/malformed options so existing fixtures with extra metadata keys still compile).
 fn parse_state_attr_options(
@@ -1353,46 +1363,159 @@ fn expand_contract_struct(
     )
 }
 
-/// Expands `#[avm_sdk::contract_state]` on a trait declaration into storage-handle getter
-/// default methods plus ZST key markers and storage metadata aliases. Structs are rejected
-/// with a migration diagnostic pointing at state traits.
-pub fn expand_contract_state(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let attr_tokens: Vec<TokenTree> = attr.into_iter().collect();
-    if !attr_tokens.is_empty() {
-        return compile_err("#[avm_sdk::contract_state] does not accept arguments");
-    }
-    let tokens: Vec<TokenTree> = item.into_iter().collect();
+struct ParsedMethod {
+    spec: AbiMethodSpec,
+    aliases: String,
+}
 
-    let mut i = 0;
-    while i < tokens.len() {
-        if let Some((_, _, next)) = parse_outer_attr(&tokens, i) {
-            i = next;
-            continue;
-        }
-        if matches!(&tokens[i], TokenTree::Ident(id) if matches!(id.to_string().as_str(), "pub" | "unsafe"))
-        {
-            i += 1;
-            if i < tokens.len()
-                && matches!(&tokens[i], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis)
-            {
-                i += 1;
+#[allow(clippy::too_many_arguments)]
+fn parse_method_attrs(
+    items: Vec<(String, AttrVal)>,
+    owner_name: &str,
+    rust_name: &str,
+    params: Vec<MethodParam>,
+    ret_ty_str: String,
+    ret_is_unit: bool,
+    ret_is_never: bool,
+) -> Result<ParsedMethod, TokenStream> {
+    let mut readonly = false;
+    let mut create_mode = CreateMode::Disallow;
+    let mut abi_name = rust_name.to_string();
+    let mut abi_override: Option<String> = None;
+    let mut on_completions: Vec<String> = Vec::new();
+    let mut validate_encoding = true;
+    let mut resource_index = false;
+    let mut default_args: Vec<(String, String, String)> = Vec::new();
+    let mut method_events: Vec<String> = Vec::new();
+
+    for (k, v) in items {
+        match (k.as_str(), v) {
+            ("readonly", AttrVal::Flag) => readonly = true,
+            ("readonly", AttrVal::Str(s)) => readonly = s != "false",
+            ("create", AttrVal::Flag) => create_mode = CreateMode::Require,
+            ("create", AttrVal::Str(s)) => match s.as_str() {
+                "require" | "true" => create_mode = CreateMode::Require,
+                "allow" => create_mode = CreateMode::Allow,
+                "disallow" | "false" => create_mode = CreateMode::Disallow,
+                other => {
+                    return Err(compile_err(&format!(
+                        "unknown create mode `{other}` in #[method] (expected \"allow\", \"require\", or \"disallow\")"
+                    )));
+                }
+            },
+            ("name", AttrVal::Str(val)) => abi_name = val,
+            ("abi", AttrVal::Str(val)) => abi_override = Some(val),
+            ("validate_encoding", AttrVal::Str(val)) => {
+                validate_encoding = val != "unsafe_disabled";
             }
-            continue;
+            ("resource_encoding", AttrVal::Str(val)) => match val.as_str() {
+                "index" => resource_index = true,
+                "value" => resource_index = false,
+                other => {
+                    return Err(compile_err(&format!(
+                        "unknown resource_encoding `{other}` in #[method] (expected \"index\" or \"value\")"
+                    )));
+                }
+            },
+            ("allow_actions", AttrVal::List(list)) => {
+                for item in list {
+                    let trimmed = item.trim();
+                    if let Some(canon) = canonical_oc_name(trimmed) {
+                        on_completions.push(canon.to_string());
+                    } else {
+                        return Err(compile_err(&format!(
+                            "unknown allow_actions entry `{trimmed}` in #[method]"
+                        )));
+                    }
+                }
+            }
+            ("allow_actions", AttrVal::Str(val)) | ("on_completion", AttrVal::Str(val)) => {
+                for oc in val.split(',') {
+                    let trimmed = oc.trim();
+                    if let Some(canon) = canonical_oc_name(trimmed) {
+                        on_completions.push(canon.to_string());
+                    } else {
+                        return Err(compile_err(&format!(
+                            "unknown on_completion `{trimmed}` in #[method]"
+                        )));
+                    }
+                }
+            }
+            ("default_args", AttrVal::Nested(kvs)) => {
+                for (arg_name, spec_opt) in kvs {
+                    if let Some(spec) = spec_opt {
+                        let (src, data) = if let Some((s, d)) = spec.split_once(':') {
+                            (s.to_string(), d.to_string())
+                        } else {
+                            ("global".to_string(), spec)
+                        };
+                        default_args.push((arg_name, src, data));
+                    }
+                }
+            }
+            ("events", AttrVal::List(list)) => {
+                method_events.extend(list);
+            }
+            (other, AttrVal::Flag) => {
+                if let Some(canon) = canonical_oc_name(other) {
+                    on_completions.push(canon.to_string());
+                } else {
+                    return Err(compile_err(&format!(
+                        "unknown option `{other}` in #[method]"
+                    )));
+                }
+            }
+            (other, _) => {
+                return Err(compile_err(&format!(
+                    "unknown option `{other}` in #[method]"
+                )));
+            }
         }
-        break;
     }
-
-    let Some(TokenTree::Ident(kw)) = tokens.get(i) else {
-        return compile_err(
-            "#[avm_sdk::contract_state] can only be applied to a trait; declare a state trait with `#[state]` getters and implement it for the contract",
-        );
+    if on_completions.is_empty() {
+        on_completions.push("NoOp".to_string());
+    }
+    let explicit_selector = abi_override.as_ref().map(|sig| {
+        let sel = arc4_selector(sig);
+        (sig.clone(), sel)
+    });
+    let oc_list = on_completions.join(",");
+    let create_str = create_mode.as_str();
+    let res_str = if resource_index { "index" } else { "value" };
+    let escaped_owner = owner_name.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut aliases = format!(
+        "#[allow(unused_variables)]\n#[doc(alias = \"__avm_abi_method:{escaped_owner}:{abi_name}:{readonly}:{create_str}:{oc_list}:{res_str}\")]\n"
+    );
+    if let Some(sig) = &abi_override {
+        let escaped_sig = sig.replace('\\', "\\\\").replace('"', "\\\"");
+        aliases.push_str(&format!(
+            "#[doc(alias = \"__avm_abi_override:{escaped_sig}\")]\n"
+        ));
+    }
+    for (arg_name, src, data) in &default_args {
+        let safe_data = data.replace(':', "\\:").replace('"', "\\\"");
+        aliases.push_str(&format!(
+            "#[doc(alias = \"__avm_default_arg:{arg_name}:{src}:{safe_data}\")]\n"
+        ));
+    }
+    for ev in &method_events {
+        let safe_ev = ev.replace('"', "\\\"");
+        aliases.push_str(&format!(
+            "#[doc(alias = \"__avm_method_event:{safe_ev}\")]\n"
+        ));
+    }
+    let spec = AbiMethodSpec {
+        rust_name: rust_name.to_string(),
+        create_mode,
+        on_completions,
+        params,
+        ret_ty_str,
+        ret_is_unit,
+        ret_is_never,
+        explicit_selector,
+        validate_encoding,
     };
-    match kw.to_string().as_str() {
-        "trait" => expand_contract_state_trait(&tokens, i),
-        _ => compile_err(
-            "#[avm_sdk::contract_state] can only be applied to a trait; declare a state trait with `#[state]` getters and implement it for the contract",
-        ),
-    }
+    Ok(ParsedMethod { spec, aliases })
 }
 
 /// Finds the `fn` keyword of a trait item, accepting leading qualifiers such as `async`,
@@ -1430,55 +1553,165 @@ fn find_trait_fn_keyword(item_tokens: &[TokenTree]) -> Option<usize> {
     None
 }
 
-/// Expands `#[avm_sdk::contract_state]` on a trait declaration into storage-handle getter
-/// default methods plus ZST key markers and `__avm_storage:*` metadata aliases.
-fn expand_contract_state_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream {
+#[derive(Default)]
+struct TraitHeaderInfo {
+    has_generics: bool,
+    has_supertraits: bool,
+    has_where_clause: bool,
+}
+
+fn analyze_trait_header(header: &[TokenTree]) -> TraitHeaderInfo {
+    let mut info = TraitHeaderInfo::default();
+    let mut angle_depth: usize = 0;
+    let mut in_where = false;
+    for tt in header {
+        match tt {
+            TokenTree::Ident(id) if id.to_string() == "where" && angle_depth == 0 => {
+                in_where = true;
+                info.has_where_clause = true;
+            }
+            TokenTree::Punct(p) if p.as_char() == '<' => {
+                if angle_depth == 0 && !in_where && !info.has_supertraits {
+                    info.has_generics = true;
+                }
+                angle_depth += 1;
+            }
+            TokenTree::Punct(p) if p.as_char() == '>' => {
+                angle_depth = angle_depth.saturating_sub(1);
+            }
+            TokenTree::Punct(p) if p.as_char() == ':' && angle_depth == 0 && !in_where => {
+                info.has_supertraits = true;
+            }
+            _ => {}
+        }
+    }
+    info
+}
+
+fn trait_vis_prefix(tokens_before_trait: &[TokenTree]) -> String {
+    let mut vis_tokens: Vec<TokenTree> = Vec::new();
+    for (idx, tt) in tokens_before_trait.iter().enumerate() {
+        if let TokenTree::Ident(id) = tt
+            && id.to_string() == "pub"
+        {
+            vis_tokens.push(tt.clone());
+            if let Some(TokenTree::Group(g)) = tokens_before_trait.get(idx + 1)
+                && g.delimiter() == Delimiter::Parenthesis
+            {
+                vis_tokens.push(tokens_before_trait[idx + 1].clone());
+            }
+        }
+    }
+    if vis_tokens.is_empty() {
+        String::new()
+    } else {
+        format!("{} ", tokens_to_string(&vis_tokens))
+    }
+}
+
+fn trait_has_object_safe_receiver(param_group: &Group) -> bool {
+    let param_toks: Vec<TokenTree> = param_group.stream().into_iter().collect();
+    let Some(first) = split_top_level_commas(&param_toks).into_iter().next() else {
+        return false;
+    };
+    let compact: String = tokens_to_string(&first)
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    matches!(compact.as_str(), "&self" | "&mutself")
+}
+
+/// Expands `#[avm_sdk::contract]` on a trait declaration.
+///
+/// A contract trait may contain storage getters (`#[state]`), ABI methods (`#[method]`, with
+/// or without default bodies), and non-ABI helper defaults. It emits the `__avm_contract_trait`
+/// marker alias, ZST storage key markers + metadata aliases, a hidden
+/// `__avm_contract_trait_dispatch` default method for traits with ABI methods, and a companion
+/// typed call client module (`__avm_client_<Trait>`) for non-generic method-bearing traits.
+fn expand_contract_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream {
     let Some(TokenTree::Ident(trait_name_ident)) = tokens.get(trait_pos + 1) else {
-        return compile_err("#[avm_sdk::contract_state] expected a trait name");
+        return compile_err("#[avm_sdk::contract] expected a trait name");
     };
     let trait_name = trait_name_ident.to_string();
+    for tt in &tokens[..trait_pos] {
+        if let TokenTree::Ident(id) = tt {
+            let keyword = id.to_string();
+            if matches!(keyword.as_str(), "unsafe" | "auto") {
+                return compile_err(&format!(
+                    "`{keyword}` contract trait `{trait_name}` is not supported by #[avm_sdk::contract]"
+                ));
+            }
+        }
+    }
     let Some(body_rel) = tokens[trait_pos + 2..]
         .iter()
         .position(|tt| matches!(tt, TokenTree::Group(g) if g.delimiter() == Delimiter::Brace))
     else {
-        return compile_err("#[avm_sdk::contract_state] expected a trait body `{ ... }`");
+        return compile_err("#[avm_sdk::contract] expected a trait body `{ ... }`");
     };
     let body_pos = trait_pos + 2 + body_rel;
     let TokenTree::Group(body_group) = &tokens[body_pos] else {
         unreachable!()
     };
     let body_tokens: Vec<TokenTree> = body_group.stream().into_iter().collect();
+    let header_info = analyze_trait_header(&tokens[trait_pos + 2..body_pos]);
 
     let mut transformed_body = TokenStream::new();
     let mut marker_defs = String::new();
-    let mut alias_attrs = String::from("#[doc(alias = \"__avm_contract_state\")]\n");
+    let mut trait_attrs = String::from("#[doc(alias = \"__avm_contract_trait\")]\n");
+    let mut specs: Vec<AbiMethodSpec> = Vec::new();
+    let mut dyn_blocking_item: Option<String> = None;
 
     let mut i = 0;
     while i < body_tokens.len() {
         let mut state_attrs: Vec<Vec<TokenTree>> = Vec::new();
-        let mut has_state_attr = false;
+        let mut method_attr: Option<Vec<(String, AttrVal)>> = None;
         let mut kept_attrs: Vec<TokenTree> = Vec::new();
         while i < body_tokens.len() {
             if let Some((attr_name, args, next)) = parse_outer_attr(&body_tokens, i) {
-                if attr_name == "state" {
-                    has_state_attr = true;
-                    state_attrs.push(args.unwrap_or_default());
-                    i = next;
-                    continue;
+                match attr_name.as_str() {
+                    "state" => {
+                        state_attrs.push(args.unwrap_or_default());
+                        i = next;
+                        continue;
+                    }
+                    "method" => {
+                        method_attr =
+                            Some(args.map(|a| parse_attr_items(&a)).unwrap_or_default());
+                        i = next;
+                        continue;
+                    }
+                    "bare" => {
+                        return compile_err(&format!(
+                            "`#[bare]` is not allowed in contract trait `{trait_name}`; place bare application-call handlers on the concrete `#[avm_sdk::contract] impl` block"
+                        ));
+                    }
+                    "init" => {
+                        return compile_err(&format!(
+                            "`#[init]` is not allowed in contract trait `{trait_name}`; place the initialization handler on the concrete `#[avm_sdk::contract] impl` block"
+                        ));
+                    }
+                    _ => {
+                        kept_attrs.extend_from_slice(&body_tokens[i..next]);
+                        i = next;
+                        continue;
+                    }
                 }
-                kept_attrs.extend_from_slice(&body_tokens[i..next]);
-                i = next;
-                continue;
             }
             break;
         }
         if i >= body_tokens.len() {
-            if has_state_attr || !kept_attrs.is_empty() {
+            if !state_attrs.is_empty() || method_attr.is_some() || !kept_attrs.is_empty() {
                 return compile_err(&format!(
-                    "#[avm_sdk::contract_state] could not parse trait `{trait_name}` item (unexpected end after attributes)"
+                    "#[avm_sdk::contract] could not parse trait `{trait_name}` item (unexpected end after attributes)"
                 ));
             }
             break;
+        }
+        if !state_attrs.is_empty() && method_attr.is_some() {
+            return compile_err(&format!(
+                "`#[state]` and `#[method]` cannot be applied to the same item in contract trait `{trait_name}`"
+            ));
         }
 
         let sig_start = i;
@@ -1501,177 +1734,380 @@ fn expand_contract_state_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenS
         }
         if !terminated {
             return compile_err(&format!(
-                "#[avm_sdk::contract_state] could not parse trait `{trait_name}` item (missing `;` or body)"
+                "#[avm_sdk::contract] could not parse trait `{trait_name}` item (missing `;` or body)"
             ));
         }
-        if !has_state_attr {
+        let item_tokens = &body_tokens[sig_start..item_end];
+
+        if !state_attrs.is_empty() {
+            let Some(fn_idx) = find_trait_fn_keyword(item_tokens) else {
+                return compile_err(&format!(
+                    "`#[state]` can only be applied to trait methods (`fn` items) in `{trait_name}`"
+                ));
+            };
+            let Some(TokenTree::Ident(fn_name_ident)) = item_tokens.get(fn_idx + 1) else {
+                return compile_err(&format!(
+                    "#[avm_sdk::contract] expected a method name after `fn` in trait `{trait_name}`"
+                ));
+            };
+            let rust_method_name = fn_name_ident.to_string();
+            let field_name = strip_raw_ident(&rust_method_name).to_string();
+            let method_label = format!("{trait_name}::{field_name}");
+
+            for tt in &item_tokens[..fn_idx] {
+                if let TokenTree::Ident(id) = tt {
+                    let qualifier = id.to_string();
+                    if matches!(
+                        qualifier.as_str(),
+                        "async" | "unsafe" | "const" | "extern" | "default"
+                    ) {
+                        return compile_err(&format!(
+                            "`#[state]` method `{method_label}` cannot use the `{qualifier}` qualifier"
+                        ));
+                    }
+                }
+            }
+            if matches!(item_tokens.get(fn_idx + 2), Some(TokenTree::Punct(p)) if p.as_char() == '<')
+            {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` cannot have generic parameters or a `where` clause"
+                ));
+            }
+            let params_idx = fn_idx + 2;
+            let Some(TokenTree::Group(params_group)) = item_tokens.get(params_idx) else {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` expected a parameter list `(&self)`"
+                ));
+            };
+            if params_group.delimiter() != Delimiter::Parenthesis {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` expected a parameter list `(&self)`"
+                ));
+            }
+            let param_tokens: Vec<TokenTree> = params_group.stream().into_iter().collect();
+            let param_chunks = split_top_level_commas(&param_tokens);
+            let valid_receiver = param_chunks.len() == 1 && {
+                let compact: String = tokens_to_string(&param_chunks[0])
+                    .chars()
+                    .filter(|c| !c.is_whitespace())
+                    .collect();
+                compact == "&self"
+            };
+            if !valid_receiver {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` must take exactly one `&self` receiver and no other parameters"
+                ));
+            }
+
+            let last_is_body = matches!(
+                item_tokens.last(),
+                Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace
+            );
+            let last_is_semi = matches!(
+                item_tokens.last(),
+                Some(TokenTree::Punct(p)) if p.as_char() == ';'
+            );
+            if last_is_body {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` must be a declaration without a body (ending in `;`)"
+                ));
+            }
+            if !last_is_semi {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` must end with `;` (no body)"
+                ));
+            }
+
+            let semi_idx = item_tokens.len() - 1;
+            let after_params = &item_tokens[params_idx + 1..semi_idx];
+            if after_params
+                .iter()
+                .any(|tt| matches!(tt, TokenTree::Ident(id) if id.to_string() == "where"))
+            {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` cannot have generic parameters or a `where` clause"
+                ));
+            }
+            let is_arrow = matches!(after_params.first(), Some(TokenTree::Punct(p)) if p.as_char() == '-')
+                && matches!(after_params.get(1), Some(TokenTree::Punct(p)) if p.as_char() == '>');
+            if !is_arrow {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` is missing a return type; expected `-> <storage handle>` with a supported storage handle (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`, `AvmBox`, `BoxRef`, `BoxMap`, or `BoxVec`)"
+                ));
+            }
+            let ret_tokens = &after_params[2..];
+            if ret_tokens.is_empty() {
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` is missing a return type; expected `-> <storage handle>` with a supported storage handle (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`, `AvmBox`, `BoxRef`, `BoxMap`, or `BoxVec`)"
+                ));
+            }
+            let Some(kind) = classify_storage_type(ret_tokens) else {
+                let ret_display = tokens_to_string(ret_tokens);
+                return compile_err(&format!(
+                    "`#[state]` method `{method_label}` returns unsupported storage handle type `{ret_display}`; supported storage handles are `GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`/`AvmBox`, `BoxRef`, `BoxMap`, and `BoxVec`"
+                ));
+            };
+
+            let mut opts = StateAttrOptions::default();
+            for args in &state_attrs {
+                match parse_state_attr_options(args, &format!("method `{method_label}`"), true) {
+                    Ok(parsed) => {
+                        if let Some(val) = parsed.key {
+                            opts.key = Some(val);
+                        }
+                        if let Some(val) = parsed.key_type {
+                            opts.key_type = Some(val);
+                        }
+                        if let Some(val) = parsed.value_type {
+                            opts.value_type = Some(val);
+                        }
+                    }
+                    Err(e) => return e,
+                }
+            }
+            let key = opts.key.unwrap_or_else(|| field_name.clone());
+            let escaped_key = escape_attr_string(&key);
+            let zst_key_ident = format!("__AvmKey_{trait_name}_{field_name}");
+            let (ctor_expr, rewritten_ty) =
+                rewrite_storage_handle_type(Some(kind), ret_tokens, &zst_key_ident, &escaped_key);
+            if rewritten_ty.is_some() {
+                marker_defs.push_str(&zst_key_def(&zst_key_ident, &escaped_key));
+            }
+            trait_attrs.push_str(&storage_metadata_aliases(
+                &field_name,
+                kind,
+                &key,
+                opts.key_type.as_deref(),
+                opts.value_type.as_deref(),
+            ));
+
             transformed_body.extend(kept_attrs);
-            transformed_body.extend(body_tokens[sig_start..item_end].iter().cloned());
+            transformed_body.extend(
+                "#[inline(always)]\n"
+                    .parse::<TokenStream>()
+                    .expect("valid inline attribute"),
+            );
+            transformed_body.extend(item_tokens[..=params_idx].iter().cloned());
+            transformed_body.extend("->".parse::<TokenStream>().expect("valid return arrow"));
+            if let Some(new_ty) = rewritten_ty {
+                transformed_body.extend(new_ty);
+            } else {
+                transformed_body.extend(ret_tokens.iter().cloned());
+            }
+            let body_ts: TokenStream = format!("{{ {ctor_expr} }}")
+                .parse()
+                .expect("valid generated storage getter body");
+            transformed_body.extend(body_ts);
             i = item_end;
             continue;
         }
 
-        let item_tokens = &body_tokens[sig_start..item_end];
-        let last_is_body = matches!(
-            item_tokens.last(),
-            Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace
-        );
-        let last_is_semi = matches!(
-            item_tokens.last(),
-            Some(TokenTree::Punct(p)) if p.as_char() == ';'
-        );
-
-        let Some(fn_idx) = find_trait_fn_keyword(item_tokens) else {
-            return compile_err(&format!(
-                "`#[state]` can only be applied to trait methods (`fn` items) in `{trait_name}`"
-            ));
-        };
-        let Some(TokenTree::Ident(fn_name_ident)) = item_tokens.get(fn_idx + 1) else {
-            return compile_err(&format!(
-                "#[avm_sdk::contract_state] expected a method name after `fn` in trait `{trait_name}`"
-            ));
-        };
-        let rust_method_name = fn_name_ident.to_string();
-        let field_name = strip_raw_ident(&rust_method_name).to_string();
-        let method_label = format!("{trait_name}::{field_name}");
-
-        for tt in &item_tokens[..fn_idx] {
-            if let TokenTree::Ident(id) = tt {
-                let qualifier = id.to_string();
-                if matches!(
-                    qualifier.as_str(),
-                    "async" | "unsafe" | "const" | "extern" | "default"
-                ) {
-                    return compile_err(&format!(
-                        "`#[state]` method `{method_label}` cannot use the `{qualifier}` qualifier"
-                    ));
-                }
+        if let Some(items) = method_attr {
+            let Some(fn_idx) = find_trait_fn_keyword(item_tokens) else {
+                return compile_err(&format!(
+                    "`#[method]` can only be applied to `fn` items in contract trait `{trait_name}`"
+                ));
+            };
+            let Some(TokenTree::Ident(fn_name_ident)) = item_tokens.get(fn_idx + 1) else {
+                return compile_err("expected function name after `fn`");
+            };
+            let rust_name = fn_name_ident.to_string();
+            let method_label = format!("{trait_name}::{rust_name}");
+            if let Err(e) = reject_method_qualifiers(&item_tokens[..fn_idx], &method_label) {
+                return e;
             }
-        }
-        if matches!(item_tokens.get(fn_idx + 2), Some(TokenTree::Punct(p)) if p.as_char() == '<')
-        {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` cannot have generic parameters or a `where` clause"
-            ));
-        }
-        let params_idx = fn_idx + 2;
-        let Some(TokenTree::Group(params_group)) = item_tokens.get(params_idx) else {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` expected a parameter list `(&self)`"
-            ));
-        };
-        if params_group.delimiter() != Delimiter::Parenthesis {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` expected a parameter list `(&self)`"
-            ));
-        }
-        let param_tokens: Vec<TokenTree> = params_group.stream().into_iter().collect();
-        let param_chunks = split_top_level_commas(&param_tokens);
-        let valid_receiver = param_chunks.len() == 1 && {
-            let compact: String = tokens_to_string(&param_chunks[0])
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect();
-            compact == "&self"
-        };
-        if !valid_receiver {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` must take exactly one `&self` receiver and no other parameters"
-            ));
-        }
-
-        if last_is_body {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` must be a declaration without a body (ending in `;`)"
-            ));
-        }
-        if !last_is_semi {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` must end with `;` (no body)"
-            ));
-        }
-
-        let semi_idx = item_tokens.len() - 1;
-        let after_params = &item_tokens[params_idx + 1..semi_idx];
-        if after_params
-            .iter()
-            .any(|tt| matches!(tt, TokenTree::Ident(id) if id.to_string() == "where"))
-        {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` cannot have generic parameters or a `where` clause"
-            ));
-        }
-        let is_arrow = matches!(after_params.first(), Some(TokenTree::Punct(p)) if p.as_char() == '-')
-            && matches!(after_params.get(1), Some(TokenTree::Punct(p)) if p.as_char() == '>');
-        if !is_arrow {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` is missing a return type; expected `-> <storage handle>` with a supported storage handle (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`, `AvmBox`, `BoxRef`, `BoxMap`, or `BoxVec`)"
-            ));
-        }
-        let ret_tokens = &after_params[2..];
-        if ret_tokens.is_empty() {
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` is missing a return type; expected `-> <storage handle>` with a supported storage handle (`GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`, `AvmBox`, `BoxRef`, `BoxMap`, or `BoxVec`)"
-            ));
-        }
-        let Some(kind) = classify_storage_type(ret_tokens) else {
-            let ret_display = tokens_to_string(ret_tokens);
-            return compile_err(&format!(
-                "`#[state]` method `{method_label}` returns unsupported storage handle type `{ret_display}`; supported storage handles are `GlobalState`, `GlobalMap`, `LocalState`, `LocalMap`, `Box`, `StateBox`/`AvmBox`, `BoxRef`, `BoxMap`, and `BoxVec`"
-            ));
-        };
-
-        let mut opts = StateAttrOptions::default();
-        for args in &state_attrs {
-            match parse_state_attr_options(args, &format!("method `{method_label}`"), true) {
-                Ok(parsed) => {
-                    if let Some(val) = parsed.key {
-                        opts.key = Some(val);
-                    }
-                    if let Some(val) = parsed.key_type {
-                        opts.key_type = Some(val);
-                    }
-                    if let Some(val) = parsed.value_type {
-                        opts.value_type = Some(val);
-                    }
-                }
+            let params_group = match method_params_group(item_tokens, fn_idx, &method_label) {
+                Ok(g) => g,
                 Err(e) => return e,
-            }
-        }
-        let key = opts.key.unwrap_or_else(|| field_name.clone());
-        let escaped_key = escape_attr_string(&key);
-        let zst_key_ident = format!("__AvmKey_{trait_name}_{field_name}");
-        let (ctor_expr, rewritten_ty) =
-            rewrite_storage_handle_type(Some(kind), ret_tokens, &zst_key_ident, &escaped_key);
-        if rewritten_ty.is_some() {
-            marker_defs.push_str(&zst_key_def(&zst_key_ident, &escaped_key));
-        }
-        alias_attrs.push_str(&storage_metadata_aliases(
-            &field_name,
-            kind,
-            &key,
-            opts.key_type.as_deref(),
-            opts.value_type.as_deref(),
-        ));
+            };
+            let has_body = matches!(
+                item_tokens.last(),
+                Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace
+            );
+            let after_params = &item_tokens[fn_idx + 3..item_tokens.len() - 1];
+            let ret_ty_str = match parse_method_return_type(after_params, &method_label) {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let ret_compact: String = ret_ty_str.chars().filter(|c| !c.is_whitespace()).collect();
+            let ret_is_never = ret_compact == "!";
+            let ret_is_unit = ret_compact.is_empty() || ret_compact == "()" || ret_is_never;
 
-        transformed_body.extend(kept_attrs);
-        transformed_body.extend(
-            "#[inline(always)]\n"
-                .parse::<TokenStream>()
-                .expect("valid inline attribute"),
-        );
-        transformed_body.extend(item_tokens[..=params_idx].iter().cloned());
-        transformed_body.extend("->".parse::<TokenStream>().expect("valid return arrow"));
-        if let Some(new_ty) = rewritten_ty {
-            transformed_body.extend(new_ty);
-        } else {
-            transformed_body.extend(ret_tokens.iter().cloned());
+            let mut resource_index = false;
+            for (k, v) in &items {
+                if k == "resource_encoding"
+                    && let AttrVal::Str(s) = v
+                    && s == "index"
+                {
+                    resource_index = true;
+                }
+            }
+
+            let param_toks: Vec<TokenTree> = params_group.stream().into_iter().collect();
+            let mut params = Vec::new();
+            let mut has_receiver = false;
+            for pchunk in split_top_level_commas(&param_toks) {
+                let p_str = tokens_to_string(&pchunk);
+                let compact: String = p_str.chars().filter(|c| !c.is_whitespace()).collect();
+                if compact == "self"
+                    || compact == "&self"
+                    || compact == "&mutself"
+                    || compact == "mutself"
+                {
+                    if compact == "self" || compact == "mutself" {
+                        return compile_err(&format!(
+                            "trait ABI method `{method_label}` must take `&self` or `&mut self` (by-value `self` is unsupported)"
+                        ));
+                    }
+                    has_receiver = true;
+                    continue;
+                }
+                let Some(colon_pos) = pchunk
+                    .iter()
+                    .position(|tt| matches!(tt, TokenTree::Punct(p) if p.as_char() == ':'))
+                else {
+                    return compile_err(&format!(
+                        "expected `name: Type` in trait ABI method parameter for `{method_label}`"
+                    ));
+                };
+                let name = match parse_param_name(&pchunk[..colon_pos], params.len()) {
+                    Ok(v) => v,
+                    Err(e) => return e,
+                };
+                let ty_str = tokens_to_string(&pchunk[colon_pos + 1..]);
+                let kind = classify_param_kind(&ty_str);
+                let resource_kind = if resource_index {
+                    classify_resource_kind(&ty_str)
+                } else {
+                    None
+                };
+                params.push(MethodParam {
+                    name,
+                    ty_str,
+                    kind,
+                    resource_kind,
+                });
+            }
+            if !has_receiver {
+                return compile_err(&format!(
+                    "trait ABI method `{method_label}` must have a `&self` or `&mut self` receiver"
+                ));
+            }
+
+            let ParsedMethod { spec, aliases } = match parse_method_attrs(
+                items,
+                &trait_name,
+                &rust_name,
+                params,
+                ret_ty_str,
+                ret_is_unit,
+                ret_is_never,
+            ) {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+
+            let alias_ts: TokenStream =
+                aliases.parse().expect("valid contract trait method aliases");
+            transformed_body.extend(alias_ts);
+            transformed_body.extend(kept_attrs);
+            transformed_body.extend(item_tokens[..item_tokens.len() - 1].iter().cloned());
+            if !has_body {
+                let needs_abort = !ret_is_unit || ret_is_never;
+                let body_ts: TokenStream = if needs_abort {
+                    "avm_sdk::abort()".parse().expect("valid abort expr")
+                } else {
+                    TokenStream::new()
+                };
+                transformed_body.extend(std::iter::once(TokenTree::Group(Group::new(
+                    Delimiter::Brace,
+                    body_ts,
+                ))));
+            } else {
+                transformed_body.extend(std::iter::once(
+                    item_tokens[item_tokens.len() - 1].clone(),
+                ));
+            }
+            specs.push(spec);
+            i = item_end;
+            continue;
         }
-        let body_ts: TokenStream = format!("{{ {ctor_expr} }}")
-            .parse()
-            .expect("valid generated storage getter body");
-        transformed_body.extend(body_ts);
+
+        // Unannotated trait item.
+        if let Some(fn_idx) = find_trait_fn_keyword(item_tokens) {
+            let has_body = matches!(
+                item_tokens.last(),
+                Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace
+            );
+            let helper_name = match item_tokens.get(fn_idx + 1) {
+                Some(TokenTree::Ident(id)) => id.to_string(),
+                _ => return compile_err("expected function name after `fn`"),
+            };
+            if !has_body {
+                return compile_err(&format!(
+                    "contract trait helper method `{trait_name}::{helper_name}` must have a default body; annotate ABI declarations with #[method] or storage getters with #[state]"
+                ));
+            }
+            let is_generic = matches!(
+                item_tokens.get(fn_idx + 2),
+                Some(TokenTree::Punct(p)) if p.as_char() == '<'
+            );
+            let has_self_receiver = matches!(
+                item_tokens.get(fn_idx + 2),
+                Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis
+                    && trait_has_object_safe_receiver(g)
+            );
+            if dyn_blocking_item.is_none() && (is_generic || !has_self_receiver) {
+                dyn_blocking_item = Some(format!("helper method `{trait_name}::{helper_name}`"));
+            }
+        } else if dyn_blocking_item.is_none() {
+            dyn_blocking_item = Some(format!(
+                "non-function trait item in `{trait_name}`"
+            ));
+        }
+        transformed_body.extend(kept_attrs);
+        transformed_body.extend(item_tokens.iter().cloned());
         i = item_end;
+    }
+
+    let has_methods = !specs.is_empty();
+    if has_methods && header_info.has_generics {
+        return compile_err(&format!(
+            "generic contract trait `{trait_name}` with #[method] items is not supported; keep generics on state-only contract traits"
+        ));
+    }
+    if has_methods && header_info.has_where_clause {
+        return compile_err(&format!(
+            "`where` clauses on method-bearing contract trait `{trait_name}` are not supported by generated typed call clients"
+        ));
+    }
+    if has_methods
+        && header_info.has_supertraits
+        && let Some(item_desc) = &dyn_blocking_item
+    {
+        return compile_err(&format!(
+            "method-bearing contract trait `{trait_name}` with supertraits must be object-safe to generate typed call clients, but contains {item_desc}"
+        ));
+    }
+
+    if has_methods {
+        let mut dispatch = String::new();
+        dispatch.push_str(
+            "#[doc(hidden)]\n#[allow(unused_mut, unused_variables, dead_code)]\nfn __avm_contract_trait_dispatch(&mut self, __avm_selector: avm_sdk::Bytes) -> bool {\n",
+        );
+        let spec_refs: Vec<&AbiMethodSpec> = specs.iter().collect();
+        emit_interface_abi_dispatch(
+            &mut dispatch,
+            "Self",
+            &spec_refs,
+            "        ",
+            DispatchSelector::Var("__avm_selector"),
+        );
+        dispatch.push_str("}\n");
+        let dispatch_ts: TokenStream = dispatch
+            .parse()
+            .expect("valid contract trait dispatch method");
+        transformed_body.extend(dispatch_ts);
     }
 
     let mut out = TokenStream::new();
@@ -1681,16 +2117,29 @@ fn expand_contract_state_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenS
             .expect("valid generated storage key marker definitions");
         out.extend(marker_ts);
     }
-    let alias_ts: TokenStream = alias_attrs
+    let trait_attr_ts: TokenStream = trait_attrs
         .parse()
-        .expect("valid generated contract_state trait metadata attributes");
-    out.extend(alias_ts);
+        .expect("valid generated contract trait metadata attributes");
+    out.extend(trait_attr_ts);
     out.extend(tokens[..body_pos].iter().cloned());
     out.extend(std::iter::once(TokenTree::Group(Group::new(
         Delimiter::Brace,
         transformed_body,
     ))));
     out.extend(tokens[body_pos + 1..].iter().cloned());
+
+    if has_methods {
+        let vis_prefix = trait_vis_prefix(&tokens[..trait_pos]);
+        match crate::abi_client::generate_trait_client(
+            &trait_name,
+            &vis_prefix,
+            &specs,
+            header_info.has_supertraits,
+        ) {
+            Ok(client_ts) => out.extend(client_ts),
+            Err(e) => return e,
+        }
+    }
     out
 }
 
@@ -1698,7 +2147,7 @@ fn expand_contract_state_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenS
 ///
 /// Processes direct `#[state(...)]` storage handles, generates ZST storage key markers and
 /// metadata doc aliases, and emits `__avm_init()`. Shared storage composition uses
-/// `#[contract_state]` state traits implemented for the contract instead of nested fields.
+/// `#[contract]` traits implemented for the contract instead of nested fields.
 fn expand_state_struct(
     tokens: &[TokenTree],
     struct_pos: usize,
@@ -1810,7 +2259,7 @@ fn expand_state_struct(
 
         if has_flatten_attr {
             return compile_err(&format!(
-                "`#[flatten]` is no longer supported on contract field `{field_name}`; declare shared storage as an `#[avm_sdk::contract_state]` trait with `#[state]` getters and implement it for the contract"
+                "`#[flatten]` is no longer supported on contract field `{field_name}`; declare shared storage as an `#[avm_sdk::contract]` trait with `#[state]` getters and implement it for the contract"
             ));
         }
 
@@ -2101,24 +2550,17 @@ fn expand_contract_impl(
     };
     let contract_name = ty_name.to_string();
     let mut display_contract_name = contract_name.clone();
-    let mut interfaces: Vec<String> = Vec::new();
-    let mut method_order = "interfaces_first".to_string();
     for (k, v) in parse_attr_items(attr_tokens) {
         match (k.as_str(), v) {
             ("name", AttrVal::Str(s)) => display_contract_name = s,
-            ("interfaces", AttrVal::List(list)) => interfaces.extend(list),
-            ("interfaces", AttrVal::Str(s)) => interfaces.push(s),
-            ("method_order", AttrVal::Str(s)) => match s.as_str() {
-                "interfaces_first" | "explicit_first" => method_order = s,
-                other => {
-                    return compile_err(&format!(
-                        "unknown method_order `{other}` in #[contract] (expected \"interfaces_first\" or \"explicit_first\")"
-                    ));
-                }
-            },
+            ("interfaces", _) => {
+                return compile_err(
+                    "`interfaces = [...]` was removed from `#[contract]`; implement the contract trait for this contract instead (implemented contract traits are discovered automatically)",
+                );
+            }
             ("method_order", _) => {
                 return compile_err(
-                    "invalid method_order in #[contract] (expected a string literal)",
+                    "`method_order` is no longer supported in `#[contract]`; remove it. ARC-56 methods are compared order-insensitively by name.",
                 );
             }
             ("key_type", AttrVal::Str(_)) => {}
@@ -2283,99 +2725,14 @@ fn expand_contract_impl(
         let ret_is_unit = ret_compact.is_empty() || ret_compact == "()" || ret_is_never;
 
         if let Some(items) = method_attr {
-            let mut readonly = false;
-            let mut create_mode = CreateMode::Disallow;
-            let mut abi_name = rust_name.clone();
-            let mut abi_override: Option<String> = None;
-            let mut on_completions: Vec<String> = Vec::new();
-            let mut validate_encoding = true;
             let mut resource_index = false;
-            let mut default_args: Vec<(String, String, String)> = Vec::new();
-            let mut method_events: Vec<String> = Vec::new();
-
-            for (k, v) in items {
-                match (k.as_str(), v) {
-                    ("readonly", AttrVal::Flag) => readonly = true,
-                    ("readonly", AttrVal::Str(s)) => readonly = s != "false",
-                    ("create", AttrVal::Flag) => create_mode = CreateMode::Require,
-                    ("create", AttrVal::Str(s)) => match s.as_str() {
-                        "require" | "true" => create_mode = CreateMode::Require,
-                        "allow" => create_mode = CreateMode::Allow,
-                        "disallow" | "false" => create_mode = CreateMode::Disallow,
-                        other => {
-                            return compile_err(&format!(
-                                "unknown create mode `{other}` in #[method] (expected \"allow\", \"require\", or \"disallow\")"
-                            ));
-                        }
-                    },
-                    ("name", AttrVal::Str(val)) => abi_name = val,
-                    ("abi", AttrVal::Str(val)) => abi_override = Some(val),
-                    ("validate_encoding", AttrVal::Str(val)) => {
-                        validate_encoding = val != "unsafe_disabled";
-                    }
-                    ("resource_encoding", AttrVal::Str(val)) => match val.as_str() {
-                        "index" => resource_index = true,
-                        "value" => resource_index = false,
-                        other => {
-                            return compile_err(&format!(
-                                "unknown resource_encoding `{other}` in #[method] (expected \"index\" or \"value\")"
-                            ));
-                        }
-                    },
-                    ("allow_actions", AttrVal::List(list)) => {
-                        for item in list {
-                            let trimmed = item.trim();
-                            if let Some(canon) = canonical_oc_name(trimmed) {
-                                on_completions.push(canon.to_string());
-                            } else {
-                                return compile_err(&format!(
-                                    "unknown allow_actions entry `{trimmed}` in #[method]"
-                                ));
-                            }
-                        }
-                    }
-                    ("allow_actions", AttrVal::Str(val))
-                    | ("on_completion", AttrVal::Str(val)) => {
-                        for oc in val.split(',') {
-                            let trimmed = oc.trim();
-                            if let Some(canon) = canonical_oc_name(trimmed) {
-                                on_completions.push(canon.to_string());
-                            } else {
-                                return compile_err(&format!(
-                                    "unknown on_completion `{trimmed}` in #[method]"
-                                ));
-                            }
-                        }
-                    }
-                    ("default_args", AttrVal::Nested(kvs)) => {
-                        for (arg_name, spec_opt) in kvs {
-                            if let Some(spec) = spec_opt {
-                                let (src, data) = if let Some((s, d)) = spec.split_once(':') {
-                                    (s.to_string(), d.to_string())
-                                } else {
-                                    ("global".to_string(), spec)
-                                };
-                                default_args.push((arg_name, src, data));
-                            }
-                        }
-                    }
-                    ("events", AttrVal::List(list)) => {
-                        method_events.extend(list);
-                    }
-                    (other, AttrVal::Flag) => {
-                        if let Some(canon) = canonical_oc_name(other) {
-                            on_completions.push(canon.to_string());
-                        } else {
-                            return compile_err(&format!("unknown option `{other}` in #[method]"));
-                        }
-                    }
-                    (other, _) => {
-                        return compile_err(&format!("unknown option `{other}` in #[method]"));
-                    }
+            for (k, v) in &items {
+                if k == "resource_encoding"
+                    && let AttrVal::Str(s) = v
+                    && s == "index"
+                {
+                    resource_index = true;
                 }
-            }
-            if on_completions.is_empty() {
-                on_completions.push("NoOp".to_string());
             }
 
             // Parse parameters (skipping `&self` / `&mut self` / `self`).
@@ -2416,50 +2773,24 @@ fn expand_contract_impl(
                 });
             }
 
-            let explicit_selector = abi_override.as_ref().map(|sig| {
-                let sel = arc4_selector(sig);
-                (sig.clone(), sel)
-            });
-            let oc_list = on_completions.join(",");
-            let create_str = create_mode.as_str();
-            let res_str = if resource_index { "index" } else { "value" };
-            let mut aliases = format!(
-                "#[doc(alias = \"__avm_abi_method:{display_contract_name}:{abi_name}:{readonly}:{create_str}:{oc_list}:{res_str}\")]\n"
-            );
-            if let Some(sig) = &abi_override {
-                let escaped_sig = sig.replace('\\', "\\\\").replace('"', "\\\"");
-                aliases.push_str(&format!(
-                    "#[doc(alias = \"__avm_abi_override:{escaped_sig}\")]\n"
-                ));
-            }
-            for (arg_name, src, data) in &default_args {
-                let safe_data = data.replace(':', "\\:").replace('"', "\\\"");
-                aliases.push_str(&format!(
-                    "#[doc(alias = \"__avm_default_arg:{arg_name}:{src}:{safe_data}\")]\n"
-                ));
-            }
-            for ev in &method_events {
-                let safe_ev = ev.replace('"', "\\\"");
-                aliases.push_str(&format!(
-                    "#[doc(alias = \"__avm_method_event:{safe_ev}\")]\n"
-                ));
-            }
+            let ParsedMethod { spec, aliases } = match parse_method_attrs(
+                items,
+                &display_contract_name,
+                &rust_name,
+                params,
+                ret_ty_str,
+                ret_is_unit,
+                ret_is_never,
+            ) {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
             let alias_ts: TokenStream = aliases.parse().expect("valid abi method aliases");
             new_impl_body.extend(alias_ts);
             new_impl_body.extend(kept_attrs);
             new_impl_body.extend(body_tokens[sig_start..item_end].iter().cloned());
 
-            abi_methods.push(AbiMethodSpec {
-                rust_name,
-                create_mode,
-                on_completions,
-                params,
-                ret_ty_str,
-                ret_is_unit,
-                ret_is_never,
-                explicit_selector,
-                validate_encoding,
-            });
+            abi_methods.push(spec);
         } else if let Some(items) = bare_attr {
             let mut create_mode = CreateMode::Disallow;
             let mut clear = false;
@@ -2560,13 +2891,10 @@ fn expand_contract_impl(
     // Generate the ARC-4 approval router and clear-state entry point.
     let router = generate_router(
         &contract_name,
-        &display_contract_name,
-        &method_order,
         &abi_methods,
         &bare_methods,
         init_method.as_deref(),
         custom_approval,
-        &interfaces,
     );
     let router_ts: TokenStream = router.parse().expect("valid generated ARC-4 router");
     out.extend(router_ts);
@@ -2914,6 +3242,31 @@ fn emit_single_method_route_inner(
     emit_never_return(code, m, return_bool, add_never_return, indent);
 }
 
+fn emit_standard_trait_fallback(code: &mut String, contract_name: &str, indent: &str) {
+    code.push_str(&format!(
+        "{indent}{{ let mut __avm_traits_self = {contract_name}::__avm_init(); if avm_sdk::intrinsics::__avm_contract_traits_dispatch::<{contract_name}>(&mut __avm_traits_self, avm_sdk::tx::app_arg(0)) {{ return 1; }} avm_sdk::abort(); }}\n"
+    ));
+}
+
+fn emit_bool_trait_fallback(code: &mut String, contract_name: &str, indent: &str) {
+    code.push_str(&format!(
+        "{indent}if avm_sdk::intrinsics::__avm_contract_traits_dispatch::<{contract_name}>(self, avm_sdk::tx::app_arg(0)) {{ return true; }}\n{indent}return false;\n"
+    ));
+}
+
+fn emit_router_dispatch_fail(
+    code: &mut String,
+    contract_name: &str,
+    return_bool: bool,
+    indent: &str,
+) {
+    if return_bool {
+        code.push_str(&format!("{indent}return false;\n"));
+    } else {
+        emit_standard_trait_fallback(code, contract_name, indent);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_bucket_dispatch(
     code: &mut String,
@@ -2926,14 +3279,9 @@ fn emit_bucket_dispatch(
     indent: &str,
     selector: DispatchSelector<'_>,
 ) {
-    let fail_stmt = if return_bool {
-        "return false;"
-    } else {
-        "avm_sdk::abort();"
-    };
     if methods.is_empty() {
         if emit_fail {
-            code.push_str(&format!("{indent}{fail_stmt}\n"));
+            emit_router_dispatch_fail(code, contract_name, return_bool, indent);
         }
         return;
     }
@@ -2950,9 +3298,8 @@ fn emit_bucket_dispatch(
         let m = methods[0];
         let sel_expr = emit_selector_expr(contract_name, m);
         emit_selector_comment(code, indent, m);
-        code.push_str(&format!(
-            "{indent}avm_sdk::assert({var_name} == {sel_expr});\n"
-        ));
+        code.push_str(&format!("{indent}if {var_name} == {sel_expr} {{\n"));
+        let inner_indent = format!("{indent}    ");
         emit_abi_method_body(
             code,
             contract_name,
@@ -2960,9 +3307,11 @@ fn emit_bucket_dispatch(
             false,
             use_self_ref,
             return_bool,
-            indent,
+            &inner_indent,
         );
-        emit_never_return(code, m, return_bool, add_never_return, indent);
+        emit_never_return(code, m, return_bool, add_never_return, &inner_indent);
+        code.push_str(&format!("{indent}}}\n"));
+        emit_standard_trait_fallback(code, contract_name, indent);
         return;
     }
     let inner_indent = format!("{indent}    ");
@@ -2983,7 +3332,7 @@ fn emit_bucket_dispatch(
         code.push_str(&format!("{indent}}}\n"));
     }
     if emit_fail {
-        code.push_str(&format!("{indent}{fail_stmt}\n"));
+        emit_router_dispatch_fail(code, contract_name, return_bool, indent);
     }
 }
 
@@ -3105,12 +3454,7 @@ fn emit_oc_group_dispatch(
         }
         (true, true) => {
             if allow.is_empty() {
-                let fail_stmt = if return_bool {
-                    "return false;"
-                } else {
-                    "avm_sdk::abort();"
-                };
-                code.push_str(&format!("{indent}{fail_stmt}\n"));
+                emit_router_dispatch_fail(code, contract_name, return_bool, indent);
             }
         }
     }
@@ -3202,9 +3546,9 @@ fn emit_grouped_abi_dispatch(
     );
 }
 
-/// Emits grouped dispatch for an `#[avm_sdk::interface]` default dispatcher.
+/// Emits grouped dispatch for a contract trait's default dispatcher.
 ///
-/// Unlike the safe bool-returning contract router, interface dispatch hoists the shared
+/// Unlike the safe bool-returning contract router, trait dispatch hoists the shared
 /// default OC check unconditionally and splits create/call selector dispatch once, matching
 /// the reference router shape. Non-default OC groups are routed explicitly by selector
 /// before the default guard.
@@ -3285,7 +3629,7 @@ fn emit_bool_dispatch_group(
     indent: &str,
 ) {
     if methods.is_empty() {
-        code.push_str(&format!("{indent}return false;\n"));
+        emit_bool_trait_fallback(code, contract_name, indent);
         return;
     }
     code.push_str(&format!(
@@ -3307,7 +3651,7 @@ fn emit_bool_dispatch_group(
         );
         code.push_str(&format!("{indent}}}\n"));
     }
-    code.push_str(&format!("{indent}return false;\n"));
+    emit_bool_trait_fallback(code, contract_name, indent);
 }
 
 /// Safe per-method dispatch for bool-returning custom-approval routers.
@@ -3364,11 +3708,15 @@ fn emit_bool_abi_router_dispatch(
 
     match (create_abis.is_empty(), call_abis.is_empty()) {
         (true, false) => {
-            code.push_str("    if avm_sdk::tx::application_id() == 0 { return false; }\n");
+            code.push_str("    if avm_sdk::tx::application_id() == 0 {\n");
+            emit_bool_trait_fallback(code, contract_name, "        ");
+            code.push_str("    }\n");
             emit_bool_dispatch_group(code, contract_name, &call_abis, use_self_ref, "    ");
         }
         (false, true) => {
-            code.push_str("    if avm_sdk::tx::application_id() != 0 { return false; }\n");
+            code.push_str("    if avm_sdk::tx::application_id() != 0 {\n");
+            emit_bool_trait_fallback(code, contract_name, "        ");
+            code.push_str("    }\n");
             emit_bool_dispatch_group(code, contract_name, &create_abis, use_self_ref, "    ");
         }
         (false, false) => {
@@ -3385,7 +3733,7 @@ fn emit_bool_abi_router_dispatch(
         }
         (true, true) => {
             if allow_abis.is_empty() {
-                code.push_str("    return false;\n");
+                emit_bool_trait_fallback(code, contract_name, "    ");
             }
         }
     }
@@ -3415,14 +3763,19 @@ fn emit_router_body(
     if has_any_bare {
         code.push_str("    if avm_sdk::tx::num_app_args() == 0 {\n");
         if has_default_bare_create {
+            let have_create = format!(
+                "avm_sdk::intrinsics::__avm_contract_traits_have_create::<{contract_name}>()"
+            );
             if return_bool {
-                code.push_str(
-                    "        return (avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0);\n",
-                );
+                code.push_str(&format!(
+                    "        if !({have_create}) {{\n            return (avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0);\n        }}\n"
+                ));
+                code.push_str("        return false;\n");
             } else {
-                code.push_str(
-                    "        return ((avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0)) as u64;\n",
-                );
+                code.push_str(&format!(
+                    "        if !({have_create}) {{\n            return ((avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0)) as u64;\n        }}\n"
+                ));
+                code.push_str("        avm_sdk::abort();\n");
             }
         } else if approval_bares.len() == 1 && !return_bool {
             let bare = approval_bares[0];
@@ -3476,7 +3829,13 @@ fn emit_router_body(
     }
 
     if abi_methods.is_empty() {
-        code.push_str(&format!("    {fail_stmt}\n"));
+        if return_bool {
+            code.push_str(&format!(
+                "    return avm_sdk::intrinsics::__avm_contract_traits_dispatch::<{contract_name}>(self, avm_sdk::tx::app_arg(0));\n"
+            ));
+        } else {
+            emit_standard_trait_fallback(code, contract_name, "    ");
+        }
         return;
     }
 
@@ -3495,227 +3854,16 @@ fn emit_router_body(
     }
 }
 
-/// Emits the approval/clear router for a contract that composes one or more
-/// `#[avm_sdk::interface]` traits. Explicit `#[method]` impl methods are dispatched first via
-/// `__avm_dispatch_explicit`; unmatched selectors then fall through to each interface's
-/// generated `__avm_interface_dispatch` default trait method.
-#[allow(clippy::too_many_arguments)]
-fn generate_interface_router(
-    contract_name: &str,
-    display_contract_name: &str,
-    method_order: &str,
-    abi_methods: &[AbiMethodSpec],
-    bare_methods: &[BareMethodSpec],
-    init_method: Option<&str>,
-    custom_approval: Option<bool>,
-    interfaces: &[String],
-) -> String {
-    let method_order_alias = format!(
-        "#[doc(alias = \"__avm_contract_method_order:{display_contract_name}:{method_order}\")]\n"
-    );
-    let approval_bares: Vec<&BareMethodSpec> = bare_methods.iter().filter(|b| !b.clear).collect();
-    let explicit_has_create = abi_methods
-        .iter()
-        .any(|m| matches!(m.create_mode, CreateMode::Require | CreateMode::Allow));
-    let has_default_bare_create = approval_bares.is_empty() && !explicit_has_create;
-    let has_any_bare = !approval_bares.is_empty() || has_default_bare_create;
-    let interface_create_expr = interfaces
-        .iter()
-        .map(|iface| format!("<{contract_name} as {iface}>::__AVM_INTERFACE_HAS_CREATE"))
-        .collect::<Vec<_>>()
-        .join(" || ");
-
-    let mut code = String::new();
-
-    // Explicit method dispatch helper (returns true when handled, false on selector miss or
-    // create-mode mismatch so the interface fallback gets a chance).
-    code.push_str(&format!(
-        r#"
-impl {contract_name} {{
-    #[allow(dead_code, unused_mut)]
-    pub fn __avm_dispatch_explicit(&mut self) -> bool {{
-        let __avm_selector = avm_sdk::tx::app_arg(0);
-"#
-    ));
-    let explicit_refs: Vec<&AbiMethodSpec> = abi_methods.iter().collect();
-    emit_interface_abi_dispatch(
-        &mut code,
-        contract_name,
-        &explicit_refs,
-        "        ",
-        DispatchSelector::Var("__avm_selector"),
-    );
-    code.push_str("    }\n");
-
-    // Full dispatch router shared by standard/custom-approval entry points.
-    code.push_str(
-        r#"
-    #[allow(dead_code, unused_mut)]
-    pub fn __avm_dispatch_router(&mut self) -> bool {
-"#,
-    );
-    if has_any_bare {
-        code.push_str("        if avm_sdk::tx::num_app_args() == 0 {\n");
-        if has_default_bare_create {
-            code.push_str(&format!(
-                "            if !({interface_create_expr}) {{\n                return (avm_sdk::tx::on_completion() == avm_sdk::OnCompletion::NoOp as u64) & (avm_sdk::tx::application_id() == 0);\n            }}\n"
-            ));
-            code.push_str("            return false;\n");
-        } else if approval_bares.len() == 1 {
-            let bare = approval_bares[0];
-            match bare.create_mode {
-                CreateMode::Require => {
-                    code.push_str(
-                        "            avm_sdk::assert(avm_sdk::tx::application_id() == 0);\n",
-                    );
-                }
-                CreateMode::Disallow => {
-                    code.push_str(
-                        "            avm_sdk::assert(avm_sdk::tx::application_id() != 0);\n",
-                    );
-                }
-                CreateMode::Allow => {}
-            }
-            let oc_cond = generate_oc_condition_with_expr(
-                "avm_sdk::tx::on_completion()",
-                &bare.on_completions,
-            );
-            code.push_str(&format!("            avm_sdk::assert({oc_cond});\n"));
-            code.push_str(&format!("            self.{}();\n", bare.rust_name));
-            code.push_str("            return true;\n");
-        } else {
-            code.push_str("            let __avm_is_create = avm_sdk::tx::application_id() == 0;\n");
-            code.push_str("            let __avm_oc = avm_sdk::tx::on_completion();\n");
-            for bare in &approval_bares {
-                let oc_cond = generate_oc_condition_with_expr("__avm_oc", &bare.on_completions);
-                let full_cond = match bare.create_mode {
-                    CreateMode::Require => format!("__avm_is_create && ({oc_cond})"),
-                    CreateMode::Disallow => format!("!__avm_is_create && ({oc_cond})"),
-                    CreateMode::Allow => oc_cond,
-                };
-                code.push_str(&format!(
-                    "            if {full_cond} {{\n                self.{}();\n                return true;\n            }}\n",
-                    bare.rust_name
-                ));
-            }
-            code.push_str("            return false;\n");
-        }
-        code.push_str("        }\n");
-    }
-    code.push_str(
-        "        if self.__avm_dispatch_explicit() { return true; }\n        let __avm_iface_sel = avm_sdk::tx::app_arg(0);\n",
-    );
-    for iface in interfaces {
-        code.push_str(&format!(
-            "        if <{contract_name} as {iface}>::__avm_interface_dispatch(self, __avm_iface_sel) {{ return true; }}\n"
-        ));
-    }
-    code.push_str("        false\n    }\n");
-
-    if custom_approval.is_some() {
-        code.push_str(
-            r#"
-    #[allow(dead_code, unused_mut)]
-    pub fn __avm_abi_router(&mut self) -> bool {
-        self.__avm_dispatch_router()
-    }
-}
-"#,
-        );
-    } else {
-        code.push_str("}\n");
-    }
-
-    if let Some(returns_bool) = custom_approval {
-        code.push_str(&format!(
-            r#"
-{method_order_alias}#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {{
-"#
-        ));
-        code.push_str(&format!(
-            "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n"
-        ));
-        if let Some(init_fn) = init_method {
-            code.push_str(&format!(
-                "    if avm_sdk::tx::application_id() == 0 {{\n        __avm_self.{init_fn}();\n    }}\n"
-            ));
-        }
-        if returns_bool {
-            code.push_str("    __avm_self.approval_program() as u64\n}\n");
-        } else {
-            code.push_str("    __avm_self.approval_program()\n}\n");
-        }
-    } else {
-        code.push_str(&format!(
-            r#"
-{method_order_alias}#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {{
-"#
-        ));
-        if let Some(init_fn) = init_method {
-            code.push_str(&format!(
-                "    if avm_sdk::tx::application_id() == 0 {{\n        #[allow(unused_mut)]\n        let mut __avm_init_self = {contract_name}::__avm_init();\n        __avm_init_self.{init_fn}();\n    }}\n"
-            ));
-        }
-        code.push_str(&format!(
-            "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n    if __avm_self.__avm_dispatch_router() {{\n        1\n    }} else {{\n        avm_sdk::abort();\n    }}\n}}\n"
-        ));
-    }
-
-    let clear_bare = bare_methods.iter().find(|b| b.clear);
-    if let Some(cb) = clear_bare {
-        code.push_str(&format!(
-            r#"
-#[unsafe(export_name = "__avm_clear")]
-pub fn __avm_contract_clear() -> u64 {{
-    #[allow(unused_mut)]
-    let mut __avm_self = {contract_name}::__avm_init();
-    __avm_self.{}();
-    1
-}}
-"#,
-            cb.rust_name
-        ));
-    } else {
-        code.push_str(
-            r#"
-#[unsafe(export_name = "__avm_clear")]
-pub fn __avm_contract_clear() -> u64 {
-    1
-}
-"#,
-        );
-    }
-    code
-}
-
-#[allow(clippy::too_many_arguments)]
+/// Emits the approval/clear router for a contract. Explicit `#[method]` impl methods use the
+/// grouped selector dispatch; selector misses fall back to contract-trait dispatch resolved by
+/// the backend through `__avm_contract_traits_dispatch::<Contract>`.
 fn generate_router(
     contract_name: &str,
-    display_contract_name: &str,
-    method_order: &str,
     abi_methods: &[AbiMethodSpec],
     bare_methods: &[BareMethodSpec],
     init_method: Option<&str>,
     custom_approval: Option<bool>,
-    interfaces: &[String],
 ) -> String {
-    if !interfaces.is_empty() {
-        return generate_interface_router(
-            contract_name,
-            display_contract_name,
-            method_order,
-            abi_methods,
-            bare_methods,
-            init_method,
-            custom_approval,
-            interfaces,
-        );
-    }
-    let method_order_alias = format!(
-        "#[doc(alias = \"__avm_contract_method_order:{display_contract_name}:{method_order}\")]\n"
-    );
     let mut code = String::new();
 
     if let Some(returns_bool) = custom_approval {
@@ -3730,12 +3878,12 @@ impl {contract_name} {{
         emit_router_body(&mut code, contract_name, abi_methods, bare_methods, true, true);
         code.push_str("    }\n}\n");
 
-        code.push_str(&format!(
+        code.push_str(
             r#"
-{method_order_alias}#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {{
-"#
-        ));
+#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {
+"#,
+        );
         code.push_str(&format!(
             "    #[allow(unused_mut)]\n    let mut __avm_self = {contract_name}::__avm_init();\n"
         ));
@@ -3751,12 +3899,12 @@ pub fn __avm_contract_approval() -> u64 {{
         }
     } else {
         // --- Standard ARC-4 Approval program router ---
-        code.push_str(&format!(
+        code.push_str(
             r#"
-{method_order_alias}#[unsafe(export_name = "__avm_approval")]
-pub fn __avm_contract_approval() -> u64 {{
-"#
-        ));
+#[unsafe(export_name = "__avm_approval")]
+pub fn __avm_contract_approval() -> u64 {
+"#,
+        );
         if let Some(init_fn) = init_method {
             code.push_str(&format!(
                 "    if avm_sdk::tx::application_id() == 0 {{\n        #[allow(unused_mut)]\n        let mut __avm_init_self = {contract_name}::__avm_init();\n        __avm_init_self.{init_fn}();\n    }}\n"

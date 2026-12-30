@@ -7,8 +7,17 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, BoxMap, GlobalState, String, TxnType, global,
-    interface_stub_impl, itxn, tx,
+    Address,
+    AppId,
+    Array,
+    AssetId,
+    BoxMap,
+    GlobalState,
+    String,
+    TxnType,
+    global,
+    itxn,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -45,8 +54,6 @@ impl AkitaBaseState for Rewards {}
 
 #[avm_sdk::contract(
     name = "Rewards",
-    interfaces = [AkitaBase, BaseRewards, ContractWithOptIn],
-    method_order = "explicit_first"
 )]
 impl Rewards {
     #[avm_sdk::init]
@@ -888,6 +895,6 @@ impl Rewards {
     }
 }
 
-interface_stub_impl!(AkitaBase for Rewards);
-interface_stub_impl!(BaseRewards for Rewards);
-interface_stub_impl!(ContractWithOptIn for Rewards);
+impl AkitaBase for Rewards {}
+impl BaseRewards for Rewards {}
+impl ContractWithOptIn for Rewards {}

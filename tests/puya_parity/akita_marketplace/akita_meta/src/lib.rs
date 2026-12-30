@@ -2,7 +2,6 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::AbiPayment;
-use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{PaymentTransaction, TransactionBase};
 use avm_sdk::{
     Address, AppId, Arc4Codec, Array, BigUInt, BoxMap, Bytes, FixedBytes, GlobalState, String,
@@ -42,8 +41,6 @@ impl FeeGeneratorState for Meta {}
 
 #[avm_sdk::contract(
     name = "Meta",
-    interfaces = [FeeGeneratorBase],
-    method_order = "explicit_first"
 )]
 impl Meta {
     fn newTypesID(&self) -> u64 {
@@ -765,4 +762,4 @@ impl Meta {
 
 }
 
-interface_stub_impl!(FeeGeneratorBase for Meta);
+impl FeeGeneratorBase for Meta {}

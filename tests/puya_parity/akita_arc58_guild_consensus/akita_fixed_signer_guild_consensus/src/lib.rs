@@ -7,8 +7,20 @@
 use avm_sdk::arc4::{self, AbiPayment};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, Box, BoxMap, Bytes, GlobalState, String, TxnType, global,
-    interface_stub_impl, intrinsics, itxn, tx,
+    Address,
+    AppId,
+    Arc4Codec,
+    Array,
+    Box,
+    BoxMap,
+    Bytes,
+    GlobalState,
+    String,
+    TxnType,
+    global,
+    intrinsics,
+    itxn,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -90,8 +102,6 @@ impl GuildConsensusState for FixedSignerGuildConsensus {}
 
 #[avm_sdk::contract(
     name = "FixedSignerGuildConsensus",
-    interfaces = [GuildConsensusBase],
-    method_order = "explicit_first"
 )]
 impl FixedSignerGuildConsensus {
     #[avm_sdk::init]
@@ -811,4 +821,4 @@ impl FixedSignerGuildConsensus {
 
 }
 
-interface_stub_impl!(GuildConsensusBase for FixedSignerGuildConsensus);
+impl GuildConsensusBase for FixedSignerGuildConsensus {}

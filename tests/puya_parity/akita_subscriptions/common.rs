@@ -1178,9 +1178,9 @@ pub fn send_to_akita_escrow(dao: u64, escrow: EscrowConfig, asset: u64, amount: 
 }
 
 
-// --- Shared fee-generator base state and interface -------------------------------------------
+// --- Shared fee-generator contract traits (state getters + method defaults) --------------------
 
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FeeGeneratorState {
     #[state(key = "akita_escrow")]
     fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
@@ -1192,7 +1192,7 @@ pub trait FeeGeneratorState {
     fn akitaDAO(&self) -> GlobalState<u64>;
 }
 
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
     #[avm_sdk::method]
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {

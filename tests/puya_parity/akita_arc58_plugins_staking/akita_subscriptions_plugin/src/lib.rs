@@ -6,8 +6,18 @@
 
 use avm_sdk::gtxn::Transaction;
 use avm_sdk::{
-    Address, AppId, Array, BoxRef, Bytes, FixedBytes, OnCompletion, String, TxnType, global,
-    interface_stub_impl, selector, tx,
+    Address,
+    AppId,
+    Array,
+    BoxRef,
+    Bytes,
+    FixedBytes,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    selector,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -108,10 +118,7 @@ pub struct SubscriptionsPlugin {
 
 impl AkitaBaseState for SubscriptionsPlugin {}
 
-#[avm_sdk::contract(
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
-)]
+#[avm_sdk::contract]
 impl SubscriptionsPlugin {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
@@ -671,4 +678,4 @@ impl SubscriptionsPlugin {
 
 }
 
-interface_stub_impl!(AkitaBase for SubscriptionsPlugin);
+impl AkitaBase for SubscriptionsPlugin {}

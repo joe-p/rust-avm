@@ -962,12 +962,12 @@ pub fn get_escrow_info(wallet: AppId, escrow: String) -> EscrowInfo {
 }
 
 // ============================================================================
-// Shared Akita base state and interfaces
+// Shared Akita base contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by
 /// `RevenueManagerPlugin` and `AkitaSocialPlugin` through the state trait.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -979,7 +979,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: AppId) {

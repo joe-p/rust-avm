@@ -1359,11 +1359,11 @@ pub fn pcg64_random(
 }
 
 // ============================================================================
-// Shared Akita base / fee-generator state and interfaces
+// Shared Akita base / fee-generator contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`version`, `akitaDAO`), composed with the fee-generator state.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -1375,7 +1375,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaFeeGeneratorContract` storage (`akitaDAOEscrow`); extends `AkitaBaseState`.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the Akita DAO escrow configuration
     #[state(key = "akita_escrow")]
@@ -1383,12 +1383,12 @@ pub trait FeeGeneratorState: AkitaBaseState {
 }
 
 // ============================================================================
-// Shared factory state and interface defaults (`FactoryContract`)
+// Shared factory contract traits (state getters + method defaults)
 // ============================================================================
 
 /// `FactoryContract` storage (`childContractVersion`, `boxedContract`), extending the
 /// Akita base/fee-generator state.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FactoryState: FeeGeneratorState {
     /// the version of the child contract program
     #[state(key = "child_contract_version")]
@@ -1400,7 +1400,7 @@ pub trait FactoryState: FeeGeneratorState {
 }
 
 /// Shared factory helpers and ABI methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FactoryBase: FactoryState {
     fn daoWalletAddress(&self) -> Address {
         AppId(get_akita_dao_wallet(self.akitaDAO().value())).address()
@@ -1511,7 +1511,7 @@ pub trait FactoryBase: FactoryState {
 }
 
 /// Fee-generator base methods; default bodies reach the shared state trait getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
     #[avm_sdk::method]
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
@@ -1525,7 +1525,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared state trait getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {

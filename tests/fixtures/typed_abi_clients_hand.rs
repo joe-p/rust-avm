@@ -4,7 +4,12 @@
 
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment, InnerTxnFee};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, arc4_struct, contract, interface, interface_stub_impl,
+    Address,
+    AppId,
+    AssetId,
+    Bytes,
+    arc4_struct,
+    contract,
 };
 
 #[panic_handler]
@@ -21,7 +26,7 @@ pub struct Receipt {
     pub who: Address,
 }
 
-#[interface]
+#[contract]
 pub trait Vault {
     #[method]
     fn deposit(
@@ -96,7 +101,7 @@ pub trait Vault {
 #[contract]
 pub struct Caller;
 
-#[contract(interfaces = [Vault])]
+#[contract]
 impl Caller {
     #[method]
     pub fn call_deposit(
@@ -295,4 +300,4 @@ impl Caller {
     }
 }
 
-interface_stub_impl!(Vault for Caller);
+impl Vault for Caller {}

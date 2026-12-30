@@ -10,7 +10,6 @@ use avm_sdk::{
     logged_assert,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -36,8 +35,6 @@ impl GateBaseState for AssetGate {}
 
 #[avm_sdk::contract(
     name = "AssetGate",
-    interfaces = [GateBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl AssetGate {
@@ -109,4 +106,4 @@ impl AssetGate {
     }
 }
 
-interface_stub_impl!(GateBase for AssetGate);
+impl GateBase for AssetGate {}

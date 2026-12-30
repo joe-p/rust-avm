@@ -41,8 +41,6 @@ impl AkitaBaseState for RevenueManagerPlugin {}
 
 #[avm_sdk::contract(
     name = "RevenueManagerPlugin",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl RevenueManagerPlugin {
     fn controls(&self, sender: Address) -> bool {
@@ -727,4 +725,4 @@ impl RevenueManagerPlugin {
 
 }
 
-avm_sdk::interface_stub_impl!(AkitaBase for RevenueManagerPlugin);
+impl AkitaBase for RevenueManagerPlugin {}

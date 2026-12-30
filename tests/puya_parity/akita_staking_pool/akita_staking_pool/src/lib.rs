@@ -7,8 +7,24 @@
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment, Arc4Codec};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
-    Address, AppId, AssetId, Box, BoxMap, Bytes, DynamicArray, FixedBytes, GlobalState, String,
-    TxnType, assert, global, interface_stub_impl, intrinsics, itxn, logged_assert, ops, selector,
+    Address,
+    AppId,
+    AssetId,
+    Box,
+    BoxMap,
+    Bytes,
+    DynamicArray,
+    FixedBytes,
+    GlobalState,
+    String,
+    TxnType,
+    assert,
+    global,
+    intrinsics,
+    itxn,
+    logged_assert,
+    ops,
+    selector,
     tx,
 };
 
@@ -101,8 +117,6 @@ impl FeeGeneratorState for StakingPool {}
 
 #[avm_sdk::contract(
     name = "StakingPool",
-    interfaces = [FeeGeneratorBase, AkitaBase],
-    method_order = "explicit_first"
 )]
 impl StakingPool {
     // ========================================================================
@@ -2027,5 +2041,5 @@ impl StakingPool {
 
 }
 
-interface_stub_impl!(FeeGeneratorBase for StakingPool);
-interface_stub_impl!(AkitaBase for StakingPool);
+impl FeeGeneratorBase for StakingPool {}
+impl AkitaBase for StakingPool {}

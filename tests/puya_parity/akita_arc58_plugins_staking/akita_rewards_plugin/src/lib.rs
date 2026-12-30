@@ -5,7 +5,13 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::{
-    Address, AppId, Array, AssetId, GlobalState, String, interface_stub_impl, selector,
+    Address,
+    AppId,
+    Array,
+    AssetId,
+    GlobalState,
+    String,
+    selector,
 };
 
 #[path = "../../common.rs"]
@@ -52,10 +58,7 @@ pub struct RewardsPlugin {
 
 impl AkitaBaseState for RewardsPlugin {}
 
-#[avm_sdk::contract(
-    interfaces = [AkitaBase, BaseRewards],
-    method_order = "explicit_first"
-)]
+#[avm_sdk::contract]
 impl RewardsPlugin {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(
@@ -425,5 +428,5 @@ impl RewardsPlugin {
 
 }
 
-interface_stub_impl!(AkitaBase for RewardsPlugin);
-interface_stub_impl!(BaseRewards for RewardsPlugin);
+impl AkitaBase for RewardsPlugin {}
+impl BaseRewards for RewardsPlugin {}

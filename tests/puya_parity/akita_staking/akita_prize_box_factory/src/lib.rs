@@ -7,8 +7,19 @@
 use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Arc4Create, Bytes, OnCompletion, String, TxnType, global,
-    interface_stub_impl, itxn, logged_assert, selector, tx,
+    Address,
+    AppId,
+    Arc4Codec,
+    Arc4Create,
+    Bytes,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    itxn,
+    logged_assert,
+    selector,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -36,8 +47,6 @@ impl FactoryState for PrizeBoxFactory {}
 
 #[avm_sdk::contract(
     name = "PrizeBoxFactory",
-    interfaces = [FactoryBase, FeeGeneratorBase, AkitaBase],
-    method_order = "explicit_first"
 )]
 impl PrizeBoxFactory {
     // LIFE CYCLE ----------------------------------------------------------------------------
@@ -117,6 +126,6 @@ impl PrizeBoxFactory {
 
 }
 
-interface_stub_impl!(FactoryBase for PrizeBoxFactory);
-interface_stub_impl!(FeeGeneratorBase for PrizeBoxFactory);
-interface_stub_impl!(AkitaBase for PrizeBoxFactory);
+impl FactoryBase for PrizeBoxFactory {}
+impl FeeGeneratorBase for PrizeBoxFactory {}
+impl AkitaBase for PrizeBoxFactory {}

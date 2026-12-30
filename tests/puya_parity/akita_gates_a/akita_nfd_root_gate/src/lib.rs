@@ -9,7 +9,6 @@ use avm_sdk::{
     Address, AppId, BoxMap, Bytes, String, global, intrinsics, logged_assert,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -35,8 +34,6 @@ impl GateBaseState for NFDRootGate {}
 
 #[avm_sdk::contract(
     name = "NFDRootGate",
-    interfaces = [GateBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl NFDRootGate {
@@ -136,4 +133,4 @@ impl NFDRootGate {
     }
 }
 
-interface_stub_impl!(GateBase for NFDRootGate);
+impl GateBase for NFDRootGate {}

@@ -4,7 +4,6 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4;
-use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{AppCallTxn, PaymentTransaction};
 use avm_sdk::{
     Address, Array, BoxMap, Bytes, GlobalState, String, TxnType, global, intrinsics, itxn, tx,
@@ -70,8 +69,6 @@ impl AkitaBaseState for Poll {}
 
 #[avm_sdk::contract(
     name = "Poll",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl Poll {
     #[avm_sdk::init]
@@ -340,4 +337,4 @@ impl Poll {
 
 }
 
-interface_stub_impl!(AkitaBase for Poll);
+impl AkitaBase for Poll {}

@@ -2,7 +2,6 @@
 #![allow(non_snake_case)]
 
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
-use avm_sdk::interface_stub_impl;
 use avm_sdk::gtxn::{AssetTransferTransaction, PaymentTransaction};
 use avm_sdk::{
     Address, AppId, Array, AssetId, Bytes, GlobalState, String, TxnType, global, itxn, tx,
@@ -63,8 +62,6 @@ impl FeeGeneratorState for Listing {}
 
 #[avm_sdk::contract(
     name = "Listing",
-    interfaces = [AkitaBase, ContractWithOptIn],
-    method_order = "explicit_first"
 )]
 impl Listing {
     fn getAmounts(&self, amount: u64) -> RoyaltyAmounts {
@@ -506,5 +503,5 @@ impl Listing {
 
 }
 
-interface_stub_impl!(AkitaBase for Listing);
-interface_stub_impl!(ContractWithOptIn for Listing);
+impl AkitaBase for Listing {}
+impl ContractWithOptIn for Listing {}

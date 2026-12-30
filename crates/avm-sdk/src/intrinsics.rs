@@ -2734,3 +2734,15 @@ pub fn gitxna_approval_program_pages(_group_idx: u64, _page_idx: u64) -> Bytes {
 pub fn gitxna_clear_state_program_pages(_group_idx: u64, _page_idx: u64) -> Bytes {
     unreachable!()
 }
+
+#[doc(hidden)]
+#[avm_macros::intrinsic("__avm_contract_traits_dispatch")]
+pub fn __avm_contract_traits_dispatch<T: ?Sized>(_this: &mut T, _selector: Bytes) -> bool {
+    unreachable!()
+}
+
+#[doc(hidden)]
+#[avm_macros::intrinsic("__avm_contract_traits_have_create")]
+pub fn __avm_contract_traits_have_create<T: ?Sized>() -> bool {
+    unreachable!()
+}

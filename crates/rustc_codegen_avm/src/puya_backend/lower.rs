@@ -34,6 +34,7 @@ use rustc_middle::ty::{self, Instance, Ty, TyCtxt, TypingEnv, UintTy};
 use rustc_span::Span;
 
 use crate::attrs;
+use crate::contract_traits::{self, ContractTraits};
 use crate::layout::{AvmLayout, PackedFieldKind, SroaField, compute_layout, is_byte_slice_ref, is_rustc_zst};
 use crate::validate::validate_body;
 
@@ -929,6 +930,7 @@ struct FunctionLowerer<'a, 'tcx> {
     body: &'a Body<'tcx>,
     is_main: bool,
     label_map: &'a HashMap<Instance<'tcx>, String>,
+    contract_traits: Option<&'a ContractTraits<'tcx>>,
     layouts: HashMap<Local, AvmLayout<'tcx>>,
     storage: HashMap<Local, LocalStorage<'tcx>>,
     panic_blocks: HashSet<MirBlock>,
@@ -956,6 +958,241 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
         span_to_source_location(self.tcx, span)
     }
 
+    fn contract_def_id_for_intrinsic(
+        &self,
+        callee_args: ty::GenericArgs<'tcx>,
+        span: Span,
+    ) -> LowerResult<DefId> {
+        let Some(ty) = callee_args.types().next() else {
+            return Err(LowerError::new(
+                span,
+                "contract traits intrinsic requires a contract type argument",
+            ));
+        };
+        let ty = self.tcx.normalize_erasing_regions(
+            TypingEnv::fully_monomorphized(),
+            ty::Unnormalized::new_wip(ty),
+        );
+        let ty::Adt(adt_def, _) = ty.kind() else {
+            return Err(LowerError::new(
+                span,
+                "contract traits intrinsic type argument must be a contract struct",
+            ));
+        };
+        if !adt_def.is_struct() {
+            return Err(LowerError::new(
+                span,
+                "contract traits intrinsic type argument must be a contract struct",
+            ));
+        }
+        Ok(adt_def.did())
+    }
+
+    fn contract_traits_has_create(
+        &self,
+        callee_args: ty::GenericArgs<'tcx>,
+        span: Span,
+    ) -> LowerResult<bool> {
+        let contract_def_id = self.contract_def_id_for_intrinsic(callee_args, span)?;
+        if let Some(discovered) = self.contract_traits
+            && discovered.contract_def_id == contract_def_id
+        {
+            return Ok(discovered.has_create());
+        }
+        let discovered = contract_traits::discover_contract_traits(
+            self.tcx,
+            TypingEnv::fully_monomorphized(),
+            contract_def_id,
+        );
+        if let Some(diagnostic) = discovered.diagnostics.first() {
+            return Err(LowerError::new(
+                diagnostic.span,
+                diagnostic.message.clone(),
+            ));
+        }
+        Ok(discovered.has_create())
+    }
+
+    fn contract_traits_dispatch_targets(
+        &self,
+        callee_args: ty::GenericArgs<'tcx>,
+        span: Span,
+    ) -> LowerResult<Vec<String>> {
+        let contract_def_id = self.contract_def_id_for_intrinsic(callee_args, span)?;
+        let fresh;
+        let discovered = match self.contract_traits {
+            Some(discovered) if discovered.contract_def_id == contract_def_id => discovered,
+            _ => {
+                fresh = contract_traits::discover_contract_traits(
+                    self.tcx,
+                    TypingEnv::fully_monomorphized(),
+                    contract_def_id,
+                );
+                if let Some(diagnostic) = fresh.diagnostics.first() {
+                    return Err(LowerError::new(
+                        diagnostic.span,
+                        diagnostic.message.clone(),
+                    ));
+                }
+                &fresh
+            }
+        };
+        let mut targets = Vec::new();
+        for record in discovered.dispatch_records() {
+            let instance = record
+                .dispatch_instance
+                .expect("dispatch_records filters resolved instances");
+            let label = self.label_map.get(&instance).cloned().ok_or_else(|| {
+                LowerError::new(
+                    span,
+                    format!(
+                        "contract trait dispatch subroutine for `{}` missing from Puya call graph collection",
+                        record.trait_path
+                    ),
+                )
+            })?;
+            targets.push(label);
+        }
+        Ok(targets)
+    }
+
+    fn lower_contract_traits_have_create(
+        &mut self,
+        callee_args: ty::GenericArgs<'tcx>,
+        destination: &Place<'tcx>,
+        target: &Option<MirBlock>,
+        span: Span,
+        loc: Option<SourceLocation>,
+    ) -> LowerResult<()> {
+        let value = self.contract_traits_has_create(callee_args, span)?;
+        let dest = self.resolve_place(destination, span)?;
+        self.write_resolved(
+            &dest,
+            vec![bool_constant(value, loc.clone())],
+            span,
+            loc.clone(),
+        )?;
+        match target {
+            Some(target_bb) => self.emit_goto(*target_bb, span, loc),
+            None => self.emit_fail(None, true, span, loc),
+        }
+    }
+
+    fn lower_contract_traits_dispatch_false(
+        &mut self,
+        destination: &Place<'tcx>,
+        target: &Option<MirBlock>,
+        span: Span,
+        loc: Option<SourceLocation>,
+    ) -> LowerResult<()> {
+        let dest = self.resolve_place(destination, span)?;
+        self.write_resolved(
+            &dest,
+            vec![bool_constant(false, loc.clone())],
+            span,
+            loc.clone(),
+        )?;
+        match target {
+            Some(target_bb) => self.emit_goto(*target_bb, span, loc),
+            None => self.emit_fail(None, true, span, loc),
+        }
+    }
+
+    fn lower_contract_traits_dispatch(
+        &mut self,
+        targets: Vec<String>,
+        resolved_nodes: Vec<IrNode>,
+        destination: &Place<'tcx>,
+        target: &Option<MirBlock>,
+        span: Span,
+        loc: Option<SourceLocation>,
+    ) -> LowerResult<()> {
+        if resolved_nodes.len() != 1 {
+            return Err(LowerError::new(
+                span,
+                "__avm_contract_traits_dispatch requires one selector argument",
+            ));
+        }
+        let selector = self.materialize_value(
+            Value::new(resolved_nodes.into_iter().next().unwrap()),
+            span,
+            loc.clone(),
+        )?;
+        let dest = self.resolve_place(destination, span)?;
+        // The MIR call block was conservatively pre-registered as a predecessor of the
+        // continuation block (`terminator_lowering_targets`). The dispatch chain branches
+        // through synthetic blocks instead, so drop that phantom edge before wiring the
+        // synthetic true/false result blocks to the continuation.
+        if let Some(target_bb) = target
+            && let Some(current_id) = self.fb.current_block()
+            && let Some(target_block) = self.fb.block_mut(block_id_for_mir(*target_bb))
+        {
+            target_block
+                .predecessors
+                .retain(|predecessor| *predecessor != current_id);
+        }
+        for target_id in targets {
+            let call_value = self
+                .fb
+                .emit_invoke_subroutine(
+                    target_id,
+                    1,
+                    1,
+                    vec![bool_type()],
+                    vec![selector.clone()],
+                    loc.clone(),
+                )
+                .map_err(|message| LowerError::new(span, message))?;
+            let ret_reg = self
+                .fb
+                .allocator
+                .fresh("dispatch_ret", bool_type(), loc.clone());
+            self.fb
+                .emit_assignment(vec![ret_reg.clone()], call_value, loc.clone())
+                .map_err(|message| LowerError::new(span, message))?;
+            let true_block = self
+                .fb
+                .create_block(Some("trait_dispatch_true"), loc.clone());
+            let next_block = self
+                .fb
+                .create_block(Some("trait_dispatch_next"), loc.clone());
+            self.fb
+                .emit_conditional_branch(
+                    Value::register_at(&ret_reg, loc.clone()),
+                    true_block,
+                    next_block,
+                    loc.clone(),
+                )
+                .map_err(|message| LowerError::new(span, message))?;
+            self.fb
+                .switch_to_block(true_block)
+                .map_err(|message| LowerError::new(span, message))?;
+            self.write_resolved(
+                &dest,
+                vec![bool_constant(true, loc.clone())],
+                span,
+                loc.clone(),
+            )?;
+            match target {
+                Some(target_bb) => self.emit_goto(*target_bb, span, loc.clone())?,
+                None => self.emit_fail(None, true, span, loc.clone())?,
+            }
+            self.fb
+                .switch_to_block(next_block)
+                .map_err(|message| LowerError::new(span, message))?;
+        }
+        self.write_resolved(
+            &dest,
+            vec![bool_constant(false, loc.clone())],
+            span,
+            loc.clone(),
+        )?;
+        match target {
+            Some(target_bb) => self.emit_goto(*target_bb, span, loc),
+            None => self.emit_fail(None, true, span, loc),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn new(
         tcx: TyCtxt<'tcx>,
@@ -965,6 +1202,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
         short_name: String,
         is_main: bool,
         label_map: &'a HashMap<Instance<'tcx>, String>,
+        contract_traits: Option<&'a ContractTraits<'tcx>>,
         panic_blocks: HashSet<MirBlock>,
     ) -> LowerResult<Self> {
         let typing_env = TypingEnv::fully_monomorphized();
@@ -1161,6 +1399,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             body,
             is_main,
             label_map,
+            contract_traits,
             layouts,
             storage,
             panic_blocks,
@@ -3639,6 +3878,29 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
         loc: Option<SourceLocation>,
     ) -> LowerResult<()> {
         let allow_multi_slot_args = name == "arc4_encode_bridge";
+        if name == "__avm_contract_traits_have_create" {
+            return self.lower_contract_traits_have_create(
+                callee_args,
+                destination,
+                target,
+                span,
+                loc,
+            );
+        }
+        let contract_trait_dispatch_targets = if name == "__avm_contract_traits_dispatch" {
+            let targets = self.contract_traits_dispatch_targets(callee_args, span)?;
+            if targets.is_empty() {
+                return self.lower_contract_traits_dispatch_false(
+                    destination,
+                    target,
+                    span,
+                    loc,
+                );
+            }
+            Some(targets)
+        } else {
+            None
+        };
         let mut resolved_nodes = Vec::new();
         for (arg_idx, arg) in args.iter().enumerate() {
             if super::intrinsics::intrinsic_skips_arg(
@@ -3670,6 +3932,18 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             } else {
                 resolved_nodes.push(values.remove(0).into_node());
             }
+        }
+
+        if name == "__avm_contract_traits_dispatch" {
+            let targets = contract_trait_dispatch_targets.unwrap_or_default();
+            return self.lower_contract_traits_dispatch(
+                targets,
+                resolved_nodes,
+                destination,
+                target,
+                span,
+                loc,
+            );
         }
 
         let (lower_name, resolved_nodes) = if name == "arc4_array_extend_bridge" {
@@ -4565,6 +4839,50 @@ fn lower_program_for_entry<'tcx>(
     short_names.insert(entry, entry_label.to_string());
     queue.push_back(entry);
     let mut next_sub_id = 0usize;
+
+    let contract_traits = if kind == PuyaEntryKind::Approval {
+        if let Some((contract_def_id, _contract_name)) =
+            contract_traits::find_local_contract_struct(tcx)
+        {
+            if let Some(diagnostic) = contract_traits::validate_contract_shell(tcx, contract_def_id) {
+                tcx.dcx().span_err(diagnostic.span, diagnostic.message);
+                return Ok(None);
+            }
+            let discovered = contract_traits::discover_contract_traits(
+                tcx,
+                TypingEnv::fully_monomorphized(),
+                contract_def_id,
+            );
+            if contract_traits::emit_diagnostics(tcx, &discovered.diagnostics) {
+                return Ok(None);
+            }
+            Some(discovered)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(discovered) = &contract_traits {
+        for record in discovered.dispatch_records() {
+            let Some(dispatch_instance) = record.dispatch_instance else {
+                continue;
+            };
+            if label_map.contains_key(&dispatch_instance) {
+                continue;
+            }
+            let item_name = record
+                .dispatch_def_id
+                .map(|did| tcx.item_name(did).to_string())
+                .unwrap_or_else(|| "__avm_contract_trait_dispatch".to_string());
+            let id = sanitize_label(&item_name, next_sub_id);
+            next_sub_id += 1;
+            label_map.insert(dispatch_instance, id.clone());
+            short_names.insert(dispatch_instance, id);
+            queue.push_back(dispatch_instance);
+        }
+    }
+
     while let Some(instance) = queue.pop_front() {
         let instance_body = tcx.instance_mir(instance.def);
         // Validate each reachable body before traversing its callees: invalid bodies
@@ -4613,6 +4931,7 @@ fn lower_program_for_entry<'tcx>(
             short_name,
             is_main,
             &label_map,
+            contract_traits.as_ref(),
             panic_blocks,
         )?;
         let (sub, display_types) = lowerer.lower()?;

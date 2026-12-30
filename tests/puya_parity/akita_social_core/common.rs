@@ -1377,11 +1377,11 @@ pub fn _keep_origin_helper(w: u64) -> Address {
 
 
 // ============================================================================
-// Shared Akita base state and interface
+// Shared Akita base contract trait
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`).
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -1393,7 +1393,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {

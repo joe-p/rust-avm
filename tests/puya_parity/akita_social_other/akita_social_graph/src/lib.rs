@@ -6,7 +6,14 @@
 use avm_sdk::arc4::{AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, PaymentTxn};
 use avm_sdk::{
-    Address, AppId, BoxMap, Bytes, FixedBytes, String, global, interface_stub_impl, intrinsics,
+    Address,
+    AppId,
+    BoxMap,
+    Bytes,
+    FixedBytes,
+    String,
+    global,
+    intrinsics,
     tx,
 };
 
@@ -36,8 +43,6 @@ impl AkitaBaseState for AkitaSocialGraph {}
 
 #[avm_sdk::contract(
     name = "AkitaSocialGraph",
-    interfaces = [AkitaBase, SocialGraphMbr],
-    method_order = "explicit_first"
 )]
 impl AkitaSocialGraph {
     fn mbr_data(&self, r#ref: Bytes, refTypeName: String, refTypeSchema: Bytes) -> AkitaSocialMBRData {
@@ -266,5 +271,5 @@ impl AkitaSocialGraph {
 
 }
 
-interface_stub_impl!(AkitaBase for AkitaSocialGraph);
-interface_stub_impl!(SocialGraphMbr for AkitaSocialGraph);
+impl AkitaBase for AkitaSocialGraph {}
+impl SocialGraphMbr for AkitaSocialGraph {}

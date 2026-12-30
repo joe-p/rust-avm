@@ -1,23 +1,33 @@
 #![no_std]
 
-//! Spike fixture for trait-based `#[avm_sdk::contract_state]`:
+//! Spike fixture for trait-based `#[avm_sdk::contract]`:
 //! - `BaseState` trait with all supported storage handle getters (`GlobalState`, `LocalState`,
 //!   `GlobalMap`, `LocalMap`, `Box`, `BoxRef`, `BoxMap`, `BoxVec`), a raw-identifier getter
 //!   (`r#type` -> canonical key `"type"`), explicit `key_type`/`value_type` overrides, and a
 //!   non-ABI helper default method
-//! - multiple state traits with a supertrait diamond (`FeeState: BaseState`,
+//! - multiple contract traits with a supertrait diamond (`FeeState: BaseState`,
 //!   `FactoryState: BaseState + FeeState`)
-//! - `#[interface] trait BaseOps: FactoryState` with default ABI bodies calling
-//!   `self.<getter>()`, plus `MetaOps` for interface ordering
-//! - contract with direct `#[state]` fields, empty state-trait impls, and an explicit method
+//! - `#[contract] trait BaseOps: FactoryState` with default ABI bodies calling
+//!   `self.<getter>()`, plus `MetaOps` for multi-trait dispatch across trait impls
+//! - contract with direct `#[state]` fields, empty trait impls, and an explicit method
 //!   override
 
 use avm_sdk::{
-    Address, Box, BoxMap, BoxRef, BoxVec, Bytes, GlobalMap, GlobalState, LocalMap, LocalState,
-    contract, contract_state, interface, interface_stub_impl, tx,
+    Address,
+    Box,
+    BoxMap,
+    BoxRef,
+    BoxVec,
+    Bytes,
+    GlobalMap,
+    GlobalState,
+    LocalMap,
+    LocalState,
+    contract,
+    tx,
 };
 
-#[contract_state]
+#[contract]
 pub trait BaseState {
     #[state(key = "version")]
     fn version(&self) -> GlobalState<u64>;
@@ -63,7 +73,7 @@ pub trait BaseState {
     }
 }
 
-#[contract_state]
+#[contract]
 pub trait FeeState: BaseState {
     #[state(key = "fee_bps")]
     fn fee_bps(&self) -> GlobalState<u64>;
@@ -76,7 +86,7 @@ pub trait FeeState: BaseState {
     }
 }
 
-#[contract_state]
+#[contract]
 pub trait FactoryState: BaseState + FeeState {
     #[state(key = "factory")]
     fn factory(&self) -> GlobalState<Address>;
@@ -85,11 +95,11 @@ pub trait FactoryState: BaseState + FeeState {
     fn diamond_note(&self) -> GlobalState<u64>;
 }
 
-/// Empty state trait: no storage getters, still valid to implement and collect.
-#[contract_state]
+/// Empty contract trait: no storage getters, still valid to implement and collect.
+#[contract]
 pub trait EmptyState {}
 
-#[interface]
+#[contract]
 pub trait BaseOps: FactoryState {
     #[method]
     fn set_version(&mut self, value: u64) {
@@ -177,7 +187,7 @@ pub trait BaseOps: FactoryState {
     }
 }
 
-#[interface]
+#[contract]
 pub trait MetaOps {
     #[method(readonly)]
     fn tag(&self) -> u64 {
@@ -200,8 +210,6 @@ impl EmptyState for TraitStateContract {}
 
 #[contract(
     name = "TraitStateContract",
-    interfaces = [BaseOps, MetaOps],
-    method_order = "explicit_first"
 )]
 impl TraitStateContract {
     #[avm_sdk::init]
@@ -223,7 +231,7 @@ impl TraitStateContract {
         self.contract_map.set(who, value);
     }
 
-    // Explicit contract method overrides `BaseOps::override_me` despite the interface stub.
+    // Explicit contract method overrides `BaseOps::override_me` despite the trait default stub.
     #[method]
     pub fn override_me(&self) -> u64 {
         99
@@ -240,8 +248,8 @@ impl TraitStateContract {
     }
 }
 
-interface_stub_impl!(BaseOps for TraitStateContract);
-interface_stub_impl!(MetaOps for TraitStateContract);
+impl BaseOps for TraitStateContract {}
+impl MetaOps for TraitStateContract {}
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

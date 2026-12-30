@@ -7,7 +7,6 @@ use avm_sdk::arc4::AbiCall;
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{Address, AppId, BoxMap, Bytes, String, arc4, global, logged_assert};
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -33,8 +32,6 @@ impl GateBaseState for ModeratorActivityGate {}
 
 #[avm_sdk::contract(
     name = "ModeratorActivityGate",
-    interfaces = [GateBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl ModeratorActivityGate {
@@ -137,4 +134,4 @@ impl ModeratorActivityGate {
     }
 }
 
-interface_stub_impl!(GateBase for ModeratorActivityGate);
+impl GateBase for ModeratorActivityGate {}

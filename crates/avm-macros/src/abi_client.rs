@@ -1,4 +1,4 @@
-//! Generated typed call clients for `#[avm_sdk::interface]` traits and `#[contract]` methods.
+//! Generated typed call clients for `#[avm_sdk::contract]` traits and contract methods.
 //!
 //! Clients never hash syntactic Rust type tokens in the proc macro. Instead each generated
 //! constructor resolves its 4-byte selector through the backend `arc4_method_selector`
@@ -16,30 +16,51 @@ const PACKED_HEAD_LEN: usize = 14;
 const MAX_RESOURCE_REFS_PER_KIND: usize = 8;
 
 enum Target<'a> {
-    Interface { trait_name: &'a str },
+    Trait {
+        trait_name: &'a str,
+        use_dyn_selector: bool,
+    },
     Contract,
 }
 
 impl<'a> Target<'a> {
     fn selector_expr(&self, rust_name: &str) -> String {
         match self {
-            Target::Interface { trait_name } => format!(
+            Target::Trait {
+                trait_name,
+                use_dyn_selector: false,
+            } => format!(
                 "avm_sdk::arc4::method_selector(<__AvmClientMarker as super::{trait_name}>::{rust_name})"
+            ),
+            Target::Trait {
+                trait_name,
+                use_dyn_selector: true,
+            } => format!(
+                "avm_sdk::arc4::method_selector(<dyn super::{trait_name} as super::{trait_name}>::{rust_name})"
             ),
             Target::Contract => format!("avm_sdk::arc4::method_selector(Self::{rust_name})"),
         }
     }
 }
 
-/// Generates the collision-safe companion client module emitted next to an interface trait:
-/// `__avm_client_<TraitName>` with the same visibility as the trait.
-pub(crate) fn generate_interface_client(
+/// Generates the collision-safe companion client module emitted next to a method-bearing
+/// `#[avm_sdk::contract]` trait: `__avm_client_<TraitName>` with the same visibility as the
+/// trait.
+///
+/// Traits without supertraits use a local marker type implementing the trait. Traits with
+/// supertraits select methods through `<dyn super::Trait as super::Trait>::method` so the
+/// generated module does not need to implement arbitrary (possibly transitive) supertraits.
+pub(crate) fn generate_trait_client(
     trait_name: &str,
     vis_prefix: &str,
     specs: &[AbiMethodSpec],
+    has_supertraits: bool,
 ) -> Result<TokenStream, TokenStream> {
     let module_name = format!("__avm_client_{}", strip_raw_ident(trait_name));
-    let target = Target::Interface { trait_name };
+    let target = Target::Trait {
+        trait_name,
+        use_dyn_selector: has_supertraits,
+    };
     let mut body = String::new();
     for spec in specs {
         let label = format!("{trait_name}::{}", spec.rust_name);
@@ -48,18 +69,23 @@ pub(crate) fn generate_interface_client(
         body.push('\n');
     }
 
+    let marker_defs = if has_supertraits {
+        String::new()
+    } else {
+        format!(
+            "\x20   struct __AvmClientMarker;\n\x20   impl super::{trait_name} for __AvmClientMarker {{}}\n\n"
+        )
+    };
     let src = format!(
         "#[doc(hidden)]\n\
          #[allow(non_snake_case, non_camel_case_types, dead_code, unused_variables, unused_imports, unused_mut, clippy::too_many_arguments)]\n\
          {vis_prefix}mod {module_name} {{\n\
          \x20   use super::*;\n\n\
-         \x20   struct __AvmClientMarker;\n\
-         \x20   impl super::{trait_name} for __AvmClientMarker {{}}\n\n\
-         {body}}}\n"
+         {marker_defs}{body}}}\n"
     );
     src.parse::<TokenStream>().map_err(|_| {
         compile_err(&format!(
-            "failed to generate client module for interface `{trait_name}`"
+            "failed to generate typed call client module for contract trait `{trait_name}`"
         ))
     })
 }

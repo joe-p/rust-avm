@@ -29,8 +29,6 @@ impl AkitaBaseState for PollPluginContract {}
 
 #[avm_sdk::contract(
     name = "PollPluginContract",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl PollPluginContract {
     #[avm_sdk::method(create = "require")]
@@ -168,4 +166,4 @@ impl PollPluginContract {
 
 }
 
-avm_sdk::interface_stub_impl!(AkitaBase for PollPluginContract);
+impl AkitaBase for PollPluginContract {}

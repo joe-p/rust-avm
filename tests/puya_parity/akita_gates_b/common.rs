@@ -587,11 +587,11 @@ pub fn sender() -> Address {
 }
 
 // ============================================================================
-// Shared gate state and interface defaults
+// Shared gate contract traits (state getters + method defaults)
 // ============================================================================
 
 /// Classic `AkitaBaseContract` storage (`version`, `akitaDAO`) shared by the gate contracts.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -603,7 +603,7 @@ pub trait AkitaBaseState {
 }
 
 /// Shared storage for the gate sub-gates in this group.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait GateBaseState: AkitaBaseState {
     /// the registry id cursor
     #[state(key = "registry_cursor")]
@@ -619,7 +619,7 @@ pub trait GateBaseState: AkitaBaseState {
 }
 
 /// Shared default methods for the gate sub-gates in this group.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait GateBase: GateBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {

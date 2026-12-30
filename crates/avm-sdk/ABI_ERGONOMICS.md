@@ -113,20 +113,20 @@ compile-time index), `last_log()` / `last_log_at(index)` (terminal `itxn` / `git
 `TypedAbiCall` `.submit_receipt()` / `.submit_ret_receipt()` carry exact indices because
 `AbiTxnGroup::LEN` is known; grouped receipts require a counted `AbiGroup` (see §4).
 
-## 3. Generated typed C2C clients (`#[avm_sdk::interface]` / `#[contract]`)
+## 3. Generated typed C2C clients (`#[avm_sdk::contract]` traits / explicit contract methods)
 
 The proc macros never hash syntactic Rust type tokens. Each generated client resolves its
 4-byte selector through the backend `arc4_method_selector` intrinsic from the method `DefId`
 (so type aliases, `#[arc4_struct]` / `#[packed]` expansion, `#[method(name = "...")]` and
 `#[method(abi = "...")]` overrides match the contract router and ARC-56 metadata).
 
-### Interface clients
+### Contract trait clients
 
-Declaring an ARC-4 interface trait generates a companion module named
+Declaring an ABI/contract trait with `#[avm_sdk::contract]` generates a companion module named
 `__avm_client_<TraitName>` with the same visibility as the trait:
 
 ```rust
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait NfdRegistry {
     #[method(name = "mintNfd")]
     fn mint_nfd(
@@ -250,7 +250,7 @@ Sender/rekey/fee defaults: generated clients omit `Sender`/`RekeyTo` when `.send
 
 ### Resource arguments, >15 args & cross-crate use
 
-- `#[method(resource_encoding = "index")]` on an interface method classifies plain
+- `#[method(resource_encoding = "index")]` on a contract trait method classifies plain
   `Address` / `AssetId` / `AppId` parameters as foreign references. The generated constructor
   still accepts those Rust types, adds them to `.accounts` / `.assets` / `.applications` in
   argument order, and encodes static ABI indices (`1..` for account/application, `0..` for
@@ -262,11 +262,16 @@ Sender/rekey/fee defaults: generated clients omit `Sender`/`RekeyTo` when `.send
   `AbiPackedTailArgs`, matching the router's `ApplicationArgs[15]` packing. More than 15
   transaction params or 26 ABI args is a compile error with an actionable message.
 - Traits declared `pub` in a shared `rlib` crate can be imported from other contract crates
-  and their companion `__avm_client_<Trait>` module used directly; include the interface in a
-  contract's `#[contract(interfaces = [Trait])]` for router/ARC-56 method composition.
-- Unsupported declarations (generic interface traits/methods, supertraits, `where` clauses,
-  `async`/`unsafe`/`const`/`extern`/`default` methods, non-`&self` receivers, required
-  non-`#[method]` trait items) are rejected at compile time with explicit diagnostics.
+  and their companion `__avm_client_<Trait>` module used directly; implement the trait for the
+  local contract struct (or override methods) and the backend discovers it automatically for
+  router/ARC-56 method and state composition—no trait-list attribute is required.
+- Unsupported declarations (generic method-bearing contract traits, generic methods, `where`
+  clauses, `async`/`unsafe`/`const`/`extern`/`default` methods, non-`&self` receivers, required
+  non-`#[method]` trait helpers, `#[bare]`/`#[init]` inside traits) are rejected at compile
+  time with explicit diagnostics. Supertraits are supported when defaultable; generated typed
+  clients for traits with supertraits resolve selectors through `<dyn Trait as Trait>::method`
+  (so transitive supertrait chains do not require marker impls), while traits without
+  supertraits use a local marker impl.
 
 ## 4. Composable inner groups (`AbiGroup` / `AbiTxnGroupBuilder`)
 
@@ -388,12 +393,15 @@ preceding-txn order and appends the application call last.
 - **No runtime arrays/closures** survive in emitted TEAL; static groups resolve
   `itxn_begin` vs `itxn_next` at compile time, and conditional/loop staging uses plain
   counters/booleans.
-- **Generated interface constraints**: plain non-generic `pub`-capable traits with
-  `&self`/`&mut self` methods; no supertraits, `where` clauses, generic methods, or qualifiers
-  (`async`/`unsafe`/`const`/`extern`/`default`); every required trait item must be a
-  `#[method]`. `#[method]` `name` / `abi` overrides are honored by selector resolution.
+- **Generated typed-client constraints**: plain non-generic method-bearing contract traits
+  with `&self`/`&mut self` methods; defaultable supertraits are allowed (supertrait traits use
+  `<dyn Trait as Trait>::method` selector resolution and must remain object-safe); no `where`
+  clauses, generic methods, or qualifiers (`async`/`unsafe`/`const`/`extern`/`default`); every
+  required trait item must be a `#[method]` or `#[state]` declaration. `#[method]` `name` /
+  `abi` overrides are honored by selector resolution.
 - **Void methods**: unit/never returns map to `AbiVoid`; `.submit_ret()` on them is a compile
   error.
-- **Interface / contract ARC-56 metadata**: interface traits add methods only when passed to
-  `#[contract(interfaces = [...])]` or implemented; generated call-only modules do not alter a
-  caller contract's ARC-56 methods/events.
+- **Contract trait ARC-56 metadata**: contract traits contribute `#[state]` getters and
+  `#[method]` ABI methods when implemented for the concrete contract struct (backend discovery
+  handles trait impls automatically); generated call-only client modules do not alter a caller
+  contract's ARC-56 methods/events.

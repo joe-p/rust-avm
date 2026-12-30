@@ -6,8 +6,19 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTxn};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, BoxMap, Bytes, FixedBytes, GlobalState, String, crypto,
-    global, interface_stub_impl, intrinsics, tx,
+    Address,
+    AppId,
+    Array,
+    AssetId,
+    BoxMap,
+    Bytes,
+    FixedBytes,
+    GlobalState,
+    String,
+    crypto,
+    global,
+    intrinsics,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -45,8 +56,6 @@ impl AkitaBaseState for HyperSwap {}
 
 #[avm_sdk::contract(
     name = "HyperSwap",
-    interfaces = [AkitaBase, HyperSwapMbr],
-    method_order = "explicit_first"
 )]
 impl HyperSwap {
     fn mbr_data(&self) -> HyperSwapMBRData {
@@ -764,5 +773,5 @@ impl HyperSwap {
 
 }
 
-interface_stub_impl!(AkitaBase for HyperSwap);
-interface_stub_impl!(HyperSwapMbr for HyperSwap);
+impl AkitaBase for HyperSwap {}
+impl HyperSwapMbr for HyperSwap {}

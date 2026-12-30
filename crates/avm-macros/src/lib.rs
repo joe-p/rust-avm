@@ -7,7 +7,6 @@
 mod abi_client;
 mod compiled;
 mod contract;
-mod interface;
 mod literals;
 mod sha512_256;
 
@@ -85,45 +84,41 @@ pub fn selector(input: TokenStream) -> TokenStream {
     contract::expand_selector(input)
 }
 
-/// Marks a contract `struct` (storage initialization + ARC-56 state schema) or `impl` block
-/// (ARC-4 method selector dispatch router + ARC-56 method metadata).
+/// Unified contract attribute for contract shells, explicit contract impls, and contract
+/// traits.
+///
+/// - On a `struct`: declares the concrete contract shell (storage initialization, direct
+///   `#[state]` fields, ARC-56 state schema, generated `__avm_init()`, and shell metadata
+///   options `name`, `key_type`, `state_totals(...)`, `avm_version`, `autosalt`,
+///   `scratch_slots`, and `events`).
+/// - On an inherent `impl`: declares explicit contract methods (`#[method]`), bare handlers
+///   (`#[bare]`), initialization (`#[init]`), custom `approval_program()`, the ARC-4 router,
+///   and inherent typed call clients. Implemented contract traits are discovered automatically;
+///   the removed `interfaces = [...]` and `method_order` options are rejected with migration
+///   diagnostics.
+/// - On a `trait`: declares a unified contract trait combining storage getters
+///   (`#[state]` declarations rewritten to default getters plus `pub` ZST
+///   `__AvmKey_<Trait>_<field>` markers and `__avm_storage:*` metadata), ARC-4 ABI methods
+///   (`#[method]`, with default bodies or default stubs), and ordinary helper defaults. Traits
+///   may extend supertraits (including generic state-only supertraits), preserve docs,
+///   visibility, raw identifiers, and state-only generics, and receive the
+///   `__avm_contract_trait` marker alias, a hidden `__avm_contract_trait_dispatch` method when
+///   they have ABI methods, and a `__avm_client_<Trait>` typed call client. `#[bare]`,
+///   `#[init]`, required non-ABI helpers, generic method-bearing traits, and `unsafe`/`auto`
+///   traits are rejected with diagnostics.
+///
+/// The legacy `#[contract_state]`, `#[interface]`, and `interface_stub_impl!` macros were
+/// removed; use `#[avm_sdk::contract]` on the trait and `impl Trait for Contract {}` for
+/// default-only trait implementations.
 #[proc_macro_attribute]
 pub fn contract(attr: TokenStream, item: TokenStream) -> TokenStream {
     contract::expand_contract(attr, item)
-}
-
-/// Marks a trait that declares shared contract storage getters.
-///
-/// Turns `#[state(...)] fn getter(&self) -> StorageHandle;` declarations into default getter
-/// methods backed by generated `pub` ZST `StorageKey` markers plus `__avm_storage:*` metadata
-/// aliases, while preserving helper methods, supertraits, generics, and visibility. Activate a
-/// state trait with an empty `impl StateTrait for Contract {}` and call getters from contract
-/// methods or `#[interface]` default bodies. Takes no arguments; applying it to a struct or
-/// other item is rejected.
-#[proc_macro_attribute]
-pub fn contract_state(attr: TokenStream, item: TokenStream) -> TokenStream {
-    contract::expand_contract_state(attr, item)
 }
 
 /// Marker attribute for an ARC-4 ABI method inside `#[avm_macros::contract] impl ...`.
 #[proc_macro_attribute]
 pub fn method(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
-}
-
-/// Marks a trait as an ARC-4 contract interface: its `#[method(...)]` declarations become
-/// default no-op/abort stubs, ARC-56 metadata, and a hidden selector dispatcher consumed by
-/// `#[contract(interfaces = [Trait, ...])]` routers.
-#[proc_macro_attribute]
-pub fn interface(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    interface::expand_interface(item)
-}
-
-/// `interface_stub_impl!(InterfaceTrait for Contract)` generates the empty trait impl that
-/// activates all default interface stubs and dispatcher metadata for `Contract`.
-#[proc_macro]
-pub fn interface_stub_impl(input: TokenStream) -> TokenStream {
-    interface::expand_interface_stub_impl(input)
 }
 
 /// Marker attribute for a bare application call handler inside `#[avm_macros::contract] impl ...`.

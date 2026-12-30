@@ -1,8 +1,8 @@
-//! Integration tests for generated typed C2C call clients from `#[avm_sdk::interface]` and
-//! `#[contract]` inherent methods: exact selector parity (including `name`/`abi` overrides),
+//! Integration tests for generated typed C2C call clients from `#[avm_sdk::contract]` traits
+//! and `#[contract]` inherent methods: exact selector parity (including `name`/`abi` overrides),
 //! packed >15 ABI args, resource-index references, raw identifiers, all submit/fee/txns
-//! forms, cross-crate trait/type usage, cross-crate ARC-56 interface discovery, and
-//! compile-fail diagnostics for unsupported method declarations.
+//! forms, cross-crate trait/type usage, cross-crate contract-trait discovery, method-bearing
+//! supertrait clients, and compile-fail diagnostics for unsupported method declarations.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -57,6 +57,29 @@ fn invalidate_crate_cache(target_dir: &Path, crate_name: &str) {
             }
         }
     }
+}
+
+/// Normalizes `main_block@<n>` labels to appearance-order placeholders so TEAL instruction
+/// identity can be compared independently of internal block-number allocation.
+fn normalize_teal_block_labels(teal: &str) -> String {
+    let mut out = String::with_capacity(teal.len());
+    let mut rest = teal;
+    let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    while let Some(pos) = rest.find("main_block@") {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + "main_block@".len()..];
+        let digits = after
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(after.len());
+        let label = &after[..digits];
+        let next_id = seen.len();
+        let id = *seen.entry(label).or_insert(next_id);
+        out.push_str("main_block@");
+        out.push_str(&format!("B{id}"));
+        rest = &after[digits..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn compile_fixture(fixture: &str, crate_name: &str) -> (String, String) {
@@ -129,7 +152,8 @@ fn generated_clients_match_handwritten_calls_and_selectors() {
         compile_fixture("typed_abi_clients_hand", "typed_abi_clients_hand");
 
     assert_eq!(
-        generated, handwritten,
+        normalize_teal_block_labels(&generated),
+        normalize_teal_block_labels(&handwritten),
         "generated client approval TEAL differs from equivalent hand-written AbiCall/selector! calls"
     );
 
@@ -173,7 +197,8 @@ fn generated_clients_match_handwritten_calls_and_selectors() {
         );
     }
 
-    // ARC-56 includes interface methods in declaration order plus explicit contract methods.
+    // ARC-56 includes trait methods plus explicit contract methods (array order is not
+    // semantically significant).
     for name in [
         "deposit",
         "swap",
@@ -258,10 +283,10 @@ avm-sdk = {{ path = "{}" }}
 const COMMON_PREFIX: &str = "#![no_std]\n";
 
 #[test]
-fn rejects_generic_interface_trait() {
+fn rejects_generic_contract_trait() {
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadGeneric<T> {{
     #[method]
     fn ping(&self, x: T);
@@ -271,7 +296,7 @@ pub trait BadGeneric<T> {{
     assert_client_compile_fail(
         "client_fail_generic_trait",
         &src,
-        "generic interface trait `BadGeneric` is not supported",
+        "generic contract trait `BadGeneric`",
     );
 }
 
@@ -279,7 +304,7 @@ pub trait BadGeneric<T> {{
 fn rejects_generic_method() {
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadGenericMethod {{
     #[method]
     fn ping<T>(&self, x: T);
@@ -297,7 +322,7 @@ pub trait BadGenericMethod {{
 fn rejects_where_clause() {
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadWhere {{
     #[method]
     fn ping(&self, x: u64) -> u64 where u64: Copy;
@@ -315,7 +340,7 @@ pub trait BadWhere {{
 fn rejects_async_method() {
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadAsync {{
     #[method]
     async fn ping(&self);
@@ -334,7 +359,7 @@ fn rejects_too_many_transaction_params() {
     let params: Vec<String> = (0..16).map(|i| format!("p{i}: avm_sdk::gtxn::PaymentTxn")).collect();
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadTxns {{
     #[method]
     fn many(&self, {});
@@ -354,7 +379,7 @@ fn rejects_too_many_abi_args() {
     let params: Vec<String> = (0..27).map(|i| format!("a{i}: u64")).collect();
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadArgs {{
     #[method]
     fn many(&self, {});
@@ -373,7 +398,7 @@ pub trait BadArgs {{
 fn rejects_non_method_required_trait_item() {
     let src = format!(
         "{COMMON_PREFIX}
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BadRequired {{
     fn missing(&self, x: u64);
 }}
@@ -382,12 +407,12 @@ pub trait BadRequired {{
     assert_client_compile_fail(
         "client_fail_required_item",
         &src,
-        "interface method `BadRequired::missing` must be annotated with #[method]",
+        "must have a default body",
     );
 }
 
 #[test]
-fn cross_crate_interface_client_and_arc56_interface_composition() {
+fn cross_crate_contract_trait_client_and_arc56_composition() {
     let root = workspace_root();
     let common_src = fs::read_to_string(root.join("tests/fixtures/typed_abi_clients_common.rs"))
         .expect("read common fixture");
@@ -491,11 +516,11 @@ typed_abi_common = {{ path = "{}" }}
         );
     }
 
-    // External interface trait methods must be discovered into ARC-56 even though the trait
-    // is defined in another crate, in trait declaration order before contract-only methods.
-    let mut last_pos = 0usize;
+    // External contract-trait methods and state getters must be discovered even though the
+    // trait is defined in another crate; method array order is not semantically significant.
     for name in [
         "deposit",
+        "bump_ext",
         "ext_echo",
         "ping",
         "forward_deposit",
@@ -505,17 +530,67 @@ typed_abi_common = {{ path = "{}" }}
         "selector_check",
     ] {
         let pattern = format!("\"name\": \"{name}\"");
-        let pos = arc56.find(&pattern).unwrap_or_else(|| {
-            panic!("cross-crate ARC-56 missing method `{name}`:\n{arc56}")
-        });
         assert!(
-            pos >= last_pos,
-            "cross-crate ARC-56 method `{name}` out of order:\n{arc56}"
+            arc56.contains(&pattern),
+            "cross-crate ARC-56 missing method `{name}`:\n{arc56}"
         );
-        last_pos = pos;
     }
+    assert!(
+        arc56.contains(
+            "\"ext_counter\": { \"key\": \"ZXh0X2NvdW50ZXI=\", \"keyType\": \"AVMString\", \"valueType\": \"AVMUint64\" }"
+        ),
+        "cross-crate trait state getter missing from ARC-56:\n{arc56}"
+    );
+    assert!(
+        arc56.contains("\"global\": { \"ints\": 1, \"bytes\": 0 }"),
+        "cross-crate trait state schema totals missing:\n{arc56}"
+    );
+    assert!(
+        approval.contains("252441dc"),
+        "cross-crate trait default method selector missing from approval TEAL:\n{approval}"
+    );
     assert!(
         !arc56.contains("\"name\": \"echo\""),
         "`#[method(name = \"ext_echo\")]` leaked Rust name into cross-crate ARC-56:\n{arc56}"
+    );
+}
+
+#[test]
+fn generated_clients_for_method_bearing_supertraits_compile_and_emit_selectors() {
+    let (approval, arc56) = compile_fixture(
+        "trait_contract_supertrait_client",
+        "trait_contract_supertrait_client",
+    );
+
+    for (selector, sig) in [
+        ("619220c5", "base_ping(uint64)uint64"),
+        ("6427344a", "derived_ping(uint64)uint64"),
+        ("a741978f", "call_base(uint64,uint64)uint64"),
+        ("5fd3f642", "call_derived(uint64,uint64)uint64"),
+        ("434772fe", "selector_check()void"),
+    ] {
+        assert!(
+            approval.contains(selector),
+            "supertrait client approval TEAL missing selector `{selector}` ({sig}):\n{approval}"
+        );
+    }
+
+    for name in [
+        "base_ping",
+        "derived_ping",
+        "call_base",
+        "call_derived",
+        "selector_check",
+    ] {
+        assert!(
+            arc56.contains(&format!("\"name\": \"{name}\"")),
+            "supertrait client ARC-56 missing method `{name}`:\n{arc56}"
+        );
+    }
+    assert!(
+        arc56.contains(
+            "\"x\": { \"key\": \"eA==\", \"keyType\": \"AVMString\", \"valueType\": \"AVMUint64\" }"
+        ),
+        "supertrait state getter missing from ARC-56:\n{arc56}"
     );
 }

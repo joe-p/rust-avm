@@ -853,12 +853,12 @@ pub fn cleanup_ballot_impl<P: StorageKey, Q: StorageKey>(
 
 
 // ============================================================================
-// Shared guild consensus state and interface defaults
+// Shared guild consensus contract traits
 // ============================================================================
 
 /// `GuildConsensusBase` storage: shared by the consensus policy contracts through a
-/// `#[avm_sdk::contract_state]` state trait.
-#[avm_sdk::contract_state]
+/// `#[avm_sdk::contract]` state trait.
+#[avm_sdk::contract]
 pub trait GuildConsensusState {
     /// Guild permanently paired with this consensus application.
     #[state(key = "guild")]
@@ -884,7 +884,7 @@ pub trait GuildConsensusState {
 
 /// Shared consensus ABI methods and internal helpers; variant-specific methods stay explicit
 /// on each contract (or override these defaults where needed).
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait GuildConsensusBase: GuildConsensusState {
     fn initialize_consensus(&self) {
         avm_sdk::logged_assert!(
@@ -992,21 +992,21 @@ pub trait GuildConsensusBase: GuildConsensusState {
 }
 
 // ============================================================================
-// Shared factory state and interface defaults
+// Shared factory contract traits (state getters + method defaults)
 // ============================================================================
 
 pub const SEL_INIT_PROGRAM: &[u8; 4] = avm_sdk::selector!("initProgram(pay,string,uint64)void");
 pub const SEL_LOAD_PROGRAM: &[u8; 4] = avm_sdk::selector!("loadProgram(uint64,byte[])void");
 
 /// `GuildProgramRegistry` storage: shared by guild factory contracts.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait ProgramRegistryState {
     #[state(key_prefix = "p")]
     fn programs(&self) -> BoxMap<String, Bytes>;
 }
 
 /// Shared program-registry helpers and ABI methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait ProgramRegistryBase: ProgramRegistryState {
     fn validate_program_name(&self, name: String) {
         avm_sdk::logged_assert!(
@@ -1138,7 +1138,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
 }
 
 /// `AkitaBaseContract` storage: shared by Akita contracts through a state trait.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -1150,7 +1150,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` / `UpgradeableAkitaBaseContract` methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     fn get_akita_dao_wallet(&self) -> AppId {
         let dao = self.akitaDAO().value();

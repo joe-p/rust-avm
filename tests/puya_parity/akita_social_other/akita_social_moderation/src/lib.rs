@@ -5,7 +5,13 @@
 
 use avm_sdk::arc4::AbiCall;
 use avm_sdk::{
-    Address, AppId, BoxMap, FixedBytes, String, global, interface_stub_impl, tx,
+    Address,
+    AppId,
+    BoxMap,
+    FixedBytes,
+    String,
+    global,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -38,8 +44,6 @@ impl AkitaBaseState for AkitaSocialModeration {}
 
 #[avm_sdk::contract(
     name = "AkitaSocialModeration",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl AkitaSocialModeration {
     fn recordAction(&self, effect: u64) {
@@ -271,4 +275,4 @@ impl AkitaSocialModeration {
 
 }
 
-interface_stub_impl!(AkitaBase for AkitaSocialModeration);
+impl AkitaBase for AkitaSocialModeration {}

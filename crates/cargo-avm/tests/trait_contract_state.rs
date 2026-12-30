@@ -1,12 +1,14 @@
-//! Integration tests for trait-based `#[avm_sdk::contract_state]`:
-//! - state traits with all storage handle getters, raw-identifier getters, key/value overrides,
-//!   helper default methods, multiple traits, and a supertrait diamond
-//! - interfaces with state-trait supertraits and default ABI bodies calling `self.<getter>()`
-//! - combined direct contract fields + trait storage ARC-56 metadata/schema and explicit-first
-//!   ABI method ordering
+//! Integration tests for unified trait-based `#[avm_sdk::contract]` traits:
+//! - contract traits with all storage handle getters, raw-identifier getters, key/value
+//!   overrides, helper default methods, derived ABI methods calling `self.<getter>()`, multiple
+//!   traits, and a supertrait diamond
+//! - combined direct contract fields + trait storage ARC-56 metadata/schema and explicit
+//!   trait-method override (method presence checked order-insensitively)
 //! - generic state-trait impl instantiation (`GenericState<u64>`, `GenericAppState<AppId>` +
 //!   `BoxRef`)
 //! - trait-state vs direct-field byte-identical ARC-56, TEAL, and assembled bytecode
+//! - focused unified-trait dispatch/override, create-mode/custom approval, and default
+//!   bare-create fixtures
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -148,17 +150,12 @@ avm-sdk = {{ path = "{}" }}
     }
 }
 
-fn assert_in_order(haystack: &str, needles: &[&str], context: &str) {
-    let mut last_pos = 0;
+fn assert_methods_present(haystack: &str, needles: &[&str], context: &str) {
     for needle in needles {
-        let pos = haystack
-            .find(needle)
-            .unwrap_or_else(|| panic!("missing `{needle}` in {context}:\n{haystack}"));
         assert!(
-            pos >= last_pos,
-            "`{needle}` out of order in {context}:\n{haystack}"
+            haystack.contains(needle),
+            "missing `{needle}` in {context}:\n{haystack}"
         );
-        last_pos = pos;
     }
 }
 
@@ -261,11 +258,10 @@ fn trait_contract_state_emits_expected_arc56_and_teal() {
         );
     }
 
-    // With `method_order = "explicit_first"`, explicit contract methods come first in
-    // declaration order, then BaseOps methods (from its FactoryState supertrait getters) and
-    // MetaOps methods in interface order. The explicit `override_me` replaces the interface
-    // method at its explicit position and must not be duplicated.
-    assert_in_order(
+    // ARC-56 includes all trait/supertrait methods plus explicit contract methods (method
+    // array order is not semantically significant). The explicit `override_me` replaces the
+    // trait method and must not be duplicated.
+    assert_methods_present(
         &out.arc56,
         &[
             "\"name\": \"bump_counter\"",
@@ -290,12 +286,12 @@ fn trait_contract_state_emits_expected_arc56_and_teal() {
             "\"name\": \"factory_put\"",
             "\"name\": \"tag\"",
         ],
-        "ARC-56 explicit-first method order",
+        "ARC-56 methods",
     );
     assert_eq!(
         out.arc56.matches("\"name\": \"override_me\"").count(),
         1,
-        "explicit override must not duplicate the interface method:\n{}",
+        "explicit override must not duplicate the trait method:\n{}",
         out.arc56
     );
 
@@ -327,7 +323,7 @@ fn trait_contract_state_emits_expected_arc56_and_teal() {
     );
 
     // Explicit override returns 99 (not the BaseOps default 1), proving the router calls the
-    // contract method rather than the interface default body.
+    // contract method rather than the trait default body.
     assert!(
         out.approval.contains("0x151f7c750000000000000063"),
         "explicit `override_me` return 99 missing in approval TEAL:\n{}",
@@ -377,7 +373,7 @@ fn generic_trait_contract_state_instantiates_value_type() {
         out.arc56.contains(
             "\"g\": { \"key\": \"Zw==\", \"keyType\": \"AVMString\", \"valueType\": \"AVMUint64\" }"
         ),
-        "generic state trait `g` key missing or wrong instantiated value type:\n{}",
+        "generic contract trait `g` key missing or wrong instantiated value type:\n{}",
         out.arc56
     );
     assert!(
@@ -387,14 +383,14 @@ fn generic_trait_contract_state_instantiates_value_type() {
         out.arc56
     );
 
-    assert_in_order(
+    assert_methods_present(
         &out.arc56,
         &[
             "\"name\": \"set_g\"",
             "\"name\": \"get_g\"",
             "\"name\": \"own_get\"",
         ],
-        "generic trait ARC-56 method order",
+        "generic trait ARC-56 methods",
     );
     assert_selectors_present(
         &out.approval,
@@ -450,7 +446,7 @@ fn generic_app_state_variance_instantiates_appid_and_box_ref() {
         "direct contract key missing:\n{}",
         out.arc56
     );
-    assert_in_order(
+    assert_methods_present(
         &out.arc56,
         &[
             "\"name\": \"set_app\"",
@@ -458,7 +454,7 @@ fn generic_app_state_variance_instantiates_appid_and_box_ref() {
             "\"name\": \"raw_put\"",
             "\"name\": \"own_get\"",
         ],
-        "variance fixture ARC-56 method order",
+        "variance fixture ARC-56 methods",
     );
     for op in ["app_global_get", "app_global_put", "box_put"] {
         assert!(
@@ -492,7 +488,7 @@ fn trait_state_contract_matches_direct_field_contract_arc56_and_teal() {
             "local schema totals missing:\n{}",
             out.arc56
         );
-        assert_in_order(
+        assert_methods_present(
             &out.arc56,
             &[
                 "\"name\": \"bump\"",
@@ -500,7 +496,7 @@ fn trait_state_contract_matches_direct_field_contract_arc56_and_teal() {
                 "\"name\": \"set_admin\"",
                 "\"name\": \"touch_storage\"",
             ],
-            "equivalence method order",
+            "equivalence methods",
         );
         assert_selectors_present(
             &out.approval,
@@ -532,5 +528,164 @@ fn trait_state_contract_matches_direct_field_contract_arc56_and_teal() {
     assert_eq!(
         trait_state.clear_bin, direct.clear_bin,
         "assembled clear bytecode differs between trait-state and direct-field contracts"
+    );
+}
+
+#[test]
+fn unified_contract_trait_dispatch_and_overrides() {
+    let out = build_fixture("trait_contract_unified", "trait_contract_unified");
+
+    assert!(
+        out.arc56.contains("\"name\": \"UnifiedContract\""),
+        "arc56:\n{}",
+        out.arc56
+    );
+    // Diamond state getter dedup: `version` appears once and schema counts one global uint.
+    assert_eq!(
+        out.arc56.matches("\"version\": {").count(),
+        1,
+        "diamond state getter duplicated in ARC-56:\n{}",
+        out.arc56
+    );
+    assert!(
+        out.arc56
+            .contains("\"global\": { \"ints\": 1, \"bytes\": 0 }"),
+        "global schema totals wrong:\n{}",
+        out.arc56
+    );
+    assert_methods_present(
+        &out.arc56,
+        &[
+            "\"name\": \"increment\"",
+            "\"name\": \"ping\"",
+            "\"name\": \"tag\"",
+            "\"name\": \"extra\"",
+            "\"name\": \"explicit\"",
+        ],
+        "unified contract trait ARC-56 methods",
+    );
+    for overridden in ["ping", "tag"] {
+        assert_eq!(
+            out.arc56
+                .matches(&format!("\"name\": \"{overridden}\""))
+                .count(),
+            1,
+            "overridden method `{overridden}` duplicated in ARC-56:\n{}",
+            out.arc56
+        );
+    }
+    assert_selectors_present(
+        &out.approval,
+        &[
+            ("increment()uint64", "4a325901"),
+            ("ping()uint64", "1d5c561b"),
+            ("tag()uint64", "2db962f5"),
+            ("extra()uint64", "4256399b"),
+            ("explicit()uint64", "0b7a680e"),
+        ],
+    );
+    // Trait-impl override of `tag` returns 20; inherent #[method] override of `ping` returns 30.
+    assert!(
+        out.approval.contains("0x151f7c750000000000000014"),
+        "trait-impl override `tag` return 20 missing:\n{}",
+        out.approval
+    );
+    assert!(
+        out.approval.contains("0x151f7c75000000000000001e"),
+        "inherent override `ping` return 30 missing:\n{}",
+        out.approval
+    );
+    for op in ["app_global_get", "app_global_put"] {
+        assert!(
+            out.approval.contains(op),
+            "approval TEAL missing expected storage op `{op}`:\n{}",
+            out.approval
+        );
+    }
+}
+
+#[test]
+fn contract_trait_create_modes_custom_approval_and_init_on_create() {
+    let out = build_fixture(
+        "trait_contract_create_custom_approval",
+        "trait_contract_create_custom_approval",
+    );
+
+    assert!(
+        out.arc56.contains("\"name\": \"CreateCustomApproval\""),
+        "arc56:\n{}",
+        out.arc56
+    );
+    assert_methods_present(
+        &out.arc56,
+        &[
+            "\"name\": \"create_via_require\"",
+            "\"name\": \"create_via_allow\"",
+            "\"name\": \"ping\"",
+        ],
+        "create-mode trait ARC-56 methods",
+    );
+    assert!(
+        out.arc56
+            .contains("\"actions\": { \"create\": [\"NoOp\"], \"call\": [] }"),
+        "missing create=require action metadata:\n{}",
+        out.arc56
+    );
+    assert_selectors_present(
+        &out.approval,
+        &[
+            ("create_via_require(uint64)void", "71ccc268"),
+            ("create_via_allow()void", "8de5214d"),
+            ("ping()uint64", "1d5c561b"),
+        ],
+    );
+    // Custom approval_program path log marker (`custom-approval`), and init still runs on
+    // creation (distinct marker value 4242 + storage put).
+    assert!(
+        out.approval.contains("637573746f6d2d617070726f76616c"),
+        "custom approval_program path marker missing:\n{}",
+        out.approval
+    );
+    assert!(
+        out.approval.contains("pushint 4242"),
+        "init-on-create marker missing from approval TEAL:\n{}",
+        out.approval
+    );
+    assert!(
+        out.approval.contains("app_global_put"),
+        "init/state storage write missing from approval TEAL:\n{}",
+        out.approval
+    );
+}
+
+#[test]
+fn contract_trait_default_bare_create_remains_available_without_create_modes() {
+    let out = build_fixture(
+        "trait_contract_default_bare_create",
+        "trait_contract_default_bare_create",
+    );
+
+    assert!(
+        out.arc56.contains("\"name\": \"DefaultBareCreate\""),
+        "arc56:\n{}",
+        out.arc56
+    );
+    assert_methods_present(
+        &out.arc56,
+        &["\"name\": \"set_value\""],
+        "default bare-create fixture ARC-56 methods",
+    );
+    assert_selectors_present(&out.approval, &[("set_value(uint64)void", "a8dc1c77")]);
+    // Default bare-create branch folds the trait has_create flag to false and checks the
+    // zero-args NoOp/ApplicationID==0 condition alongside dispatch.
+    assert!(
+        out.approval.contains("txn NumAppArgs"),
+        "approval TEAL missing NumAppArgs router:\n{}",
+        out.approval
+    );
+    assert!(
+        out.approval.contains("txn OnCompletion") && out.approval.contains("txn ApplicationID"),
+        "default bare-create guard missing from approval TEAL:\n{}",
+        out.approval
     );
 }

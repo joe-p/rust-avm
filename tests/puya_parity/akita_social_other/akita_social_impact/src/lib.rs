@@ -6,7 +6,15 @@
 use avm_sdk::arc4::{AbiCall, AbiPayment};
 use avm_sdk::gtxn::PaymentTxn;
 use avm_sdk::{
-    Address, AppId, AssetId, BoxMap, Bytes, String, global, interface_stub_impl, intrinsics, tx,
+    Address,
+    AppId,
+    AssetId,
+    BoxMap,
+    Bytes,
+    String,
+    global,
+    intrinsics,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -41,8 +49,6 @@ impl AkitaBaseState for AkitaSocialImpact {}
 
 #[avm_sdk::contract(
     name = "AkitaSocialImpact",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl AkitaSocialImpact {
     fn user_holds(&self, account: Address, nft: AssetId) -> bool {
@@ -537,4 +543,4 @@ impl AkitaSocialImpact {
 
 }
 
-interface_stub_impl!(AkitaBase for AkitaSocialImpact);
+impl AkitaBase for AkitaSocialImpact {}

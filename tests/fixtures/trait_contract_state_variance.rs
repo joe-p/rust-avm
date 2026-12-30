@@ -1,11 +1,11 @@
 #![no_std]
 
-//! Generic state-trait variance fixture: a generic getter instantiated with `AppId` (varying
+//! Generic contract-trait variance fixture: a generic state getter instantiated with `AppId` (varying
 //! the storage value type from `u64`) alongside a `BoxRef` getter in the same trait.
 
-use avm_sdk::{AppId, BoxRef, Bytes, GlobalState, contract, contract_state, interface, interface_stub_impl};
+use avm_sdk::{AppId, BoxRef, Bytes, GlobalState, contract};
 
-#[contract_state]
+#[contract]
 pub trait GenericAppState<T> {
     #[state(key = "app")]
     fn app(&self) -> GlobalState<T>;
@@ -14,7 +14,7 @@ pub trait GenericAppState<T> {
     fn raw_ref(&self) -> BoxRef;
 }
 
-#[interface]
+#[contract]
 pub trait GenericAppOps: GenericAppState<AppId> {
     #[method]
     fn set_app(&mut self, app: AppId) {
@@ -40,7 +40,7 @@ pub struct TraitStateVariance {
 
 impl GenericAppState<AppId> for TraitStateVariance {}
 
-#[contract(name = "TraitStateVariance", interfaces = [GenericAppOps])]
+#[contract(name = "TraitStateVariance")]
 impl TraitStateVariance {
     #[method(readonly)]
     pub fn own_get(&self) -> u64 {
@@ -48,7 +48,7 @@ impl TraitStateVariance {
     }
 }
 
-interface_stub_impl!(GenericAppOps for TraitStateVariance);
+impl GenericAppOps for TraitStateVariance {}
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {

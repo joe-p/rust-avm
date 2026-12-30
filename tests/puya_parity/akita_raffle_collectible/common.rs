@@ -1784,11 +1784,11 @@ pub fn pcg64_random_one(
 }
 
 // ============================================================================
-// Shared Akita base / fee-generator state and interfaces
+// Shared Akita base / fee-generator contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`version`, `akitaDAO`), composed with the fee-generator state.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -1800,7 +1800,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaFeeGeneratorContract` storage (`akitaDAOEscrow`); extends `AkitaBaseState`.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the Akita DAO escrow configuration
     #[state(key = "akita_escrow")]
@@ -1809,7 +1809,7 @@ pub trait FeeGeneratorState: AkitaBaseState {
 
 /// `FactoryContract` storage (`childContractVersion`, `boxedContract`), extending the
 /// Akita base/fee-generator state.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FactoryState: FeeGeneratorState {
     /// the version of the child contract program
     #[state(key = "child_contract_version")]
@@ -1821,7 +1821,7 @@ pub trait FactoryState: FeeGeneratorState {
 }
 
 /// Shared factory program helpers and ABI methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FactoryBase: FactoryState {
     fn child_approval_chunk(&self, index: u64) -> Bytes {
         boxed_program_chunk(Bytes::from_slice(b"bc"), index)
@@ -1939,7 +1939,7 @@ pub trait FactoryBase: FactoryState {
 }
 
 /// Fee-generator base methods; default bodies reach the shared state trait getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
     #[avm_sdk::method]
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
@@ -1954,7 +1954,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared state trait getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
@@ -1987,7 +1987,7 @@ pub trait AkitaBase: AkitaBaseState {
 }
 
 /// `RaffleFactory` MBR metadata, ordered after the shared base methods on the factory.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait RaffleFactoryBase {
     #[avm_sdk::method(readonly)]
     fn mbr(&self) -> RaffleMBRData {
@@ -2000,7 +2000,7 @@ pub trait RaffleFactoryBase {
 }
 
 /// `Raffle` custom opt-in flow, ordered after the shared base methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait RaffleBase {
     #[avm_sdk::method(name = "optin")]
     fn optin(&self, payment: PaymentTxn, asset: u64) {

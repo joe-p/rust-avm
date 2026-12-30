@@ -10,7 +10,6 @@ use avm_sdk::{
     Address, BoxMap, Bytes, String, global, logged_assert,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -38,8 +37,6 @@ impl GateBaseState for StakingPowerGate {}
 
 #[avm_sdk::contract(
     name = "StakingPowerGate",
-    interfaces = [GateBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl StakingPowerGate {
@@ -109,4 +106,4 @@ impl StakingPowerGate {
     }
 }
 
-interface_stub_impl!(GateBase for StakingPowerGate);
+impl GateBase for StakingPowerGate {}

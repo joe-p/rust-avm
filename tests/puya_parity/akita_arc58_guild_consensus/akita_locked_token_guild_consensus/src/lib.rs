@@ -7,8 +7,17 @@
 use avm_sdk::arc4::{self, AbiCall};
 use avm_sdk::gtxn::PaymentTransaction;
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, BoxMap, Bytes, GlobalState, global,
-    interface_stub_impl, intrinsics, ops,
+    Address,
+    AppId,
+    Arc4Codec,
+    Array,
+    AssetId,
+    BoxMap,
+    Bytes,
+    GlobalState,
+    global,
+    intrinsics,
+    ops,
 };
 
 #[path = "../../common.rs"]
@@ -49,8 +58,6 @@ impl GuildConsensusState for LockedTokenGuildConsensus {}
 
 #[avm_sdk::contract(
     name = "LockedTokenGuildConsensus",
-    interfaces = [GuildConsensusBase],
-    method_order = "explicit_first"
 )]
 impl LockedTokenGuildConsensus {
     #[avm_sdk::init]
@@ -342,4 +349,4 @@ impl LockedTokenGuildConsensus {
 
 }
 
-interface_stub_impl!(GuildConsensusBase for LockedTokenGuildConsensus);
+impl GuildConsensusBase for LockedTokenGuildConsensus {}

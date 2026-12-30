@@ -5,7 +5,6 @@
 
 use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, PaymentTransaction};
-use avm_sdk::interface_stub_impl;
 use avm_sdk::{
     Address, AppId, AssetId, Box, BoxMap, Bytes, GlobalState, String, TxnType, assert, global,
     intrinsics, itxn, tx,
@@ -171,8 +170,6 @@ fn pcg64_random_one(state0: u64, state1: u64, lower_bound: u64, upper_bound: u64
 
 #[avm_sdk::contract(
     name = "Auction",
-    interfaces = [FeeGeneratorBase, ContractWithOptIn],
-    method_order = "explicit_first"
 )]
 impl Auction {
     #[avm_sdk::init]
@@ -1247,5 +1244,5 @@ impl Auction {
 
 }
 
-interface_stub_impl!(FeeGeneratorBase for Auction);
-interface_stub_impl!(ContractWithOptIn for Auction);
+impl FeeGeneratorBase for Auction {}
+impl ContractWithOptIn for Auction {}

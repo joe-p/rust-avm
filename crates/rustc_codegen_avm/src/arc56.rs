@@ -9,11 +9,12 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 
 use rustc_hir::def::DefKind;
-use rustc_hir::def_id::{DefId, LOCAL_CRATE};
+use rustc_hir::def_id::DefId;
 use rustc_middle::mir::TerminatorKind;
 use rustc_middle::ty::{self, Ty, TyCtxt, TypingEnv, UintTy};
 
 use crate::attrs;
+use crate::contract_traits;
 
 /// Structured ARC-56 type reference.
 ///
@@ -96,16 +97,17 @@ struct MethodMeta {
     events: Vec<EventMeta>,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn method_meta_from_def<'tcx>(
     tcx: TyCtxt<'tcx>,
     def_id: DefId,
     attr: &attrs::AbiMethodAttr,
+    fn_sig: ty::FnSig<'tcx>,
     events_by_name: &BTreeMap<String, EventMeta>,
     event_def_names: &HashMap<DefId, String>,
     ctx: &mut Arc56TypeCtx<'tcx>,
     allow_event_inference: bool,
 ) -> MethodMeta {
-    let fn_sig = tcx.fn_sig(def_id).instantiate_identity().skip_binder();
     let arg_idents = tcx.fn_arg_idents(def_id);
     let default_args = attrs::default_arg_attrs(tcx, def_id);
     let method_ev_names = attrs::method_event_attrs(tcx, def_id);
@@ -578,193 +580,14 @@ impl StorageMetaCollector {
         }
     }
 
-    /// Discovers `#[avm_sdk::contract_state]` traits implemented for `contract_did` in the
-    /// local crate and collects their storage metadata (recursively following supertraits,
-    /// deduplicating by trait `DefId`).
-    fn collect_state_traits<'tcx>(
-        &mut self,
-        tcx: TyCtxt<'tcx>,
-        ctx: &mut Arc56TypeCtx<'tcx>,
-        contract_did: DefId,
-        default_key_type: &str,
-    ) {
-        let typing_env = TypingEnv::fully_monomorphized();
-        let mut roots: Vec<ty::TraitRef<'tcx>> = Vec::new();
-        for &impl_def_id in tcx.trait_impls_in_crate(LOCAL_CRATE) {
-            let Some(trait_ref) = tcx.impl_opt_trait_ref(impl_def_id) else {
-                continue;
-            };
-            let trait_ref = trait_ref.skip_binder();
-            if !attrs::is_contract_state_trait(tcx, trait_ref.def_id) {
-                continue;
-            }
-            let self_ty = tcx.normalize_erasing_regions(
-                typing_env,
-                tcx.type_of(impl_def_id).instantiate_identity(),
-            );
-            if let ty::Adt(adt_def, _) = self_ty.kind()
-                && adt_def.did() == contract_did
-            {
-                roots.push(
-                    tcx.normalize_erasing_regions(typing_env, ty::Unnormalized::new(trait_ref)),
-                );
-            }
-        }
-        // Keep discovery deterministic while preserving local impl order for the same trait.
-        roots.sort_by_cached_key(|trait_ref| {
-            crate::lower::canonical_def_path(tcx, trait_ref.def_id)
-        });
 
-        let mut visited: HashSet<DefId> = HashSet::new();
-        for trait_ref in roots {
-            self.collect_state_trait(tcx, ctx, &trait_ref, default_key_type, &mut visited);
-        }
-    }
-
-    fn collect_state_trait<'tcx>(
-        &mut self,
-        tcx: TyCtxt<'tcx>,
-        ctx: &mut Arc56TypeCtx<'tcx>,
-        trait_ref: &ty::TraitRef<'tcx>,
-        default_key_type: &str,
-        visited: &mut HashSet<DefId>,
-    ) {
-        let trait_did = trait_ref.def_id;
-        if !attrs::is_contract_state_trait(tcx, trait_did) {
-            return;
-        }
-        if !visited.insert(trait_did) {
-            return;
-        }
-        let trait_path = crate::lower::canonical_def_path(tcx, trait_did);
-        let storage_attrs = attrs::storage_attrs(tcx, trait_did);
-        if !storage_attrs.is_empty() {
-            let typing_env = TypingEnv::fully_monomorphized();
-            let methods: Vec<DefId> = tcx
-                .associated_items(trait_did)
-                .in_definition_order()
-                .filter(|item| item.is_fn())
-                .map(|item| item.def_id)
-                .collect();
-            for s_attr in &storage_attrs {
-                let Some((expected_adt_suffixes, required_type_args)) =
-                    expected_trait_storage_handle(&s_attr.kind)
-                else {
-                    self.errors.push(format!(
-                        "state trait \"{trait_path}\" has unknown storage kind \"{}\" for field \"{}\"",
-                        s_attr.kind, s_attr.field_name
-                    ));
-                    continue;
-                };
-                let method_did = methods.iter().copied().find(|&method_did| {
-                    trait_method_name_matches(
-                        tcx.item_name(method_did).as_str(),
-                        &s_attr.field_name,
-                    )
-                });
-                let Some(method_did) = method_did else {
-                    self.errors.push(format!(
-                        "state trait \"{trait_path}\" has storage metadata for field \"{}\" but no matching trait method with that name",
-                        s_attr.field_name
-                    ));
-                    continue;
-                };
-                let fn_sig = tcx
-                    .instantiate_and_normalize_erasing_regions(
-                        trait_ref.args,
-                        typing_env,
-                        tcx.fn_sig(method_did),
-                    )
-                    .skip_binder();
-                let return_ty = fn_sig.output();
-                let ty::Adt(adt_def, gen_args) = return_ty.kind() else {
-                    self.errors.push(format!(
-                        "state trait \"{trait_path}\" field \"{}\" method \"{}\" must return a supported storage handle ADT, but its return type is not an ADT",
-                        s_attr.field_name,
-                        tcx.item_name(method_did).as_str(),
-                    ));
-                    continue;
-                };
-                let adt_path = crate::lower::canonical_def_path(tcx, adt_def.did());
-                if !expected_adt_suffixes
-                    .iter()
-                    .any(|suffix| adt_path.ends_with(suffix))
-                {
-                    self.errors.push(format!(
-                        "state trait \"{trait_path}\" field \"{}\" method \"{}\" has unsupported storage handle return type \"{adt_path}\" for storage kind \"{}\"",
-                        s_attr.field_name,
-                        tcx.item_name(method_did).as_str(),
-                        s_attr.kind,
-                    ));
-                    continue;
-                }
-                if gen_args.types().count() < required_type_args {
-                    self.errors.push(format!(
-                        "state trait \"{trait_path}\" field \"{}\" method \"{}\" returns storage handle \"{adt_path}\" with too few type arguments for storage kind \"{}\"",
-                        s_attr.field_name,
-                        tcx.item_name(method_did).as_str(),
-                        s_attr.kind,
-                    ));
-                    continue;
-                }
-                self.record_storage_attr(
-                    tcx,
-                    ctx,
-                    s_attr,
-                    return_ty,
-                    default_key_type,
-                    &trait_path,
-                );
-            }
-        }
-
-        let typing_env = TypingEnv::fully_monomorphized();
-        let supertraits: Vec<ty::TraitRef<'tcx>> = tcx
-            .explicit_implied_clauses_of(trait_did)
-            .iter_instantiated_copied(tcx, trait_ref.args)
-            .filter_map(|item| {
-                let (clause, _span) = item.unzip();
-                let clause = tcx.normalize_erasing_regions(typing_env, clause);
-                match clause.kind().skip_binder() {
-                    ty::ClauseKind::Trait(predicate)
-                        if predicate.polarity == ty::ClausePolarity::Positive
-                            && attrs::is_contract_state_trait(
-                                tcx,
-                                predicate.trait_ref.def_id,
-                            ) =>
-                    {
-                        Some(predicate.trait_ref)
-                    }
-                    _ => None,
-                }
-            })
-            .collect();
-        for supertrait in supertraits {
-            self.collect_state_trait(tcx, ctx, &supertrait, default_key_type, visited);
-        }
-    }
 }
 
-/// Matches a trait associated method's canonical name against a storage metadata field name
-/// (normalizing raw identifiers such as `r#type` on either side).
-fn trait_method_name_matches(method_name: &str, field_name: &str) -> bool {
-    attrs::canonical_ident_name(method_name) == attrs::canonical_ident_name(field_name)
-}
-
-/// Returns the accepted canonical-path suffixes and minimum value/key type arg count for a
-/// state trait storage metadata `kind`.
-fn expected_trait_storage_handle(kind: &str) -> Option<(&'static [&'static str], usize)> {
-    match kind {
-        "global" => Some((&["::storage::GlobalState"], 1)),
-        "global_map" => Some((&["::storage::GlobalMap"], 2)),
-        "local" => Some((&["::storage::LocalState"], 1)),
-        "local_map" => Some((&["::storage::LocalMap"], 2)),
-        "box" => Some((&["::storage::StateBox", "::storage::Box"], 1)),
-        "box_ref" => Some((&["::storage::BoxRef"], 0)),
-        "box_map" => Some((&["::storage::BoxMap"], 2)),
-        "box_vec" => Some((&["::storage::BoxVec"], 1)),
-        _ => None,
-    }
+/// Returns `true` if `def_id` is a method declared inside a trait (rather than an inherent
+/// impl or free function).
+fn is_trait_associated_item(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
+    tcx.opt_parent(def_id)
+        .is_some_and(|parent| tcx.def_kind(parent) == DefKind::Trait)
 }
 
 /// Emits an ARC-56 JSON string if the local crate defines a `#[avm_macros::contract]`.
@@ -772,27 +595,17 @@ pub fn emit_arc56_json<'tcx>(
     tcx: TyCtxt<'tcx>,
     template_vars: &BTreeMap<String, String>,
 ) -> Option<String> {
-    let mut contract_def_id: Option<DefId> = None;
-    let mut contract_name_opt: Option<String> = None;
+    let contract_info = contract_traits::find_local_contract_struct(tcx);
+    let contract_def_id = contract_info.as_ref().map(|(did, _)| *did);
+    let contract_name_opt = contract_info.map(|(_, name)| name);
     let mut abi_method_defs: Vec<(DefId, attrs::AbiMethodAttr)> = Vec::new();
     let mut bare_action_defs: Vec<(DefId, attrs::BareActionAttr)> = Vec::new();
     let mut event_defs: Vec<(DefId, attrs::EventAttr)> = Vec::new();
-    let mut interface_trait_defs: Vec<DefId> = Vec::new();
-    let mut contract_method_orders: Vec<(String, String)> = Vec::new();
 
     for local_def_id in tcx.hir_crate_items(()).definitions() {
         let def_id = local_def_id.to_def_id();
         match tcx.def_kind(def_id) {
-            DefKind::Trait => {
-                if attrs::is_interface_trait(tcx, def_id) {
-                    interface_trait_defs.push(def_id);
-                }
-            }
             DefKind::Struct => {
-                if let Some(cname) = attrs::contract_name(tcx, def_id) {
-                    contract_def_id = Some(def_id);
-                    contract_name_opt = Some(cname);
-                }
                 if let Some(ev) = attrs::event_attr(tcx, def_id) {
                     event_defs.push((def_id, ev));
                 }
@@ -803,14 +616,6 @@ pub fn emit_arc56_json<'tcx>(
                 }
                 if let Some(b) = attrs::bare_action_attr(tcx, def_id) {
                     bare_action_defs.push((def_id, b));
-                }
-                for alias in attrs::doc_aliases(tcx, def_id) {
-                    if let Some(rest) = alias.strip_prefix("__avm_contract_method_order:")
-                        && let Some((name, order)) = rest.split_once(':')
-                    {
-                        contract_method_orders
-                            .push((name.to_string(), order.to_string()));
-                    }
                 }
             }
             _ => {}
@@ -823,45 +628,28 @@ pub fn emit_arc56_json<'tcx>(
             .map(|(_, m)| m.contract_name.clone())
             .or_else(|| bare_action_defs.first().map(|(_, b)| b.contract_name.clone()))
     })?;
-    let explicit_first = contract_method_orders
-        .iter()
-        .any(|(name, order)| name == &contract_name && order == "explicit_first");
+
+    let discovered_traits = contract_def_id.map(|struct_did| {
+        contract_traits::discover_contract_traits(
+            tcx,
+            TypingEnv::fully_monomorphized(),
+            struct_did,
+        )
+    });
+    if let Some(struct_did) = contract_def_id
+        && let Some(diagnostic) = contract_traits::validate_contract_shell(tcx, struct_did)
+    {
+        tcx.dcx().span_err(diagnostic.span, diagnostic.message);
+    }
+    if let Some(discovered) = &discovered_traits {
+        contract_traits::emit_diagnostics(tcx, &discovered.diagnostics);
+    }
 
     let contract_parent = contract_def_id.and_then(|did| tcx.opt_parent(did));
     let mut ctx = Arc56TypeCtx::new(tcx, contract_parent);
     let mut methods: Vec<MethodMeta> = Vec::new();
     let mut events_by_name: BTreeMap<String, EventMeta> = BTreeMap::new();
     let mut event_def_names: HashMap<DefId, String> = HashMap::new();
-
-    // Also discover interface traits declared in other crates that are implemented by a local
-    // type (e.g. `interface_stub_impl!(common::Vault for Caller)`), preserving first-impl order.
-    for &impl_def_id in tcx.trait_impls_in_crate(LOCAL_CRATE) {
-        let Some(trait_ref) = tcx.impl_opt_trait_ref(impl_def_id) else {
-            continue;
-        };
-        let trait_did = trait_ref.skip_binder().def_id;
-        if attrs::is_interface_trait(tcx, trait_did)
-            && !interface_trait_defs.contains(&trait_did)
-        {
-            interface_trait_defs.push(trait_did);
-        }
-    }
-
-    let mut interface_methods: HashMap<DefId, Vec<(DefId, attrs::AbiMethodAttr)>> =
-        HashMap::new();
-    let mut interface_method_ids: HashSet<DefId> = HashSet::new();
-    for &trait_did in &interface_trait_defs {
-        let mut trait_methods = Vec::new();
-        for item in tcx.associated_items(trait_did).in_definition_order() {
-            if item.is_fn()
-                && let Some(m) = attrs::abi_method_attr(tcx, item.def_id)
-            {
-                interface_method_ids.insert(item.def_id);
-                trait_methods.push((item.def_id, m));
-            }
-        }
-        interface_methods.insert(trait_did, trait_methods);
-    }
 
     // 0. Extract ARC-28 `#[event]` struct definitions.
     {
@@ -899,114 +687,76 @@ pub fn emit_arc56_json<'tcx>(
             .collect()
     };
 
-    // 1. Extract ABI methods using `tcx.fn_sig` and `tcx.fn_arg_idents`.
+    // 1. Extract explicit contract ABI methods in source/definition order. Overloaded
+    // explicit methods sharing an ABI name are all preserved.
+    let mut explicit_methods: Vec<MethodMeta> = Vec::new();
     for (def_id, attr) in &abi_method_defs {
-        if interface_method_ids.contains(def_id) || attr.contract_name != contract_name {
+        if is_trait_associated_item(tcx, *def_id) || attr.contract_name != contract_name {
             continue;
         }
+        let fn_sig = tcx.fn_sig(*def_id).instantiate_identity().skip_binder();
         let meta = method_meta_from_def(
             tcx,
             *def_id,
             attr,
+            fn_sig,
             &events_by_name,
             &event_def_names,
             &mut ctx,
             true,
         );
-        methods.push(meta);
+        explicit_methods.push(meta);
     }
 
-    // 1b. Include methods declared by interface traits implemented for the contract in
-    // interface declaration order, preferring explicit contract overrides at the same position
-    // and appending contract-only methods afterwards.
-    if let Some(struct_did) = contract_def_id {
-        let mut implemented: HashSet<DefId> = HashSet::new();
-        for &impl_def_id in tcx.trait_impls_in_crate(LOCAL_CRATE) {
-            let Some(trait_ref) = tcx.impl_opt_trait_ref(impl_def_id) else {
-                continue;
-            };
-            let trait_did = trait_ref.skip_binder().def_id;
-            if !interface_methods.contains_key(&trait_did) {
-                continue;
-            }
-            let self_ty = tcx.normalize_erasing_regions(
-                TypingEnv::fully_monomorphized(),
-                tcx.type_of(impl_def_id).instantiate_identity(),
-            );
-            if let ty::Adt(adt_def, _) = self_ty.kind()
-                && adt_def.did() == struct_did
-            {
-                implemented.insert(trait_did);
-            }
+    // 1b. Merge trait methods in deterministic discovered order (supertraits before derived
+    // traits). If a trait ABI name matches explicit contract method(s), emit ALL explicit
+    // methods with that name (preserving overloads) at that position once and suppress all
+    // trait methods with that name; otherwise emit the trait method. Trait-to-trait duplicate
+    // names remain first-wins. Remaining explicit-only methods append in source order.
+    if let Some(discovered) = &discovered_traits {
+        let mut explicit_indices_by_name: HashMap<String, Vec<usize>> = HashMap::new();
+        for (idx, explicit) in explicit_methods.iter().enumerate() {
+            explicit_indices_by_name
+                .entry(explicit.name.clone())
+                .or_default()
+                .push(idx);
         }
-        if !implemented.is_empty() {
-            let explicit_methods = std::mem::take(&mut methods);
-            let mut emitted_names: HashSet<String> = HashSet::new();
-            if explicit_first {
-                for explicit in explicit_methods {
-                    emitted_names.insert(explicit.name.clone());
-                    methods.push(explicit);
+        let mut explicit_used = vec![false; explicit_methods.len()];
+        let mut emitted_trait_names: HashSet<String> = HashSet::new();
+        for record in discovered.method_records() {
+            for entry in &record.methods {
+                let meta = method_meta_from_def(
+                    tcx,
+                    entry.method_def_id,
+                    &entry.attr,
+                    entry.fn_sig,
+                    &events_by_name,
+                    &event_def_names,
+                    &mut ctx,
+                    false,
+                );
+                if !emitted_trait_names.insert(meta.name.clone()) {
+                    continue;
                 }
-                for &trait_did in &interface_trait_defs {
-                    if !implemented.contains(&trait_did) {
-                        continue;
-                    }
-                    let Some(trait_methods) = interface_methods.get(&trait_did) else {
-                        continue;
-                    };
-                    for (def_id, attr) in trait_methods {
-                        let meta = method_meta_from_def(
-                            tcx,
-                            *def_id,
-                            attr,
-                            &events_by_name,
-                            &event_def_names,
-                            &mut ctx,
-                            false,
-                        );
-                        if !emitted_names.insert(meta.name.clone()) {
-                            continue;
+                if let Some(indices) = explicit_indices_by_name.get(&meta.name) {
+                    for &idx in indices {
+                        if !explicit_used[idx] {
+                            explicit_used[idx] = true;
+                            methods.push(explicit_methods[idx].clone());
                         }
-                        methods.push(meta);
                     }
-                }
-            } else {
-                let mut explicit_overrides: HashMap<String, MethodMeta> = explicit_methods
-                    .iter()
-                    .cloned()
-                    .map(|m| (m.name.clone(), m))
-                    .collect();
-                for &trait_did in &interface_trait_defs {
-                    if !implemented.contains(&trait_did) {
-                        continue;
-                    }
-                    let Some(trait_methods) = interface_methods.get(&trait_did) else {
-                        continue;
-                    };
-                    for (def_id, attr) in trait_methods {
-                        let meta = method_meta_from_def(
-                            tcx,
-                            *def_id,
-                            attr,
-                            &events_by_name,
-                            &event_def_names,
-                            &mut ctx,
-                            false,
-                        );
-                        if !emitted_names.insert(meta.name.clone()) {
-                            continue;
-                        }
-                        let chosen = explicit_overrides.remove(&meta.name).unwrap_or(meta);
-                        methods.push(chosen);
-                    }
-                }
-                for explicit in explicit_methods {
-                    if emitted_names.insert(explicit.name.clone()) {
-                        methods.push(explicit);
-                    }
+                } else {
+                    methods.push(meta);
                 }
             }
         }
+        for (idx, explicit) in explicit_methods.into_iter().enumerate() {
+            if !explicit_used[idx] {
+                methods.push(explicit);
+            }
+        }
+    } else {
+        methods.extend(explicit_methods);
     }
 
     // 2. Extract bare actions.
@@ -1029,7 +779,7 @@ pub fn emit_arc56_json<'tcx>(
         bare_create.push("NoOp".to_string());
     }
 
-    // 3. Extract state schema, keys, and maps from the contract struct's fields.
+    // 3. Extract state schema, keys, and maps from the contract struct's fields and trait state.
     let mut global_ints: u64 = 0;
     let mut global_bytes: u64 = 0;
     let mut local_ints: u64 = 0;
@@ -1046,7 +796,20 @@ pub fn emit_arc56_json<'tcx>(
             .unwrap_or_else(|| "AVMString".to_string());
         let mut collector = StorageMetaCollector::default();
         collector.collect_contract_fields(tcx, &mut ctx, struct_did, &default_key_type);
-        collector.collect_state_traits(tcx, &mut ctx, struct_did, &default_key_type);
+        if let Some(discovered) = &discovered_traits {
+            for record in discovered.state_records() {
+                for entry in &record.storage {
+                    collector.record_storage_attr(
+                        tcx,
+                        &mut ctx,
+                        &entry.storage,
+                        entry.field_ty,
+                        &default_key_type,
+                        &entry.trait_path,
+                    );
+                }
+            }
+        }
         global_ints = collector.global_ints;
         global_bytes = collector.global_bytes;
         local_ints = collector.local_ints;
@@ -2279,32 +2042,32 @@ mod tests {
 
     #[test]
     fn raw_ident_trait_method_names_match_storage_field_names() {
-        assert!(trait_method_name_matches("type", "type"));
-        assert!(trait_method_name_matches("type", "r#type"));
-        assert!(trait_method_name_matches("r#type", "type"));
-        assert!(trait_method_name_matches("akitaDAO", "akitaDAO"));
-        assert!(!trait_method_name_matches("type", "other"));
+        assert!(crate::contract_traits::trait_method_name_matches("type", "type"));
+        assert!(crate::contract_traits::trait_method_name_matches("type", "r#type"));
+        assert!(crate::contract_traits::trait_method_name_matches("r#type", "type"));
+        assert!(crate::contract_traits::trait_method_name_matches("akitaDAO", "akitaDAO"));
+        assert!(!crate::contract_traits::trait_method_name_matches("type", "other"));
     }
 
     #[test]
     fn state_trait_storage_kinds_map_to_expected_handles() {
         assert_eq!(
-            expected_trait_storage_handle("global"),
+            crate::contract_traits::expected_trait_storage_handle("global"),
             Some((&["::storage::GlobalState"][..], 1))
         );
         assert_eq!(
-            expected_trait_storage_handle("box_map"),
+            crate::contract_traits::expected_trait_storage_handle("box_map"),
             Some((&["::storage::BoxMap"][..], 2))
         );
         assert_eq!(
-            expected_trait_storage_handle("box"),
+            crate::contract_traits::expected_trait_storage_handle("box"),
             Some((&["::storage::StateBox", "::storage::Box"][..], 1))
         );
         assert_eq!(
-            expected_trait_storage_handle("box_ref"),
+            crate::contract_traits::expected_trait_storage_handle("box_ref"),
             Some((&["::storage::BoxRef"][..], 0))
         );
-        assert_eq!(expected_trait_storage_handle("bogus"), None);
+        assert_eq!(crate::contract_traits::expected_trait_storage_handle("bogus"), None);
     }
 
     #[test]

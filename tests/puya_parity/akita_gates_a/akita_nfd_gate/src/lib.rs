@@ -9,7 +9,6 @@ use avm_sdk::{
     Address, AppId, Bytes, String, global, intrinsics, logged_assert,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -33,8 +32,6 @@ impl NFDGateState for NFDGate {}
 
 #[avm_sdk::contract(
     name = "NFDGate",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl NFDGate {
@@ -117,4 +114,4 @@ impl NFDGate {
     }
 }
 
-interface_stub_impl!(AkitaBase for NFDGate);
+impl AkitaBase for NFDGate {}

@@ -1,6 +1,6 @@
-//! Focused integration test for `#[avm_sdk::interface]` / `interface_stub_impl!`:
-//! interface composition, default stubs, trait-impl overrides, explicit contract methods,
-//! ARC-56 method/action/schema metadata, and selector emission.
+//! Focused integration test for unified `#[avm_sdk::contract]` traits: automatic trait-impl
+//! composition, default stubs, trait-impl overrides, explicit contract methods, ARC-56
+//! method/action/schema metadata, and selector emission.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -127,8 +127,9 @@ avm-sdk = {{ path = "{}" }}
         "arc56 state key:\n{arc56}"
     );
 
-    // Interface methods appear in declaration order, followed by contract-only methods.
-    let ordered_names = [
+    // Trait methods plus contract-only methods must all be present in ARC-56 (method
+    // array order is not semantically significant).
+    let method_names = [
         "create",
         "bump",
         "get",
@@ -138,17 +139,12 @@ avm-sdk = {{ path = "{}" }}
         "tail",
         "extra",
     ];
-    let mut last_pos = 0;
-    for name in ordered_names {
+    for name in method_names {
         let pattern = format!("\"name\": \"{name}\"");
-        let pos = arc56
-            .find(&pattern)
-            .unwrap_or_else(|| panic!("missing ABI method `{name}` in ARC-56:\n{arc56}"));
         assert!(
-            pos >= last_pos,
-            "method `{name}` out of order in ARC-56:\n{arc56}"
+            arc56.contains(&pattern),
+            "missing ABI method `{name}` in ARC-56:\n{arc56}"
         );
-        last_pos = pos;
     }
     assert!(
         !arc56.contains("\"name\": \"ping\""),
@@ -171,7 +167,7 @@ avm-sdk = {{ path = "{}" }}
         "missing account arg name metadata:\n{arc56}"
     );
 
-    // Exact selector bytes emitted for every interface/default/override/contract method.
+    // Exact selector bytes emitted for every trait/default/override/contract method.
     for selector in [
         "4c5c61ba", // create()void
         "da13ace8", // bump(uint64)void

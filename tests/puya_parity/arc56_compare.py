@@ -11,12 +11,22 @@ The comparison is semantic:
     type/struct, actions, readonly, events, recommendations), bareActions, structs
     (names and ordered field name/type), state (schema, keys, maps), events (names,
     args, descriptions only if strict), templateVariables, scratchVariables
+  * methods are matched by ABI ``name`` as a name-keyed collection: the ``methods``
+    array order is ignored. Distinct same-name ABI overloads are compared as an
+    order-insensitive multiset of complete method objects (exact JSON-equal objects
+    are paired first, then remaining entries are paired deterministically for
+    detailed field comparison), while method ``args``/``returns`` order and struct
+    field order remain strict. Identical/JSON-equal duplicate method objects within
+    either document are errors, as are missing/extra method names or overload count
+    mismatches; field diffs are reported by method name (plus an overload index when
+    needed), never by array order/index.
   * ignored: build/compiler-specific fields (byteCode, source, sourceInfo,
     compilerInfo, networks), JSON object key order, and optional ``desc`` prose
     (unless ``--strict-desc`` is passed)
 
 It also has a ``--report`` mode that audits reference resolution and the reference
-field/type conventions without compiling or checking emitted artifacts.
+field/type conventions without compiling or checking emitted artifacts, and a
+``--self-check`` mode that runs synthetic comparator regression checks.
 """
 
 from __future__ import annotations
@@ -574,6 +584,184 @@ def compare_event_list(
                 )
 
 
+def _index_methods_by_name(
+    diffs: list[Diff],
+    methods: list[Any],
+    side: str,
+) -> dict[str, list[dict[str, Any]]]:
+    """Group method objects by ABI name, reporting malformed and identical duplicates."""
+    label = "reference" if side == "reference" else "emitted"
+    by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for method in methods:
+        if not isinstance(method, dict):
+            expected = method if side == "reference" else MISSING
+            actual = MISSING if side == "reference" else method
+            add_diff(
+                diffs,
+                "methods",
+                "methods",
+                expected,
+                actual,
+                f"non-object method entry in {label} JSON",
+            )
+            continue
+        name = method.get("name", MISSING)
+        if not isinstance(name, str):
+            expected = method if side == "reference" else MISSING
+            actual = MISSING if side == "reference" else method
+            add_diff(
+                diffs,
+                "methods",
+                "methods",
+                expected,
+                actual,
+                f"method entry missing string 'name' in {label} JSON",
+            )
+            continue
+        by_name[name].append(method)
+    for name in sorted(by_name):
+        entries = by_name[name]
+        if len(entries) <= 1:
+            continue
+        reported: set[int] = set()
+        for idx, entry in enumerate(entries):
+            if idx in reported:
+                continue
+            identical = [
+                other
+                for other in range(idx + 1, len(entries))
+                if other not in reported and json_equal(entry, entries[other])
+            ]
+            if not identical:
+                continue
+            reported.add(idx)
+            reported.update(identical)
+            duplicate_count = len(identical) + 1
+            if side == "reference":
+                add_diff(
+                    diffs,
+                    "methods",
+                    f"methods.{name}",
+                    f"{duplicate_count} entries",
+                    1,
+                    "duplicate method name in reference JSON",
+                )
+            else:
+                add_diff(
+                    diffs,
+                    "methods",
+                    f"methods.{name}",
+                    1,
+                    f"{duplicate_count} entries",
+                    "duplicate method name in emitted JSON",
+                )
+    return dict(by_name)
+
+
+def _strip_desc(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _strip_desc(val) for key, val in value.items() if key != "desc"}
+    if isinstance(value, list):
+        return [_strip_desc(item) for item in value]
+    return value
+
+
+def _canonical_method_key(method: dict[str, Any], ignore_desc: bool) -> str:
+    value = _strip_desc(method) if ignore_desc else method
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _compare_method_object(
+    diffs: list[Diff],
+    ref_m: dict[str, Any],
+    emit_m: dict[str, Any],
+    base: str,
+    options: CompareOptions,
+) -> None:
+    known = {
+        "name",
+        "args",
+        "returns",
+        "actions",
+        "readonly",
+        "events",
+        "recommendations",
+        "desc",
+    }
+    report_extra_fields(
+        diffs,
+        "methods",
+        base,
+        ref_m,
+        emit_m,
+        known,
+        options.ignore_desc,
+    )
+    compare_scalar(
+        diffs,
+        "methods",
+        f"{base}.name",
+        ref_m.get("name", MISSING),
+        emit_m.get("name", MISSING),
+    )
+    compare_args(
+        diffs,
+        ref_m.get("args", MISSING),
+        emit_m.get("args", MISSING),
+        f"{base}.args",
+        options,
+    )
+    compare_returns(
+        diffs,
+        ref_m.get("returns", MISSING),
+        emit_m.get("returns", MISSING),
+        f"{base}.returns",
+        options,
+    )
+    deep_compare(
+        diffs,
+        "methods.actions",
+        f"{base}.actions",
+        ref_m.get("actions", MISSING),
+        emit_m.get("actions", MISSING),
+        ignore_desc=False,
+    )
+    compare_scalar(
+        diffs,
+        "methods.readonly",
+        f"{base}.readonly",
+        ref_m.get("readonly", MISSING),
+        emit_m.get("readonly", MISSING),
+    )
+    compare_event_list(
+        diffs,
+        ref_m.get("events", MISSING),
+        emit_m.get("events", MISSING),
+        "methods.events",
+        f"{base}.events",
+        options,
+    )
+    ref_rec = ref_m.get("recommendations", MISSING)
+    emit_rec = emit_m.get("recommendations", MISSING)
+    if ref_rec is not MISSING or emit_rec is not MISSING:
+        deep_compare(
+            diffs,
+            "methods.recommendations",
+            f"{base}.recommendations",
+            ref_rec,
+            emit_rec,
+            ignore_desc=False,
+        )
+    if not options.ignore_desc:
+        compare_scalar(
+            diffs,
+            "methods",
+            f"{base}.desc",
+            ref_m.get("desc", MISSING),
+            emit_m.get("desc", MISSING),
+        )
+
+
 def compare_methods(
     diffs: list[Diff],
     expected: Any,
@@ -597,143 +785,76 @@ def compare_methods(
     if not isinstance(expected, list) or not isinstance(actual, list):
         add_diff(diffs, "methods", "methods", expected, actual, "expected an array")
         return
-    ref_names = [
-        m.get("name", f"<index {i}>") if isinstance(m, dict) else f"<index {i}>"
-        for i, m in enumerate(expected)
-    ]
-    emit_names = [
-        m.get("name", f"<index {i}>") if isinstance(m, dict) else f"<index {i}>"
-        for i, m in enumerate(actual)
-    ]
-    if ref_names != emit_names:
-        if Counter(ref_names) == Counter(emit_names):
+    ref_by_name = _index_methods_by_name(diffs, expected, "reference")
+    emit_by_name = _index_methods_by_name(diffs, actual, "emitted")
+    ref_names = set(ref_by_name)
+    emit_names = set(emit_by_name)
+    for name in sorted(ref_names - emit_names):
+        add_diff(
+            diffs,
+            "methods",
+            f"methods.{name}",
+            "<method>",
+            MISSING,
+            "missing method",
+        )
+    for name in sorted(emit_names - ref_names):
+        add_diff(
+            diffs,
+            "methods",
+            f"methods.{name}",
+            MISSING,
+            "<method>",
+            "unexpected method",
+        )
+    for name in sorted(ref_names & emit_names):
+        ref_entries = ref_by_name[name]
+        emit_entries = emit_by_name[name]
+        if len(ref_entries) != len(emit_entries):
+            message = (
+                "missing method overload entries"
+                if len(emit_entries) < len(ref_entries)
+                else "unexpected extra method overload entries"
+            )
             add_diff(
                 diffs,
                 "methods",
-                "methods[order]",
-                ref_names,
-                emit_names,
-                "method order differs",
+                f"methods.{name}",
+                len(ref_entries),
+                len(emit_entries),
+                message,
             )
-        else:
-            for name in ref_names:
-                if name not in emit_names:
-                    add_diff(
-                        diffs,
-                        "methods",
-                        f"methods.{name}",
-                        "<method>",
-                        MISSING,
-                        "missing method",
-                    )
-            for name in emit_names:
-                if name not in ref_names:
-                    add_diff(
-                        diffs,
-                        "methods",
-                        f"methods.{name}",
-                        MISSING,
-                        "<method>",
-                        "unexpected method",
-                    )
-    ref_by_name = {
-        name: method
-        for name, method in zip(ref_names, expected)
-        if isinstance(method, dict)
-    }
-    emit_by_name = {
-        name: method
-        for name, method in zip(emit_names, actual)
-        if isinstance(method, dict)
-    }
-    known = {
-        "name",
-        "args",
-        "returns",
-        "actions",
-        "readonly",
-        "events",
-        "recommendations",
-        "desc",
-    }
-    for name in ref_names:
-        if name not in ref_by_name or name not in emit_by_name:
             continue
-        ref_m = ref_by_name[name]
-        emit_m = emit_by_name[name]
-        base = f"methods.{name}"
-        report_extra_fields(
-            diffs,
-            "methods",
-            base,
-            ref_m,
-            emit_m,
-            known,
-            options.ignore_desc,
-        )
-        compare_scalar(
-            diffs,
-            "methods",
-            f"{base}.name",
-            ref_m.get("name", MISSING),
-            emit_m.get("name", MISSING),
-        )
-        compare_args(
-            diffs,
-            ref_m.get("args", MISSING),
-            emit_m.get("args", MISSING),
-            f"{base}.args",
-            options,
-        )
-        compare_returns(
-            diffs,
-            ref_m.get("returns", MISSING),
-            emit_m.get("returns", MISSING),
-            f"{base}.returns",
-            options,
-        )
-        deep_compare(
-            diffs,
-            "methods.actions",
-            f"{base}.actions",
-            ref_m.get("actions", MISSING),
-            emit_m.get("actions", MISSING),
-            ignore_desc=False,
-        )
-        compare_scalar(
-            diffs,
-            "methods.readonly",
-            f"{base}.readonly",
-            ref_m.get("readonly", MISSING),
-            emit_m.get("readonly", MISSING),
-        )
-        compare_event_list(
-            diffs,
-            ref_m.get("events", MISSING),
-            emit_m.get("events", MISSING),
-            "methods.events",
-            f"{base}.events",
-            options,
-        )
-        ref_rec = ref_m.get("recommendations", MISSING)
-        emit_rec = emit_m.get("recommendations", MISSING)
-        if ref_rec is not MISSING or emit_rec is not MISSING:
-            deep_compare(
-                diffs,
-                "methods.recommendations",
-                f"{base}.recommendations",
-                ref_rec,
-                emit_rec,
-                ignore_desc=False,
+        # Match exact JSON-equal overload objects first, independent of array order.
+        unmatched_ref: list[dict[str, Any]] = []
+        unmatched_emit = list(emit_entries)
+        for ref_m in ref_entries:
+            match_idx = next(
+                (
+                    idx
+                    for idx, emit_m in enumerate(unmatched_emit)
+                    if json_equal(ref_m, emit_m)
+                ),
+                None,
             )
-        if not options.ignore_desc:
-            compare_scalar(
-                diffs,
-                "methods",
-                f"{base}.desc",
-                ref_m.get("desc", MISSING),
-                emit_m.get("desc", MISSING),
+            if match_idx is None:
+                unmatched_ref.append(ref_m)
+            else:
+                unmatched_emit.pop(match_idx)
+        if not unmatched_ref:
+            continue
+        # Equal counts leave the same number of unmatched overloads on both sides.
+        # Sort by canonical JSON so pairing (and reported diffs) is deterministic.
+        unmatched_ref.sort(key=lambda m: _canonical_method_key(m, options.ignore_desc))
+        unmatched_emit.sort(key=lambda m: _canonical_method_key(m, options.ignore_desc))
+        multiple = len(ref_entries) > 1
+        for overload_idx, (ref_m, emit_m) in enumerate(
+            zip(unmatched_ref, unmatched_emit)
+        ):
+            base = (
+                f"methods.{name}[{overload_idx}]" if multiple else f"methods.{name}"
             )
+            _compare_method_object(diffs, ref_m, emit_m, base, options)
 
 
 def compare_structs(
@@ -1951,16 +2072,249 @@ def compare_mode(cases: list[Case], args: argparse.Namespace) -> int:
     return 1 if any_error else 0
 
 
+def _self_check_method(
+    name: str,
+    *,
+    args: Optional[list[dict[str, Any]]] = None,
+    returns: Optional[dict[str, Any]] = None,
+    readonly: bool = False,
+) -> dict[str, Any]:
+    return {
+        "name": name,
+        "args": [{"type": "uint64", "name": "x"}] if args is None else args,
+        "returns": {"type": "void"} if returns is None else returns,
+        "actions": {"create": [], "call": ["NoOp"]},
+        "readonly": readonly,
+        "events": [],
+        "recommendations": {},
+    }
+
+
+def _self_check_doc(methods: list[Any]) -> dict[str, Any]:
+    return {
+        "name": "ComparatorSelfCheck",
+        "arcs": [22, 28],
+        "methods": methods,
+        "bareActions": {"create": [], "call": []},
+        "structs": {},
+        "state": {"schema": {}, "keys": {}, "maps": {}},
+        "events": [],
+        "templateVariables": {},
+        "scratchVariables": {},
+    }
+
+
+def run_self_checks() -> int:
+    failures: list[str] = []
+    passed = 0
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal passed
+        if ok:
+            passed += 1
+            print(f"SELF-CHECK PASS: {name}")
+        else:
+            failures.append(name)
+            suffix = f" ({detail})" if detail else ""
+            print(f"SELF-CHECK FAIL: {name}{suffix}")
+
+    def expect_equal(name: str, reference: Any, emitted: Any) -> None:
+        diffs = compare_docs(reference, emitted, CompareOptions())
+        detail = json.dumps([d.to_dict() for d in diffs[:5]], sort_keys=True)
+        check(name, not diffs, detail)
+
+    def expect_diff(
+        name: str,
+        reference: Any,
+        emitted: Any,
+        *,
+        path_contains: Optional[str] = None,
+        message_contains: Optional[str] = None,
+    ) -> None:
+        diffs = compare_docs(reference, emitted, CompareOptions())
+        ok = bool(diffs)
+        if ok and path_contains is not None:
+            ok = any(path_contains in diff.path for diff in diffs)
+        if ok and message_contains is not None:
+            ok = any(message_contains in diff.message for diff in diffs)
+        detail = json.dumps([d.to_dict() for d in diffs[:5]], sort_keys=True)
+        check(name, ok, detail)
+
+    alpha = _self_check_method("alpha")
+    beta = _self_check_method(
+        "beta",
+        args=[{"type": "byte[]", "name": "payload"}],
+        returns={"type": "uint64"},
+    )
+
+    expect_equal(
+        "reordered methods compare equal",
+        _self_check_doc([alpha, beta]),
+        _self_check_doc([beta, alpha]),
+    )
+    overload_u64 = _self_check_method("newRaffle")
+    overload_bytes = _self_check_method(
+        "newRaffle",
+        args=[{"type": "byte[]", "name": "payload"}],
+        returns={"type": "uint64"},
+    )
+    expect_equal(
+        "reordered distinct same-name overloads compare equal",
+        _self_check_doc([overload_u64, overload_bytes]),
+        _self_check_doc([overload_bytes, overload_u64]),
+    )
+    expect_diff(
+        "changed one same-name overload fails",
+        _self_check_doc([overload_u64, overload_bytes]),
+        _self_check_doc(
+            [
+                overload_u64,
+                _self_check_method(
+                    "newRaffle",
+                    args=[{"type": "byte[]", "name": "payload"}],
+                    returns={"type": "byte[]"},
+                ),
+            ]
+        ),
+        path_contains="methods.newRaffle",
+    )
+    expect_diff(
+        "identical duplicate in reference fails even when matched",
+        _self_check_doc([overload_u64, overload_u64]),
+        _self_check_doc([overload_u64, overload_u64]),
+        path_contains="methods.newRaffle",
+        message_contains="duplicate method name in reference JSON",
+    )
+    expect_diff(
+        "identical duplicate in emitted fails even when matched",
+        _self_check_doc([overload_u64, overload_u64]),
+        _self_check_doc([overload_u64, overload_u64]),
+        path_contains="methods.newRaffle",
+        message_contains="duplicate method name in emitted JSON",
+    )
+    expect_diff(
+        "missing method overload fails",
+        _self_check_doc([overload_u64, overload_bytes]),
+        _self_check_doc([overload_u64]),
+        path_contains="methods.newRaffle",
+        message_contains="overload",
+    )
+    expect_diff(
+        "extra method overload fails",
+        _self_check_doc([overload_u64]),
+        _self_check_doc([overload_u64, overload_bytes]),
+        path_contains="methods.newRaffle",
+        message_contains="overload",
+    )
+    expect_diff(
+        "changed method object fails",
+        _self_check_doc([alpha]),
+        _self_check_doc([_self_check_method("alpha", returns={"type": "uint64"})]),
+        path_contains="methods.alpha.returns",
+    )
+    expect_diff(
+        "changed method args order fails",
+        _self_check_doc(
+            [
+                _self_check_method(
+                    "swap",
+                    args=[
+                        {"type": "uint64", "name": "first"},
+                        {"type": "uint64", "name": "second"},
+                    ],
+                )
+            ]
+        ),
+        _self_check_doc(
+            [
+                _self_check_method(
+                    "swap",
+                    args=[
+                        {"type": "uint64", "name": "second"},
+                        {"type": "uint64", "name": "first"},
+                    ],
+                )
+            ]
+        ),
+        path_contains="methods.swap.args",
+    )
+    expect_diff(
+        "duplicate method name in reference fails",
+        _self_check_doc([alpha, alpha]),
+        _self_check_doc([alpha]),
+        path_contains="methods.alpha",
+        message_contains="duplicate method name in reference JSON",
+    )
+    expect_diff(
+        "duplicate method name in emitted fails",
+        _self_check_doc([alpha]),
+        _self_check_doc([alpha, alpha]),
+        path_contains="methods.alpha",
+        message_contains="duplicate method name in emitted JSON",
+    )
+    expect_diff(
+        "missing method name fails",
+        _self_check_doc([alpha, beta]),
+        _self_check_doc([alpha]),
+        path_contains="methods.beta",
+        message_contains="missing method",
+    )
+    expect_diff(
+        "extra method name fails",
+        _self_check_doc([alpha]),
+        _self_check_doc([alpha, beta]),
+        path_contains="methods.beta",
+        message_contains="unexpected method",
+    )
+    expect_diff(
+        "non-object method entry is reported",
+        _self_check_doc([alpha, "not-an-object"]),
+        _self_check_doc([alpha]),
+        message_contains="non-object method entry in reference JSON",
+    )
+    expect_diff(
+        "method entry missing name is reported",
+        _self_check_doc([alpha, {"args": []}]),
+        _self_check_doc([alpha]),
+        message_contains="method entry missing string 'name' in reference JSON",
+    )
+    ref_structs = _self_check_doc([alpha])
+    ref_structs["structs"] = {
+        "Pair": [
+            {"name": "first", "type": "uint64"},
+            {"name": "second", "type": "uint64"},
+        ]
+    }
+    emit_structs = _self_check_doc([alpha])
+    emit_structs["structs"] = {
+        "Pair": list(reversed(ref_structs["structs"]["Pair"]))
+    }
+    expect_diff(
+        "struct field order remains strict",
+        ref_structs,
+        emit_structs,
+        path_contains="structs.Pair",
+    )
+
+    print(f"SELF-CHECK SUMMARY: {passed} passed, {len(failures)} failed")
+    return 0 if not failures else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Compare emitted Akita/xGov ARC-56 artifacts against reference "
-            ".arc56.json files, or audit the reference artifacts."
+            ".arc56.json files, or audit the reference artifacts. Method arrays "
+            "are matched by ABI name (array order ignored), including distinct "
+            "same-name overloads; identical duplicate method objects, overload "
+            "count mismatches, changed method objects/argument/return order, and "
+            "struct field order differences fail."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
             "  arc56_compare.py --report\n"
+            "  arc56_compare.py --self-check\n"
             "  arc56_compare.py --emit-root target/test-out/puya_parity\n"
             "  arc56_compare.py --filter xgov_registry --json\n"
             "  arc56_compare.py --filter akita_staking_pool,xgov_council --summary\n"
@@ -2016,6 +2370,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="audit reference artifact resolution and field/type conventions",
     )
     parser.add_argument(
+        "--self-check",
+        action="store_true",
+        help=(
+            "run synthetic comparator self-checks (order-insensitive methods/"
+            "overloads, strict method/args order, identical duplicates, "
+            "missing/extra names and overload counts) and exit"
+        ),
+    )
+    parser.add_argument(
         "--strict-desc",
         action="store_true",
         help="also compare optional desc fields (ignored by default)",
@@ -2032,6 +2395,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.self_check:
+        return run_self_checks()
     manifest_path = args.manifest
     if not manifest_path.is_absolute():
         manifest_path = Path.cwd() / manifest_path

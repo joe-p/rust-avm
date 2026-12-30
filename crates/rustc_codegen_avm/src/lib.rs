@@ -15,6 +15,7 @@ extern crate rustc_structures;
 
 mod arc56;
 mod attrs;
+mod contract_traits;
 mod layout;
 mod lower;
 mod puya_backend;

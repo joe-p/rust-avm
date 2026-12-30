@@ -787,14 +787,14 @@ pub fn gate_selector(principal_abi: bool) -> &'static [u8; 4] {
 }
 
 // ============================================================================
-// Shared Akita base state and interfaces
+// Shared Akita base contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by the
 /// auction, marketplace, poll and raffle plugins in this group. Each plugin keeps its own
 /// `factory` field directly because the storage key differs (`auction_factory`,
 /// `factory`, `poll_factory`, `raffle_factory`).
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -806,7 +806,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {

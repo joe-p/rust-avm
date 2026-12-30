@@ -7,8 +7,20 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Array, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, String, TxnType,
-    global, gtxn, interface_stub_impl, selector, tx,
+    Address,
+    AppId,
+    Array,
+    AssetId,
+    Bytes,
+    FixedBytes,
+    GlobalState,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    gtxn,
+    selector,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -50,8 +62,6 @@ impl FeeGeneratorState for Subscriptions {}
 
 #[avm_sdk::contract(
     name = "Subscriptions",
-    interfaces = [FeeGeneratorBase],
-    method_order = "explicit_first"
 )]
 impl Subscriptions {
     // --- Private helpers --------------------------------------------------------------------
@@ -1689,4 +1699,4 @@ impl Subscriptions {
 
 }
 
-interface_stub_impl!(FeeGeneratorBase for Subscriptions);
+impl FeeGeneratorBase for Subscriptions {}

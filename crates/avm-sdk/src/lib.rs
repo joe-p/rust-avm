@@ -17,9 +17,8 @@ pub use arrays::{
 };
 pub use avm_macros::{
     address, address_bytes, approval, arc4_struct, bare, base32, base64, clear, compile_contract,
-    contract, contract_state, event, hex, init, interface, interface_stub_impl, intrinsic, logged_assert,
-    logged_err,
-    logicsig, logicsig_address, match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
+    contract, event, hex, init, intrinsic, logged_assert, logged_err, logicsig, logicsig_address,
+    match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
 };
 pub use compiled::{
     APP_PAGE_BYTES, Arc4Create, CompiledContract, EmbeddedContract, GroupedArc4Create, MAX_PROGRAM_BYTES,

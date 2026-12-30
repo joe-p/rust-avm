@@ -31,7 +31,7 @@ pub struct XgovRegistryMock {}
 
 impl XgovRegistryConfigState for XgovRegistryMock {}
 
-#[avm_sdk::contract(name = "XgovRegistryMock", interfaces = [XGovRegistryInterface])]
+#[avm_sdk::contract(name = "XgovRegistryMock")]
 impl XgovRegistryMock {
     #[avm_sdk::init]
     pub fn init(&mut self) {

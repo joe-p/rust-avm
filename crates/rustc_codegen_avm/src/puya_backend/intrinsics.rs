@@ -305,6 +305,11 @@ pub fn intrinsic_skips_arg<'tcx>(
     arg_idx: usize,
     span: Span,
 ) -> bool {
+    if name == "__avm_contract_traits_dispatch" && arg_idx == 0 {
+        // Receiver is `&mut Contract` for a zero-sized contract shell; never forwarded as an
+        // AVM slot to the synthesized trait dispatch calls.
+        return true;
+    }
     if matches!(
         name,
         "template_var_u64"

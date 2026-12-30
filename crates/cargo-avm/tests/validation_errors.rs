@@ -498,11 +498,11 @@ fn rejects_flatten_on_contract_field_with_migration_hint() {
         "reject_flatten_contract_field",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait BaseState {
     #[state(key = "x")]
     fn x(&self) -> GlobalState<u64>;
@@ -525,16 +525,16 @@ pub struct LegacyBase {
 }
 
 #[test]
-fn rejects_state_trait_method_with_body() {
+fn rejects_contract_trait_state_method_with_body() {
     assert_compile_fail_with_sdk(
         "reject_state_trait_method_body",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait BadBodyState {
     #[state(key = "x")]
     fn x(&self) -> GlobalState<u64> {
@@ -547,16 +547,16 @@ pub trait BadBodyState {
 }
 
 #[test]
-fn rejects_state_trait_method_with_parameters() {
+fn rejects_contract_trait_state_method_with_parameters() {
     assert_compile_fail_with_sdk(
         "reject_state_trait_method_params",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait BadParamState {
     #[state(key = "x")]
     fn x(&self, extra: u64) -> GlobalState<u64>;
@@ -567,16 +567,16 @@ pub trait BadParamState {
 }
 
 #[test]
-fn rejects_state_trait_method_with_mut_receiver() {
+fn rejects_contract_trait_state_method_with_mut_receiver() {
     assert_compile_fail_with_sdk(
         "reject_state_trait_method_mut_receiver",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait BadReceiverState {
     #[state(key = "x")]
     fn x(&mut self) -> GlobalState<u64>;
@@ -587,16 +587,16 @@ pub trait BadReceiverState {
 }
 
 #[test]
-fn rejects_state_trait_method_with_unsupported_return_type() {
+fn rejects_contract_trait_state_method_with_unsupported_return_type() {
     assert_compile_fail_with_sdk(
         "reject_state_trait_method_return",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::contract_state;
+use avm_sdk::contract;
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait BadReturnState {
     #[state(key = "x")]
     fn x(&self) -> u64;
@@ -607,39 +607,147 @@ pub trait BadReturnState {
 }
 
 #[test]
-fn rejects_contract_state_on_struct_with_trait_only_diagnostic() {
+fn rejects_state_and_method_on_same_contract_trait_item() {
     assert_compile_fail_with_sdk(
-        "reject_contract_state_on_struct",
+        "reject_state_and_method_same_item",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
-pub struct LegacyState {
+#[contract]
+pub trait BadCombinedItem {
     #[state(key = "x")]
-    pub x: GlobalState<u64>,
+    #[method]
+    fn x(&self) -> GlobalState<u64>;
 }
 "#,
-        "can only be applied to a trait",
+        "cannot be applied to the same item",
     );
 }
 
 #[test]
-fn rejects_contract_state_on_unsupported_item() {
+fn rejects_required_non_method_helper_in_contract_trait() {
     assert_compile_fail_with_sdk(
-        "reject_contract_state_on_fn",
+        "reject_required_trait_helper",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::contract_state;
+use avm_sdk::contract;
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
-pub fn not_a_state() {}
+#[contract]
+pub trait BadRequiredHelper {
+    fn missing(&self, x: u64);
+}
 "#,
-        "can only be applied to a trait",
+        "must have a default body",
+    );
+}
+
+#[test]
+fn rejects_bare_in_contract_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_bare_in_contract_trait",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{bare, contract};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract]
+pub trait BadBareTrait {
+    #[bare]
+    fn bare_hook(&mut self);
+}
+"#,
+        "`#[bare]`",
+    );
+}
+
+#[test]
+fn rejects_init_in_contract_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_init_in_contract_trait",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::{contract, init};
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract]
+pub trait BadInitTrait {
+    #[init]
+    fn init(&mut self);
+}
+"#,
+        "`#[init]`",
+    );
+}
+
+#[test]
+fn rejects_generic_method_bearing_contract_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_generic_method_contract_trait",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::contract;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract]
+pub trait BadGenericTrait<T> {
+    #[method]
+    fn ping(&self, x: T);
+}
+"#,
+        "generic contract trait",
+    );
+}
+
+#[test]
+fn rejects_contract_on_non_struct_impl_or_trait() {
+    assert_compile_fail_with_sdk(
+        "reject_contract_on_fn",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::contract;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract]
+pub fn not_a_contract() {}
+"#,
+        "`struct`, `impl` block, or `trait`",
+    );
+}
+
+#[test]
+fn rejects_interfaces_option_on_contract_impl_with_removed_option_diagnostic() {
+    assert_compile_fail_with_sdk(
+        "reject_interfaces_option",
+        r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::contract;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
+
+#[contract]
+pub trait RemovedInterfacesPeer {
+    #[method]
+    fn ping(&self) -> u64 { 1 }
+}
+
+#[contract]
+pub struct RemovedInterfacesContract;
+
+impl RemovedInterfacesPeer for RemovedInterfacesContract {}
+
+#[contract(name = "RemovedInterfacesContract", interfaces = [RemovedInterfacesPeer])]
+impl RemovedInterfacesContract {}
+"#,
+        "`interfaces = [...]` was removed from `#[contract]`",
     );
 }
 
@@ -649,11 +757,11 @@ fn rejects_duplicate_storage_key_across_state_trait() {
         "reject_duplicate_state_trait_key",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait DupKeyState {
     #[state(key = "shared")]
     fn trait_value(&self) -> GlobalState<u64>;
@@ -683,11 +791,11 @@ fn rejects_duplicate_storage_field_across_state_trait() {
         "reject_duplicate_state_trait_field",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{GlobalState, contract, contract_state};
+use avm_sdk::{GlobalState, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait DupFieldState {
     #[state(key = "trait_key")]
     fn shared(&self) -> GlobalState<u64>;
@@ -711,6 +819,35 @@ impl DupFieldTraitContract {
     );
 }
 
+#[test]
+fn rejects_method_order_on_contract_impl_with_removed_option_diagnostic() {
+    for (name, value) in [
+        ("reject_method_order_explicit_first", "\"explicit_first\""),
+        ("reject_method_order_interfaces_first", "\"interfaces_first\""),
+    ] {
+        assert_compile_fail_with_sdk(
+            name,
+            &format!(
+                r#"#![no_std]
+use core::panic::PanicInfo;
+use avm_sdk::contract;
+#[panic_handler]
+fn panic(_: &PanicInfo) -> ! {{ avm_sdk::abort() }}
+
+#[contract(name = "BadOrder")]
+pub struct BadOrderContract {{}}
+
+#[contract(name = "BadOrder", method_order = {value})]
+impl BadOrderContract {{
+    #[method]
+    pub fn ping(&self) -> u64 {{ 1 }}
+}}
+"#
+            ),
+            "`method_order` is no longer supported in `#[contract]`; remove it. ARC-56 methods are compared order-insensitively by name.",
+        );
+    }
+}
 
 #[test]
 fn rejects_duplicate_storage_prefix_across_state_trait() {
@@ -718,11 +855,11 @@ fn rejects_duplicate_storage_prefix_across_state_trait() {
         "reject_duplicate_state_trait_prefix",
         r#"#![no_std]
 use core::panic::PanicInfo;
-use avm_sdk::{BoxMap, contract, contract_state};
+use avm_sdk::{BoxMap, contract};
 #[panic_handler]
 fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
-#[contract_state]
+#[contract]
 pub trait DupPrefixState {
     #[state(key_prefix = "shared")]
     fn trait_map(&self) -> BoxMap<u64, u64>;
@@ -743,5 +880,18 @@ impl DupPrefixTraitContract {
 }
 "#,
         "duplicate box map prefix",
+    );
+}
+
+#[test]
+fn rejects_non_zst_contract_shell_with_clear_diagnostic() {
+    let root = workspace_root();
+    let fixture_src = root.join("tests/fixtures/non_zst_contract_shell.rs");
+    let lib_rs = fs::read_to_string(&fixture_src)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", fixture_src.display()));
+    assert_compile_fail_with_sdk(
+        "reject_non_zst_contract_shell",
+        &lib_rs,
+        "must be zero-sized",
     );
 }

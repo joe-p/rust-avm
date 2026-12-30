@@ -1364,12 +1364,12 @@ pub fn itxn_reclaim_wallet_escrows(wallet: u64, reclaims: Array<(String, u64, u6
 }
 
 // ---------------------------------------------------------------------------
-// Shared Akita base / fee-generator state and interfaces
+// Shared Akita base / fee-generator contract traits
 // ---------------------------------------------------------------------------
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`) shared by all contracts
-/// in this group through `#[avm_sdk::contract_state]` state traits.
-#[avm_sdk::contract_state]
+/// in this group through `#[avm_sdk::contract]` state traits.
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -1382,7 +1382,7 @@ pub trait AkitaBaseState {
 
 /// Fee-generator base storage (`utils/base-contracts/fee-generator.ts`): adds the Akita DAO
 /// escrow configuration to the classic Akita base storage.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the Akita DAO escrow configuration
     #[state(key = "akita_escrow")]
@@ -1391,7 +1391,7 @@ pub trait FeeGeneratorState: AkitaBaseState {
 
 /// `FactoryContract` storage (`utils/base-contracts/factory.ts`): child contract version and boxed
 /// approval program, composed with the fee-generator base state.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FactoryState: FeeGeneratorState {
     /// the current version of the child contract
     #[state(key = "child_contract_version")]
@@ -1404,7 +1404,7 @@ pub trait FactoryState: FeeGeneratorState {
 
 /// Classic Akita base methods used by `Listing` (which has no `update` /
 /// `updateAkitaDAOEscrow` ABI methods).
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
@@ -1419,7 +1419,7 @@ pub trait AkitaBase: AkitaBaseState {
 }
 
 /// Fee-generator base methods shared by `Meta` (factory contracts use `FactoryBase`).
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
     #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
     fn update_akita_dao_escrow(&self, config: EscrowConfig) {
@@ -1456,7 +1456,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
 
 /// Shared factory base methods and helpers (`utils/base-contracts/factory.ts`), with method
 /// declaration order matching the reference ARC-56 factory ABI order.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FactoryBase: FactoryState {
     /// Chunk `index` (0..3) of the boxed child approval program; empty past the end.
     fn child_approval_chunk(&self, index: u64) -> Bytes {
@@ -1618,7 +1618,7 @@ pub trait FactoryBase: FactoryState {
 }
 
 /// `optin` flow shared by `Listing` and `Auction`.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait ContractWithOptIn {
     #[avm_sdk::method(name = "optin")]
     fn optin(&self, payment: PaymentTransaction, asset: u64) {

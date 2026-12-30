@@ -7,8 +7,16 @@
 use avm_sdk::arc4::{AbiCall, AbiPayment, Arc4Codec};
 use avm_sdk::gtxn::PaymentTxn;
 use avm_sdk::{
-    Address, AppId, Bytes, OnCompletion, String, TxnType, global, interface_stub_impl, itxn,
-    logged_assert, tx,
+    Address,
+    AppId,
+    Bytes,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    itxn,
+    logged_assert,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -34,8 +42,6 @@ impl FactoryState for StakingPoolFactory {}
 
 #[avm_sdk::contract(
     name = "StakingPoolFactory",
-    interfaces = [FactoryBase, FeeGeneratorBase, AkitaBase],
-    method_order = "explicit_first"
 )]
 impl StakingPoolFactory {
     fn poolCreationFee(&self) -> u64 {
@@ -319,6 +325,6 @@ impl StakingPoolFactory {
 
 }
 
-interface_stub_impl!(FactoryBase for StakingPoolFactory);
-interface_stub_impl!(FeeGeneratorBase for StakingPoolFactory);
-interface_stub_impl!(AkitaBase for StakingPoolFactory);
+impl FactoryBase for StakingPoolFactory {}
+impl FeeGeneratorBase for StakingPoolFactory {}
+impl AkitaBase for StakingPoolFactory {}

@@ -40,8 +40,6 @@ impl FactoryState for AuctionFactory {}
 
 #[avm_sdk::contract(
     name = "AuctionFactory",
-    interfaces = [FactoryBase, AuctionFactoryMbr],
-    method_order = "explicit_first"
 )]
 impl AuctionFactory {
     #[avm_sdk::method(name = "create", create = "require")]
@@ -685,5 +683,5 @@ impl AuctionFactory {
     }
 }
 
-avm_sdk::interface_stub_impl!(FactoryBase for AuctionFactory);
-avm_sdk::interface_stub_impl!(AuctionFactoryMbr for AuctionFactory);
+impl FactoryBase for AuctionFactory {}
+impl AuctionFactoryMbr for AuctionFactory {}

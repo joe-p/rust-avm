@@ -10,7 +10,6 @@ use avm_sdk::{
     logged_assert,
 };
 
-use avm_sdk::interface_stub_impl;
 
 #[path = "../../common.rs"]
 mod common;
@@ -39,8 +38,6 @@ impl GateBaseState for MerkleAddressGate {}
 
 #[avm_sdk::contract(
     name = "MerkleAddressGate",
-    interfaces = [GateBase],
-    method_order = "explicit_first"
 )]
 #[allow(non_snake_case)]
 impl MerkleAddressGate {
@@ -118,4 +115,4 @@ impl MerkleAddressGate {
     }
 }
 
-interface_stub_impl!(GateBase for MerkleAddressGate);
+impl GateBase for MerkleAddressGate {}

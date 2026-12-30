@@ -8,8 +8,16 @@
 use avm_sdk::arc4::AbiPayment;
 use avm_sdk::gtxn::{PaymentTransaction, Transaction};
 use avm_sdk::{
-    AppId, Arc4Codec, Bytes, OnCompletion, String, TxnType, global, interface_stub_impl, intrinsics,
-    itxn, tx,
+    AppId,
+    Arc4Codec,
+    Bytes,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    intrinsics,
+    itxn,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -40,8 +48,6 @@ impl ProgramRegistryState for GuildConsensusFactory {}
 
 #[avm_sdk::contract(
     name = "GuildConsensusFactory",
-    interfaces = [ProgramRegistryBase, AkitaBase],
-    method_order = "explicit_first"
 )]
 impl GuildConsensusFactory {
     // LIFE CYCLE METHODS ---------------------------------------------------------------------------
@@ -150,5 +156,5 @@ impl GuildConsensusFactory {
     }
 }
 
-interface_stub_impl!(ProgramRegistryBase for GuildConsensusFactory);
-interface_stub_impl!(AkitaBase for GuildConsensusFactory);
+impl ProgramRegistryBase for GuildConsensusFactory {}
+impl AkitaBase for GuildConsensusFactory {}

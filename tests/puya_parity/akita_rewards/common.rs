@@ -270,12 +270,12 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
 }
 
 // ============================================================================
-// Shared Akita base state and interfaces
+// Shared Akita base contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage (`utils/base-contracts/upgradeable.ts`): shared by all Akita
-/// contracts in this group through `#[avm_sdk::contract_state]` state traits.
-#[avm_sdk::contract_state]
+/// contracts in this group through `#[avm_sdk::contract]` state traits.
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -287,7 +287,7 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` trait getters.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
@@ -312,7 +312,7 @@ pub trait AkitaBase: AkitaBaseState {
 }
 
 /// `BaseRewards` MBR calculation shared across Akita rewards contracts.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait BaseRewards {
     #[avm_sdk::method(readonly)]
     fn mbr(&self, title: String, note: String) -> RewardsMBRData {
@@ -325,7 +325,7 @@ pub trait BaseRewards {
 }
 
 /// `ContractWithOptIn` opt-in flow shared across Akita contracts.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait ContractWithOptIn {
     #[avm_sdk::method]
     fn optIn(&self, payment: PaymentTxn, asset: u64) {

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::{Address, AppId, Array, String, global, interface_stub_impl, selector};
+use avm_sdk::{Address, AppId, Array, String, global, selector};
 
 #[path = "../../common.rs"]
 mod common;
@@ -38,10 +38,7 @@ pub struct StakingPlugin {}
 
 impl AkitaBaseState for StakingPlugin {}
 
-#[avm_sdk::contract(
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
-)]
+#[avm_sdk::contract]
 impl StakingPlugin {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
@@ -273,4 +270,4 @@ impl StakingPlugin {
 
 }
 
-interface_stub_impl!(AkitaBase for StakingPlugin);
+impl AkitaBase for StakingPlugin {}

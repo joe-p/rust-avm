@@ -7,8 +7,17 @@
 use avm_sdk::arc4::{self, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
-    AppId, Arc4Codec, Bytes, GlobalState, OnCompletion, String, TxnType, global,
-    interface_stub_impl, intrinsics, logged_assert, tx,
+    AppId,
+    Arc4Codec,
+    Bytes,
+    GlobalState,
+    OnCompletion,
+    String,
+    TxnType,
+    global,
+    intrinsics,
+    logged_assert,
+    tx,
 };
 
 #[path = "../../common.rs"]
@@ -43,8 +52,6 @@ impl ProgramRegistryState for GuildFactory {}
 
 #[avm_sdk::contract(
     name = "GuildFactory",
-    interfaces = [ProgramRegistryBase, FeeGeneratorBase, AkitaBase],
-    method_order = "explicit_first"
 )]
 impl GuildFactory {
     // =========================================================================
@@ -325,6 +332,6 @@ impl GuildFactory {
     }
 }
 
-interface_stub_impl!(FeeGeneratorBase for GuildFactory);
-interface_stub_impl!(ProgramRegistryBase for GuildFactory);
-interface_stub_impl!(AkitaBase for GuildFactory);
+impl FeeGeneratorBase for GuildFactory {}
+impl ProgramRegistryBase for GuildFactory {}
+impl AkitaBase for GuildFactory {}

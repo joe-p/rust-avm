@@ -7,8 +7,25 @@
 use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction, TransactionBase};
 use avm_sdk::{
-    Address, AppId, Arc4Codec, Array, AssetId, Box, BoxMap, Bytes, GlobalState, OnCompletion, String,
-    TxnType, assert, global, interface_stub_impl, intrinsics, itxn, logged_assert, ops, selector,
+    Address,
+    AppId,
+    Arc4Codec,
+    Array,
+    AssetId,
+    Box,
+    BoxMap,
+    Bytes,
+    GlobalState,
+    OnCompletion,
+    String,
+    TxnType,
+    assert,
+    global,
+    intrinsics,
+    itxn,
+    logged_assert,
+    ops,
+    selector,
     tx,
 };
 
@@ -109,8 +126,6 @@ impl FeeGeneratorState for Raffle {}
 
 #[avm_sdk::contract(
     name = "Raffle",
-    interfaces = [FeeGeneratorBase, AkitaBase, RaffleBase],
-    method_order = "explicit_first"
 )]
 impl Raffle {
     // ---- PRIVATE HELPERS ----
@@ -1009,6 +1024,6 @@ impl Raffle {
     }
 }
 
-interface_stub_impl!(FeeGeneratorBase for Raffle);
-interface_stub_impl!(AkitaBase for Raffle);
-interface_stub_impl!(RaffleBase for Raffle);
+impl FeeGeneratorBase for Raffle {}
+impl AkitaBase for Raffle {}
+impl RaffleBase for Raffle {}

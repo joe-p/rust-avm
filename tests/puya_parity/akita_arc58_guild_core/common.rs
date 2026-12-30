@@ -729,11 +729,11 @@ pub fn release_payer(record: Bytes, owner: Address) -> Address {
 
 
 // ============================================================================
-// Shared guild factory state and interface defaults
+// Shared guild factory contract traits
 // ============================================================================
 
 /// `AkitaBaseContract` storage: shared by Akita contracts through a state trait.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
     #[state(key = "version")]
@@ -745,21 +745,21 @@ pub trait AkitaBaseState {
 }
 
 /// `AkitaBaseFeeGeneratorContract` storage: Akita base plus the configured fee escrow.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     #[state(key = "akita_escrow")]
     fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
 }
 
 /// `GuildProgramRegistry` storage: shared by guild factory contracts.
-#[avm_sdk::contract_state]
+#[avm_sdk::contract]
 pub trait ProgramRegistryState {
     #[state(key_prefix = "p")]
     fn programs(&self) -> BoxMap<String, Bytes>;
 }
 
 /// Shared program-registry helpers and ABI methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait ProgramRegistryBase: ProgramRegistryState {
     fn validate_program_name(&self, name: String) {
         logged_assert!(
@@ -890,7 +890,7 @@ pub trait ProgramRegistryBase: ProgramRegistryState {
 }
 
 /// `AkitaBaseFeeGeneratorContract` methods: fee escrow update shared with guild factory.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
     #[avm_sdk::method(name = "updateAkitaDAOEscrow")]
     fn update_akita_dao_escrow(&self, config: EscrowConfig) {
@@ -903,7 +903,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
 }
 
 /// `AkitaBaseContract` / `UpgradeableAkitaBaseContract` methods.
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait AkitaBase: AkitaBaseState {
     fn get_akita_dao_wallet(&self) -> AppId {
         let (walletID, _) = intrinsics::app_global_get_ex_u64(

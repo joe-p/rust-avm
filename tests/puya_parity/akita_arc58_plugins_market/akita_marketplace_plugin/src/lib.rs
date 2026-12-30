@@ -31,8 +31,6 @@ impl AkitaBaseState for MarketplacePlugin {}
 
 #[avm_sdk::contract(
     name = "MarketplacePlugin",
-    interfaces = [AkitaBase],
-    method_order = "explicit_first"
 )]
 impl MarketplacePlugin {
     #[avm_sdk::method(create = "require")]
@@ -384,4 +382,4 @@ impl MarketplacePlugin {
 
 }
 
-avm_sdk::interface_stub_impl!(AkitaBase for MarketplacePlugin);
+impl AkitaBase for MarketplacePlugin {}

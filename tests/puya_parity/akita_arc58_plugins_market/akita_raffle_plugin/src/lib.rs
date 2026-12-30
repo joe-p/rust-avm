@@ -27,7 +27,7 @@ pub struct RafflePlugin {
     factory: GlobalState<AppId>,
 }
 
-#[avm_sdk::interface]
+#[avm_sdk::contract]
 pub trait RafflePluginTail {
     #[avm_sdk::method(readonly)]
     fn mbr(&self) -> RaffleMBRData {
@@ -43,8 +43,6 @@ impl AkitaBaseState for RafflePlugin {}
 
 #[avm_sdk::contract(
     name = "RafflePlugin",
-    interfaces = [AkitaBase, RafflePluginTail],
-    method_order = "explicit_first"
 )]
 impl RafflePlugin {
     #[avm_sdk::method(create = "require")]
@@ -777,5 +775,5 @@ impl RafflePlugin {
 
 }
 
-avm_sdk::interface_stub_impl!(AkitaBase for RafflePlugin);
-avm_sdk::interface_stub_impl!(RafflePluginTail for RafflePlugin);
+impl AkitaBase for RafflePlugin {}
+impl RafflePluginTail for RafflePlugin {}
