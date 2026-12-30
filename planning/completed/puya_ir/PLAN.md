@@ -14,7 +14,7 @@ Decisions:
 | Optimization policy | Always run Puya `optimization_level = 2` by default, overridable with `AVM_PUYA_OPT_LEVEL`. Run `optimize_program_ir`, `destructure_ssa`, `puya-mir`, `puya-teal`, and `puya-ussemble`. |
 | Migration strategy | Completed: kept the legacy `avm-teal-ir` pipeline temporarily selectable (`AVM_TEAL_BACKEND=legacy|puya`) during bring-up, switched the default to `puya` in Phase 4, and deleted the legacy path/crate/toggle in Phase 5. |
 | Final status (Phase 5) | Default and only backend is `puya` (`rustc_codegen_avm/src/puya_backend/`). `crates/avm-teal-ir/`, legacy MIR lowering (`src/lower.rs` body; shared entry/helpers remain), legacy `src/intrinsics.rs`, and `AVM_TEAL_BACKEND` selection were removed. `AVM_PUYA_OPT_LEVEL` remains (default `2`). |
-| Pinned `puya` submodule | `d975dbe0812919106931f36c09371db55671399b` (`git -C puya rev-parse HEAD`; clean working tree, recorded in Phase 5). |
+| Pinned `puya` submodule | `1e372b1f47a604f5dae3c6dad8b5a3fa526ae364` (`git -C puya rev-parse HEAD`; clean working tree, recorded in Phase 5). |
 | Puya submodule changes | Small generic additions (e.g. reusable SSA/IR builder helpers or pass APIs) are allowed on the fork branch; rustc-specific lowering stays in `rustc_codegen_avm`. |
 | Entry points/scope | One `puya_ir::Program` per approval/clear/logicsig entry. Keep existing rustc MIR validation and `arc56.rs` metadata emission (template-var collection adapted). |
 | Licensing note | `puya` crates are `AGPL-3.0-or-later`; linking them into `rustc_codegen_avm` changes combined distribution obligations. |
@@ -77,7 +77,7 @@ introduce a way to select the new backend during bring-up.
   - [x] Do **not** add `puya-awst` or `puya-compiler`.
 - [x] Add `puya` to root `Cargo.toml`'s `workspace.exclude` so the submodule's own workspace
       resolves independently; update and commit `Cargo.lock`.
-- [x] Record/pin the `puya` submodule commit used for the migration (`d975dbe0812919106931f36c09371db55671399b`).
+- [x] Record/pin the `puya` submodule commit used for the migration (`1e372b1f47a604f5dae3c6dad8b5a3fa526ae364`).
 - [x] Add backend selection plumbing in `rustc_codegen_avm`:
   - [x] `AVM_TEAL_BACKEND=legacy|puya` (default `legacy` during bring-up; default switched to `puya` in Phase 4, then removed entirely in Phase 5).
   - [x] `AVM_PUYA_OPT_LEVEL` (default `2`).
@@ -406,7 +406,7 @@ upstreaming of Puya helpers.
       builds still work.
 - [x] Update `Cargo.lock`; verify `cargo metadata` and pinned `puya` submodule state.
 - [x] If generic helpers/pass APIs were added to the `puya` submodule, ensure they are committed
-      cleanly on the fork branch and record the commit (pinned at `d975dbe0812919106931f36c09371db55671399b`; working tree clean).
+      cleanly on the fork branch and record the commit (pinned at `1e372b1f47a604f5dae3c6dad8b5a3fa526ae364`; working tree clean).
 - [x] Run final verification suite.
 
 ### Exit criteria
@@ -419,7 +419,7 @@ upstreaming of Puya helpers.
 
 ## Final Verification & Parity (Phase 5 — complete)
 
-- **Pinned `puya` submodule:** `d975dbe0812919106931f36c09371db55671399b` (`git -C puya rev-parse HEAD`), `git -C puya status --short` clean (no submodule modifications needed for Phase 5).
+- **Pinned `puya` submodule:** `1e372b1f47a604f5dae3c6dad8b5a3fa526ae364` (`git -C puya rev-parse HEAD`), `git -C puya status --short` clean (no submodule modifications needed for Phase 5).
 - **Legacy removal:** `crates/avm-teal-ir/` deleted; removed from root workspace members and `rustc_codegen_avm` dependencies; `Cargo.lock` regenerated offline with no `avm-teal-ir` package; legacy `crates/rustc_codegen_avm/src/intrinsics.rs` deleted; `crates/rustc_codegen_avm/src/lower.rs` reduced to shared `CompiledAvmCrate`/`canonical_def_path`/`codegen_avm_crate` delegating directly to `puya_backend::lower::compile_avm_crate_puya`; `AVM_TEAL_BACKEND`/`TealBackend` selection removed (`AVM_PUYA_OPT_LEVEL` remains, default 2). No `avm-teal-ir` references remain in workspace code/build config; only intentional historical/migration notes remain in planning docs and `AGENTS.md`.
 - **Final verification commands (all passing):**
   - `cargo +nightly-2026-12-27 build --offline` — passed.
@@ -430,3 +430,4 @@ upstreaming of Puya helpers.
   - **TestNet `algod` verification** (`ALGOD_URL=https://testnet-api.algonode.cloud tests/localnet/verify_teal.sh <teal>`) — all HTTP 200 compile OK: `counter_arc4.approval.teal`, `counter_arc4.clear.teal`, `packed_struct.approval.teal`, `sroa_structs_enums.approval.teal`, `sdk_storage_intrinsics.approval.teal`, `bytes_eq_long.approval.teal`, and Logicsig `lsig_args_simple.lsig.teal`.
   - **SDK/macros offline check:** `avm-sdk` depends only on path `avm-macros`; `avm-macros` has zero external dependencies; fresh `--offline` contract builds succeeded for both examples (and all parity/snapshot fixtures).
 - **Parity results:** 340/340 parity contracts compiled with 0 manifest failures; across the 296 contracts paired against Puya `O2`, assembled approval bytecode was 97,040 B vs. Puya 101,782 B (−4.7%) with 53,374 vs. 49,338 TEAL ops (+8.2%). Inline hints use standard `InlineAttr` semantics (`None`/`Hint` → `None`, `Always` → `Some(true)`, `Never` → `Some(false)`), and `bytes_eq`/`bytes_ne` lower to polymorphic `AVMOp::Eq`/`Neq`.
+- **Puya performance fixes:** `551421f0` replaces quadratic brute-force rotation search with meet-in-the-middle matching (same output) and uses `HashSet` lookups in SSA validation.
