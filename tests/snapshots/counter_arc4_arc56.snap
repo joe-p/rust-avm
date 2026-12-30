@@ -3,7 +3,7 @@ source: crates/cargo-avm/tests/teal_snapshots.rs
 expression: arc56
 ---
 {
-  "arcs": [4, 22, 28, 56],
+  "arcs": [22, 28],
   "name": "Counter",
   "desc": "",
   "methods": [
@@ -15,7 +15,9 @@ expression: arc56
       ],
       "returns": { "type": "uint64", "desc": "" },
       "actions": { "create": [], "call": ["NoOp"] },
-      "readonly": false
+      "readonly": false,
+      "recommendations": {},
+      "events": []
     },
     {
       "name": "get_count",
@@ -23,7 +25,9 @@ expression: arc56
       "args": [],
       "returns": { "type": "uint64", "desc": "" },
       "actions": { "create": [], "call": ["NoOp"] },
-      "readonly": true
+      "readonly": true,
+      "recommendations": {},
+      "events": []
     },
     {
       "name": "set_user",
@@ -32,9 +36,11 @@ expression: arc56
         { "type": "address", "name": "user", "desc": "" },
         { "type": "uint64", "name": "balance", "desc": "" }
       ],
-      "returns": { "type": "UserInfo", "desc": "" },
+      "returns": { "type": "(uint64,uint64)", "struct": "UserInfo", "desc": "" },
       "actions": { "create": [], "call": ["NoOp"] },
-      "readonly": false
+      "readonly": false,
+      "recommendations": {},
+      "events": []
     }
   ],
   "structs": {
@@ -50,7 +56,7 @@ expression: arc56
     },
     "keys": {
       "global": {
-        "count": { "key": "Y291bnQ=", "keyType": "AVMString", "valueType": "uint64" },
+        "count": { "key": "Y291bnQ=", "keyType": "AVMString", "valueType": "AVMUint64" },
         "owner": { "key": "b3duZXI=", "keyType": "AVMString", "valueType": "address" }
       },
       "local": {},
@@ -65,5 +71,6 @@ expression: arc56
     }
   },
   "bareActions": { "create": ["NoOp"], "call": [] },
-  "events": []
+  "events": [],
+  "templateVariables": {}
 }

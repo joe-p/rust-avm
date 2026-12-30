@@ -12,15 +12,208 @@ use puya_ir::visitor::IrVisitor;
 use puya_ir::{IrNode, IrNodeKind, IrType, Program};
 use puya_teal::models::{BytesConstKey, IntConstKey, TealOpKind, TemplateVarOpCode};
 use puya_ussemble::AssembleContext;
+use rustc_middle::ty::{self, Ty, TyCtxt, TypingEnv, UintTy};
 
-/// ARC-56 template variable map: stripped name -> `AVMUint64` / `AVMBytes`.
+use crate::attrs;
+
+/// ARC-56 template variable AVM execution types: stripped name -> `AVMUint64` / `AVMBytes`.
+///
+/// This legacy map is what TEAL/IR scanning can infer without Rust type information. Typed
+/// template-variable capture keeps the concrete ARC-56 display type separately in
+/// [`TemplateVarTypes`].
 pub type TemplateVars = BTreeMap<String, &'static str>;
+
+/// Typed ARC-56 template variable display types: stripped name -> ARC-56 type string
+/// (e.g. `address`, `string`, `byte[32]`, `uint64`, `bool`, `AVMBytes`, or a struct name).
+pub type TemplateVarTypes = BTreeMap<String, String>;
 
 const ARC56_UINT64: &str = "AVMUint64";
 const ARC56_BYTES: &str = "AVMBytes";
 
-fn strip_tmpl_prefix(name: &str) -> String {
+/// Strips the default `TMPL_` prefix once, yielding the ARC-56 `templateVariables` key.
+pub fn strip_tmpl_prefix(name: &str) -> String {
     name.strip_prefix("TMPL_").unwrap_or(name).to_string()
+}
+
+/// Maps a pure Rust ADT description to an ARC-56 template-variable display type.
+///
+/// The raw native byte/string/bigint types use the reference AVM labels where the template
+/// value is a native AVM slot rather than an ARC-4 encoded value:
+/// - `Address` -> `address`
+/// - native `String` -> `string`
+/// - `FixedBytes<N>` -> `byte[N]`
+/// - `Bytes` / `BigUInt` -> `AVMBytes`
+/// - `AppId` / `AssetId` -> `uint64`
+/// - `#[arc4_struct]` / `#[packed]` named structs -> their struct name
+///
+/// Returns `None` for ADTs with no known display mapping so callers can fall back to the AVM
+/// execution label (`AVMUint64` / `AVMBytes`).
+fn display_type_for_adt_path(
+    path: &str,
+    consts: &[Option<u64>],
+    is_opaque_bytes: bool,
+    is_named_struct: bool,
+    struct_name: &str,
+) -> Option<String> {
+    if is_opaque_bytes {
+        if path.ends_with("::Address") {
+            return Some("address".to_string());
+        }
+        if path.ends_with("::String") {
+            return Some("string".to_string());
+        }
+        if path.ends_with("::FixedBytes") {
+            return consts
+                .first()
+                .copied()
+                .flatten()
+                .map(|n| format!("byte[{n}]"));
+        }
+        if path.ends_with("::Bytes") || path.ends_with("::BigUInt") {
+            return Some(ARC56_BYTES.to_string());
+        }
+        // Other opaque byte handles map to native AVM bytes.
+        return Some(ARC56_BYTES.to_string());
+    }
+    if path.ends_with("::arc4::UInt") {
+        return consts
+            .first()
+            .copied()
+            .flatten()
+            .map(|bits| format!("uint{bits}"));
+    }
+    if path.ends_with("::arc4::UFixed") {
+        let bits = consts.first().copied().flatten();
+        let m = consts.get(1).copied().flatten();
+        return match (bits, m) {
+            (Some(bits), Some(m)) => Some(format!("ufixed{bits}x{m}")),
+            _ => None,
+        };
+    }
+    if path.ends_with("::arc4::Bool") {
+        return Some("bool".to_string());
+    }
+    if path.ends_with("::arc4::String") {
+        return Some("string".to_string());
+    }
+    if path.ends_with("::DynamicBytes") {
+        return Some("byte[]".to_string());
+    }
+    if path.ends_with("::AppId") || path.ends_with("::AssetId") {
+        return Some("uint64".to_string());
+    }
+    if is_named_struct {
+        return Some(struct_name.to_string());
+    }
+    None
+}
+
+fn display_type_for_primitive(name: &str) -> Option<String> {
+    let display = match name {
+        "bool" => "bool",
+        "u8" => "uint8",
+        "u16" => "uint16",
+        "u32" => "uint32",
+        "u64" | "usize" => "uint64",
+        _ => return None,
+    };
+    Some(display.to_string())
+}
+
+/// Derives the ARC-56 template-variable display type for a monomorphized Rust type.
+///
+/// This is intentionally independent of the AVM execution slot type: callers still lower the
+/// template variable as `uint64` or `bytes` based on the intrinsic used. Returns `None` when no
+/// concrete display mapping is known (fallback to the collected `AVMUint64`/`AVMBytes` label).
+pub fn template_var_display_type<'tcx>(tcx: TyCtxt<'tcx>, ty: Ty<'tcx>) -> Option<String> {
+    let ty = tcx.normalize_erasing_regions(
+        TypingEnv::fully_monomorphized(),
+        ty::Unnormalized::new_wip(ty),
+    );
+    match ty.kind() {
+        ty::Bool => display_type_for_primitive("bool"),
+        ty::Uint(UintTy::U8) => display_type_for_primitive("u8"),
+        ty::Uint(UintTy::U16) => display_type_for_primitive("u16"),
+        ty::Uint(UintTy::U32) => display_type_for_primitive("u32"),
+        ty::Uint(UintTy::U64) => display_type_for_primitive("u64"),
+        ty::Uint(UintTy::Usize) => display_type_for_primitive("usize"),
+        ty::Tuple(elems) if elems.is_empty() => Some("void".to_string()),
+        ty::Tuple(elems) => {
+            let mut parts = Vec::with_capacity(elems.len());
+            for elem in elems {
+                parts.push(template_var_display_type(tcx, elem)?);
+            }
+            Some(format!("({})", parts.join(",")))
+        }
+        ty::Array(elem, len_const) => {
+            let len = len_const.try_to_target_usize(tcx)?;
+            if matches!(elem.kind(), ty::Uint(UintTy::U8)) {
+                Some(format!("byte[{len}]"))
+            } else {
+                Some(format!("{}[{len}]", template_var_display_type(tcx, elem)?))
+            }
+        }
+        ty::Adt(adt_def, args) => {
+            let path = crate::lower::canonical_def_path(tcx, adt_def.did());
+            if (path.ends_with("::AvmVec")
+                || path.ends_with("::Array")
+                || path.ends_with("::ImmutableArray")
+                || path.ends_with("::ReferenceArray"))
+                && let Some(elem_ty) = args.types().next()
+            {
+                return Some(format!(
+                    "{}[]",
+                    template_var_display_type(tcx, elem_ty)?
+                ));
+            }
+            if (path.ends_with("::FixedArray") || path.ends_with("::ImmutableFixedArray"))
+                && let Some(elem_ty) = args.types().next()
+            {
+                let n = args
+                    .consts()
+                    .next()
+                    .and_then(|c| c.try_to_target_usize(tcx))?;
+                return Some(format!(
+                    "{}[{n}]",
+                    template_var_display_type(tcx, elem_ty)?
+                ));
+            }
+            let consts: Vec<Option<u64>> = args
+                .consts()
+                .take(2)
+                .map(|c| c.try_to_target_usize(tcx))
+                .collect();
+            let named_struct = attrs::is_arc4_struct(tcx, adt_def.did())
+                || attrs::is_packed_struct(tcx, adt_def.did());
+            let struct_name = tcx.item_name(adt_def.did()).to_string();
+            display_type_for_adt_path(
+                &path,
+                &consts,
+                attrs::is_opaque_bytes(tcx, adt_def.did()),
+                named_struct,
+                &struct_name,
+            )
+        }
+        _ => None,
+    }
+}
+
+/// Resolves typed display metadata for the final collected template variables, falling back
+/// to the AVM execution label for any variable without captured Rust type information.
+pub fn resolve_template_var_types(
+    template_vars: &TemplateVars,
+    captured: &TemplateVarTypes,
+) -> TemplateVarTypes {
+    template_vars
+        .iter()
+        .map(|(name, avm_type)| {
+            let display = captured
+                .get(name)
+                .cloned()
+                .unwrap_or_else(|| (*avm_type).to_string());
+            (name.clone(), display)
+        })
+        .collect()
 }
 
 /// Maps a Puya IR type to the ARC-56 `templateVariables.*.type` string.
@@ -442,4 +635,105 @@ mod tests {
             ]
         );
     }
+    #[test]
+    fn display_type_mapping_covers_typed_template_vars() {
+        assert_eq!(display_type_for_primitive("u64").as_deref(), Some("uint64"));
+        assert_eq!(display_type_for_primitive("u8").as_deref(), Some("uint8"));
+        assert_eq!(display_type_for_primitive("bool").as_deref(), Some("bool"));
+        assert_eq!(display_type_for_primitive("i64"), None);
+        let opaque = |path: &str, consts: &[Option<u64>]| {
+            display_type_for_adt_path(path, consts, true, false, "")
+        };
+        assert_eq!(
+            opaque("avm_sdk::types::Address", &[]).as_deref(),
+            Some("address")
+        );
+        assert_eq!(
+            opaque("avm_sdk::types::String", &[]).as_deref(),
+            Some("string")
+        );
+        assert_eq!(
+            opaque("avm_sdk::types::FixedBytes", &[Some(32)]).as_deref(),
+            Some("byte[32]")
+        );
+        assert_eq!(
+            opaque("avm_sdk::types::Bytes", &[]).as_deref(),
+            Some("AVMBytes")
+        );
+        assert_eq!(
+            opaque("avm_sdk::types::BigUInt", &[]).as_deref(),
+            Some("AVMBytes")
+        );
+        assert_eq!(
+            display_type_for_adt_path("avm_sdk::types::AppId", &[], false, false, "").as_deref(),
+            Some("uint64")
+        );
+        assert_eq!(
+            display_type_for_adt_path("avm_sdk::types::AssetId", &[], false, false, "").as_deref(),
+            Some("uint64")
+        );
+        assert_eq!(
+            display_type_for_adt_path("avm_sdk::arc4::UInt", &[Some(64)], false, false, "")
+                .as_deref(),
+            Some("uint64")
+        );
+        assert_eq!(
+            display_type_for_adt_path(
+                "avm_sdk::arc4::UFixed",
+                &[Some(64), Some(2)],
+                false,
+                false,
+                ""
+            )
+            .as_deref(),
+            Some("ufixed64x2")
+        );
+        assert_eq!(
+            display_type_for_adt_path("avm_sdk::arc4::Bool", &[], false, false, "").as_deref(),
+            Some("bool")
+        );
+        assert_eq!(
+            display_type_for_adt_path("avm_sdk::arc4::String", &[], false, false, "").as_deref(),
+            Some("string")
+        );
+        assert_eq!(
+            display_type_for_adt_path(
+                "contract::ATuple",
+                &[],
+                false,
+                true,
+                "ATuple"
+            )
+            .as_deref(),
+            Some("ATuple")
+        );
+        assert_eq!(
+            display_type_for_adt_path("contract::Custom", &[], false, false, "Custom"),
+            None
+        );
+    }
+
+    #[test]
+    fn resolves_typed_display_types_with_avm_fallback() {
+        let mut vars = TemplateVars::new();
+        vars.insert("CALLER".to_string(), "AVMBytes");
+        vars.insert("COUNT".to_string(), "AVMUint64");
+        vars.insert("RAW".to_string(), "AVMBytes");
+        let mut captured = TemplateVarTypes::new();
+        captured.insert("CALLER".to_string(), "address".to_string());
+        captured.insert("COUNT".to_string(), "uint64".to_string());
+        // Captured keys absent from the final TEAL scan are ignored.
+        captured.insert("DEAD".to_string(), "bool".to_string());
+
+        let resolved = resolve_template_var_types(&vars, &captured);
+        assert_eq!(
+            resolved.into_iter().collect::<Vec<_>>(),
+            vec![
+                ("CALLER".to_string(), "address".to_string()),
+                ("COUNT".to_string(), "uint64".to_string()),
+                ("RAW".to_string(), "AVMBytes".to_string()),
+            ]
+        );
+    }
+
 }

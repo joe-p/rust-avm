@@ -1,5 +1,34 @@
 # ARC-56 Spec Compliance & 1:1 Port Parity Plan (`rust-avm`)
 
+## Completion summary (2026-12-30)
+
+Status: **complete** — all phases implemented; no runtime/opcode changes (metadata-only).
+
+- **Reference parity:** **98/98** Akita-sc + xGov-beta-sc reference contracts match
+  semantically with **0 diffs** (the 2 Akita LogicSig passkey contracts have no
+  `.arc56.json` reference). Pre-fix audit and baseline diff analysis:
+  [`REFERENCE_AUDIT.md`](REFERENCE_AUDIT.md) and
+  [`FULL_DIFF_REPORT.md`](FULL_DIFF_REPORT.md).
+- **Full parity suite:** all **445** compiled parity contracts pass, and the parity test runs
+  both `tests/puya_parity/arc56_compare.py` (semantic 1:1 diff) and
+  `tests/puya_parity/arc56_validate.py` (ARC-56 schema/type validator) over
+  `target/test-out/puya_parity`.
+- **Tests/scripts added or updated:** `tests/puya_parity/arc56_compare.py`,
+  `tests/puya_parity/arc56_validate.py`, `tests/fixtures/keyword_field_names.rs`,
+  `tests/fixtures/template_var_types.rs`, `crates/cargo-avm/tests/arc56_conformance.rs`,
+  `crates/cargo-avm/tests/template_var_types.rs`, plus ARC-56/storage/template-var unit tests
+  in `arc56.rs`, `template_vars.rs`, and `avm-macros`.
+- **Snapshots:** `tests/snapshots/counter_arc4_arc56.snap` updated intentionally
+  (`arcs: [22, 28]`, expanded return `type` + `"struct"`, method `recommendations`/`events`,
+  native `AVMUint64` state value, always-present `templateVariables: {}`).
+- **Bytecode:** metadata-only compiler changes leave TEAL/bytecode sizes unchanged. The one
+  port-level dispatch-order fix (`xgov_registry_mock` matching reference method order) reduces
+  approval bytecode from 7167 B to 7148 B (`1120` vs `1137` TEAL ops), verified `OK` by
+  `algod`; all other `BENCHMARKS.md` rows are unchanged (total parity approval bytecode
+  `-5 B`).
+- **Non-goal retained:** doc-comment `desc` prose extraction remains out of scope; empty
+  optional `desc` is ARC-56 compliant.
+
 ## 1. Purpose
 
 The Akita-sc (`95` production contracts) and xGov (`5` contracts) ports exposed concrete
@@ -14,18 +43,20 @@ The end-state goal of this plan is two-fold:
    against their reference `.arc56.json` artifacts in `tests/references/akita-sc` and
    `tests/references/xgov-beta-sc`, enforced by automated tests.
 
-This plan is metadata-focused and does **not** change contract runtime behavior or emitted TEAL
-bytecode sizes.
+This plan is metadata-focused and does **not** change contract runtime behavior; metadata-only
+compiler changes leave emitted TEAL/bytecode sizes unchanged (one port-level interface dispatch
+order alignment for `xgov_registry_mock` reduced its approval bytecode by 19 B; see the
+completion summary).
 
 **Related plans/harnesses:**
-- [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
+- [`../../todo/abi_ergonomics/PLAN.md`](../../todo/abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
   ergonomics (independent, split out from this work)
-- [`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md) — storage-aware
+- [`../../todo/inheritance_ergonomics/PLAN.md`](../../todo/inheritance_ergonomics/PLAN.md) — storage-aware
   contract composition (coordinate recursive storage metadata with Phase 2)
 - [`../../adrs/0001-defer-interface-impl.md`](../../adrs/0001-defer-interface-impl.md) — ADR on
   explicit interface composition
-- [`../../completed/puyapy_frontend_parity/PLAN.md`](../../completed/puyapy_frontend_parity/PLAN.md) — prior frontend gap plan
-- [`../../completed/puya_parity/PLAN.md`](../../completed/puya_parity/PLAN.md) — parity corpus and harness
+- [`../puyapy_frontend_parity/PLAN.md`](../puyapy_frontend_parity/PLAN.md) — prior frontend gap plan
+- [`../puya_parity/PLAN.md`](../puya_parity/PLAN.md) — parity corpus and harness
 - `tests/puya_parity/manifest.tsv` / `tests/puya_parity/compare.py` / `BENCHMARKS.md`
 - `tests/puya_parity/akita_PORTING.md` — conventions from the 95-contract Akita port
 
@@ -110,7 +141,7 @@ Known deviations from the ARC-56 spec (`ARCs/arc-0056.md`) and reference artifac
 ### 3.2 Non-goals
 
 - No C2C / inner-transaction builder or typed call-client ergonomics work (tracked separately
-  in [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md)).
+  in [`../../todo/abi_ergonomics/PLAN.md`](../../todo/abi_ergonomics/PLAN.md)).
 - No replacement of `Arc4Codec`, existing ABI encoding/routing, or the `compile_contract!`
   artifact pipeline.
 - No new AVM opcodes or runtime semantic changes.
@@ -155,17 +186,17 @@ Use context-aware helpers:
 
 **Tasks:**
 
-- [ ] Refactor `ty_to_arc56` into structured/context-aware functions; preserve struct
+- [x] Refactor `ty_to_arc56` into structured/context-aware functions; preserve struct
       disambiguation and cross-module naming (`sub::StructTwo` etc.).
-- [ ] Render `"struct": "<Name>"` alongside expanded `"type"` for methods/returns/events.
-- [ ] Add unit tests in `arc56`/core fixtures for:
-  - [ ] direct struct arg/return;
-  - [ ] tuple/array containing struct;
-  - [ ] nested `#[arc4_struct]` and `#[packed]` structs;
-  - [ ] type alias to struct;
-  - [ ] >15 ABI argument packing behavior unaffected (selectors computed from canonical types
+- [x] Render `"struct": "<Name>"` alongside expanded `"type"` for methods/returns/events.
+- [x] Add unit tests in `arc56`/core fixtures for:
+  - [x] direct struct arg/return;
+  - [x] tuple/array containing struct;
+  - [x] nested `#[arc4_struct]` and `#[packed]` structs;
+  - [x] type alias to struct;
+  - [x] >15 ABI argument packing behavior unaffected (selectors computed from canonical types
         remain identical).
-- [ ] Verify selectors and TEAL remain byte-for-byte unchanged for all existing fixtures
+- [x] Verify selectors and TEAL remain byte-for-byte unchanged for all existing fixtures
       (metadata-only change).
 
 **Exit criteria:**
@@ -186,24 +217,24 @@ storage values.
 
 **Tasks:**
 
-- [ ] Build an explicit table of storage encodings for `GlobalState`, `LocalState`, `Box`,
+- [x] Build an explicit table of storage encodings for `GlobalState`, `LocalState`, `Box`,
       `BoxMap`, `GlobalMap`, `LocalMap`, `BoxVec`, `BoxRef`:
-  - [ ] raw uint64-slot values (`u64`, `bool`, maybe `u8`-classification audit) → `AVMUint64`
+  - [x] raw uint64-slot values (`u64`, `bool`, maybe `u8`-classification audit) → `AVMUint64`
         (or preserve ABI type only when Puya/reference expects encoded/narrow type — confirm
         against reference `out_O2`/Akita/xGov ARC-56 artifacts);
-  - [ ] native `String` → `AVMString`, native `Bytes`/`Address`/raw byte storage →
+  - [x] native `String` → `AVMString`, native `Bytes`/`Address`/raw byte storage →
         `AVMBytes` or static `address`/`byte[N]` where spec/reference requires and encoding is
         identical;
-  - [ ] ARC-4 encoded structs/arrays/tuples → struct names / expanded ABI types per ARC-56
+  - [x] ARC-4 encoded structs/arrays/tuples → struct names / expanded ABI types per ARC-56
         storage rules;
-  - [ ] box/map keys: native key bytes vs ARC-4 encoded keys (audit `storage.rs` key encoding
+  - [x] box/map keys: native key bytes vs ARC-4 encoded keys (audit `storage.rs` key encoding
         and match reference/Akita/xGov conventions).
-- [ ] Add `storage_type_to_arc56` (or context parameter) rather than reusing method/abi type
+- [x] Add `storage_type_to_arc56` (or context parameter) rather than reusing method/abi type
       rendering blindly; keep `keyType`/`valueType`/`prefix` rendering consistent.
-- [ ] Add fixtures covering `GlobalState<String>`, `GlobalState<u64>`, `GlobalState<Address>`,
+- [x] Add fixtures covering `GlobalState<String>`, `GlobalState<u64>`, `GlobalState<Address>`,
       `GlobalState<Arc4Struct>`, `BoxMap<Address, u64>`, `LocalMap<u64, String>`,
       `Box<Bytes>`, `BoxVec<T>`, and raw vs ARC-4 encoded values.
-- [ ] Update existing expectations in `crates/cargo-avm/tests/puya_parity.rs`
+- [x] Update existing expectations in `crates/cargo-avm/tests/puya_parity.rs`
       (`storage_local_map_uint64`, `storage_global_map_account_struct`, etc.) and
       `tests/snapshots/counter_arc4_arc56.snap` only after validating the mapping against
       reference semantics.
@@ -245,12 +276,14 @@ collapsing all bytes-like variables to `AVMBytes`.
 
 **Tasks:**
 
-- [ ] Implement typed capture and thread into `TemplateVars` / ARC-56 emission.
-- [ ] Audit `Address`, `String`, `FixedBytes<N>`, `Bytes`, `bool`, `u64`, `AppId`, `AssetId`,
+- [x] Implement typed capture and thread into `TemplateVars` / ARC-56 emission.
+- [x] Audit `Address`, `String`, `FixedBytes<N>`, `Bytes`, `bool`, `u64`, `AppId`, `AssetId`,
       `BigUInt`, struct/ARC4 template vars against reference Akita/xGov/Puya metadata.
-- [ ] Add fixtures with `template_var::<Address>`, `template_var::<String>`,
+- [x] Add fixtures with `template_var::<Address>`, `template_var::<String>`,
       `template_var::<u64>`, `template_var::<FixedBytes<...>>`, and ARC-4 template vars.
-- [ ] Update `deploy_template_variables` checks and `compiled_contract_embedding` tests.
+- [x] Update `deploy_template_variables` checks and `compiled_contract_embedding` tests.
+      (Existing checks remain valid; added `avm-macros` unit tests for typed classification and
+      `crates/cargo-avm/tests/template_var_types.rs` compilation coverage.)
 
 **Exit criteria:**
 - `SUNSET_CALLER`-style `template_var::<Address>` emits `"address"` (or whatever exact
@@ -271,17 +304,18 @@ identifiers or an explicit rename attribute.
 
 **Tasks:**
 
-- [ ] Check whether `pub r#type: u8` works through `#[arc4_struct]` and ARC-56 emission;
+- [x] Check whether `pub r#type: u8` works through `#[arc4_struct]` and ARC-56 emission;
       if yes, document and migrate `StakingPoolState`/fixtures to use `r#type` while preserving
       key/ARC-56 field name `"type"`.
-- [ ] If raw identifiers are not supported by the macro token paths (selector generation, field
+- [x] If raw identifiers are not supported by the macro token paths (selector generation, field
       accessors), add explicit field metadata support, e.g.
       `#[arc4_field(name = "type")]` (and/or `#[arc4_struct(field(...))]`), and make the
       selector/encoder/accessors/ARC-56 use the overridden name.
-- [ ] Add a regression fixture with a struct field named `type` and verify: ARC-56 struct field
+      *Not needed:* raw identifiers are supported end-to-end, so no rename attribute was added.
+- [x] Add a regression fixture with a struct field named `type` and verify: ARC-56 struct field
       is `"type"`, selectors match reference signature expansion, field accessors/mutation work,
       and no generated code uses the Rust keyword illegally.
-- [ ] Update `tests/puya_parity/akita_staking_pool` (and any other `type_` occurrences across
+- [x] Update `tests/puya_parity/akita_staking_pool` (and any other `type_` occurrences across
       Akita and xGov ports) once the rename mechanism is adopted.
 
 **Exit criteria:**
@@ -297,35 +331,35 @@ identifiers or an explicit rename attribute.
 
 **Tasks:**
 
-- [ ] Add/expand JSON-based ARC-56 validation in `crates/cargo-avm/tests/` (avoid brittle
+- [x] Add/expand JSON-based ARC-56 validation in `crates/cargo-avm/tests/` (avoid brittle
       substring checks for new assertions where possible):
-  - [ ] every `Method.args[]/returns` and `Event.args[]` `type` must be a valid ABIType string
+  - [x] every `Method.args[]/returns` and `Event.args[]` `type` must be a valid ABIType string
         (expanded, no bare struct names), and `"struct"` must reference an entry in `structs`;
-  - [ ] storage `valueType`/`keyType` obey the audited AVM/ABI/struct rules;
-  - [ ] template variables preserve declared types;
-  - [ ] optional fields (`desc`, `readonly`, `events`, etc.) remain spec-shaped.
-- [ ] Add an automated **1:1 ARC-56 parity check** (in `crates/cargo-avm/tests/puya_parity.rs`
+  - [x] storage `valueType`/`keyType` obey the audited AVM/ABI/struct rules;
+  - [x] template variables preserve declared types;
+  - [x] optional fields (`desc`, `readonly`, `events`, etc.) remain spec-shaped.
+- [x] Add an automated **1:1 ARC-56 parity check** (in `crates/cargo-avm/tests/puya_parity.rs`
       and/or a dedicated verification script/test) comparing every compiled **Akita** and
       **xGov** contract port's emitted `.arc56.json` against its reference `.arc56.json` in
       `tests/references/akita-sc` and `tests/references/xgov-beta-sc`:
-  - [ ] compare all semantic ARC-56 fields 1:1: `name`, `arcs`, `methods` (name, arg
+  - [x] compare all semantic ARC-56 fields 1:1: `name`, `arcs`, `methods` (name, arg
         `name`/`type`/`struct`/`defaultValue`, return `type`/`struct`, `actions`, `readonly`,
         `events`), `bareActions`, `structs` (names and ordered field `name`/`type`), `state`
         (`schema`, `keys`, `maps`), `events`, and `templateVariables`;
-  - [ ] ignore only compiler/build-specific fields (`byteCode`, `source`, `sourceInfo`,
+  - [x] ignore only compiler/build-specific fields (`byteCode`, `source`, `sourceInfo`,
         `compilerInfo`), JSON key ordering, and optional `desc` text;
-  - [ ] audit and resolve every remaining compiler-level or port-level diff across all Akita
+  - [x] audit and resolve every remaining compiler-level or port-level diff across all Akita
         (`95`) and xGov (`5`) contracts so every ported contract achieves a clean 1:1 match.
-- [ ] Update intentional snapshot changes:
-  - [ ] `tests/snapshots/counter_arc4_arc56.snap`
-  - [ ] `crates/cargo-avm/tests/teal_snapshots.rs` assertions
-  - [ ] `crates/cargo-avm/tests/puya_parity.rs` `check_arc56` expected patterns
+- [x] Update intentional snapshot changes:
+  - [x] `tests/snapshots/counter_arc4_arc56.snap`
+  - [x] `crates/cargo-avm/tests/teal_snapshots.rs` assertions (verified; unchanged)
+  - [x] `crates/cargo-avm/tests/puya_parity.rs` `check_arc56` expected patterns
         (`storage_local_map_uint64`, `storage_global_map_account_struct`,
         `devportal_abimethod_options`, `arc_56`, etc.)
-  - [ ] `crates/cargo-avm/tests/interface_stubs.rs`, `arc56_event_scoping.rs`,
-        `compiled_contract_embedding.rs` if affected
-- [ ] Update `AGENTS.md` ARC-56 notes and any docs that describe storage/type metadata.
-- [ ] Run full verification:
+  - [x] `crates/cargo-avm/tests/interface_stubs.rs`, `arc56_event_scoping.rs`,
+        `compiled_contract_embedding.rs` if affected (verified; unaffected)
+- [x] Update `AGENTS.md` ARC-56 notes and any docs that describe storage/type metadata.
+- [x] Run full verification:
   ```bash
   cargo +nightly-2026-12-27 build --offline
   cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings
@@ -333,7 +367,7 @@ identifiers or an explicit rename attribute.
   cargo +nightly-2026-12-27 test --offline -p cargo-avm --test puya_parity
   python3 tests/puya_parity/compare.py
   ```
-- [ ] Confirm bytecode sizes are unchanged in `compare.py` (metadata-only changes should not
+- [x] Confirm bytecode sizes are unchanged in `compare.py` (metadata-only changes should not
       alter TEAL).
 
 **Exit criteria:** full workspace + parity suite green; **100% of `akita` and `xgov` contract

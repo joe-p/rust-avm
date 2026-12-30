@@ -103,7 +103,7 @@ impl LockedTokenGuildConsensus {
                 account,
                 StakeInfo {
                     asset: self.votingAsset.value().0,
-                    type_: arc4::UInt8::from_u64(STAKING_TYPE_LOCK),
+                    r#type: arc4::UInt8::from_u64(STAKING_TYPE_LOCK),
                 },
             ),
         );

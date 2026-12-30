@@ -16,7 +16,7 @@ multi-transaction inner groups. It does **not** change contract runtime behavior
 operations.
 
 **Related plans/harnesses:**
-- [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
+- [`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
   Akita/xGov spec parity (independent, split out from this work)
 - [`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md) — storage-aware
   contract composition
@@ -90,7 +90,7 @@ Concrete gaps exposed by Akita:
 ### 3.2 Non-goals
 
 - No ARC-56 metadata compliance or 1:1 spec parity work (tracked separately in
-  [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md)).
+  [`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md)).
 - No Python-style classes/multiple inheritance/MRO or dynamic dispatch.
 - No replacement of `Arc4Codec`, existing ABI encoding/routing, or the `compile_contract!`
   artifact pipeline.
@@ -308,7 +308,7 @@ reduced; full workspace + parity suite green with no size regressions.
 | **Phase 4** Pilot Akita/xGov migration + docs | Phases 1–3 | final ergonomics acceptance | Akita group `common.rs`/contracts, docs |
 
 This plan can execute completely in parallel with
-[`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) (no shared files except if Phase 2
+[`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md) (no shared files except if Phase 2
 touches selector plumbing in `crates/rustc_codegen_avm/src/puya_backend/intrinsics.rs`).
 
 ---

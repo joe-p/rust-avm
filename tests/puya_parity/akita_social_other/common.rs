@@ -308,7 +308,7 @@ pub struct ViewPayWallValue {
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct tipMBRInfo {
-    pub type_: arc4::UInt8,
+    pub r#type: arc4::UInt8,
     pub arc58: u64,
 }
 
@@ -340,7 +340,7 @@ pub struct PostValue {
     pub postType: arc4::UInt8,
     pub creatorFlags: u64,
     pub moderatorFlags: u64,
-    pub ref_: Bytes,
+    pub r#ref: Bytes,
 }
 
 #[avm_sdk::arc4_struct]

@@ -315,6 +315,36 @@ fn bytecode_bytes_from_map(map_json: &str) -> usize {
     mappings.split(';').count()
 }
 
+fn run_python_artifact_check(root: &Path, script_rel: &str, extra_args: &[String]) -> String {
+    let script = root.join(script_rel);
+    assert!(
+        script.exists(),
+        "expected Python artifact check script at {}",
+        script.display()
+    );
+    let output = Command::new("python3")
+        .current_dir(root)
+        .arg(&script)
+        .args(extra_args)
+        .output()
+        .unwrap_or_else(|err| {
+            panic!(
+                "failed to invoke `python3 {}`: {err}\n\
+                 python3 is required to validate emitted ARC-56 artifacts; ensure it is installed and on PATH",
+                script.display()
+            )
+        });
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "`{}` failed with status {}\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+        script.display(),
+        output.status
+    );
+    stdout.into_owned()
+}
+
 #[test]
 fn compile_and_verify_all_puya_parity_contracts() {
     let root = workspace_root();
@@ -591,7 +621,7 @@ fn compile_and_verify_all_puya_parity_contracts() {
                 &case.id,
                 &[
                     "\"local\": { \"ints\": 10, \"bytes\": 0 }",
-                    "\"map\": { \"prefix\": \"bWFw\", \"keyType\": \"uint64\", \"valueType\": \"uint64\" }",
+                    "\"map\": { \"prefix\": \"bWFw\", \"keyType\": \"uint64\", \"valueType\": \"AVMUint64\" }",
                 ],
                 &mut failures,
             ),
@@ -684,6 +714,28 @@ fn compile_and_verify_all_puya_parity_contracts() {
         failures.len(),
         failures.join("\n========================================\n")
     );
+
+    let out_root = root.join("target/test-out/puya_parity");
+    let out_root_arg = out_root
+        .to_str()
+        .expect("parity output dir path is valid UTF-8")
+        .to_string();
+    let validate_stdout = run_python_artifact_check(
+        &root,
+        "tests/puya_parity/arc56_validate.py",
+        &["--emit-root".to_string(), out_root_arg.clone()],
+    );
+    print!("{validate_stdout}");
+    let compare_stdout = run_python_artifact_check(
+        &root,
+        "tests/puya_parity/arc56_compare.py",
+        &[
+            "--emit-root".to_string(),
+            out_root_arg,
+            "--summary".to_string(),
+        ],
+    );
+    print!("{compare_stdout}");
 
     println!(
         "Compiled & verified {total_compiled} Puya parity contracts ({total_rust_bytes} B total approval bytecode, {total_rust_ops} TEAL ops)."

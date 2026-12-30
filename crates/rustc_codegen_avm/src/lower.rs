@@ -2,6 +2,8 @@
 //!
 //! MIR lowering itself lives in `crate::puya_backend::lower` (Puya IR backend).
 
+use std::collections::BTreeMap;
+
 use rustc_hir::def_id::DefId;
 use rustc_middle::ty::TyCtxt;
 
@@ -20,6 +22,14 @@ pub struct CompiledAvmCrate {
     pub logicsig_sourcemap: Option<String>,
     pub logicsig_bytecode: Option<Vec<u8>>,
     pub arc56_json: Option<String>,
+    /// ARC-56 template variable display types keyed by stripped template name (e.g.
+    /// `SUNSET_CALLER` -> `address`, `GREETING` -> `string`, `COUNT` -> `uint64`).
+    ///
+    /// Populated from concrete Rust type arguments captured during lowering, falling back to
+    /// the legacy AVM execution labels (`AVMUint64` / `AVMBytes`) when no type information is
+    /// available. This is kept separate from `arc56_json`'s current AVM-label emission so the
+    /// ARC-56 renderer can consume these typed display names directly.
+    pub template_var_types: BTreeMap<String, String>,
 }
 
 /// Discovers AVM entry points in the local crate and lowers each reachable call graph

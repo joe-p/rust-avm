@@ -265,7 +265,7 @@ pub struct StakingPoolMBRData {
 pub struct StakingPoolState {
     pub status: u8,
     pub title: String,
-    pub type_: u8,
+    pub r#type: u8,
     pub signupTimestamp: u64,
     pub startTimestamp: u64,
     pub allowLateSignups: bool,

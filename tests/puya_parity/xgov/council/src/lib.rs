@@ -17,6 +17,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "Council",
+    key_type = "AVMBytes",
     state_totals(global_bytes = 0, global_uints = 2, local_bytes = 0, local_uints = 0)
 )]
 pub struct Council {
@@ -24,7 +25,7 @@ pub struct Council {
     registry_app_id: GlobalState<u64>,
     #[state(key = "member_count")]
     member_count: GlobalState<u64>,
-    #[state(key_prefix = "M")]
+    #[state(key_prefix = "M", value_type = "byte[0]")]
     members: BoxMap<Address, Empty>,
     #[state(key_prefix = "V")]
     votes: BoxMap<u64, CouncilVotingBox>,

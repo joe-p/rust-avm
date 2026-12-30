@@ -15,6 +15,35 @@ use avm_sdk::{
 mod common;
 use common::*;
 
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct Object75E64AB9 {
+    pub weight: u64,
+    pub since: u64,
+    pub slot: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct ObjectA760343E {
+    pub account: Address,
+    pub since: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct ObjectA68503ED {
+    pub weight: u64,
+    pub until: u64,
+}
+
+#[avm_sdk::arc4_struct]
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct ObjectEEB10897 {
+    pub epoch: u64,
+    pub mode: arc4::UInt8,
+}
+
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     avm_sdk::abort()
@@ -58,11 +87,11 @@ pub struct FixedSignerGuildConsensus {
     #[state(key_prefix = "v")]
     votes: BoxMap<GuildVoteKey, GuildVote>,
     #[state(key_prefix = "m")]
-    members: BoxMap<Address, FixedSignerMemberState>,
+    members: BoxMap<Address, Object75E64AB9>,
     #[state(key_prefix = "h")]
-    memberHistory: BoxMap<FixedSignerMemberHistoryKey, FixedSignerMemberHistory>,
+    memberHistory: BoxMap<ObjectA760343E, ObjectA68503ED>,
     #[state(key_prefix = "s")]
-    memberSnapshots: BoxMap<u64, FixedSignerMemberSnapshot>,
+    memberSnapshots: BoxMap<u64, ObjectEEB10897>,
     #[state(key = "w")]
     memberWeights: Box<Bytes>,
 }
@@ -158,7 +187,7 @@ impl FixedSignerGuildConsensus {
         self.membershipEpoch.set(epoch);
         self.members.set(
             account,
-            FixedSignerMemberState {
+            Object75E64AB9 {
                 weight,
                 since: epoch,
                 slot,
@@ -320,11 +349,11 @@ impl FixedSignerGuildConsensus {
         let epoch = self.membershipEpoch.value() + 1;
         self.membershipEpoch.set(epoch);
         self.memberHistory.set(
-            FixedSignerMemberHistoryKey {
+            ObjectA760343E {
                 account,
                 since: member.since,
             },
-            FixedSignerMemberHistory {
+            ObjectA68503ED {
                 weight: member.weight,
                 until: epoch,
             },
@@ -357,7 +386,7 @@ impl FixedSignerGuildConsensus {
             weight = self.members.get(account).weight;
         } else if evidence.len() == 8 {
             let since = intrinsics::btoi(evidence);
-            let key = FixedSignerMemberHistoryKey { account, since };
+            let key = ObjectA760343E { account, since };
             if since <= snapshot.epoch && self.memberHistory.exists(key) {
                 let checkpoint = self.memberHistory.get(key);
                 if snapshot.epoch < checkpoint.until {
@@ -485,7 +514,7 @@ impl FixedSignerGuildConsensus {
         let epoch = self.membershipEpoch.value();
         self.members.set(
             member,
-            FixedSignerMemberState {
+            Object75E64AB9 {
                 weight,
                 since: epoch,
                 slot: old.slot,
@@ -660,7 +689,7 @@ impl FixedSignerGuildConsensus {
         );
         self.memberSnapshots.set(
             proposalID,
-            FixedSignerMemberSnapshot {
+            ObjectEEB10897 {
                 epoch: self.membershipEpoch.value(),
                 mode: self.weightMode.value(),
             },

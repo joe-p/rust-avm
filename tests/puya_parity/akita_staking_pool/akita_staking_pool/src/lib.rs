@@ -33,7 +33,7 @@ pub struct StakingPool {
     #[state(key = "title")]
     title: GlobalState<String>,
     #[state(key = "type")]
-    type_: GlobalState<arc4::UInt8>,
+    r#type: GlobalState<arc4::UInt8>,
     #[state(key = "signup_timestamp")]
     signupTimestamp: GlobalState<u64>,
     #[state(key = "allow_late_signups")]
@@ -232,7 +232,7 @@ impl StakingPool {
     }
 
     fn entryWeight(&self, quantity: u64) -> u64 {
-        if self.type_.value().as_u64() == POOL_STAKING_TYPE_NONE as u64 {
+        if self.r#type.value().as_u64() == POOL_STAKING_TYPE_NONE as u64 {
             1
         } else {
             quantity
@@ -584,7 +584,7 @@ impl StakingPool {
     }
 
     fn checkByID(&self, id: u64, roundStart: u64) -> ObjectC3416591 {
-        let poolType = self.type_.value().as_u64();
+        let poolType = self.r#type.value().as_u64();
         logged_assert!(
             poolType != POOL_STAKING_TYPE_NONE as u64
                 && poolType != POOL_STAKING_TYPE_HEARTBEAT as u64,
@@ -667,7 +667,7 @@ impl StakingPool {
     }
 
     fn getStakeValue(&self, id: u64, roundStart: u64) -> ObjectC3416591 {
-        let poolType = self.type_.value().as_u64();
+        let poolType = self.r#type.value().as_u64();
         if poolType == POOL_STAKING_TYPE_NONE as u64 {
             return ObjectC3416591 {
                 valid: true,
@@ -821,7 +821,7 @@ impl StakingPool {
                 "errSkyr"
             );
         }
-        if self.type_.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
+        if self.r#type.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
             logged_assert!(
                 reward.distribution != DISTRIBUTION_TYPE_PERCENTAGE
                     && reward.distribution != DISTRIBUTION_TYPE_SHUFFLE,
@@ -878,7 +878,7 @@ impl StakingPool {
         if count > 0 && pairWallet != 0 && !self.principals.exists(address) {
             total += POOL_PRINCIPALS_MBR;
         }
-        let poolType = self.type_.value().as_u64();
+        let poolType = self.r#type.value().as_u64();
         let mut i = 0u64;
         while i < count {
             let entry = entries.get(i);
@@ -1026,7 +1026,7 @@ impl StakingPool {
         let name = stakeKey.name;
         let staking_app = get_akita_app_list(self.akitaDAO.value()).staking;
         let staking_addr = AppId(staking_app).address();
-        let poolType = self.type_.value().as_u64();
+        let poolType = self.r#type.value().as_u64();
 
         logged_assert!(
             poolType == POOL_STAKING_TYPE_NONE as u64 || address != Address::zero(),
@@ -1235,7 +1235,7 @@ impl StakingPool {
 
         self.status.set(arc4::UInt8::from_u64(POOL_STATUS_DRAFT as u64));
         self.title.set(title);
-        self.type_.set(arc4::UInt8::from_u64(r#type as u64));
+        self.r#type.set(arc4::UInt8::from_u64(r#type as u64));
         self.creator.set(creator);
         self.funder.set(funder);
         self.marketplace.set(marketplace);
@@ -1611,7 +1611,7 @@ impl StakingPool {
             }
         }
 
-        if self.type_.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
+        if self.r#type.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
             let staking = get_akita_app_list(self.akitaDAO.value()).staking;
             arc4::abi_call::<(Address, u64)>(
                 AppId(staking),
@@ -2068,7 +2068,7 @@ impl StakingPool {
         StakingPoolState {
             status: self.status.value().as_u64() as u8,
             title: self.title.value(),
-            type_: self.type_.value().as_u64() as u8,
+            r#type: self.r#type.value().as_u64() as u8,
             signupTimestamp: self.signupTimestamp.value(),
             startTimestamp: self.startTimestamp.value(),
             allowLateSignups: self.allowLateSignups.value(),

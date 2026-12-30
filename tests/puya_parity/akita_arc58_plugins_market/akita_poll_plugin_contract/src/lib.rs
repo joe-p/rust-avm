@@ -43,7 +43,7 @@ impl PollPluginContract {
         &self,
         wallet: u64,
         rekeyBack: bool,
-        poll_type: u8,
+        r#type: u8,
         endTime: u64,
         maxSelected: u64,
         question: String,
@@ -74,7 +74,7 @@ impl PollPluginContract {
             true,
             rekeyTo,
             SEL_POLL_FACTORY_NEW,
-            (poll_type, endTime, maxSelected, question, options, gateID),
+            (r#type, endTime, maxSelected, question, options, gateID),
         );
         submit_inner();
         abi_return::<u64>()

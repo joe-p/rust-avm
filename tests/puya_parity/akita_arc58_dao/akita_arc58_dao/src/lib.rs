@@ -1185,7 +1185,7 @@ impl AkitaDAO {
             voter: tx::sender(),
         };
         let mut previous = ProposalVoteReceipt {
-            vote_type: PROPOSAL_VOTE_TYPE_APPROVE,
+            r#type: PROPOSAL_VOTE_TYPE_APPROVE,
             power: 0,
             weight: 0,
         };
@@ -1199,7 +1199,7 @@ impl AkitaDAO {
             if self.proposalVotes.exists(key) {
                 let legacy = self.proposalVotes.get(key);
                 previous = ProposalVoteReceipt {
-                    vote_type: legacy.vote_type,
+                    r#type: legacy.r#type,
                     power: legacy.power,
                     weight: 0,
                 };
@@ -1227,7 +1227,7 @@ impl AkitaDAO {
         let (power, weight) = self.governanceWeight(tx::sender(), votingEnds);
         logged_assert!(power > 0, "errNpow");
 
-        let votes = self.tallyVote(proposal.votes, previous.vote_type, previous.power, false);
+        let votes = self.tallyVote(proposal.votes, previous.r#type, previous.power, false);
         let new_votes = self.tallyVote(votes, vote, power, true);
         let mut p = proposal;
         p.votes = new_votes;
@@ -1235,7 +1235,7 @@ impl AkitaDAO {
         self.voteReceipts.set(
             key,
             ProposalVoteReceipt {
-                vote_type: vote,
+                r#type: vote,
                 power,
                 weight,
             },

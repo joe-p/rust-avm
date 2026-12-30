@@ -320,13 +320,13 @@ impl AkitaSocialGraph {
         if wallet != 0 && !creator.is_opted_in_asset(AssetId(akta)) {
             if can_call_arc58_opt_in(akitaDAO, wallet) {
                 return tipMBRInfo {
-                    type_: arc4::UInt8::from_u64(20),
+                    r#type: arc4::UInt8::from_u64(20),
                     arc58: global::asset_opt_in_min_balance(),
                 };
             }
         }
         tipMBRInfo {
-            type_: arc4::UInt8::from_u64(10),
+            r#type: arc4::UInt8::from_u64(10),
             arc58: 0,
         }
     }

@@ -21,6 +21,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(
     name = "XGovRegistry",
+    key_type = "AVMBytes",
     state_totals(global_bytes = 28, global_uints = 36, local_bytes = 0, local_uints = 0)
 )]
 pub struct XGovRegistry {
@@ -107,7 +108,7 @@ pub struct XGovRegistry {
     weighted_quorum_large: GlobalState<u64>,
 
     // xGov Committee
-    #[state(key = "committee_id")]
+    #[state(key = "committee_id", value_type = "byte[32]")]
     committee_id: GlobalState<Bytes32>,
     #[state(key = "committee_members")]
     committee_members: GlobalState<u64>,

@@ -57,7 +57,7 @@ impl PollFactory {
     pub fn new_poll(
         &self,
         payment: PaymentTransaction,
-        poll_type: arc4::UInt8,
+        r#type: arc4::UInt8,
         endTime: u64,
         maxSelected: u64,
         question: String,
@@ -78,7 +78,7 @@ impl PollFactory {
         let mint = Arc4Create::new(&Poll::CONTRACT, Poll::METHOD_CREATE)
             .args((
                 self.akitaDAO.value(),
-                poll_type,
+                r#type,
                 endTime,
                 maxSelected,
                 FunderInfo {

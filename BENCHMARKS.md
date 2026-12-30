@@ -119,7 +119,7 @@ The baseline of these contracts uses Puya (legacy AVM v10 artifacts), not Puya `
 | `xgov_council` | xgov | 620 B | 611 B | -9 (-1.5%) | OK |
 | `xgov_proposal` | xgov | 4217 B | 4162 B | -55 (-1.3%) | OK |
 | `xgov_registry` | xgov | 5481 B | 5297 B | -184 (-3.4%) | OK |
-| `xgov_registry_mock` | xgov | 7389 B | 7167 B | -222 (-3.0%) | OK |
+| `xgov_registry_mock` | xgov | 7389 B | 7148 B | -241 (-3.3%) | OK |
 
 ## `reti` vs. TEALScript
 

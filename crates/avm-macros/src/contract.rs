@@ -19,6 +19,14 @@ pub(crate) fn tokens_to_string(tokens: &[TokenTree]) -> String {
     ts.to_string()
 }
 
+/// Returns the canonical field/argument name for an identifier token, stripping a leading
+/// raw-identifier prefix (`r#type` -> `type`). Use the original token spelling wherever a
+/// Rust binding/field identifier is emitted, and this canonical name for names generated as
+/// identifiers with a prefix/suffix or emitted as metadata (ARC-56 field/key names).
+pub(crate) fn strip_raw_ident(ident: &str) -> &str {
+    ident.strip_prefix("r#").unwrap_or(ident)
+}
+
 /// Extracts a string literal value (stripping quotes and unescaping basic escapes).
 pub(crate) fn parse_string_lit(tt: &TokenTree) -> Option<String> {
     let TokenTree::Literal(lit) = tt else {
@@ -398,6 +406,9 @@ pub fn expand_selector(input: TokenStream) -> TokenStream {
 /// - Generates exact ARC-4 `Arc4Codec` (consecutive `bool` bit-packing, static + dynamic
 ///   head/tail offset encoding & strict decoding), `StateValue`, `Packable`, `AvmSize`,
 ///   and compile-time `offset_<field>` byte offset constants for >4 KB box field access.
+/// - Supports raw identifier fields such as `pub r#type: u8`: Rust field references use the
+///   raw spelling while generated names (`offset_type`, `field_type`) and ARC-56 metadata
+///   use the canonical name (`type`).
 pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
     let tokens: Vec<TokenTree> = item.clone().into_iter().collect();
 
@@ -434,7 +445,8 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
 
     let body_tokens: Vec<TokenTree> = body_group.stream().into_iter().collect();
     let field_chunks = split_top_level_commas(&body_tokens);
-    let mut fields: Vec<(String, String)> = Vec::new();
+    // (Rust field spelling, canonical field name, field type)
+    let mut fields: Vec<(String, String, String)> = Vec::new();
 
     for chunk in field_chunks {
         let mut i = 0;
@@ -460,15 +472,16 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
         {
             return compile_err("#[avm_macros::arc4_struct] could not parse struct field");
         }
-        let fname = chunk[i].to_string();
+        let rust_name = chunk[i].to_string();
+        let name = strip_raw_ident(&rust_name).to_string();
         let fty = tokens_to_string(&chunk[i + 2..]);
-        fields.push((fname, fty));
+        fields.push((rust_name, name, fty));
     }
 
     let n = fields.len();
     let mut is_dyn_expr = String::from("false");
     let mut spec_entries = String::new();
-    for (_, ty) in &fields {
+    for (_, _, ty) in &fields {
         is_dyn_expr.push_str(&format!(" || <{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC"));
         spec_entries.push_str(&format!(
             "(<{ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC, <{ty} as avm_sdk::Arc4Codec>::IS_BOOL, <{ty} as avm_sdk::Arc4Codec>::FIXED_LEN), "
@@ -477,7 +490,7 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
 
     // Generate compile-time layout table `LAYOUT: ([(u64, u64); N], u64)` -> ([(byte_off, bit_off); N], head_len).
     let mut offset_consts = String::new();
-    for (idx, (fname, _)) in fields.iter().enumerate() {
+    for (idx, (_, fname, _)) in fields.iter().enumerate() {
         offset_consts.push_str(&format!(
             "    #[allow(non_upper_case_globals)]\n    pub const offset_{fname}: u64 = Self::__AVM_LAYOUT.0[{idx}].0;\n"
         ));
@@ -486,9 +499,9 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
     // Validation body and default constructor field expressions.
     let mut validate_field_stmts = String::new();
     let mut default_struct_fields = String::new();
-    for (idx, (fname, ty)) in fields.iter().enumerate() {
+    for (idx, (rust_name, _, ty)) in fields.iter().enumerate() {
         default_struct_fields.push_str(&format!(
-            "            {fname}: <{ty} as avm_sdk::Arc4Codec>::arc4_default(),\n"
+            "            {rust_name}: <{ty} as avm_sdk::Arc4Codec>::arc4_default(),\n"
         ));
         validate_field_stmts.push_str(&format!(
             r#"
@@ -519,11 +532,11 @@ pub fn expand_arc4_struct(item: TokenStream) -> TokenStream {
     let mut box_ext_sigs = String::new();
     let mut box_ext_view_impls = String::new();
     let mut box_ext_statebox_impls = String::new();
-    for (idx, (fname, ty)) in fields.iter().enumerate() {
+    for (idx, (_, fname, ty)) in fields.iter().enumerate() {
         let hook_name = format!("__AvmBoxHook_{name_str}_{idx}");
         let mut grow_updates = String::new();
         let mut shrink_updates = String::new();
-        for (j, (_, trailing_ty)) in fields.iter().enumerate().skip(idx + 1) {
+        for (j, (_, _, trailing_ty)) in fields.iter().enumerate().skip(idx + 1) {
             grow_updates.push_str(&format!(
                 "        if <{trailing_ty} as avm_sdk::Arc4Codec>::IS_DYNAMIC {{\n            avm_sdk::storage::box_update_offset_inc(key, self.struct_base + {name_str}::__AVM_LAYOUT.0[{j}].0, delta);\n        }}\n"
             ));
@@ -887,10 +900,15 @@ pub fn expand_contract(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 #[derive(Clone, Debug)]
 struct StorageFieldSpec {
+    /// Source spelling used in struct literals (may be a raw identifier such as `r#type`).
+    rust_field_name: String,
+    /// Canonical field name for ARC-56 metadata and generated ZST key identifiers.
     field_name: String,
     kind: &'static str, // "global" | "local" | "box_map" | "box_vec" | "other"
     ctor_expr: String,
     key: String,
+    key_type: Option<String>,
+    value_type: Option<String>,
 }
 
 fn storage_type_head(ty_tokens: &[TokenTree]) -> Option<String> {
@@ -984,6 +1002,7 @@ fn build_contract_meta_attrs(
     let mut lu: Option<String> = None;
     let mut lb: Option<String> = None;
     let mut scratch_slots: Option<String> = None;
+    let mut key_type: Option<String> = None;
     let mut contract_events: Vec<String> = Vec::new();
 
     for (k, v) in parse_attr_items(attr_tokens) {
@@ -1034,6 +1053,7 @@ fn build_contract_meta_attrs(
                 }
                 scratch_slots = Some(s);
             }
+            ("key_type", AttrVal::Str(s)) => key_type = Some(s),
             ("events", AttrVal::List(list)) => {
                 contract_events.extend(list);
             }
@@ -1063,6 +1083,12 @@ fn build_contract_meta_attrs(
     }
     if let Some(ss) = scratch_slots {
         attrs.push_str(&format!("#[doc(alias = \"__avm_scratch_slots:{ss}\")]\n"));
+    }
+    if let Some(kt) = key_type {
+        let kt = kt.replace('\\', "\\\\").replace('"', "\\\"");
+        attrs.push_str(&format!(
+            "#[doc(alias = \"__avm_contract_key_type:{kt}\")]\n"
+        ));
     }
     for ev in &contract_events {
         let safe_ev = ev.replace('"', "\\\"");
@@ -1116,6 +1142,8 @@ fn expand_contract_struct(
 
     for chunk in field_chunks {
         let mut custom_key: Option<String> = None;
+        let mut custom_key_type: Option<String> = None;
+        let mut custom_value_type: Option<String> = None;
         let mut kept_tokens: Vec<TokenTree> = Vec::new();
         let mut i = 0;
 
@@ -1124,10 +1152,12 @@ fn expand_contract_struct(
                 if attr_name == "state" {
                     if let Some(arg_toks) = args {
                         for (k, v) in parse_attr_kv(&arg_toks) {
-                            if (k == "key" || k == "prefix" || k == "key_prefix")
-                                && let Some(val) = v
-                            {
-                                custom_key = Some(val);
+                            let Some(val) = v else { continue };
+                            match k.as_str() {
+                                "key" | "prefix" | "key_prefix" => custom_key = Some(val),
+                                "key_type" => custom_key_type = Some(val),
+                                "value_type" => custom_value_type = Some(val),
+                                _ => {}
                             }
                         }
                     }
@@ -1168,7 +1198,8 @@ fn expand_contract_struct(
             return compile_err("#[avm_macros::contract] could not parse struct field");
         }
 
-        let field_name = kept_tokens[j].to_string();
+        let rust_field_name = kept_tokens[j].to_string();
+        let field_name = strip_raw_ident(&rust_field_name).to_string();
         let ty_tokens = &kept_tokens[j + 2..];
         let key = custom_key.unwrap_or_else(|| field_name.clone());
         let escaped_key = key.replace('\\', "\\\\").replace('"', "\\\"");
@@ -1305,10 +1336,13 @@ impl avm_sdk::StorageKey for {zst_key_ident} {{
         }
 
         let spec = StorageFieldSpec {
+            rust_field_name,
             field_name,
             kind: kind_opt.unwrap_or("other"),
             ctor_expr,
             key,
+            key_type: custom_key_type,
+            value_type: custom_value_type,
         };
 
         specs.push(spec);
@@ -1324,6 +1358,20 @@ impl avm_sdk::StorageKey for {zst_key_ident} {{
                 "#[doc(alias = \"__avm_storage:{}:{}:{}\")]\n",
                 spec.kind, spec.field_name, safe_key
             ));
+            if let Some(kt) = &spec.key_type {
+                let safe = kt.replace('\\', "\\\\").replace('"', "\\\"");
+                alias_attrs.push_str(&format!(
+                    "#[doc(alias = \"__avm_storage_key_type:{}:{}\")]\n",
+                    spec.field_name, safe
+                ));
+            }
+            if let Some(vt) = &spec.value_type {
+                let safe = vt.replace('\\', "\\\\").replace('"', "\\\"");
+                alias_attrs.push_str(&format!(
+                    "#[doc(alias = \"__avm_storage_value_type:{}:{}\")]\n",
+                    spec.field_name, safe
+                ));
+            }
         }
     }
 
@@ -1349,7 +1397,10 @@ impl avm_sdk::StorageKey for {zst_key_ident} {{
 
     let mut init_fields = String::new();
     for spec in &specs {
-        init_fields.push_str(&format!("            {}: {},\n", spec.field_name, spec.ctor_expr));
+        init_fields.push_str(&format!(
+            "            {}: {},\n",
+            spec.rust_field_name, spec.ctor_expr
+        ));
     }
     let init_impl = format!(
         r#"
@@ -1493,6 +1544,7 @@ fn expand_contract_impl(
             ("name", AttrVal::Str(s)) => display_contract_name = s,
             ("interfaces", AttrVal::List(list)) => interfaces.extend(list),
             ("interfaces", AttrVal::Str(s)) => interfaces.push(s),
+            ("key_type", AttrVal::Str(_)) => {}
             _ => {}
         }
     }

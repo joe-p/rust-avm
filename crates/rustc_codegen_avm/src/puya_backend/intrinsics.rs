@@ -18,6 +18,10 @@ use rustc_middle::mir::{Const, ConstValue, Operand};
 use rustc_middle::ty::{self, Instance, TyCtxt, TypingEnv};
 use rustc_span::Span;
 
+use super::template_vars::{
+    TemplateVarTypes, strip_tmpl_prefix, template_var_display_type,
+};
+
 /// Attempts to extract a constant `u64` from an operand.
 pub fn try_const_u64<'tcx>(
     tcx: TyCtxt<'tcx>,
@@ -307,6 +311,10 @@ pub fn intrinsic_skips_arg<'tcx>(
             | "template_var_bytes"
             | "template_var_raw_u64"
             | "template_var_raw_bytes"
+            | "template_var_u64_typed"
+            | "template_var_bytes_typed"
+            | "template_var_raw_u64_typed"
+            | "template_var_raw_bytes_typed"
     ) && arg_idx == 0
     {
         return true;
@@ -512,6 +520,23 @@ fn template_var_node<'tcx>(
     })
 }
 
+fn record_typed_template_var<'tcx>(
+    tcx: TyCtxt<'tcx>,
+    callee_args: ty::GenericArgs<'tcx>,
+    node: &IrNode,
+    out: &mut TemplateVarTypes,
+) {
+    let Some(ty) = callee_args.types().next() else {
+        return;
+    };
+    let Some(display_type) = template_var_display_type(tcx, ty) else {
+        return;
+    };
+    if let IrNodeKind::TemplateVar { name, .. } = &node.kind {
+        out.insert(strip_tmpl_prefix(name), display_type);
+    }
+}
+
 fn bytes_constant_node(
     value: Vec<u8>,
     encoding: AvmBytesEncoding,
@@ -546,6 +571,7 @@ pub fn lower_intrinsic<'tcx>(
     result_types: Option<Vec<IrType>>,
     span: Span,
     location: Option<SourceLocation>,
+    template_var_types: &mut TemplateVarTypes,
 ) -> Result<IrNode, String> {
     let loc = location;
     match name {
@@ -635,6 +661,66 @@ pub fn lower_intrinsic<'tcx>(
             loc,
             result_types,
         ),
+        "template_var_u64_typed" => {
+            let node = template_var_node(
+                tcx,
+                instance,
+                raw_args,
+                span,
+                "template_var_u64_typed",
+                false,
+                IrType::uint64(),
+                loc,
+                result_types,
+            )?;
+            record_typed_template_var(tcx, callee_args, &node, template_var_types);
+            Ok(node)
+        }
+        "template_var_bytes_typed" => {
+            let node = template_var_node(
+                tcx,
+                instance,
+                raw_args,
+                span,
+                "template_var_bytes_typed",
+                false,
+                IrType::bytes(),
+                loc,
+                result_types,
+            )?;
+            record_typed_template_var(tcx, callee_args, &node, template_var_types);
+            Ok(node)
+        }
+        "template_var_raw_u64_typed" => {
+            let node = template_var_node(
+                tcx,
+                instance,
+                raw_args,
+                span,
+                "template_var_raw_u64_typed",
+                true,
+                IrType::uint64(),
+                loc,
+                result_types,
+            )?;
+            record_typed_template_var(tcx, callee_args, &node, template_var_types);
+            Ok(node)
+        }
+        "template_var_raw_bytes_typed" => {
+            let node = template_var_node(
+                tcx,
+                instance,
+                raw_args,
+                span,
+                "template_var_raw_bytes_typed",
+                true,
+                IrType::bytes(),
+                loc,
+                result_types,
+            )?;
+            record_typed_template_var(tcx, callee_args, &node, template_var_types);
+            Ok(node)
+        }
         "lsig_arg" => {
             if let Some(idx) = is_const_u8(tcx, instance, raw_args, 0, span) {
                 intrinsic_node(loc, AVMOp::Arg, vec![imm_u8(idx)], vec![], result_types)

@@ -24,6 +24,7 @@ const ZERO_COMMITTEE_ID: &[u8; 32] = b"00000000000000000000000000000000";
 
 #[avm_sdk::contract(
     name = "XgovRegistryMock",
+    key_type = "AVMBytes",
     state_totals(global_bytes = 3, global_uints = 29, local_bytes = 0, local_uints = 0)
 )]
 pub struct XgovRegistryMock {
@@ -76,7 +77,7 @@ pub struct XgovRegistryMock {
     voting_duration_xlarge: GlobalState<u64>,
 
     // xGov Committee
-    #[state(key = "committee_id")]
+    #[state(key = "committee_id", value_type = "byte[32]")]
     committee_id: GlobalState<Bytes32>,
     #[state(key = "committee_members")]
     committee_members: GlobalState<u64>,
@@ -164,8 +165,10 @@ impl XgovRegistryMock {
         self.committee_last_anchor.set(0);
     }
 
-    #[avm_sdk::method]
-    pub fn create_empty_proposal(&self, proposer: Address) -> u64 {
+}
+
+impl XGovRegistryInterface for XgovRegistryMock {
+    fn create_empty_proposal(&self, proposer: Address) -> u64 {
         let mbr_before = global::current_application_address().min_balance();
 
         let created_app = Arc4Create::new(&Proposal::CONTRACT, Proposal::METHOD_CREATE)
@@ -181,9 +184,8 @@ impl XgovRegistryMock {
 
         created_app.0
     }
-}
 
-impl XGovRegistryInterface for XgovRegistryMock {
+    fn op_up(&self) {}
     fn pause_registry(&self) {
         self.paused_registry.set(true);
     }

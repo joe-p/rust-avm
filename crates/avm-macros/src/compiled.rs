@@ -330,7 +330,19 @@ struct MethodInfo {
 #[derive(Clone, Debug)]
 struct TemplateVarInfo {
     name: String,
-    kind: &'static str, // "AVMUint64" | "AVMBytes"
+    /// Actual ARC-56 `templateVariables.*.type` string (e.g. `AVMUint64`, `address`,
+    /// `string`, `byte[32]`, `AVMBytes`). Substitution classifies only `AVMUint64` as integer
+    /// and treats every other type string as bytes, while diagnostics report this exact value.
+    ty: String,
+}
+
+/// Returns whether a child ARC-56 template-variable type is substituted as an integer.
+///
+/// Only the native AVM execution label `AVMUint64` is treated as `int`; all other type
+/// strings (including typed ABI labels such as `uint64` or `bool`) stay on the legacy bytes
+/// substitution path until the template-variant builder gains ABI-aware encoding.
+fn is_avm_uint64_template_type(ty: &str) -> bool {
+    ty == "AVMUint64"
 }
 
 #[derive(Clone, Debug, Default)]
@@ -513,13 +525,14 @@ fn extract_arc56_metadata(
     let mut template_vars = Vec::new();
     if let Some(tv_obj) = root.get("templateVariables").and_then(Json::as_object) {
         for (name, info) in tv_obj {
-            let kind = match info.get("type").and_then(Json::as_str) {
-                Some("AVMUint64") => "AVMUint64",
-                _ => "AVMBytes",
-            };
+            let ty = info
+                .get("type")
+                .and_then(Json::as_str)
+                .unwrap_or("AVMBytes")
+                .to_string();
             template_vars.push(TemplateVarInfo {
                 name: name.clone(),
-                kind,
+                ty,
             });
         }
     }
@@ -1027,7 +1040,7 @@ fn render_template_kind_fn(template_vars: &[TemplateVarInfo]) -> String {
     out.push_str("    fn template_variable_kind(name: &str) -> ::core::option::Option<avm_sdk::compiled::TemplateVarKind> {\n");
     out.push_str("        let __name = avm_sdk::Bytes::from_str(name);\n");
     for tv in template_vars {
-        let variant = if tv.kind == "AVMUint64" {
+        let variant = if is_avm_uint64_template_type(&tv.ty) {
             "Uint64"
         } else {
             "Bytes"
@@ -1077,7 +1090,7 @@ fn resolve_template_variable(
         .ok_or_else(|| {
             let available = metadata
                 .iter()
-                .map(|tv| format!("{} ({})", tv.name, tv.kind))
+                .map(|tv| format!("{} ({})", tv.name, tv.ty))
                 .collect::<Vec<_>>()
                 .join(", ");
             format!(
@@ -1096,25 +1109,26 @@ fn resolve_template_variable(
     } else {
         candidate_prefixed
     };
-    let line_kind = match meta.kind {
-        "AVMUint64" => match value {
+    let line_kind = if is_avm_uint64_template_type(&meta.ty) {
+        match value {
             TemplateValueLit::Int(v) => format!("int\t{v}"),
             TemplateValueLit::Bytes(_) => {
                 return Err(format!(
-                    "template variable `{}` has type AVMUint64; pass an integer literal for `{key}`",
-                    meta.name
+                    "template variable `{}` has type {}; pass an integer literal for `{key}`",
+                    meta.name, meta.ty
                 ));
             }
-        },
-        _ => match value {
+        }
+    } else {
+        match value {
             TemplateValueLit::Bytes(bytes) => format!("bytes\t{}", encode_hex(bytes)),
             TemplateValueLit::Int(_) => {
                 return Err(format!(
-                    "template variable `{}` has type AVMBytes; pass a string or byte-string literal for `{key}`",
-                    meta.name
+                    "template variable `{}` has type {}; pass a string or byte-string literal for `{key}`",
+                    meta.name, meta.ty
                 ));
             }
-        },
+        }
     };
     Ok((raw_name, line_kind))
 }
@@ -1399,7 +1413,7 @@ fn render_contract_code(input: &ContractInput) -> Result<String, String> {
         .join("\n");
     let template_metadata = template_vars
         .iter()
-        .map(|tv| format!("{}:{}", tv.name, tv.kind))
+        .map(|tv| format!("{}:{}", tv.name, tv.ty))
         .collect::<Vec<_>>()
         .join(";");
 
@@ -1669,9 +1683,74 @@ mod tests {
         assert_eq!(methods[0].create_actions, vec!["NoOp".to_string()]);
         assert_eq!(tmpl.len(), 2);
         assert_eq!(tmpl[0].name, "GREETING");
-        assert_eq!(tmpl[0].kind, "AVMBytes");
+        assert_eq!(tmpl[0].ty, "AVMBytes");
         assert_eq!(tmpl[1].name, "NUM");
-        assert_eq!(tmpl[1].kind, "AVMUint64");
+        assert_eq!(tmpl[1].ty, "AVMUint64");
+    }
+
+    #[test]
+    fn template_var_classification_keeps_typed_diagnostics() {
+        let arc56 = r#"{
+            "name": "Child",
+            "templateVariables": {
+                "CALLER": { "type": "address" },
+                "GREETING": { "type": "string" },
+                "NATIVE_INT": { "type": "AVMUint64" },
+                "TYPED_INT": { "type": "uint64" },
+                "BYTES32": { "type": "byte[32]" }
+            }
+        }"#;
+        let (_, _, tmpl) = extract_arc56_metadata(arc56).expect("parse arc56");
+        let types: BTreeMap<&str, &str> = tmpl
+            .iter()
+            .map(|tv| (tv.name.as_str(), tv.ty.as_str()))
+            .collect();
+        assert_eq!(types["CALLER"], "address");
+        assert_eq!(types["GREETING"], "string");
+        assert_eq!(types["NATIVE_INT"], "AVMUint64");
+        assert_eq!(types["TYPED_INT"], "uint64");
+        assert_eq!(types["BYTES32"], "byte[32]");
+        assert!(is_avm_uint64_template_type("AVMUint64"));
+        assert!(!is_avm_uint64_template_type("uint64"));
+        assert!(!is_avm_uint64_template_type("address"));
+
+        let (_, line) = resolve_template_variable(
+            "CALLER",
+            &TemplateValueLit::Bytes(vec![0xab, 0xcd]),
+            "TMPL_",
+            &tmpl,
+        )
+        .expect("address template var substitutes as bytes");
+        assert_eq!(line, "bytes\tabcd");
+        let (_, line) = resolve_template_variable(
+            "NATIVE_INT",
+            &TemplateValueLit::Int(7),
+            "TMPL_",
+            &tmpl,
+        )
+        .expect("AVMUint64 template var substitutes as int");
+        assert_eq!(line, "int\t7");
+
+        let err = resolve_template_variable(
+            "CALLER",
+            &TemplateValueLit::Int(1),
+            "TMPL_",
+            &tmpl,
+        )
+        .expect_err("address var with int literal should fail");
+        assert!(err.contains("has type address"), "{err}");
+        let err = resolve_template_variable(
+            "TYPED_INT",
+            &TemplateValueLit::Int(1),
+            "TMPL_",
+            &tmpl,
+        )
+        .expect_err("non-AVMUint64 typed var remains on bytes path");
+        assert!(err.contains("has type uint64"), "{err}");
+
+        let rendered = render_template_kind_fn(&tmpl);
+        assert!(rendered.contains("TemplateVarKind::Uint64"));
+        assert!(rendered.contains("TemplateVarKind::Bytes"));
     }
 
     #[test]

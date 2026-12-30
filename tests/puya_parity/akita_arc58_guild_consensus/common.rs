@@ -402,7 +402,7 @@ pub struct FixedSignerMemberSnapshot {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct StakeInfo {
     pub asset: u64,
-    pub type_: arc4::UInt8,
+    pub r#type: arc4::UInt8,
 }
 
 #[avm_sdk::arc4_struct]

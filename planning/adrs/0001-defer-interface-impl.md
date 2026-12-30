@@ -5,7 +5,7 @@
 - **Related:**
   - [`../todo/inheritance_ergonomics/PLAN.md`](../todo/inheritance_ergonomics/PLAN.md)
   - [`../todo/abi_ergonomics/PLAN.md`](../todo/abi_ergonomics/PLAN.md)
-  - [`../todo/arc56_compliance/PLAN.md`](../todo/arc56_compliance/PLAN.md)
+  - [`../completed/arc56_compliance/PLAN.md`](../completed/arc56_compliance/PLAN.md)
 
 ## Context
 

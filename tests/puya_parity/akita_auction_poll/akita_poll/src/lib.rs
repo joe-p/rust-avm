@@ -24,7 +24,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 pub struct Poll {
     #[state(key = "type")]
-    poll_type: GlobalState<arc4::UInt8>,
+    r#type: GlobalState<arc4::UInt8>,
     #[state(key = "gate_id")]
     gateID: GlobalState<u64>,
     #[state(key = "end_time")]
@@ -93,7 +93,7 @@ impl Poll {
     }
 
     fn create_vote(&self, votes: Array<u64>) {
-        let poll_type = self.poll_type.value().as_u64();
+        let poll_type = self.r#type.value().as_u64();
         let mut impact: u64 = 1;
         if poll_type == POLL_TYPE_SINGLE_CHOICE_IMPACT as u64
             || poll_type == POLL_TYPE_MULTIPLE_CHOICE_IMPACT as u64
@@ -133,7 +133,7 @@ impl Poll {
     pub fn create(
         &self,
         akitaDAO: u64,
-        poll_type: arc4::UInt8,
+        r#type: arc4::UInt8,
         endTime: u64,
         maxSelected: u64,
         funder: FunderInfo,
@@ -146,7 +146,7 @@ impl Poll {
             "errBdep"
         );
         avm_sdk::logged_assert!(global::latest_timestamp() < endTime, "errIetm");
-        let pt = poll_type.as_u64();
+        let pt = r#type.as_u64();
         avm_sdk::logged_assert!(
             pt == POLL_TYPE_SINGLE_CHOICE as u64
                 || pt == POLL_TYPE_MULTIPLE_CHOICE as u64
@@ -156,7 +156,7 @@ impl Poll {
         );
 
         self.akitaDAO.set(akitaDAO);
-        self.poll_type.set(poll_type);
+        self.r#type.set(r#type);
         self.gateID.set(gateID);
         self.endTime.set(endTime);
         self.funder.set(funder);

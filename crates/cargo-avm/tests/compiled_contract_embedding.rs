@@ -359,8 +359,8 @@ fn compile_contract_embeds_child_and_arc4_create_deploys_it() {
     assert!(parent_teal.contains(&hex(b"child")));
 
     // Template variable metadata and compile-time substitution:
-    // default child ARC-56 records `GREETING` as AVMBytes; the parent also embeds the
-    // `template_vars = { "GREETING": "hey" }` variant built by the macro.
+    // default child ARC-56 records `GREETING` with its concrete `String` type (`string`); the
+    // parent also embeds the `template_vars = { "GREETING": "hey" }` variant built by the macro.
     let child_arc56 =
         fs::read_to_string(child_artifact_dir.join("child_contract.arc56.json")).expect("child arc56");
     assert!(
@@ -368,7 +368,7 @@ fn compile_contract_embeds_child_and_arc4_create_deploys_it() {
         "expected child ARC-56 templateVariables metadata:\n{child_arc56}"
     );
     assert!(
-        parent_teal.contains(&hex(b"GREETING:AVMBytes")),
+        parent_teal.contains(&hex(b"GREETING:string")),
         "expected template variable metadata to be embedded in parent TEAL"
     );
     let variants_dir = target_dir.join("avm-template-variants/CHILD");

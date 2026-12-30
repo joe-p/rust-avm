@@ -531,14 +531,14 @@ pub struct ProposalVoteKey {
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalVoteInfo {
-    pub vote_type: u8,
+    pub r#type: u8,
     pub power: u64,
 }
 
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone)]
 pub struct ProposalVoteReceipt {
-    pub vote_type: u8,
+    pub r#type: u8,
     pub power: u64,
     pub weight: u64,
 }

@@ -30,6 +30,7 @@ fn to_u32(v: u64) -> arc4::UInt32 {
 
 #[avm_sdk::contract(
     name = "Proposal",
+    key_type = "AVMBytes",
     state_totals(global_uints = 27, global_bytes = 3, local_uints = 0, local_bytes = 0)
 )]
 pub struct Proposal {
@@ -40,7 +41,7 @@ pub struct Proposal {
     registry_app_id: GlobalState<u64>,
 
     // From xGov Registry
-    #[state(key = "committee_id")]
+    #[state(key = "committee_id", value_type = "byte[32]")]
     committee_id: GlobalState<Bytes32>,
     #[state(key = "committee_members")]
     committee_members: GlobalState<u64>,
@@ -108,7 +109,7 @@ pub struct Proposal {
     // Boxes
     #[state(key_prefix = "V")]
     voters: BoxMap<Address, u64>,
-    #[state(key = "M")]
+    #[state(key = "M", key_type = "AVMString")]
     metadata: Box<Bytes>,
 }
 

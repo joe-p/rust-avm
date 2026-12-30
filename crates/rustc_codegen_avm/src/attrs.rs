@@ -136,6 +136,13 @@ pub fn contract_scratch_slots(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> 
         .find_map(|s| s.strip_prefix("__avm_scratch_slots:").map(str::to_string))
 }
 
+/// Returns the declared default raw-state key display type (`#[contract(key_type = "...")]`).
+pub fn contract_key_type(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
+    doc_aliases(tcx, def_id)
+        .into_iter()
+        .find_map(|s| s.strip_prefix("__avm_contract_key_type:").map(str::to_string))
+}
+
 /// Event names declared at the contract level via `#[doc(alias = "__avm_contract_event:<name>")]`.
 pub fn contract_event_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
     doc_aliases(tcx, def_id)
@@ -199,26 +206,50 @@ pub fn method_event_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
         .collect()
 }
 
-/// Storage metadata parsed from `#[doc(alias = "__avm_storage:<kind>:<field>:<key>")]`.
+/// Storage metadata parsed from `#[doc(alias = "__avm_storage:<kind>:<field>:<key>")]`,
+/// with optional per-field type overrides from
+/// `#[doc(alias = "__avm_storage_key_type:<field>:<type>")]` and
+/// `#[doc(alias = "__avm_storage_value_type:<field>:<type>")]`.
 #[derive(Clone, Debug)]
 pub struct StorageAttr {
     pub kind: String,
     pub field_name: String,
     pub key: String,
+    pub key_type: Option<String>,
+    pub value_type: Option<String>,
 }
 
 pub fn storage_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<StorageAttr> {
+    let aliases = doc_aliases(tcx, def_id);
+    let mut key_types = std::collections::HashMap::new();
+    let mut value_types = std::collections::HashMap::new();
+    for alias in &aliases {
+        if let Some(rest) = alias.strip_prefix("__avm_storage_key_type:")
+            && let Some((field, value)) = rest.split_once(':')
+        {
+            key_types.insert(field.to_string(), value.to_string());
+        } else if let Some(rest) = alias.strip_prefix("__avm_storage_value_type:")
+            && let Some((field, value)) = rest.split_once(':')
+        {
+            value_types.insert(field.to_string(), value.to_string());
+        }
+    }
     let mut out = Vec::new();
-    for alias in doc_aliases(tcx, def_id) {
+    for alias in aliases {
         if let Some(rest) = alias.strip_prefix("__avm_storage:") {
             let mut parts = rest.splitn(3, ':');
             if let (Some(kind), Some(field_name), Some(key)) =
                 (parts.next(), parts.next(), parts.next())
             {
+                let field_name = field_name.to_string();
+                let key_type = key_types.get(&field_name).cloned();
+                let value_type = value_types.get(&field_name).cloned();
                 out.push(StorageAttr {
                     kind: kind.to_string(),
-                    field_name: field_name.to_string(),
+                    field_name,
                     key: key.replace("\\:", ":"),
+                    key_type,
+                    value_type,
                 });
             }
         }

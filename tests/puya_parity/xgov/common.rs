@@ -573,6 +573,12 @@ pub trait XGovRegistryInterface {
     fn unsubscribe_absentee(&self, xgov_address: Address);
 
     #[avm_sdk::method]
+    fn approve_subscribe_xgov(&self, request_id: u64);
+
+    #[avm_sdk::method]
+    fn reject_subscribe_xgov(&self, request_id: u64);
+
+    #[avm_sdk::method]
     fn request_subscribe_xgov(
         &self,
         xgov_address: Address,
@@ -580,12 +586,6 @@ pub trait XGovRegistryInterface {
         relation_type: u64,
         payment: avm_sdk::gtxn::PaymentTransaction,
     );
-
-    #[avm_sdk::method]
-    fn approve_subscribe_xgov(&self, request_id: u64);
-
-    #[avm_sdk::method]
-    fn reject_subscribe_xgov(&self, request_id: u64);
 
     #[avm_sdk::method]
     fn request_unsubscribe_xgov(
@@ -667,6 +667,9 @@ pub trait XGovRegistryInterface {
 
     #[avm_sdk::method]
     fn is_proposal(&self, proposal_id: u64);
+
+    #[avm_sdk::method]
+    fn create_empty_proposal(&self, proposer: Address) -> u64;
 
     #[avm_sdk::method]
     fn op_up(&self);

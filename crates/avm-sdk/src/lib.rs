@@ -51,7 +51,7 @@ pub fn template_var_raw<T: TemplateVarType>(full_name: &'static str) -> T {
 /// without redundant runtime validation (matches Puya's `TemplateVar[Struct/Tuple]`).
 #[inline(always)]
 pub fn template_var_arc4<T: Arc4Codec>(name: &'static str) -> T {
-    T::arc4_decode_unchecked(intrinsics::template_var_bytes(name))
+    T::arc4_decode_unchecked(intrinsics::template_var_bytes_typed::<T>(name))
 }
 
 /// LogicSig helpers (`arg_0..3`, `arg N`, `args`, and return conversion).

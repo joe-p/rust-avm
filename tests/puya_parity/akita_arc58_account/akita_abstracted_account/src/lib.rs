@@ -231,8 +231,8 @@ impl AbstractedAccount {
         refund
     }
 
-    fn validate_allowance(type_: u8, interval: u64) {
-        let value = type_ as u64;
+    fn validate_allowance(r#type: u8, interval: u64) {
+        let value = r#type as u64;
         assert(value >= 1 && value <= 3);
         assert(value == 1 || interval > 0);
     }
@@ -310,12 +310,12 @@ impl AbstractedAccount {
         global::caller_application_address() == AppId(self.revocation.value().0).address()
     }
 
-    fn resolve_caller_type(&self, type_: u64, address: Address) -> Address {
-        assert(type_ <= CALLER_TYPE_ADMIN);
-        if type_ == CALLER_TYPE_GLOBAL {
+    fn resolve_caller_type(&self, r#type: u64, address: Address) -> Address {
+        assert(r#type <= CALLER_TYPE_ADMIN);
+        if r#type == CALLER_TYPE_GLOBAL {
             return global::zero_address();
         }
-        if type_ == CALLER_TYPE_ADMIN || address == global::current_application_address() {
+        if r#type == CALLER_TYPE_ADMIN || address == global::current_application_address() {
             self._require_admin();
             return global::current_application_address();
         }
@@ -650,18 +650,18 @@ impl AbstractedAccount {
     fn verify_allowance(&self, key: AllowanceKey, fundRequest: FundsRequest) {
         self._require_allowance(key);
         let mut info = self.allowances.get(key);
-        Self::validate_allowance(info.type_, info.interval);
+        Self::validate_allowance(info.r#type, info.interval);
         let newLast = if info.useRounds {
             global::round()
         } else {
             global::latest_timestamp()
         };
 
-        if info.type_ == SPEND_ALLOWANCE_TYPE_FLAT {
+        if info.r#type == SPEND_ALLOWANCE_TYPE_FLAT {
             let leftover = info.amount - info.spent;
             self._require_allowance_amount(leftover, fundRequest.amount);
             info.spent += fundRequest.amount;
-        } else if info.type_ == SPEND_ALLOWANCE_TYPE_WINDOW {
+        } else if info.r#type == SPEND_ALLOWANCE_TYPE_WINDOW {
             let currentWindowStart =
                 self.get_latest_window_start(info.useRounds, info.start, info.interval);
             if currentWindowStart > info.last {
@@ -672,7 +672,7 @@ impl AbstractedAccount {
                 self._require_allowance_amount(leftover, fundRequest.amount);
                 info.spent += fundRequest.amount;
             }
-        } else if info.type_ == SPEND_ALLOWANCE_TYPE_DRIP {
+        } else if info.r#type == SPEND_ALLOWANCE_TYPE_DRIP {
             let accrualStart = if info.last == 0 { info.start } else { info.last };
             let intervals = (newLast - accrualStart) / info.interval;
             let mut available = if info.spent < info.max {
@@ -1475,12 +1475,12 @@ impl AbstractedAccount {
         while i < allowances.len() {
             let allowance = allowances.get(i);
             let asset = allowance.asset;
-            let type_ = allowance.type_;
+            let r#type = allowance.r#type;
             let amount = allowance.amount;
             let max = allowance.max;
             let interval = allowance.interval;
             let useRounds = allowance.useRounds;
-            Self::validate_allowance(type_, interval);
+            Self::validate_allowance(r#type, interval);
             let key = AllowanceKey { escrow, asset };
             avm_sdk::logged_assert!(
                 !self.allowances.exists(key),
@@ -1491,7 +1491,7 @@ impl AbstractedAccount {
             } else {
                 global::latest_timestamp()
             };
-            let initialAvailable = if type_ == SPEND_ALLOWANCE_TYPE_DRIP {
+            let initialAvailable = if r#type == SPEND_ALLOWANCE_TYPE_DRIP {
                 max
             } else {
                 0
@@ -1500,7 +1500,7 @@ impl AbstractedAccount {
             self.allowances.set(
                 key,
                 AllowanceInfo {
-                    type_,
+                    r#type,
                     spent: initialAvailable,
                     amount,
                     last: start,

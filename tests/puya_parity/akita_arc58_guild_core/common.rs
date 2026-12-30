@@ -384,7 +384,7 @@ pub struct MethodRestriction {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AddAllowanceInfo {
     pub asset: u64,
-    pub type_: u8,
+    pub r#type: u8,
     pub amount: u64,
     pub max: u64,
     pub interval: u64,

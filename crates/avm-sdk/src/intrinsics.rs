@@ -989,6 +989,20 @@ pub fn template_var_bytes(_name: &str) -> Bytes {
     unreachable!()
 }
 
+/// Typed variant of [`template_var_u64`]: lowers identically to the raw intrinsic while
+/// carrying the declared Rust type argument `T` for ARC-56 template-variable metadata.
+#[avm_macros::intrinsic("template_var_u64_typed")]
+pub fn template_var_u64_typed<T>(_name: &str) -> u64 {
+    unreachable!()
+}
+
+/// Typed variant of [`template_var_bytes`]: lowers identically to the raw intrinsic while
+/// carrying the declared Rust type argument `T` for ARC-56 template-variable metadata.
+#[avm_macros::intrinsic("template_var_bytes_typed")]
+pub fn template_var_bytes_typed<T>(_name: &str) -> Bytes {
+    unreachable!()
+}
+
 // --- Additional Txn fields ---
 
 #[avm_macros::intrinsic("txn_type")]
@@ -2259,6 +2273,18 @@ pub fn template_var_raw_u64(_name: &str) -> u64 {
 
 #[avm_macros::intrinsic("template_var_raw_bytes")]
 pub fn template_var_raw_bytes(_name: &str) -> Bytes {
+    unreachable!()
+}
+
+/// Raw-name typed variant of [`template_var_raw_u64`].
+#[avm_macros::intrinsic("template_var_raw_u64_typed")]
+pub fn template_var_raw_u64_typed<T>(_name: &str) -> u64 {
+    unreachable!()
+}
+
+/// Raw-name typed variant of [`template_var_raw_bytes`].
+#[avm_macros::intrinsic("template_var_raw_bytes_typed")]
+pub fn template_var_raw_bytes_typed<T>(_name: &str) -> Bytes {
     unreachable!()
 }
 

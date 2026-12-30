@@ -256,96 +256,112 @@ pub trait TemplateVarType: Sized {
 impl TemplateVarType for u64 {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        intrinsics::template_var_u64(name)
+        intrinsics::template_var_u64_typed::<Self>(name)
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        intrinsics::template_var_raw_u64(full_name)
+        intrinsics::template_var_raw_u64_typed::<Self>(full_name)
     }
 }
 
 impl TemplateVarType for bool {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        intrinsics::template_var_u64(name) != 0
+        intrinsics::template_var_u64_typed::<Self>(name) != 0
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        intrinsics::template_var_raw_u64(full_name) != 0
+        intrinsics::template_var_raw_u64_typed::<Self>(full_name) != 0
     }
 }
 
 impl TemplateVarType for AppId {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        AppId(intrinsics::template_var_u64(name))
+        AppId(intrinsics::template_var_u64_typed::<Self>(name))
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        AppId(intrinsics::template_var_raw_u64(full_name))
+        AppId(intrinsics::template_var_raw_u64_typed::<Self>(full_name))
     }
 }
 
 impl TemplateVarType for AssetId {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        AssetId(intrinsics::template_var_u64(name))
+        AssetId(intrinsics::template_var_u64_typed::<Self>(name))
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        AssetId(intrinsics::template_var_raw_u64(full_name))
+        AssetId(intrinsics::template_var_raw_u64_typed::<Self>(full_name))
     }
 }
 
 impl TemplateVarType for Bytes {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        intrinsics::template_var_bytes(name)
+        intrinsics::template_var_bytes_typed::<Self>(name)
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        intrinsics::template_var_raw_bytes(full_name)
+        intrinsics::template_var_raw_bytes_typed::<Self>(full_name)
     }
 }
 
 impl TemplateVarType for Address {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        Address::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+        Address::from_bytes_unchecked(intrinsics::template_var_bytes_typed::<Self>(name))
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        Address::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
+        Address::from_bytes_unchecked(intrinsics::template_var_raw_bytes_typed::<Self>(
+            full_name,
+        ))
     }
 }
 
 impl TemplateVarType for String {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        String::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+        String::from_bytes_unchecked(intrinsics::template_var_bytes_typed::<Self>(name))
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        String::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
+        String::from_bytes_unchecked(intrinsics::template_var_raw_bytes_typed::<Self>(full_name))
     }
 }
 
 impl TemplateVarType for BigUInt {
     #[inline(always)]
     fn load_template_var(name: &'static str) -> Self {
-        BigUInt::from_bytes_unchecked(intrinsics::template_var_bytes(name))
+        BigUInt::from_bytes_unchecked(intrinsics::template_var_bytes_typed::<Self>(name))
     }
 
     #[inline(always)]
     fn load_template_var_raw(full_name: &'static str) -> Self {
-        BigUInt::from_bytes_unchecked(intrinsics::template_var_raw_bytes(full_name))
+        BigUInt::from_bytes_unchecked(intrinsics::template_var_raw_bytes_typed::<Self>(full_name))
+    }
+}
+
+impl<const N: usize> TemplateVarType for FixedBytes<N> {
+    #[inline(always)]
+    fn load_template_var(name: &'static str) -> Self {
+        FixedBytes::from_bytes_unchecked(intrinsics::template_var_bytes_typed::<Self>(name))
+    }
+
+    #[inline(always)]
+    fn load_template_var_raw(full_name: &'static str) -> Self {
+        FixedBytes::from_bytes_unchecked(intrinsics::template_var_raw_bytes_typed::<Self>(
+            full_name,
+        ))
     }
 }
 

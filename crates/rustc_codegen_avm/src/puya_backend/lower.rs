@@ -43,7 +43,10 @@ use super::builder::{
 };
 use super::pipeline::{PipelineConfig, build_puya_options, run_pipeline_with_dcx};
 use super::span::span_to_source_location;
-use super::template_vars::{TemplateVars, collect_template_vars_from_teal};
+use super::template_vars::{
+    TemplateVarTypes, TemplateVars, collect_template_vars_from_teal,
+    resolve_template_var_types,
+};
 
 /// Lowering error with a rustc span for diagnostics.
 #[derive(Debug, Clone)]
@@ -936,6 +939,7 @@ struct FunctionLowerer<'a, 'tcx> {
     defs: HashMap<(usize, String), Register>,
     pending_phis: BTreeMap<(usize, String), Register>,
     known_bounds: HashMap<Register, u64>,
+    template_var_types: TemplateVarTypes,
     fb: FunctionBuilder,
 }
 
@@ -1167,6 +1171,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
             defs,
             pending_phis: BTreeMap::new(),
             known_bounds: HashMap::new(),
+            template_var_types: TemplateVarTypes::new(),
             fb,
         };
         lowerer.reachable = lowerer.compute_reachable_blocks();
@@ -3836,6 +3841,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
                 result_types,
                 span,
                 loc.clone(),
+                &mut self.template_var_types,
             )
             .map_err(|message| LowerError::new(span, message))?
         };
@@ -4280,7 +4286,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
         }
     }
 
-    fn lower(mut self) -> LowerResult<Subroutine> {
+    fn lower(mut self) -> LowerResult<(Subroutine, TemplateVarTypes)> {
         let reachable: Vec<MirBlock> = self
             .body
             .basic_blocks
@@ -4319,7 +4325,7 @@ impl<'a, 'tcx> FunctionLowerer<'a, 'tcx> {
         sort_blocks_rpo(&mut sub);
         sub.validate_with_ssa()
             .map_err(|message| LowerError::new(self.body.span, message))?;
-        Ok(sub)
+        Ok((sub, self.template_var_types))
     }
 }
 
@@ -4549,7 +4555,7 @@ fn lower_program_for_entry<'tcx>(
     entry: Instance<'tcx>,
     entry_label: &str,
     kind: PuyaEntryKind,
-) -> Result<Option<puya_ir::models::Program>, LowerError> {
+) -> Result<Option<(puya_ir::models::Program, TemplateVarTypes)>, LowerError> {
     let body = tcx.instance_mir(entry.def);
     let mut label_map: HashMap<Instance<'tcx>, String> = HashMap::new();
     let mut short_names: HashMap<Instance<'tcx>, String> = HashMap::new();
@@ -4592,6 +4598,7 @@ fn lower_program_for_entry<'tcx>(
             .map_err(|message| LowerError::new(tcx.def_span(contract_def_id), message))?;
     }
 
+    let mut template_var_types = TemplateVarTypes::new();
     for instance in order {
         let instance_body = tcx.instance_mir(instance.def);
         let panic_blocks = find_panic_blocks(tcx, instance, instance_body);
@@ -4608,7 +4615,8 @@ fn lower_program_for_entry<'tcx>(
             &label_map,
             panic_blocks,
         )?;
-        let sub = lowerer.lower()?;
+        let (sub, display_types) = lowerer.lower()?;
+        template_var_types.extend(display_types);
         if is_main {
             program_builder.set_main(sub);
         } else {
@@ -4618,10 +4626,10 @@ fn lower_program_for_entry<'tcx>(
     if tcx.dcx().has_errors().is_some() {
         return Ok(None);
     }
-    program_builder
+    let program = program_builder
         .build()
-        .map(Some)
-        .map_err(|message| LowerError::new(body.span, message))
+        .map_err(|message| LowerError::new(body.span, message))?;
+    Ok(Some((program, template_var_types)))
 }
 
 /// Loads deploy-time template variable overrides for compiling a child-contract variant.
@@ -4720,16 +4728,17 @@ fn compile_entry<'tcx>(
     entry: Instance<'tcx>,
     kind: PuyaEntryKind,
     crate_name: &str,
-) -> Option<(String, String, Vec<u8>, TemplateVars)> {
+) -> Option<(String, String, Vec<u8>, TemplateVars, TemplateVarTypes)> {
     let entry_label = kind.label();
-    let mut program = match lower_program_for_entry(tcx, entry, entry_label, kind) {
-        Ok(Some(program)) => program,
-        Ok(None) => return None,
-        Err(err) => {
-            tcx.dcx().span_err(err.span, err.message);
-            return None;
-        }
-    };
+    let (mut program, captured_template_var_types) =
+        match lower_program_for_entry(tcx, entry, entry_label, kind) {
+            Ok(Some(program)) => program,
+            Ok(None) => return None,
+            Err(err) => {
+                tcx.dcx().span_err(err.span, err.message);
+                return None;
+            }
+        };
     let avm_version = program.avm_version;
     let options = build_puya_options(avm_version);
     let suffix = match kind {
@@ -4744,8 +4753,16 @@ fn compile_entry<'tcx>(
     }
     let output = run_pipeline_with_dcx(tcx, &mut program, config)?;
     let template_vars = collect_template_vars_from_teal(&output.teal_program);
+    let template_var_types =
+        resolve_template_var_types(&template_vars, &captured_template_var_types);
     let bytecode = output.assembled.bytecode.clone();
-    Some((output.teal, output.source_map, bytecode, template_vars))
+    Some((
+        output.teal,
+        output.source_map,
+        bytecode,
+        template_vars,
+        template_var_types,
+    ))
 }
 
 /// Puya backend crate compilation entry point (equivalent of legacy `codegen_avm_crate`).
@@ -4766,39 +4783,42 @@ pub fn compile_avm_crate_puya<'tcx>(tcx: TyCtxt<'tcx>) -> crate::lower::Compiled
     let mut template_vars: TemplateVars = BTreeMap::new();
 
     if let Some(entry) = logicsig_entry {
-        if let Some((teal, map, bytecode, vars)) =
+        if let Some((teal, map, bytecode, vars, display_types)) =
             compile_entry(tcx, entry.instance, PuyaEntryKind::LogicSig, &crate_name)
         {
             out.logicsig_teal = Some(teal);
             out.logicsig_sourcemap = Some(map);
             out.logicsig_bytecode = Some(bytecode);
             template_vars.extend(vars);
+            out.template_var_types.extend(display_types);
         }
         return out;
     }
 
     if let Some(entry) = approval_entry
-        && let Some((teal, map, bytecode, vars)) =
+        && let Some((teal, map, bytecode, vars, display_types)) =
             compile_entry(tcx, entry.instance, PuyaEntryKind::Approval, &crate_name)
     {
         out.approval_teal = Some(teal);
         out.approval_sourcemap = Some(map);
         out.approval_bytecode = Some(bytecode);
         template_vars.extend(vars);
+        out.template_var_types.extend(display_types);
     }
 
     if let Some(entry) = clear_entry
-        && let Some((teal, map, bytecode, vars)) =
+        && let Some((teal, map, bytecode, vars, display_types)) =
             compile_entry(tcx, entry.instance, PuyaEntryKind::Clear, &crate_name)
     {
         out.clear_teal = Some(teal);
         out.clear_sourcemap = Some(map);
         out.clear_bytecode = Some(bytecode);
         template_vars.extend(vars);
+        out.template_var_types.extend(display_types);
     }
 
     if tcx.dcx().has_errors().is_none() {
-        out.arc56_json = crate::arc56::emit_arc56_json(tcx, &template_vars);
+        out.arc56_json = crate::arc56::emit_arc56_json(tcx, &out.template_var_types);
     }
     out
 }

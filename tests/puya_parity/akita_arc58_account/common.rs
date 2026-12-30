@@ -269,7 +269,7 @@ pub struct AllowanceKey {
 #[avm_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AllowanceInfo {
-    pub type_: u8,
+    pub r#type: u8,
     pub max: u64,
     pub amount: u64,
     pub spent: u64,
@@ -283,7 +283,7 @@ pub struct AllowanceInfo {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct AddAllowanceInfo {
     pub asset: u64,
-    pub type_: u8,
+    pub r#type: u8,
     pub amount: u64,
     pub max: u64,
     pub interval: u64,
@@ -727,7 +727,7 @@ pub fn empty_escrow_info() -> EscrowInfo {
 #[inline(always)]
 pub fn empty_allowance_info() -> AllowanceInfo {
     AllowanceInfo {
-        type_: 0,
+        r#type: 0,
         max: 0,
         amount: 0,
         spent: 0,
