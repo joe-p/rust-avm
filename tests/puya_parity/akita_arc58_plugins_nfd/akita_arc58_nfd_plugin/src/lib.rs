@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4;
+use avm_sdk::arc4::{self, AbiPayment, InnerTxnFee};
 use avm_sdk::{
     Address, AppId, BoxMap, Bytes, DynamicArray, GlobalState, String, global, intrinsics,
 };
@@ -35,25 +35,20 @@ impl NFDPlugin {
         let (nfd_name_bytes, _) =
             intrinsics::app_global_get_ex_bytes(nfd_app.0, Bytes::from_slice(KEY_NFD_NAME));
         let nfd_name = String::from_bytes_unchecked(nfd_name_bytes);
-        emit_app_call(
-            true,
+        __avm_client_NfdRegistry::is_valid_nfd_app_id(
             self.registry.get(),
-            SEL_NFD_IS_VALID_APP_ID,
-            false,
-            Address::zero(),
-            false,
-            Address::zero(),
-            0,
-        );
-        push_arg(nfd_name);
-        push_arg(nfd_app.0);
-        submit_inner();
-        abi_return::<bool>()
+            nfd_name,
+            nfd_app.0,
+        )
+        .submit_ret()
     }
 
     fn hand_back(&self, sender: Address, rekeyBack: bool, wallet: AppId) {
         if rekeyBack {
-            submit_standalone_payment(sender, sender, 0, wallet.address());
+            AbiPayment::new(sender, 0)
+                .sender(sender)
+                .rekey_to(wallet.address())
+                .submit();
         }
     }
 
@@ -101,18 +96,8 @@ impl NFDPlugin {
             Bytes::from_slice(KEY_NFD_PARENT_APP_ID),
         );
         if has_parent {
-            emit_app_call(
-                true,
-                self.registry.get(),
-                SEL_NFD_REGISTRY_GET_CONSTRAINTS,
-                false,
-                Address::zero(),
-                false,
-                Address::zero(),
-                0,
-            );
-            submit_inner();
-            let constraints = abi_return::<Constraints>();
+            let constraints: Constraints =
+                __avm_client_NfdRegistry::get_constraints(self.registry.get()).submit_ret();
             least = constraints.segmentPlatformCostInAlgo;
         } else {
             let raises = self.standard_price_raises(global::latest_timestamp())
@@ -123,65 +108,9 @@ impl NFDPlugin {
                 i += 1;
             }
         }
-        emit_app_call(
-            true,
-            self.registry.get(),
-            SEL_NFD_REGISTRY_USD_IN_MICRO_ALGO,
-            false,
-            Address::zero(),
-            false,
-            Address::zero(),
-            0,
-        );
-        push_arg(cents);
-        submit_inner();
-        let accepted = abi_return::<u64>();
+        let accepted: u64 =
+            __avm_client_NfdRegistry::usd_in_micro_algo(self.registry.get(), cents).submit_ret();
         if accepted > least { accepted } else { least }
-    }
-
-    fn call_nfd_with_rekey(
-        &self,
-        app_id: AppId,
-        selector: &[u8; 4],
-        sender: Address,
-        rekeyBack: bool,
-        wallet: AppId,
-    ) {
-        emit_app_call(
-            true,
-            app_id,
-            selector,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-    }
-
-    fn call_registry_with_app(
-        &self,
-        selector: &[u8; 4],
-        sender: Address,
-        nfd_name: String,
-        app_id: AppId,
-        address: Address,
-    ) {
-        emit_app_call(
-            true,
-            self.registry.get(),
-            selector,
-            true,
-            sender,
-            false,
-            Address::zero(),
-            0,
-        );
-        push_app(app_id);
-        push_arg(nfd_name);
-        push_arg(app_id.0);
-        push_arg(address);
-        submit_inner();
     }
 
     #[avm_sdk::method(create = "require")]
@@ -204,30 +133,16 @@ impl NFDPlugin {
         let app_id = self.registry.get();
         let app_addr = app_id.address();
 
-        emit_payment(
-            true,
-            true,
-            sender,
-            app_addr,
-            amount,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
+        let minted = __avm_client_NfdRegistry::mint_nfd(
             app_id,
-            SEL_NFD_REGISTRY_MINT_NFD,
-            true,
-            sender,
-            false,
-            Address::zero(),
-            0,
-        );
-        push_arg(nfdName);
-        push_arg(reservedFor);
-        push_arg(linkOnMint);
-        submit_inner();
-        let minted = abi_return::<u64>();
+            AbiPayment::new(app_addr, amount).sender(sender),
+            nfdName,
+            reservedFor,
+            linkOnMint,
+        )
+        .sender(sender)
+        .fee(InnerTxnFee::Pooled)
+        .submit_ret();
         self.hand_back(sender, rekeyBack, wallet);
         minted
     }
@@ -243,9 +158,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_DELETE_FIELDS, sender, rekeyBack, wallet);
-        push_arg(fieldNames);
-        submit_inner();
+        __avm_client_NfdInstance::delete_fields(appId, fieldNames)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "updateFields")]
@@ -261,20 +177,14 @@ impl NFDPlugin {
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
         if mbrCost > 0 {
-            emit_payment(
-                true,
-                true,
-                sender,
-                appId.address(),
-                mbrCost,
-                false,
-                Address::zero(),
-            );
-            submit_inner();
+            AbiPayment::new(appId.address(), mbrCost)
+                .sender(sender)
+                .submit();
         }
-        self.call_nfd_with_rekey(appId, SEL_NFD_UPDATE_FIELDS, sender, rekeyBack, wallet);
-        push_arg(fieldAndVals);
-        submit_inner();
+        __avm_client_NfdInstance::update_fields(appId, fieldAndVals)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "linkNfdAddress")]
@@ -294,60 +204,32 @@ impl NFDPlugin {
         if nfdMbrCost > NFD_PLUGIN_MAX_FOREIGN_LINK_MBR {
             self.assert_owned_by(appId, sender);
         }
-        emit_app_call(
-            true,
+        let max_registry_mbr: u64 = __avm_client_NfdRegistry::cost_to_add_to_address(
             self.registry.get(),
-            SEL_NFD_REGISTRY_COST_TO_ADD,
-            false,
-            Address::zero(),
-            false,
-            Address::zero(),
-            0,
-        );
-        push_arg(sender);
-        submit_inner();
-        let max_registry_mbr = abi_return::<u64>();
+            sender,
+        )
+        .submit_ret();
         avm_sdk::logged_assert!(registryMbrCost <= max_registry_mbr, "errNpmx");
 
         if nfdMbrCost > 0 {
-            emit_payment(
-                true,
-                true,
-                sender,
-                appId.address(),
-                nfdMbrCost,
-                false,
-                Address::zero(),
-            );
-            submit_inner();
+            AbiPayment::new(appId.address(), nfdMbrCost)
+                .sender(sender)
+                .submit();
         }
         if registryMbrCost > 0 {
-            emit_payment(
-                true,
-                true,
-                sender,
-                self.registry.get().address(),
-                registryMbrCost,
-                false,
-                Address::zero(),
-            );
-            submit_inner();
+            AbiPayment::new(self.registry.get().address(), registryMbrCost)
+                .sender(sender)
+                .submit();
         }
-        emit_app_call(
-            true,
+        __avm_client_NfdRegistry::link_nfd_address(
             self.registry.get(),
-            SEL_NFD_REGISTRY_LINK,
-            true,
+            nfdName,
+            appId.0,
             sender,
-            false,
-            Address::zero(),
-            0,
-        );
-        push_app(appId);
-        push_arg(nfdName);
-        push_arg(appId.0);
-        push_arg(sender);
-        submit_inner();
+        )
+        .sender(sender)
+        .applications(appId)
+        .submit();
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -363,13 +245,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_registry_with_app(
-            SEL_NFD_REGISTRY_UNLINK,
-            sender,
+        __avm_client_NfdRegistry::unlink_nfd_address(
+            self.registry.get(),
             nfdName,
-            appId,
+            appId.0,
             address,
-        );
+        )
+        .sender(sender)
+        .applications(appId)
+        .submit();
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -385,13 +269,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_registry_with_app(
-            SEL_NFD_REGISTRY_SET_PRIMARY,
-            sender,
+        __avm_client_NfdRegistry::set_address_primary_nfd(
+            self.registry.get(),
             nfdName,
-            appId,
+            appId.0,
             address,
-        );
+        )
+        .sender(sender)
+        .applications(appId)
+        .submit();
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -407,10 +293,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_OFFER_FOR_SALE, sender, rekeyBack, wallet);
-        push_arg(sellAmount);
-        push_arg(reservedFor);
-        submit_inner();
+        __avm_client_NfdInstance::offer_for_sale(appId, sellAmount, reservedFor)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "cancelSale")]
@@ -418,8 +304,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_CANCEL_SALE, sender, rekeyBack, wallet);
-        submit_inner();
+        __avm_client_NfdInstance::cancel_sale(appId)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "postOffer")]
@@ -434,10 +322,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_POST_OFFER, sender, rekeyBack, wallet);
-        push_arg(offer);
-        push_arg(note);
-        submit_inner();
+        __avm_client_NfdInstance::post_offer(appId, offer, note)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method]
@@ -457,26 +345,13 @@ impl NFDPlugin {
         let sale_amount = sale_bytes.as_u64();
         avm_sdk::logged_assert!(sale_amount <= maxPrice, "errNpmx");
 
-        emit_payment(
-            true,
-            true,
-            sender,
-            appId.address(),
-            sale_amount,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
+        __avm_client_NfdInstance::purchase(
             appId,
-            SEL_NFD_PURCHASE,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        submit_inner();
+            AbiPayment::new(appId.address(), sale_amount).sender(sender),
+        )
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
     }
 
     #[avm_sdk::method(name = "updateHash")]
@@ -490,9 +365,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_UPDATE_HASH, sender, rekeyBack, wallet);
-        push_arg(hash);
-        submit_inner();
+        __avm_client_NfdInstance::update_hash(appId, hash)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "contractLock")]
@@ -506,9 +382,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_CONTRACT_LOCK, sender, rekeyBack, wallet);
-        push_arg(lock);
-        submit_inner();
+        __avm_client_NfdInstance::contract_lock(appId, lock)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "segmentLock")]
@@ -523,10 +400,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_SEGMENT_LOCK, sender, rekeyBack, wallet);
-        push_arg(lock);
-        push_arg(usdPrice);
-        submit_inner();
+        __avm_client_NfdInstance::segment_lock(appId, lock, usdPrice)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "vaultOptInLock")]
@@ -540,9 +417,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_VAULT_OPT_IN_LOCK, sender, rekeyBack, wallet);
-        push_arg(lock);
-        submit_inner();
+        __avm_client_NfdInstance::vault_opt_in_lock(appId, lock)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "vaultOptIn")]
@@ -556,9 +434,10 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_VAULT_OPT_IN, sender, rekeyBack, wallet);
-        push_arg(assets);
-        submit_inner();
+        __avm_client_NfdInstance::vault_opt_in(appId, assets)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 
     #[avm_sdk::method(name = "vaultSend")]
@@ -576,13 +455,17 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(appId, SEL_NFD_VAULT_SEND, sender, rekeyBack, wallet);
-        push_arg(amount);
-        push_arg(receiver);
-        push_arg(note);
-        push_arg(asset);
-        push_arg(otherAssets);
-        submit_inner();
+        __avm_client_NfdInstance::vault_send(
+            appId,
+            amount,
+            receiver,
+            note,
+            asset,
+            otherAssets,
+        )
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
     }
 
     #[avm_sdk::method]
@@ -597,40 +480,17 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        emit_app_call(
-            true,
-            appId,
-            SEL_NFD_GET_RENEW_PRICE,
-            true,
-            sender,
-            false,
-            Address::zero(),
-            0,
-        );
-        submit_inner();
-        let price = abi_return::<u64>();
+        let price: u64 =
+            __avm_client_NfdInstance::get_renew_price(appId).sender(sender).submit_ret();
         let total = price * years;
         avm_sdk::logged_assert!(total <= maxPrice, "errNpmx");
-        emit_payment(
-            true,
-            true,
-            sender,
-            appId.address(),
-            total,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
+        __avm_client_NfdInstance::renew(
             appId,
-            SEL_NFD_RENEW,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        submit_inner();
+            AbiPayment::new(appId.address(), total).sender(sender),
+        )
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
     }
 
     #[avm_sdk::method(name = "enableAutoRenewUsd")]
@@ -645,18 +505,8 @@ impl NFDPlugin {
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
         self.assert_owned_by(appId, sender);
-        emit_app_call(
-            true,
-            self.registry.get(),
-            SEL_NFD_REGISTRY_GET_CONSTRAINTS,
-            false,
-            Address::zero(),
-            false,
-            Address::zero(),
-            0,
-        );
-        submit_inner();
-        let constraints = abi_return::<Constraints>();
+        let constraints: Constraints =
+            __avm_client_NfdRegistry::get_constraints(self.registry.get()).submit_ret();
         avm_sdk::logged_assert!(
             maxPriceUsd >= constraints.segmentPlatformCostInUsd,
             "errNplo"
@@ -667,12 +517,10 @@ impl NFDPlugin {
             nfd: appId.0,
         };
         if !self.autoRenewals.exists(key) {
-            submit_standalone_payment(
-                sender,
-                global::current_application_address(),
-                NFD_PLUGIN_AUTO_RENEW_MBR,
-                rekey_address(rekeyBack, wallet),
-            );
+            AbiPayment::new(global::current_application_address(), NFD_PLUGIN_AUTO_RENEW_MBR)
+                .sender(sender)
+                .rekey_to(rekey_address(rekeyBack, wallet))
+                .submit();
         } else {
             self.hand_back(sender, rekeyBack, wallet);
         }
@@ -702,7 +550,7 @@ impl NFDPlugin {
         let enrolled = self.autoRenewals.get(key);
         let payer = enrolled.account;
         self.autoRenewals.delete(key);
-        submit_standalone_payment_no_sender(payer, NFD_PLUGIN_AUTO_RENEW_MBR);
+        AbiPayment::new(payer, NFD_PLUGIN_AUTO_RENEW_MBR).submit();
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -739,42 +587,19 @@ impl NFDPlugin {
             "errNarn"
         );
 
-        emit_app_call(
-            true,
-            appId,
-            SEL_NFD_GET_RENEW_PRICE,
-            true,
-            sender,
-            false,
-            Address::zero(),
-            0,
-        );
-        submit_inner();
-        let price = abi_return::<u64>();
+        let price: u64 =
+            __avm_client_NfdInstance::get_renew_price(appId).sender(sender).submit_ret();
         avm_sdk::logged_assert!(
             price <= maxPrice && price <= self.renewal_limit(appId, enrolled),
             "errNpmx"
         );
-        emit_payment(
-            true,
-            true,
-            sender,
-            appId.address(),
-            price,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
+        __avm_client_NfdInstance::renew(
             appId,
-            SEL_NFD_RENEW,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        submit_inner();
+            AbiPayment::new(appId.address(), price).sender(sender),
+        )
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
     }
 
     #[avm_sdk::method(name = "setPrimaryAddress")]
@@ -789,15 +614,9 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         avm_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        self.call_nfd_with_rekey(
-            appId,
-            SEL_NFD_SET_PRIMARY_ADDRESS,
-            sender,
-            rekeyBack,
-            wallet,
-        );
-        push_arg(fieldName);
-        push_arg(address);
-        submit_inner();
+        __avm_client_NfdInstance::set_primary_address(appId, fieldName, address)
+            .sender(sender)
+            .rekey_to(rekey_address(rekeyBack, wallet))
+            .submit();
     }
 }

@@ -301,6 +301,14 @@ pub fn abi_method_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<AbiMethodAttr> 
     None
 }
 
+/// Explicit `#[method(abi = "...")]` signature override parsed from
+/// `#[doc(alias = "__avm_abi_override:<signature>")]`.
+pub fn abi_override_attr(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
+    doc_aliases(tcx, def_id)
+        .into_iter()
+        .find_map(|s| s.strip_prefix("__avm_abi_override:").map(str::to_string))
+}
+
 /// Bare action metadata parsed from
 /// `#[doc(alias = "__avm_bare_action:<contract>:<create_mode>:<clear>:<ocs>")]`.
 #[derive(Clone, Debug)]

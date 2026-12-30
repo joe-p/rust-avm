@@ -2,6 +2,7 @@
 //! helpers, ARC-4 codec, and compiler intrinsics.
 #![no_std]
 
+pub mod abi_txn;
 pub mod arc4;
 pub mod arrays;
 pub mod compiled;
@@ -9,7 +10,7 @@ pub mod intrinsics;
 pub mod storage;
 pub mod types;
 
-pub use arc4::{Arc4Codec, DynamicBytes};
+pub use arc4::{AbiVoid, Arc4Codec, DynamicBytes, TypedAbiCall};
 pub use arrays::{
     Array, DynamicArray, FixedArray, ImmutableArray, ImmutableFixedArray, ReferenceArray,
     StaticArray,
@@ -20,7 +21,7 @@ pub use avm_macros::{
     logicsig, logicsig_address, match_arc65_error, method, packed, selector, ufixed, ufixed_bytes,
 };
 pub use compiled::{
-    APP_PAGE_BYTES, Arc4Create, CompiledContract, EmbeddedContract, MAX_PROGRAM_BYTES,
+    APP_PAGE_BYTES, Arc4Create, CompiledContract, EmbeddedContract, GroupedArc4Create, MAX_PROGRAM_BYTES,
     MAX_PROGRAM_PAGES, MAX_PROGRAM_PAGE_BYTES, TemplateVarKind, arc4_create, arc4_create_app,
     arc4_create_ret,
 };

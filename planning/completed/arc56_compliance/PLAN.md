@@ -49,7 +49,7 @@ order alignment for `xgov_registry_mock` reduced its approval bytecode by 19 B; 
 completion summary).
 
 **Related plans/harnesses:**
-- [`../../todo/abi_ergonomics/PLAN.md`](../../todo/abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
+- [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
   ergonomics (independent, split out from this work)
 - [`../../todo/inheritance_ergonomics/PLAN.md`](../../todo/inheritance_ergonomics/PLAN.md) — storage-aware
   contract composition (coordinate recursive storage metadata with Phase 2)
@@ -141,7 +141,7 @@ Known deviations from the ARC-56 spec (`ARCs/arc-0056.md`) and reference artifac
 ### 3.2 Non-goals
 
 - No C2C / inner-transaction builder or typed call-client ergonomics work (tracked separately
-  in [`../../todo/abi_ergonomics/PLAN.md`](../../todo/abi_ergonomics/PLAN.md)).
+  in [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md)).
 - No replacement of `Arc4Codec`, existing ABI encoding/routing, or the `compile_contract!`
   artifact pipeline.
 - No new AVM opcodes or runtime semantic changes.

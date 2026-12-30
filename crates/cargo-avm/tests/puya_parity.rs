@@ -363,7 +363,11 @@ fn compile_and_verify_all_puya_parity_contracts() {
     let selected: Vec<StagedCase> = cases
         .iter()
         .filter(|case| match &filter {
-            Some(f) => case.id.contains(f.as_str()) || case.category.contains(f.as_str()),
+            Some(f) => {
+                case.id.contains(f.as_str())
+                    || case.category.contains(f.as_str())
+                    || case.rust_path.contains(f.as_str())
+            }
             None => true,
         })
         .map(|case| stage_case(&root, case))

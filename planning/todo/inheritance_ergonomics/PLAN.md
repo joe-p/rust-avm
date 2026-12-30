@@ -36,7 +36,7 @@ This plan adds:
    for stateful base methods.
 
 **Related plans:**
-- [`../abi_ergonomics/PLAN.md`](../abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
+- [`../../completed/abi_ergonomics/PLAN.md`](../../completed/abi_ergonomics/PLAN.md) — typed C2C & inner-transaction
   ergonomics (independent)
 - [`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
   Akita/xGov spec parity (independent, but coordinate storage metadata helpers with Phase 2)

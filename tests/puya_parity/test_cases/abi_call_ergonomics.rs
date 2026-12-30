@@ -110,8 +110,8 @@ impl AbiCallErgonomics {
             .exact_fee(0)
             .txns((
                 AbiPayment::new(receiver, amount)
-                    .with_fee(InnerTxnFee::Pooled)
-                    .with_exact_fee(0),
+                    .fee(InnerTxnFee::Pooled)
+                    .exact_fee(0),
             ))
             .submit();
     }

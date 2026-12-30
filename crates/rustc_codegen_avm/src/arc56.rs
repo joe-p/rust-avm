@@ -247,6 +247,20 @@ pub fn emit_arc56_json<'tcx>(
     let mut events_by_name: BTreeMap<String, EventMeta> = BTreeMap::new();
     let mut event_def_names: HashMap<DefId, String> = HashMap::new();
 
+    // Also discover interface traits declared in other crates that are implemented by a local
+    // type (e.g. `interface_stub_impl!(common::Vault for Caller)`), preserving first-impl order.
+    for &impl_def_id in tcx.trait_impls_in_crate(LOCAL_CRATE) {
+        let Some(trait_ref) = tcx.impl_opt_trait_ref(impl_def_id) else {
+            continue;
+        };
+        let trait_did = trait_ref.skip_binder().def_id;
+        if attrs::is_interface_trait(tcx, trait_did)
+            && !interface_trait_defs.contains(&trait_did)
+        {
+            interface_trait_defs.push(trait_did);
+        }
+    }
+
     let mut interface_methods: HashMap<DefId, Vec<(DefId, attrs::AbiMethodAttr)>> =
         HashMap::new();
     let mut interface_method_ids: HashSet<DefId> = HashSet::new();
@@ -1435,6 +1449,9 @@ pub fn compute_method_selector<'tcx>(
     method_def_id: DefId,
     method_args: ty::GenericArgs<'tcx>,
 ) -> Result<[u8; 4], String> {
+    if let Some(sig) = attrs::abi_override_attr(tcx, method_def_id) {
+        return Ok(crate::sha512_256::arc4_selector(&sig));
+    }
     let attr = attrs::abi_method_attr(tcx, method_def_id);
     let abi_name = attr
         .as_ref()

@@ -286,12 +286,19 @@ pub struct Arc4Create<C: CompiledContract, A = (), X = ()> {
     args: A,
     txns: X,
     fee: crate::arc4::InnerTxnFee,
-    extra_program_pages: Option<u64>,
-    global_uints: Option<u64>,
-    global_bytes: Option<u64>,
-    local_uints: Option<u64>,
-    local_bytes: Option<u64>,
-    on_completion: Option<OnCompletion>,
+    fields: crate::abi_txn::AbiAppCallFields,
+}
+
+#[inline(always)]
+fn embedded_fields<C: CompiledContract>() -> crate::abi_txn::AbiAppCallFields {
+    crate::abi_txn::AbiAppCallFields::new()
+        .extra_program_pages(C::EXTRA_PROGRAM_PAGES)
+        .schema(
+            C::GLOBAL_UINTS,
+            C::GLOBAL_BYTES,
+            C::LOCAL_UINTS,
+            C::LOCAL_BYTES,
+        )
 }
 
 impl<C: CompiledContract> Arc4Create<C, (), ()> {
@@ -305,12 +312,7 @@ impl<C: CompiledContract> Arc4Create<C, (), ()> {
             args: (),
             txns: (),
             fee: crate::arc4::InnerTxnFee::Pooled,
-            extra_program_pages: None,
-            global_uints: None,
-            global_bytes: None,
-            local_uints: None,
-            local_bytes: None,
-            on_completion: None,
+            fields: embedded_fields::<C>(),
         }
     }
 
@@ -325,12 +327,7 @@ impl<C: CompiledContract> Arc4Create<C, (), ()> {
             args: (),
             txns: (),
             fee: crate::arc4::InnerTxnFee::Pooled,
-            extra_program_pages: None,
-            global_uints: None,
-            global_bytes: None,
-            local_uints: None,
-            local_bytes: None,
-            on_completion: None,
+            fields: embedded_fields::<C>(),
         }
     }
 }
@@ -345,12 +342,7 @@ impl<C: CompiledContract, A, X> Arc4Create<C, A, X> {
             args,
             txns: self.txns,
             fee: self.fee,
-            extra_program_pages: self.extra_program_pages,
-            global_uints: self.global_uints,
-            global_bytes: self.global_bytes,
-            local_uints: self.local_uints,
-            local_bytes: self.local_bytes,
-            on_completion: self.on_completion,
+            fields: self.fields,
         }
     }
 
@@ -363,12 +355,7 @@ impl<C: CompiledContract, A, X> Arc4Create<C, A, X> {
             args: self.args,
             txns,
             fee: self.fee,
-            extra_program_pages: self.extra_program_pages,
-            global_uints: self.global_uints,
-            global_bytes: self.global_bytes,
-            local_uints: self.local_uints,
-            local_bytes: self.local_bytes,
-            on_completion: self.on_completion,
+            fields: self.fields,
         }
     }
 
@@ -389,52 +376,122 @@ impl<C: CompiledContract, A, X> Arc4Create<C, A, X> {
     /// Overrides the `ExtraProgramPages` field (defaults to the metadata-derived value).
     #[inline(always)]
     pub fn extra_program_pages(mut self, pages: u64) -> Self {
-        self.extra_program_pages = Some(pages);
+        self.fields = self.fields.extra_program_pages(pages);
         self
     }
 
     /// Overrides the global uint schema total.
     #[inline(always)]
     pub fn global_uints(mut self, value: u64) -> Self {
-        self.global_uints = Some(value);
+        self.fields = self.fields.global_uints(value);
         self
     }
 
     /// Overrides the global byte-slice schema total.
     #[inline(always)]
     pub fn global_bytes(mut self, value: u64) -> Self {
-        self.global_bytes = Some(value);
+        self.fields = self.fields.global_bytes(value);
         self
     }
 
     /// Overrides the local uint schema total.
     #[inline(always)]
     pub fn local_uints(mut self, value: u64) -> Self {
-        self.local_uints = Some(value);
+        self.fields = self.fields.local_uints(value);
         self
     }
 
     /// Overrides the local byte-slice schema total.
     #[inline(always)]
     pub fn local_bytes(mut self, value: u64) -> Self {
-        self.local_bytes = Some(value);
+        self.fields = self.fields.local_bytes(value);
         self
     }
 
     /// Overrides all four schema totals.
     #[inline(always)]
-    pub fn schema(mut self, global_uints: u64, global_bytes: u64, local_uints: u64, local_bytes: u64) -> Self {
-        self.global_uints = Some(global_uints);
-        self.global_bytes = Some(global_bytes);
-        self.local_uints = Some(local_uints);
-        self.local_bytes = Some(local_bytes);
+    pub fn schema(
+        mut self,
+        global_uints: u64,
+        global_bytes: u64,
+        local_uints: u64,
+        local_bytes: u64,
+    ) -> Self {
+        self.fields = self
+            .fields
+            .schema(global_uints, global_bytes, local_uints, local_bytes);
         self
     }
 
     /// Sets the `OnCompletion` action field (omitted for the default `NoOp`).
     #[inline(always)]
     pub fn on_completion(mut self, on_completion: OnCompletion) -> Self {
-        self.on_completion = Some(on_completion);
+        self.fields = self.fields.on_completion(on_completion);
+        self
+    }
+
+    /// Sets `Sender` (defaults to the app account when unset).
+    #[inline(always)]
+    pub fn sender(mut self, sender: crate::types::Address) -> Self {
+        self.fields = self.fields.sender(sender);
+        self
+    }
+
+    /// Sets `RekeyTo`.
+    #[inline(always)]
+    pub fn rekey_to(mut self, rekey_to: crate::types::Address) -> Self {
+        self.fields = self.fields.rekey_to(rekey_to);
+        self
+    }
+
+    /// Sets the transaction note.
+    #[inline(always)]
+    pub fn note(mut self, note: Bytes) -> Self {
+        self.fields = self.fields.note(note);
+        self
+    }
+
+    /// Sets the transaction lease.
+    #[inline(always)]
+    pub fn lease(mut self, lease: Bytes) -> Self {
+        self.fields = self.fields.lease(lease);
+        self
+    }
+
+    /// Sets the foreign account references (`Accounts`).
+    #[inline(always)]
+    pub fn accounts<R: crate::arc4::IntoAbiRefList<crate::types::Address>>(
+        mut self,
+        accounts: R,
+    ) -> Self {
+        self.fields = self.fields.accounts(accounts);
+        self
+    }
+
+    /// Sets the foreign asset references (`Assets`).
+    #[inline(always)]
+    pub fn assets<R: crate::arc4::IntoAbiRefList<crate::types::AssetId>>(
+        mut self,
+        assets: R,
+    ) -> Self {
+        self.fields = self.fields.assets(assets);
+        self
+    }
+
+    /// Sets the foreign application references (`Applications`).
+    #[inline(always)]
+    pub fn applications<R: crate::arc4::IntoAbiRefList<crate::types::AppId>>(
+        mut self,
+        applications: R,
+    ) -> Self {
+        self.fields = self.fields.applications(applications);
+        self
+    }
+
+    /// Sets `RejectVersion`.
+    #[inline(always)]
+    pub fn reject_version(mut self, version: u64) -> Self {
+        self.fields = self.fields.reject_version(version);
         self
     }
 }
@@ -443,108 +500,70 @@ impl<C: CompiledContract, A: crate::arc4::AbiCallArgs, X: crate::arc4::AbiTxnGro
     Arc4Create<C, A, X>
 {
     #[inline(always)]
-    fn submit_inner(self) -> crate::arc4::AbiCallReceipt {
+    pub(crate) fn emit_and_submit(self, group_started: bool) {
         use crate::{intrinsics, types::TxnType};
 
         let fee = self.fee.resolve();
-        if X::LEN == 0 {
-            intrinsics::itxn_begin();
+        let started = if X::LEN == 0 {
+            group_started
         } else {
-            self.txns.emit_all();
+            self.txns.emit_all_with_started(group_started);
+            true
+        };
+        if started {
             intrinsics::itxn_next();
+        } else {
+            intrinsics::itxn_begin();
         }
 
         intrinsics::itxn_field_application_args(self.selector);
         self.args.append_arc4_args();
-
-        intrinsics::itxn_field_approval_program_pages(Bytes::from_slice(
+        crate::abi_txn::emit_embedded_approval_pages(
+            C::APPROVAL_PROGRAM_PAGE_COUNT,
             C::APPROVAL_PROGRAM_PAGE_0,
-        ));
-        if C::APPROVAL_PROGRAM_PAGE_COUNT > 1 {
-            intrinsics::itxn_field_approval_program_pages(Bytes::from_slice(
-                C::APPROVAL_PROGRAM_PAGE_1,
-            ));
-        }
-        if C::APPROVAL_PROGRAM_PAGE_COUNT > 2 {
-            intrinsics::itxn_field_approval_program_pages(Bytes::from_slice(
-                C::APPROVAL_PROGRAM_PAGE_2,
-            ));
-        }
-        if C::APPROVAL_PROGRAM_PAGE_COUNT > 3 {
-            intrinsics::itxn_field_approval_program_pages(Bytes::from_slice(
-                C::APPROVAL_PROGRAM_PAGE_3,
-            ));
-        }
-
-        if C::CLEAR_STATE_PROGRAM_PAGE_COUNT > 0 {
-            intrinsics::itxn_field_clear_state_program_pages(Bytes::from_slice(
-                C::CLEAR_STATE_PROGRAM_PAGE_0,
-            ));
-        }
-        if C::CLEAR_STATE_PROGRAM_PAGE_COUNT > 1 {
-            intrinsics::itxn_field_clear_state_program_pages(Bytes::from_slice(
-                C::CLEAR_STATE_PROGRAM_PAGE_1,
-            ));
-        }
-        if C::CLEAR_STATE_PROGRAM_PAGE_COUNT > 2 {
-            intrinsics::itxn_field_clear_state_program_pages(Bytes::from_slice(
-                C::CLEAR_STATE_PROGRAM_PAGE_2,
-            ));
-        }
-        if C::CLEAR_STATE_PROGRAM_PAGE_COUNT > 3 {
-            intrinsics::itxn_field_clear_state_program_pages(Bytes::from_slice(
-                C::CLEAR_STATE_PROGRAM_PAGE_3,
-            ));
-        }
-
-        let extra_pages = match self.extra_program_pages {
-            Some(v) => v,
-            None => C::EXTRA_PROGRAM_PAGES,
-        };
-        if extra_pages != 0 {
-            intrinsics::itxn_field_extra_program_pages(extra_pages);
-        }
-
-        let global_uints = match self.global_uints {
-            Some(v) => v,
-            None => C::GLOBAL_UINTS,
-        };
-        if global_uints != 0 {
-            intrinsics::itxn_field_global_num_uint(global_uints);
-        }
-        let global_bytes = match self.global_bytes {
-            Some(v) => v,
-            None => C::GLOBAL_BYTES,
-        };
-        if global_bytes != 0 {
-            intrinsics::itxn_field_global_num_byte_slice(global_bytes);
-        }
-        let local_uints = match self.local_uints {
-            Some(v) => v,
-            None => C::LOCAL_UINTS,
-        };
-        if local_uints != 0 {
-            intrinsics::itxn_field_local_num_uint(local_uints);
-        }
-        let local_bytes = match self.local_bytes {
-            Some(v) => v,
-            None => C::LOCAL_BYTES,
-        };
-        if local_bytes != 0 {
-            intrinsics::itxn_field_local_num_byte_slice(local_bytes);
-        }
-
-        if let Some(oc) = self.on_completion {
-            intrinsics::itxn_field_on_completion(oc as u64);
-        }
+            C::APPROVAL_PROGRAM_PAGE_1,
+            C::APPROVAL_PROGRAM_PAGE_2,
+            C::APPROVAL_PROGRAM_PAGE_3,
+        );
+        crate::abi_txn::emit_embedded_clear_state_pages(
+            C::CLEAR_STATE_PROGRAM_PAGE_COUNT,
+            C::CLEAR_STATE_PROGRAM_PAGE_0,
+            C::CLEAR_STATE_PROGRAM_PAGE_1,
+            C::CLEAR_STATE_PROGRAM_PAGE_2,
+            C::CLEAR_STATE_PROGRAM_PAGE_3,
+        );
+        self.fields.emit_fields_without_programs();
         intrinsics::itxn_field_type_enum(TxnType::ApplicationCall as u64);
         intrinsics::itxn_field_fee(fee);
         intrinsics::itxn_submit();
+    }
 
+    #[inline(always)]
+    fn submit_with_prefix(
+        self,
+        group_started: bool,
+        prior_count: u64,
+    ) -> crate::arc4::AbiCallReceipt {
+        self.emit_and_submit(group_started);
+        let app_call_group_index = prior_count + X::LEN;
         crate::arc4::AbiCallReceipt {
-            app_call_group_index: X::LEN,
-            group_size: X::LEN + 1,
+            app_call_group_index,
+            group_size: app_call_group_index + 1,
         }
+    }
+
+    #[inline(always)]
+    fn submit_inner(self) -> crate::arc4::AbiCallReceipt {
+        self.submit_with_prefix(false, 0)
+    }
+
+    /// Attaches this creation call as the terminal call of an already-staged group builder.
+    #[inline(always)]
+    pub fn with_group<const STATE: u8, const COUNTED: bool>(
+        self,
+        group: crate::arc4::AbiTxnGroupBuilder<STATE, COUNTED>,
+    ) -> GroupedArc4Create<STATE, COUNTED, C, A, X> {
+        GroupedArc4Create { group, call: self }
     }
 
     /// Submits the inner creation group and returns call metadata (including
@@ -591,6 +610,107 @@ impl<C: CompiledContract, A: crate::arc4::AbiCallArgs, X: crate::arc4::AbiTxnGro
         let receipt = self.submit_inner();
         let app_id = receipt.created_application_id();
         (app_id, receipt.return_value::<R>())
+    }
+}
+
+/// A staged [`crate::arc4::AbiTxnGroupBuilder`] plus a terminal [`Arc4Create`] creation call.
+#[derive(Copy, Clone)]
+pub struct GroupedArc4Create<
+    const STATE: u8,
+    const COUNTED: bool,
+    C: CompiledContract,
+    A,
+    X,
+> {
+    group: crate::arc4::AbiTxnGroupBuilder<STATE, COUNTED>,
+    call: Arc4Create<C, A, X>,
+}
+
+impl<const STATE: u8, const COUNTED: bool, C: CompiledContract, A, X>
+    GroupedArc4Create<STATE, COUNTED, C, A, X>
+{
+    /// Submits the staged group plus creation call, discarding metadata/return value.
+    #[inline(always)]
+    pub fn submit(self)
+    where
+        A: crate::arc4::AbiCallArgs,
+        X: crate::arc4::AbiTxnGroup,
+    {
+        self.call.emit_and_submit(self.group.is_started());
+    }
+
+    /// Submits the staged group plus creation call and returns `itxn CreatedApplicationID`
+    /// (the terminal creation call).
+    #[inline(always)]
+    pub fn submit_created(self) -> crate::types::AppId
+    where
+        A: crate::arc4::AbiCallArgs,
+        X: crate::arc4::AbiTxnGroup,
+    {
+        self.call.emit_and_submit(self.group.is_started());
+        crate::itxn::created_application_id()
+    }
+
+    /// Submits the staged group plus creation call and decodes its `R` return value.
+    #[inline(always)]
+    pub fn submit_ret<R: crate::Arc4Codec>(self) -> R
+    where
+        A: crate::arc4::AbiCallArgs,
+        X: crate::arc4::AbiTxnGroup,
+    {
+        self.call.emit_and_submit(self.group.is_started());
+        crate::arc4::abi_return::<R>()
+    }
+}
+
+impl<const STATE: u8, C: CompiledContract, A: crate::arc4::AbiCallArgs, X: crate::arc4::AbiTxnGroup>
+    GroupedArc4Create<STATE, true, C, A, X>
+{
+    #[inline(always)]
+    fn submit_inner(self) -> crate::arc4::AbiCallReceipt {
+        let (started, count) = self.group.started_and_count();
+        self.call.submit_with_prefix(started, count)
+    }
+
+    /// Submits the staged group plus creation call and returns call metadata. Requires a
+    /// counted builder.
+    #[inline(always)]
+    pub fn submit_receipt(self) -> crate::arc4::AbiCallReceipt {
+        self.submit_inner()
+    }
+
+    /// Submits the staged group plus creation call, returning `(R, receipt)`. Requires a
+    /// counted builder.
+    #[inline(always)]
+    pub fn submit_ret_receipt<R: crate::Arc4Codec>(
+        self,
+    ) -> (R, crate::arc4::AbiCallReceipt) {
+        let receipt = self.submit_inner();
+        (receipt.return_value::<R>(), receipt)
+    }
+
+    /// Submits the staged group plus creation call, returning `(AppId, R)`. Requires a
+    /// counted builder.
+    #[inline(always)]
+    pub fn submit_created_ret<R: crate::Arc4Codec>(
+        self,
+    ) -> (crate::types::AppId, R) {
+        let receipt = self.submit_inner();
+        (receipt.created_application_id(), receipt.return_value::<R>())
+    }
+}
+
+impl<const STATE: u8, const COUNTED: bool, C: CompiledContract, A, X>
+    crate::arc4::IntoAbiGroupCall<STATE, COUNTED> for Arc4Create<C, A, X>
+{
+    type Grouped = GroupedArc4Create<STATE, COUNTED, C, A, X>;
+
+    #[inline(always)]
+    fn into_abi_group_call(
+        self,
+        group: crate::arc4::AbiTxnGroupBuilder<STATE, COUNTED>,
+    ) -> Self::Grouped {
+        GroupedArc4Create { group, call: self }
     }
 }
 

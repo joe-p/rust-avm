@@ -11,7 +11,8 @@ use proc_macro::{Delimiter, Group, TokenStream, TokenTree};
 use crate::contract::{
     AbiMethodSpec, AttrVal, CreateMode, DispatchSelector, MethodParam, canonical_oc_name,
     classify_param_kind, classify_resource_kind, compile_err, emit_interface_abi_dispatch,
-    parse_attr_items, parse_outer_attr, split_top_level_commas, tokens_to_string,
+    method_params_group, parse_attr_items, parse_method_return_type, parse_outer_attr,
+    parse_param_name, reject_method_qualifiers, split_top_level_commas, tokens_to_string,
 };
 use crate::sha512_256::arc4_selector;
 
@@ -20,11 +21,13 @@ struct ParsedMethod {
     aliases: String,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parse_method_attrs(
     items: Vec<(String, AttrVal)>,
     trait_name: &str,
     rust_name: &str,
     params: Vec<MethodParam>,
+    ret_ty_str: String,
     ret_is_unit: bool,
     ret_is_never: bool,
 ) -> Result<ParsedMethod, TokenStream> {
@@ -125,9 +128,9 @@ fn parse_method_attrs(
     if on_completions.is_empty() {
         on_completions.push("NoOp".to_string());
     }
-    let explicit_selector = abi_override.map(|sig| {
-        let sel = arc4_selector(&sig);
-        (sig, sel)
+    let explicit_selector = abi_override.as_ref().map(|sig| {
+        let sel = arc4_selector(sig);
+        (sig.clone(), sel)
     });
     let oc_list = on_completions.join(",");
     let create_str = create_mode.as_str();
@@ -136,6 +139,12 @@ fn parse_method_attrs(
     let mut aliases = format!(
         "#[allow(unused_variables)]\n#[doc(alias = \"__avm_abi_method:{escaped_trait}:{abi_name}:{readonly}:{create_str}:{oc_list}:{res_str}\")]\n"
     );
+    if let Some(sig) = &abi_override {
+        let escaped_sig = sig.replace('\\', "\\\\").replace('"', "\\\"");
+        aliases.push_str(&format!(
+            "#[doc(alias = \"__avm_abi_override:{escaped_sig}\")]\n"
+        ));
+    }
     for (arg_name, src, data) in &default_args {
         let safe_data = data.replace(':', "\\:").replace('"', "\\\"");
         aliases.push_str(&format!(
@@ -153,6 +162,7 @@ fn parse_method_attrs(
         create_mode,
         on_completions,
         params,
+        ret_ty_str,
         ret_is_unit,
         ret_is_never,
         explicit_selector,
@@ -185,6 +195,56 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
         unreachable!()
     };
     let body_tokens: Vec<TokenTree> = body_group.stream().into_iter().collect();
+
+    // Validate the trait header (generated clients require plain non-generic traits).
+    for tt in &tokens[..trait_pos] {
+        if let TokenTree::Ident(id) = tt {
+            let name = id.to_string();
+            if matches!(name.as_str(), "unsafe" | "auto") {
+                return compile_err(&format!(
+                    "`{name}` interface trait `{trait_name}` is not supported by generated typed call clients"
+                ));
+            }
+        }
+    }
+    for tt in &tokens[trait_pos + 2..body_pos] {
+        match tt {
+            TokenTree::Punct(p) if p.as_char() == '<' => {
+                return compile_err(&format!(
+                    "generic interface trait `{trait_name}` is not supported by generated typed call clients"
+                ));
+            }
+            TokenTree::Punct(p) if p.as_char() == ':' => {
+                return compile_err(&format!(
+                    "supertrait bounds on interface trait `{trait_name}` are not supported by generated typed call clients"
+                ));
+            }
+            TokenTree::Ident(id) if id.to_string() == "where" => {
+                return compile_err(&format!(
+                    "`where` clauses on interface trait `{trait_name}` are not supported by generated typed call clients"
+                ));
+            }
+            _ => {}
+        }
+    }
+    let mut vis_tokens: Vec<TokenTree> = Vec::new();
+    for (idx, tt) in tokens[..trait_pos].iter().enumerate() {
+        if let TokenTree::Ident(id) = tt
+            && id.to_string() == "pub"
+        {
+            vis_tokens.push(tt.clone());
+            if let Some(TokenTree::Group(g)) = tokens.get(idx + 1)
+                && g.delimiter() == Delimiter::Parenthesis
+            {
+                vis_tokens.push(tokens[idx + 1].clone());
+            }
+        }
+    }
+    let vis_prefix = if vis_tokens.is_empty() {
+        String::new()
+    } else {
+        format!("{} ", tokens_to_string(&vis_tokens))
+    };
 
     let mut transformed_items = TokenStream::new();
     let mut specs: Vec<AbiMethodSpec> = Vec::new();
@@ -231,6 +291,20 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
             break;
         }
         let Some(items) = method_attr else {
+            if let Some(fn_idx) = fn_pos {
+                let has_body_item = matches!(
+                    body_tokens.get(item_end.wrapping_sub(1)),
+                    Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Brace
+                );
+                if !has_body_item
+                    && let Some(TokenTree::Ident(name)) = body_tokens.get(fn_idx + 1)
+                {
+                    return compile_err(&format!(
+                        "interface method `{trait_name}::{}` must be annotated with #[method] (generated typed call clients require all required trait methods to be ABI methods)",
+                        name
+                    ));
+                }
+            }
             transformed_items.extend(kept_attrs);
             transformed_items.extend(body_tokens[sig_start..item_end].iter().cloned());
             i = item_end;
@@ -243,12 +317,14 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
             return compile_err("expected function name after `fn`");
         };
         let rust_name = fn_name_ident.to_string();
-        let Some(TokenTree::Group(params_group)) = body_tokens.get(fn_idx + 2) else {
-            return compile_err("expected parameter list `(...)` on interface method");
-        };
-        if params_group.delimiter() != Delimiter::Parenthesis {
-            return compile_err("expected `(...)` parameter list on interface method");
+        let method_label = format!("{trait_name}::{rust_name}");
+        if let Err(e) = reject_method_qualifiers(&body_tokens[sig_start..fn_idx], &method_label) {
+            return e;
         }
+        let params_group = match method_params_group(&body_tokens, fn_idx, &method_label) {
+            Ok(g) => g,
+            Err(e) => return e,
+        };
 
         let has_body = matches!(
             body_tokens.get(item_end.wrapping_sub(1)),
@@ -256,13 +332,9 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
         );
         let after_params_end = item_end - 1;
         let after_params = &body_tokens[fn_idx + 3..after_params_end];
-        let ret_ty_str = if after_params.len() >= 2
-            && matches!(&after_params[0], TokenTree::Punct(p) if p.as_char() == '-')
-            && matches!(&after_params[1], TokenTree::Punct(p) if p.as_char() == '>')
-        {
-            tokens_to_string(&after_params[2..])
-        } else {
-            String::new()
+        let ret_ty_str = match parse_method_return_type(after_params, &method_label) {
+            Ok(v) => v,
+            Err(e) => return e,
         };
         let ret_compact: String = ret_ty_str.chars().filter(|c| !c.is_whitespace()).collect();
         let ret_is_never = ret_compact == "!";
@@ -303,6 +375,10 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
             else {
                 return compile_err("expected `name: Type` in interface method parameter");
             };
+            let name = match parse_param_name(&pchunk[..colon_pos], params.len()) {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
             let ty_str = tokens_to_string(&pchunk[colon_pos + 1..]);
             let kind = classify_param_kind(&ty_str);
             let resource_kind = if resource_index {
@@ -311,6 +387,7 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
                 None
             };
             params.push(MethodParam {
+                name,
                 ty_str,
                 kind,
                 resource_kind,
@@ -325,6 +402,7 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
             &trait_name,
             &rust_name,
             params,
+            ret_ty_str,
             ret_is_unit,
             ret_is_never,
         ) {
@@ -387,6 +465,11 @@ pub fn expand_interface(item: TokenStream) -> TokenStream {
         transformed_items,
     ))));
     out.extend(tokens[body_pos + 1..].iter().cloned());
+
+    match crate::abi_client::generate_interface_client(&trait_name, &vis_prefix, &specs) {
+        Ok(client_ts) => out.extend(client_ts),
+        Err(e) => return e,
+    }
     out
 }
 

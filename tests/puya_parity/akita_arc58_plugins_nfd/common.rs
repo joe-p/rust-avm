@@ -5,8 +5,7 @@
 
 use avm_sdk::arc4::{self, Arc4Codec};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, crypto, global,
-    intrinsics, itxn, tx,
+    Address, AppId, Bytes, DynamicArray, FixedBytes, String, crypto, global, intrinsics, tx,
 };
 
 // ============================================================================
@@ -201,65 +200,125 @@ pub struct AkitaAppList {
 }
 
 // ============================================================================
-// Selectors
+// ARC-4 interfaces & generated typed call clients
 // ============================================================================
 
-pub const SEL_ARC58_GET_PLUGINS: &[u8; 4] = avm_sdk::selector!(
-    "arc58_getPlugins((uint64,address,string)[])(uint64,uint8,uint64,uint64,(byte[4],uint64,uint64)[],bool,bool,bool,bool,bool,uint64,uint64)[]"
-);
+/// ARC-58 registry interface used for plugin lookup (`arc58_getPlugins`).
+#[avm_sdk::interface]
+pub trait Arc58Registry {
+    #[method(name = "arc58_getPlugins")]
+    fn get_plugins(&self, keys: DynamicArray<PluginKey>) -> DynamicArray<PluginInfo>;
+}
+
+/// NFD registry contract interface (`mintNfd`, constraints, pricing and link calls).
+#[avm_sdk::interface]
+pub trait NfdRegistry {
+    #[method(name = "isValidNfdAppId")]
+    fn is_valid_nfd_app_id(&self, nfd_name: String, nfd_app_id: u64) -> bool;
+
+    #[method(name = "mintNfd")]
+    fn mint_nfd(
+        &self,
+        payment: avm_sdk::gtxn::PaymentTxn,
+        nfd_name: String,
+        reserved_for: Address,
+        link_on_mint: bool,
+    ) -> u64;
+
+    #[method(name = "getConstraints")]
+    fn get_constraints(&self) -> Constraints;
+
+    #[method(name = "usdInMicroAlgo")]
+    fn usd_in_micro_algo(&self, usd_cost: u64) -> u64;
+
+    #[method(name = "costToAddToAddress")]
+    fn cost_to_add_to_address(&self, address: Address) -> u64;
+
+    #[method(name = "linkNfdAddress")]
+    fn link_nfd_address(&self, nfd_name: String, nfd_app_id: u64, address: Address);
+
+    #[method(name = "unlinkNfdAddress")]
+    fn unlink_nfd_address(&self, nfd_name: String, nfd_app_id: u64, address: Address);
+
+    #[method(name = "setAddressPrimaryNfd")]
+    fn set_address_primary_nfd(&self, nfd_name: String, nfd_app_id: u64, address: Address);
+}
+
+/// NFD instance contract interface (field, sale, purchase, lock and renew calls).
+#[avm_sdk::interface]
+pub trait NfdInstance {
+    #[method(name = "deleteFields")]
+    fn delete_fields(&self, field_names: DynamicArray<Bytes>);
+
+    #[method(name = "updateFields")]
+    fn update_fields(&self, field_and_vals: DynamicArray<Bytes>);
+
+    #[method(name = "offerForSale")]
+    fn offer_for_sale(&self, sell_amount: u64, reserved_for: Address);
+
+    #[method(name = "cancelSale")]
+    fn cancel_sale(&self);
+
+    #[method(name = "postOffer")]
+    fn post_offer(&self, offer: u64, note: String);
+
+    #[method]
+    fn purchase(&self, payment: avm_sdk::gtxn::PaymentTxn);
+
+    #[method(name = "updateHash")]
+    fn update_hash(&self, hash: Bytes);
+
+    #[method(name = "contractLock")]
+    fn contract_lock(&self, lock: bool);
+
+    #[method(name = "segmentLock")]
+    fn segment_lock(&self, lock: bool, usd_price: u64);
+
+    #[method(name = "vaultOptInLock")]
+    fn vault_opt_in_lock(&self, lock: bool);
+
+    #[method(name = "vaultOptIn")]
+    fn vault_opt_in(&self, assets: DynamicArray<u64>);
+
+    #[method(name = "vaultSend")]
+    fn vault_send(
+        &self,
+        amount: u64,
+        receiver: Address,
+        note: String,
+        asset: u64,
+        other_assets: DynamicArray<u64>,
+    );
+
+    #[method(name = "getRenewPrice")]
+    fn get_renew_price(&self) -> u64;
+
+    #[method]
+    fn renew(&self, payment: avm_sdk::gtxn::PaymentTxn);
+
+    #[method(name = "setPrimaryAddress")]
+    fn set_primary_address(&self, field_name: String, address: Address);
+}
+
+// ============================================================================
+// Selectors retained for outer-transaction checks
+// ============================================================================
+
 pub const SEL_ARC58_REKEY_TO_PLUGIN: &[u8; 4] =
     avm_sdk::selector!("arc58_rekeyToPlugin(uint64,uint64,string,uint64[],(uint64,uint64)[])void");
-
-pub const SEL_NFD_IS_VALID_APP_ID: &[u8; 4] =
-    avm_sdk::selector!("isValidNfdAppId(string,uint64)bool");
-pub const SEL_NFD_REGISTRY_MINT_NFD: &[u8; 4] =
-    avm_sdk::selector!("mintNfd(pay,string,address,bool)uint64");
-pub const SEL_NFD_REGISTRY_GET_CONSTRAINTS: &[u8; 4] =
-    avm_sdk::selector!("getConstraints()(uint64,uint64,uint64,address,uint64,uint64,uint64)");
-pub const SEL_NFD_REGISTRY_USD_IN_MICRO_ALGO: &[u8; 4] =
-    avm_sdk::selector!("usdInMicroAlgo(uint64)uint64");
-pub const SEL_NFD_REGISTRY_COST_TO_ADD: &[u8; 4] =
-    avm_sdk::selector!("costToAddToAddress(address)uint64");
-pub const SEL_NFD_REGISTRY_LINK: &[u8; 4] =
-    avm_sdk::selector!("linkNfdAddress(string,uint64,address)void");
-pub const SEL_NFD_REGISTRY_UNLINK: &[u8; 4] =
-    avm_sdk::selector!("unlinkNfdAddress(string,uint64,address)void");
-pub const SEL_NFD_REGISTRY_SET_PRIMARY: &[u8; 4] =
-    avm_sdk::selector!("setAddressPrimaryNfd(string,uint64,address)void");
-
-pub const SEL_NFD_DELETE_FIELDS: &[u8; 4] = avm_sdk::selector!("deleteFields(byte[][])void");
-pub const SEL_NFD_UPDATE_FIELDS: &[u8; 4] = avm_sdk::selector!("updateFields(byte[][])void");
-pub const SEL_NFD_OFFER_FOR_SALE: &[u8; 4] =
-    avm_sdk::selector!("offerForSale(uint64,address)void");
-pub const SEL_NFD_CANCEL_SALE: &[u8; 4] = avm_sdk::selector!("cancelSale()void");
-pub const SEL_NFD_POST_OFFER: &[u8; 4] = avm_sdk::selector!("postOffer(uint64,string)void");
-pub const SEL_NFD_PURCHASE: &[u8; 4] = avm_sdk::selector!("purchase(pay)void");
-pub const SEL_NFD_UPDATE_HASH: &[u8; 4] = avm_sdk::selector!("updateHash(byte[])void");
-pub const SEL_NFD_CONTRACT_LOCK: &[u8; 4] = avm_sdk::selector!("contractLock(bool)void");
-pub const SEL_NFD_SEGMENT_LOCK: &[u8; 4] = avm_sdk::selector!("segmentLock(bool,uint64)void");
-pub const SEL_NFD_VAULT_OPT_IN_LOCK: &[u8; 4] =
-    avm_sdk::selector!("vaultOptInLock(bool)void");
-pub const SEL_NFD_VAULT_OPT_IN: &[u8; 4] = avm_sdk::selector!("vaultOptIn(uint64[])void");
-pub const SEL_NFD_VAULT_SEND: &[u8; 4] =
-    avm_sdk::selector!("vaultSend(uint64,address,string,uint64,uint64[])void");
-pub const SEL_NFD_GET_RENEW_PRICE: &[u8; 4] = avm_sdk::selector!("getRenewPrice()uint64");
-pub const SEL_NFD_RENEW: &[u8; 4] = avm_sdk::selector!("renew(pay)void");
-pub const SEL_NFD_SET_PRIMARY_ADDRESS: &[u8; 4] =
-    avm_sdk::selector!("setPrimaryAddress(string,address)void");
 
 pub const SEL_INF_NETWORK_OPEN: &[u8; 4] =
     avm_sdk::selector!("open(pay,txn,uint64,uint64,byte[32],uint64)byte[32]");
 pub const SEL_INF_NETWORK_OPEN_POOLED: &[u8; 4] =
     avm_sdk::selector!("openPooled(pay,uint64,uint64,uint64,byte[32],(address,uint64),uint64)byte[32]");
-pub const SEL_INF_NETWORK_SET_SETTINGS: &[u8; 4] =
-    avm_sdk::selector!("setSettings((uint64,uint64,bool))void");
 pub const SEL_INF_NETWORK_SET_PAYMENT_ASSET: &[u8; 4] =
     avm_sdk::selector!("setPaymentAsset(pay,uint64,bool)void");
+pub const SEL_INF_NETWORK_SET_SETTINGS: &[u8; 4] =
+    avm_sdk::selector!("setSettings((uint64,uint64,bool))void");
 pub const SEL_INF_NETWORK_SET_PROVIDER_STATUS: &[u8; 4] =
     avm_sdk::selector!("setProviderStatus(uint64,uint64)void");
 pub const SEL_INF_NETWORK_SLASH: &[u8; 4] = avm_sdk::selector!("slash(uint64,uint64,address)void");
 pub const SEL_INF_NETWORK_SET_ADMIN: &[u8; 4] = avm_sdk::selector!("setAdmin(address)void");
-
 pub const SEL_HYPER_SWAP_OFFER: &[u8; 4] =
     avm_sdk::selector!("offer(pay,byte[32],uint64,byte[32],uint64,uint64)void");
 pub const SEL_HYPER_SWAP_ACCEPT: &[u8; 4] =
@@ -337,10 +396,8 @@ pub fn grant_info(
         caller,
         escrow,
     });
-    let infos: DynamicArray<PluginInfo> = arc4::abi_call_ret::<
-        (DynamicArray<PluginKey>,),
-        DynamicArray<PluginInfo>,
-    >(wallet, SEL_ARC58_GET_PLUGINS, (keys,));
+    let infos: DynamicArray<PluginInfo> =
+        __avm_client_Arc58Registry::get_plugins(wallet, keys).submit_ret();
     infos.get(0)
 }
 
@@ -491,129 +548,4 @@ pub fn hyper_swap_mbr() -> HyperSwapMBRData {
             data: META_MERKLE_DATA_MBR,
         },
     }
-}
-
-// ============================================================================
-// Inner transaction helpers
-// ============================================================================
-
-#[inline(always)]
-pub fn emit_payment(
-    first: bool,
-    with_sender: bool,
-    sender: Address,
-    receiver: Address,
-    amount: u64,
-    with_rekey: bool,
-    rekey_to: Address,
-) {
-    if first {
-        intrinsics::itxn_begin();
-    } else {
-        intrinsics::itxn_next();
-    }
-    itxn::field_type_enum(TxnType::Payment);
-    itxn::field_receiver(receiver);
-    itxn::field_amount(amount);
-    if with_sender {
-        itxn::field_sender(sender);
-    }
-    if with_rekey {
-        itxn::field_rekey_to(rekey_to);
-    }
-    itxn::field_fee(0);
-}
-
-#[inline(always)]
-pub fn emit_asset_transfer(
-    first: bool,
-    with_sender: bool,
-    sender: Address,
-    asset: AssetId,
-    receiver: Address,
-    amount: u64,
-    with_rekey: bool,
-    rekey_to: Address,
-) {
-    if first {
-        intrinsics::itxn_begin();
-    } else {
-        intrinsics::itxn_next();
-    }
-    itxn::field_type_enum(TxnType::AssetTransfer);
-    itxn::field_xfer_asset(asset);
-    itxn::field_asset_receiver(receiver);
-    itxn::field_asset_amount(amount);
-    if with_sender {
-        itxn::field_sender(sender);
-    }
-    if with_rekey {
-        itxn::field_rekey_to(rekey_to);
-    }
-    itxn::field_fee(0);
-}
-
-#[inline(always)]
-pub fn emit_app_call(
-    first: bool,
-    app_id: AppId,
-    selector: &[u8; 4],
-    with_sender: bool,
-    sender: Address,
-    with_rekey: bool,
-    rekey_to: Address,
-    fee: u64,
-) {
-    if first {
-        intrinsics::itxn_begin();
-    } else {
-        intrinsics::itxn_next();
-    }
-    itxn::field_type_enum(TxnType::ApplicationCall);
-    itxn::field_application_id(app_id);
-    itxn::field_application_args(Bytes::from_slice(selector));
-    if with_sender {
-        itxn::field_sender(sender);
-    }
-    if with_rekey {
-        itxn::field_rekey_to(rekey_to);
-    }
-    itxn::field_fee(fee);
-}
-
-#[inline(always)]
-pub fn push_arg<T: Arc4Codec>(value: T) {
-    itxn::field_application_args(value.arc4_encode());
-}
-
-#[inline(always)]
-pub fn push_app(app_id: AppId) {
-    itxn::field_applications(app_id);
-}
-
-#[inline(always)]
-pub fn submit_inner() {
-    intrinsics::itxn_submit();
-}
-
-#[inline(always)]
-pub fn abi_return<T: Arc4Codec>() -> T {
-    arc4::abi_return::<T>()
-}
-
-#[inline(always)]
-pub fn submit_standalone_payment(
-    sender: Address,
-    receiver: Address,
-    amount: u64,
-    rekey_to: Address,
-) {
-    emit_payment(true, true, sender, receiver, amount, true, rekey_to);
-    submit_inner();
-}
-
-#[inline(always)]
-pub fn submit_standalone_payment_no_sender(receiver: Address, amount: u64) {
-    emit_payment(true, false, Address::zero(), receiver, amount, false, Address::zero());
-    submit_inner();
 }

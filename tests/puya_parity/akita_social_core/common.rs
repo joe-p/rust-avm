@@ -6,7 +6,7 @@
 
 #![allow(dead_code, non_snake_case)]
 
-use avm_sdk::arc4::{self, AbiCall, AbiPayment};
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiPayment};
 use avm_sdk::gtxn::{AssetTransferTxn, ApplicationCallTransaction, PaymentTxn};
 use avm_sdk::{
     Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, String, TxnType, arc4_struct,
@@ -1048,30 +1048,6 @@ pub fn gate_check_ctx(gate_txn: ApplicationCallTransaction, dao: u64, ctx: GateC
         && gate_txn.app_args(2) == intrinsics::itob(id)
 }
 
-// Local ARC-4 inner transaction for ASA transfers used as AbiCall txns.
-#[derive(Copy, Clone)]
-pub struct AbiAssetTransfer {
-    pub xfer_asset: u64,
-    pub receiver: Address,
-    pub amount: u64,
-}
-
-impl arc4::AbiTxnSpec for AbiAssetTransfer {
-    #[inline(always)]
-    fn emit_inner(self, first: bool) {
-        if first {
-            intrinsics::itxn_begin();
-        } else {
-            intrinsics::itxn_next();
-        }
-        intrinsics::itxn_field_type_enum(TxnType::AssetTransfer as u64);
-        intrinsics::itxn_field_xfer_asset(AssetId(self.xfer_asset));
-        intrinsics::itxn_field_asset_receiver(self.receiver);
-        intrinsics::itxn_field_asset_amount(self.amount);
-        intrinsics::itxn_field_fee(0);
-    }
-}
-
 #[inline(always)]
 pub fn create_instant_disbursement(
     dao: u64,
@@ -1105,11 +1081,7 @@ pub fn create_instant_disbursement(
         let _id: u64 = AbiCall::new(AppId(rewards_app), SEL_REWARDS_CREATE_INSTANT_ASA)
             .txns((
                 AbiPayment::new(rewards_addr, mbr),
-                AbiAssetTransfer {
-                    xfer_asset: asset,
-                    receiver: rewards_addr,
-                    amount: sum,
-                },
+                AbiAssetTransfer::new(AssetId(asset), rewards_addr, sum),
             ))
             .args((time_to_unlock, expiration, allocations, reclaim_to))
             .submit_ret();

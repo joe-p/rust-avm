@@ -1,5 +1,48 @@
 # Typed C2C & Inner-Transaction Ergonomics Plan (`rust-avm`)
 
+## Completion summary (2026-12-30)
+
+Status: **complete** — all four phases implemented; no AVM opcode/runtime semantic changes.
+
+- **SDK (`crates/avm-sdk/src/abi_txn.rs`, `compiled.rs`):** typed builders for all six inner
+  transaction kinds (`AbiPayment`, `AbiAssetTransfer`, `AbiAssetConfig`, `AbiAssetFreeze`,
+  `AbiKeyRegistration`, `AbiApplicationCall`) implementing `AbiTxnSpec`; `InnerTxnFee`
+  pooling/exact semantics; `AbiProgramPages`/`AbiRefList`; `AbiCall` app-call fields/resources
+  and `AbiCallReceipt`; `TypedAbiCall`/`AbiVoid`/`AbiPackedTailArgs`; composable
+  `AbiTxnGroupBuilder`/`AbiGroup` static/counted/dynamic groups with terminal
+  `AbiCall`/`TypedAbiCall`/`Arc4Create` composition; `Arc4Create`/`GroupedArc4Create` share
+  field/page emitters; creation/update/delete helpers.
+- **Generated clients (`crates/avm-macros/src/abi_client.rs` + interface/contract macros):**
+  `#[interface]` emits `__avm_client_<Trait>` (marker-impl selector resolution through backend
+  `arc4_method_selector`), `#[contract]` emits `Contract::__avm_call_<method>`; supports
+  transaction-vs-ABI argument split, declaration-order preceding transactions, `name`/`abi`
+  overrides (including backend `__avm_abi_override` alias fix), `resource_encoding = "index"`,
+  >15 ABI argument packed tail (up to 26), cross-crate clients, and clear unsupported-construct
+  diagnostics. `arc56.rs` now discovers cross-crate interface traits implemented by local
+  contracts.
+- **Tests/fixtures:** `tests/fixtures/abi_txn_builders*.rs` +
+  `crates/cargo-avm/tests/abi_txn_builders.rs` (byte-identical typed vs low-level TEAL);
+  `tests/fixtures/typed_abi_clients*.rs` + `typed_abi_clients.rs` (9 tests including
+  cross-crate usage and compile-fail diagnostics); `tests/fixtures/abi_group_builder*.rs` +
+  `abi_group_builder.rs` (static/dynamic groups, router txn order, grouped `Arc4Create`, struct
+  returns); `compiled_contract_embedding.rs` grouped child creation. Existing suite green.
+- **Pilot migration:** Akita NFD group (`tests/puya_parity/akita_arc58_plugins_nfd`, 6
+  contracts) moved off local raw `itxn`/`emit_*` helpers to SDK builders + generated clients
+  (`Arc58Registry`, `NfdRegistry`, `NfdInstance`), and the migration-only `emit_*` compatibility
+  escape hatches were removed from the SDK. All selectors/ARC-56 semantics remain unchanged.
+  Canonical field order makes approval bytecode 11334 B → 11590 B (+256 B: NFD plugin 4709 B,
+  Haystack 897 B, Inference 3290 B, HyperSwap 1489 B; mocks unchanged).
+- **Docs:** [`crates/avm-sdk/ABI_ERGONOMICS.md`](../../../crates/avm-sdk/ABI_ERGONOMICS.md)
+  (API surface, Puya-TS `abiCall`/`itxnCompose` mapping, limitations), `AGENTS.md` §3 bullet;
+  `BENCHMARKS.md` updated.
+- **Verification:** build, clippy `-D warnings`, full `cargo test --offline`, `puya_parity`
+  (98/98 semantic reference comparisons, full corpus), `compare.py` (algod online; 445
+  contracts), and `verify_teal.sh` on migrated NFD TEAL all pass.
+- **Limitations documented:** inner `Lease` field is not emit-able (bundled Puya `itxn_field`
+  immediate set), max 15 txn params / 26 ABI args for generated clients (resource refs max 8
+  per kind), `default_args` metadata is not synthesized, resource index classification is
+  syntactic, and `gitxn` indices must be compile-time constants.
+
 ## 1. Purpose
 
 The Akita-sc port (`95` production contracts, `445` tracked contracts total, `445/445`
@@ -16,15 +59,15 @@ multi-transaction inner groups. It does **not** change contract runtime behavior
 operations.
 
 **Related plans/harnesses:**
-- [`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
+- [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) — ARC-56 spec compliance and 1:1
   Akita/xGov spec parity (independent, split out from this work)
-- [`../inheritance_ergonomics/PLAN.md`](../inheritance_ergonomics/PLAN.md) — storage-aware
+- [`../../todo/inheritance_ergonomics/PLAN.md`](../../todo/inheritance_ergonomics/PLAN.md) — storage-aware
   contract composition
 - [`../../adrs/0001-defer-interface-impl.md`](../../adrs/0001-defer-interface-impl.md) — ADR on
   explicit interface composition
-- [`../../completed/puyapy_frontend_parity/PLAN.md`](../../completed/puyapy_frontend_parity/PLAN.md) — prior frontend gap plan
-- [`../../completed/xgov_size_parity/PLAN.md`](../../completed/xgov_size_parity/PLAN.md) — xGov size parity analysis
-- [`../../completed/puya_parity/PLAN.md`](../../completed/puya_parity/PLAN.md) — parity corpus and Phase F C2C coverage
+- [`../puyapy_frontend_parity/PLAN.md`](../puyapy_frontend_parity/PLAN.md) — prior frontend gap plan
+- [`../xgov_size_parity/PLAN.md`](../xgov_size_parity/PLAN.md) — xGov size parity analysis
+- [`../puya_parity/PLAN.md`](../puya_parity/PLAN.md) — parity corpus and Phase F C2C coverage
 - `tests/puya_parity/manifest.tsv` / `tests/puya_parity/compare.py` / `BENCHMARKS.md`
 - `tests/puya_parity/akita_PORTING.md` — conventions from the 95-contract Akita port
 
@@ -90,7 +133,7 @@ Concrete gaps exposed by Akita:
 ### 3.2 Non-goals
 
 - No ARC-56 metadata compliance or 1:1 spec parity work (tracked separately in
-  [`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md)).
+  [`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md)).
 - No Python-style classes/multiple inheritance/MRO or dynamic dispatch.
 - No replacement of `Arc4Codec`, existing ABI encoding/routing, or the `compile_contract!`
   artifact pipeline.
@@ -114,33 +157,33 @@ typed builders, with no need for local `emit_payment` / `emit_app_call` helpers.
 
 **Tasks:**
 
-- [ ] Design a reusable transaction builder layer (generic `AbiTxnSpec` impls + structs) for all
+- [x] Design a reusable transaction builder layer (generic `AbiTxnSpec` impls + structs) for all
       six AVM transaction types:
-  - [ ] `AbiPayment` (existing; add `.sender()`, `.rekey_to()`, `.close_remainder_to()`,
+  - [x] `AbiPayment` (existing; add `.sender()`, `.rekey_to()`, `.close_remainder_to()`,
         `.note()`, `.lease()` as needed, keeping existing constructors/semantics)
-  - [ ] `AbiAssetTransfer` (asset, receiver, amount, sender, asset_sender/close_to/rekey, fee)
-  - [ ] `AbiAssetConfig` (config asset, total, decimals, default frozen, unit/name/url/metadata
+  - [x] `AbiAssetTransfer` (asset, receiver, amount, sender, asset_sender/close_to/rekey, fee)
+  - [x] `AbiAssetConfig` (config asset, total, decimals, default frozen, unit/name/url/metadata
         hash, manager/reserve/freeze/clawback, rekey/fee)
-  - [ ] `AbiAssetFreeze` (freeze asset/account/frozen, sender/rekey/fee)
-  - [ ] `AbiKeyRegistration` (vote/selection keys, first/last/dilution, nonparticipation, fee)
-  - [ ] `AbiApplicationCall` (app id, on-completion, approval/clear program or pages, extra
+  - [x] `AbiAssetFreeze` (freeze asset/account/frozen, sender/rekey/fee)
+  - [x] `AbiKeyRegistration` (vote/selection keys, first/last/dilution, nonparticipation, fee)
+  - [x] `AbiApplicationCall` (app id, on-completion, approval/clear program or pages, extra
         pages, schema totals, accounts/assets/apps, reject version, sender/rekey/fee)
-- [ ] Decide and document the common builder trait (`AbiTxnSpec`) contract: field emission order
+- [x] Decide and document the common builder trait (`AbiTxnSpec`) contract: field emission order
       must match existing `itxn::*` lowering and preserve AVM field constraints/aliasing
       (`Type`/`TypeEnum` ordering, program vs program-pages, etc.).
-- [ ] Extend `AbiTxnGroup` arity if needed (currently 1..=8); keep tuple impls macro-generated
+- [x] Extend `AbiTxnGroup` arity if needed (currently 1..=8); keep tuple impls macro-generated
       and zero-cost.
-- [ ] Extend `AbiCall` with application-call fields/setters:
-  - [ ] `.sender(Address)`, `.rekey_to(Address)`, `.on_completion(OnCompletion)`
-  - [ ] `.approval_program(Bytes)` / `.approval_program_pages(...)` and clear equivalents
-  - [ ] `.extra_program_pages(u64)`, `.schema(...)` / individual schema setters
-  - [ ] `.note(Bytes)`, `.lease(Bytes)`, resource references (`.accounts(...)`, `.assets(...)`,
+- [x] Extend `AbiCall` with application-call fields/setters:
+  - [x] `.sender(Address)`, `.rekey_to(Address)`, `.on_completion(OnCompletion)`
+  - [x] `.approval_program(Bytes)` / `.approval_program_pages(...)` and clear equivalents
+  - [x] `.extra_program_pages(u64)`, `.schema(...)` / individual schema setters
+  - [x] `.note(Bytes)`, `.lease(Bytes)`, resource references (`.accounts(...)`, `.assets(...)`,
         `.applications(...)`) where needed
-  - [ ] Ensure default behavior for `on_completion`/program pages matches existing no-field
+  - [x] Ensure default behavior for `on_completion`/program pages matches existing no-field
         emission and does not add ops when unset.
-- [ ] Refactor `Arc4Create` to reuse the same field-emission helpers/schema/on-completion logic
+- [x] Refactor `Arc4Create` to reuse the same field-emission helpers/schema/on-completion logic
       where possible, avoiding two diverging implementations.
-- [ ] Keep legacy `abi_call*` helpers and `AbiCall::new(app_id, selector)` source-compatible;
+- [x] Keep legacy `abi_call*` helpers and `AbiCall::new(app_id, selector)` source-compatible;
       add `#[inline(always)]` to all builder forwarding methods and document usage examples.
 
 **Exit criteria:**
@@ -201,18 +244,18 @@ argument encoding, preceding transaction args, and return types.
 
 **Tasks:**
 
-- [ ] Prototype hidden selector metadata / client generation using existing
+- [x] Prototype hidden selector metadata / client generation using existing
       `arc4_method_selector` plumbing; verify selector bytes against reference `.arc56.json`
       and approval TEAL for interface methods with `Address`, struct, dynamic array, and
       type-alias arguments.
-- [ ] Implement interface generated call constructors (all interfaces used by parity/real
+- [x] Implement interface generated call constructors (all interfaces used by parity/real
       contracts, cross-crate).
-- [ ] Extend to contract declarations (`#[contract] impl` inherent `#[method]` functions) or
+- [x] Extend to contract declarations (`#[contract] impl` inherent `#[method]` functions) or
       provide `abi_call!(Contract::method, app_id, args...)` fallback for generated clients.
-- [ ] Add ergonomic `submit_*` forwarding on the generated builder type:
+- [x] Add ergonomic `submit_*` forwarding on the generated builder type:
       `.submit()`, `.submit_ret::<R>()`, `.submit_receipt()`, `.submit_ret_receipt::<R>()`,
       `.fee(...)`, `.txns(...)`, and transaction-vs-value argument helpers.
-- [ ] Add compile-fail/UI diagnostics for unsupported constructs (generic ABI methods, >15 ABI
+- [x] Add compile-fail/UI diagnostics for unsupported constructs (generic ABI methods, >15 ABI
       args where the existing 15-arg packing rule applies, ambiguous defaults) with actionable
       messages rather than silent selector drift.
 
@@ -239,24 +282,24 @@ ensure transaction-typed ABI parameters are hard to mis-order.
 
 **Tasks:**
 
-- [ ] Add a composable inner-group builder (name TBD, e.g. `AbiTxnGroupBuilder` /
+- [x] Add a composable inner-group builder (name TBD, e.g. `AbiTxnGroupBuilder` /
       `itxn_compose!`) supporting:
-  - [ ] begin with a transaction, append `next` transactions, append a terminal ARC-4 app call
+  - [x] begin with a transaction, append `next` transactions, append a terminal ARC-4 app call
         (with args/return decode), and submit;
-  - [ ] optional return decode from the final app call (`itxn LastLog`) and created IDs;
-  - [ ] dynamic/branch-selected transaction groups without allocating runtime arrays.
-- [ ] Ensure generated typed callers for methods with multiple txn parameters document/emit the
+  - [x] optional return decode from the final app call (`itxn LastLog`) and created IDs;
+  - [x] dynamic/branch-selected transaction groups without allocating runtime arrays.
+- [x] Ensure generated typed callers for methods with multiple txn parameters document/emit the
       exact preceding-txn order expected by the router (`txn_indices` reverse order logic in
       `emit_abi_method_body`).
-- [ ] Add convenience constructors for common patterns (`itxn::payment` / `itxn::asset_transfer`
+- [x] Add convenience constructors for common patterns (`itxn::payment` / `itxn::asset_transfer`
       equivalents as typed builders; fee pooling rules; `fee = 0` vs `MinTxnFee`).
-- [ ] Add builder support for `on_completion` create/update/delete calls and program-page
+- [x] Add builder support for `on_completion` create/update/delete calls and program-page
       creation matching `Arc4Create` conventions.
-- [ ] Write regression fixtures with:
-  - [ ] `pay` + args C2C call;
-  - [ ] multiple txn args (`pay`, `axfer`) in one method;
-  - [ ] dynamic group with conditional middle txn;
-  - [ ] inner app call that creates an app (created app ID receipt) and one that calls a
+- [x] Write regression fixtures with:
+  - [x] `pay` + args C2C call;
+  - [x] multiple txn args (`pay`, `axfer`) in one method;
+  - [x] dynamic group with conditional middle txn;
+  - [x] inner app call that creates an app (created app ID receipt) and one that calls a
         normal method returning a struct.
 
 **Exit criteria:**
@@ -274,17 +317,17 @@ boilerplate without changing artifacts unexpectedly.
 
 **Tasks:**
 
-- [ ] Migrate one Akita plugin group (e.g.
+- [x] Migrate one Akita plugin group (e.g.
       `tests/puya_parity/akita_arc58_plugins_nfd/**` or
       `tests/puya_parity/akita_arc58_plugins_market/**`) from local `emit_payment`/
       `emit_app_call` helpers to SDK typed builders.
-- [ ] Migrate representative `selector!`-based C2C calls to generated typed clients where the
+- [x] Migrate representative `selector!`-based C2C calls to generated typed clients where the
       target interface/contract is declared in the same crate/common module.
-- [ ] Before/after check: `PUYA_PARITY_FILTER=<group>` passes, selectors/state/events unchanged,
+- [x] Before/after check: `PUYA_PARITY_FILTER=<group>` passes, selectors/state/events unchanged,
       `compare.py` sizes do not regress (ideally shrink by removing duplicated helper wrappers).
-- [ ] Document the ergonomic mapping (Puya-TS `abiCall`/`itxnCompose` ↔ Rust typed caller/group
+- [x] Document the ergonomic mapping (Puya-TS `abiCall`/`itxnCompose` ↔ Rust typed caller/group
       builder) in `AGENTS.md` and/or `crates/avm-sdk/README` docs.
-- [ ] Run full verification:
+- [x] Run full verification:
   ```bash
   cargo +nightly-2026-12-27 build --offline
   cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings
@@ -308,7 +351,7 @@ reduced; full workspace + parity suite green with no size regressions.
 | **Phase 4** Pilot Akita/xGov migration + docs | Phases 1–3 | final ergonomics acceptance | Akita group `common.rs`/contracts, docs |
 
 This plan can execute completely in parallel with
-[`../../completed/arc56_compliance/PLAN.md`](../../completed/arc56_compliance/PLAN.md) (no shared files except if Phase 2
+[`../arc56_compliance/PLAN.md`](../arc56_compliance/PLAN.md) (no shared files except if Phase 2
 touches selector plumbing in `crates/rustc_codegen_avm/src/puya_backend/intrinsics.rs`).
 
 ---

@@ -4,10 +4,8 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use avm_sdk::arc4::{self, Arc4Codec};
-use avm_sdk::{
-    Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState,
-};
+use avm_sdk::arc4::{self, AbiAssetTransfer, AbiCall, AbiCallArgs, AbiPayment, Arc4Codec};
+use avm_sdk::{Address, AppId, AssetId, Bytes, DynamicArray, FixedBytes, GlobalState};
 
 #[path = "../../common.rs"]
 mod common;
@@ -49,6 +47,22 @@ impl InferencePlugin {
         avm_sdk::logged_assert!(is_admin_window(wallet, &grant), "errIpdn");
     }
 
+    #[inline(always)]
+    fn call_network_with_rekey<A: AbiCallArgs>(
+        &self,
+        network: AppId,
+        selector: &[u8; 4],
+        sender: Address,
+        rekey: Address,
+        args: A,
+    ) {
+        AbiCall::new(network, selector)
+            .args(args)
+            .sender(sender)
+            .rekey_to(rekey)
+            .submit();
+    }
+
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, registry: AppId) {
         avm_sdk::logged_assert!(registry.0 > 0, "errMreg");
@@ -88,76 +102,29 @@ impl InferencePlugin {
         let network_addr = network.address();
         let rekey = rekey_address(rekeyBack, wallet);
         if asset == 0 {
-            emit_payment(
-                true,
-                true,
-                sender,
-                network_addr,
-                INFERENCE_TICKET_MBR,
-                false,
-                Address::zero(),
-            );
-            emit_payment(
-                false,
-                true,
-                sender,
-                network_addr,
-                maxPrice,
-                false,
-                Address::zero(),
-            );
-            emit_app_call(
-                false,
-                network,
-                SEL_INF_NETWORK_OPEN,
-                true,
-                sender,
-                true,
-                rekey,
-                0,
-            );
-            push_arg(provider);
-            push_arg(asset);
-            push_arg(request);
-            push_arg(wallet.0);
-            submit_inner();
-            abi_return::<FixedBytes<32>>()
+            AbiPayment::new(network_addr, INFERENCE_TICKET_MBR)
+                .sender(sender)
+                .begin_group()
+                .next(AbiPayment::new(network_addr, maxPrice).sender(sender))
+                .call(
+                    AbiCall::new(network, SEL_INF_NETWORK_OPEN)
+                        .args((provider, asset, request, wallet.0))
+                        .sender(sender)
+                        .rekey_to(rekey),
+                )
+                .submit_ret::<FixedBytes<32>>()
         } else {
-            emit_payment(
-                true,
-                true,
-                sender,
-                network_addr,
-                INFERENCE_TICKET_MBR,
-                false,
-                Address::zero(),
-            );
-            emit_asset_transfer(
-                false,
-                true,
-                sender,
-                AssetId(asset),
-                network_addr,
-                maxPrice,
-                false,
-                Address::zero(),
-            );
-            emit_app_call(
-                false,
-                network,
-                SEL_INF_NETWORK_OPEN,
-                true,
-                sender,
-                true,
-                rekey,
-                0,
-            );
-            push_arg(provider);
-            push_arg(asset);
-            push_arg(request);
-            push_arg(wallet.0);
-            submit_inner();
-            abi_return::<FixedBytes<32>>()
+            AbiPayment::new(network_addr, INFERENCE_TICKET_MBR)
+                .sender(sender)
+                .begin_group()
+                .next(AbiAssetTransfer::new(AssetId(asset), network_addr, maxPrice).sender(sender))
+                .call(
+                    AbiCall::new(network, SEL_INF_NETWORK_OPEN)
+                        .args((provider, asset, request, wallet.0))
+                        .sender(sender)
+                        .rekey_to(rekey),
+                )
+                .submit_ret::<FixedBytes<32>>()
         }
     }
 
@@ -182,33 +149,16 @@ impl InferencePlugin {
             avm_sdk::logged_assert!(maxPrice <= policy.maxPrice, "errIpcp");
         }
         let sender = get_controlled_spending_account(wallet);
-        emit_payment(
-            true,
-            true,
-            sender,
-            network.address(),
-            INFERENCE_TICKET_MBR,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
-            network,
-            SEL_INF_NETWORK_OPEN_POOLED,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        push_arg(pool);
-        push_arg(provider);
-        push_arg(maxPrice);
-        push_arg(request);
-        push_arg(subscription);
-        push_arg(wallet.0);
-        submit_inner();
-        abi_return::<FixedBytes<32>>()
+        AbiPayment::new(network.address(), INFERENCE_TICKET_MBR)
+            .sender(sender)
+            .begin_group()
+            .call(
+                AbiCall::new(network, SEL_INF_NETWORK_OPEN_POOLED)
+                    .args((pool, provider, maxPrice, request, subscription, wallet.0))
+                    .sender(sender)
+                    .rekey_to(rekey_address(rekeyBack, wallet)),
+            )
+            .submit_ret::<FixedBytes<32>>()
     }
 
     #[avm_sdk::method(name = "setSettings")]
@@ -221,18 +171,13 @@ impl InferencePlugin {
     ) {
         self.require_admin_window(wallet);
         let sender = get_controlled_spending_account(wallet);
-        emit_app_call(
-            true,
+        self.call_network_with_rekey(
             network,
             SEL_INF_NETWORK_SET_SETTINGS,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (settings,),
         );
-        push_arg(settings);
-        submit_inner();
     }
 
     #[avm_sdk::method(name = "setPaymentAsset")]
@@ -248,28 +193,16 @@ impl InferencePlugin {
         self.require_admin_window(wallet);
         let sender = get_controlled_spending_account(wallet);
         let deposit = if newBox { INFERENCE_ASSET_MBR } else { 0 };
-        emit_payment(
-            true,
-            true,
-            sender,
-            network.address(),
-            deposit,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
-            network,
-            SEL_INF_NETWORK_SET_PAYMENT_ASSET,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        push_arg(asset);
-        push_arg(allowed);
-        submit_inner();
+        AbiPayment::new(network.address(), deposit)
+            .sender(sender)
+            .begin_group()
+            .call(
+                AbiCall::new(network, SEL_INF_NETWORK_SET_PAYMENT_ASSET)
+                    .args((asset, allowed))
+                    .sender(sender)
+                    .rekey_to(rekey_address(rekeyBack, wallet)),
+            )
+            .submit();
     }
 
     #[avm_sdk::method(name = "setProviderStatus")]
@@ -283,19 +216,13 @@ impl InferencePlugin {
     ) {
         self.require_admin_window(wallet);
         let sender = get_controlled_spending_account(wallet);
-        emit_app_call(
-            true,
+        self.call_network_with_rekey(
             network,
             SEL_INF_NETWORK_SET_PROVIDER_STATUS,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (provider, status),
         );
-        push_arg(provider);
-        push_arg(status);
-        submit_inner();
     }
 
     #[avm_sdk::method]
@@ -310,20 +237,13 @@ impl InferencePlugin {
     ) {
         self.require_admin_window(wallet);
         let sender = get_controlled_spending_account(wallet);
-        emit_app_call(
-            true,
+        self.call_network_with_rekey(
             network,
             SEL_INF_NETWORK_SLASH,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (provider, amount, receiver),
         );
-        push_arg(provider);
-        push_arg(amount);
-        push_arg(receiver);
-        submit_inner();
     }
 
     #[avm_sdk::method(name = "setAdmin")]
@@ -336,18 +256,13 @@ impl InferencePlugin {
     ) {
         self.require_admin_window(wallet);
         let sender = get_controlled_spending_account(wallet);
-        emit_app_call(
-            true,
+        self.call_network_with_rekey(
             network,
             SEL_INF_NETWORK_SET_ADMIN,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (admin,),
         );
-        push_arg(admin);
-        submit_inner();
     }
 
     #[avm_sdk::method(name = "validatePolicy", readonly)]

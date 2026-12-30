@@ -4,6 +4,7 @@
 //! - `#[packed]`: marks fixed-layout packed-bytes structs for storage and ABI boundaries.
 //! - `#[contract]`, `#[method]`, `#[bare]`: ARC-4/ARC-56 contract & router generation.
 
+mod abi_client;
 mod compiled;
 mod contract;
 mod interface;

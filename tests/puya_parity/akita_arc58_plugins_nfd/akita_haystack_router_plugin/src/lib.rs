@@ -4,10 +4,10 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::{AbiAssetTransfer, AbiPayment};
 use avm_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, Transaction};
 use avm_sdk::{
-    Address, AppId, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, TxnType,
-    global, tx,
+    Address, AppId, AssetId, Bytes, FixedBytes, GlobalState, OnCompletion, TxnType, global, tx,
 };
 
 #[path = "../../common.rs"]
@@ -202,20 +202,15 @@ impl HaystackRouterPlugin {
 
         let rekey = rekey_address(rekeyBack, wallet);
         if asset == 0 {
-            emit_payment(true, true, sender, fundingAccount, amount, true, rekey);
-            submit_inner();
+            AbiPayment::new(fundingAccount, amount)
+                .sender(sender)
+                .rekey_to(rekey)
+                .submit();
         } else {
-            emit_asset_transfer(
-                true,
-                true,
-                sender,
-                AssetId(asset),
-                fundingAccount,
-                amount,
-                true,
-                rekey,
-            );
-            submit_inner();
+            AbiAssetTransfer::new(AssetId(asset), fundingAccount, amount)
+                .sender(sender)
+                .rekey_to(rekey)
+                .submit();
         }
     }
 

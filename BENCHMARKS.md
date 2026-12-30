@@ -17,12 +17,12 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_arc58_dao` | akita | 10866 B | 12881 B | +2015 (+18.5%) | OK |
 | `akita_arc58_guild` | akita | 12958 B | 14604 B | +1646 (+12.7%) | OK |
 | `akita_subscriptions` | akita | 10818 B | 11741 B | +923 (+8.5%) | OK |
+| `akita_arc58_nfd_plugin` | akita | 4042 B | 4709 B | +667 (+16.5%) | OK |
 | `akita_subscription_guild_consensus` | akita | 4687 B | 5345 B | +658 (+14.0%) | OK |
 | `akita_fixed_signer_guild_consensus` | akita | 5523 B | 6175 B | +652 (+11.8%) | OK |
-| `akita_inference_plugin` | akita | 2672 B | 3286 B | +614 (+23.0%) | OK |
+| `akita_inference_plugin` | akita | 2672 B | 3290 B | +618 (+23.1%) | OK |
 | `akita_staking_pool` | akita | 13472 B | 13980 B | +508 (+3.8%) | OK |
 | `akita_locked_token_guild_consensus` | akita | 3282 B | 3770 B | +488 (+14.9%) | OK |
-| `akita_arc58_nfd_plugin` | akita | 4042 B | 4463 B | +421 (+10.4%) | OK |
 | `akita_marketplace` | akita | 5753 B | 6099 B | +346 (+6.0%) | OK |
 | `akita_staking` | akita | 7302 B | 7643 B | +341 (+4.7%) | OK |
 | `akita_abstracted_account` | akita | 8923 B | 9217 B | +294 (+3.3%) | OK |
@@ -32,8 +32,8 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_poll_plugin_contract` | akita | 998 B | 1206 B | +208 (+20.8%) | OK |
 | `akita_auction_plugin` | akita | 3809 B | 4014 B | +205 (+5.4%) | OK |
 | `akita_arc58_dao_plugin` | akita | 1547 B | 1727 B | +180 (+11.6%) | OK |
+| `akita_hyper_swap_plugin` | akita | 1314 B | 1489 B | +175 (+13.3%) | OK |
 | `akita_sunset_contract` | akita | 696 B | 869 B | +173 (+24.9%) | OK |
-| `akita_hyper_swap_plugin` | akita | 1314 B | 1485 B | +171 (+13.0%) | OK |
 | `akita_rewards_plugin` | akita | 2580 B | 2729 B | +149 (+5.8%) | OK |
 | `akita_update_akita_dao_plugin` | akita | 2809 B | 2951 B | +142 (+5.1%) | OK |
 | `akita_sunset_plugin` | akita | 522 B | 646 B | +124 (+23.8%) | OK |
@@ -92,7 +92,7 @@ The baseline of these contracts uses Puya-TS (@algorandfoundation/puya-ts 1.3.1)
 | `akita_arc58_social_claim` | akita | 2697 B | 2667 B | -30 (-1.1%) | OK |
 | `akita_hyper_swap` | akita | 4056 B | 4023 B | -33 (-0.8%) | OK |
 | `akita_subscription_streak_gate` | akita | 1840 B | 1806 B | -34 (-1.8%) | OK |
-| `akita_haystack_router_plugin` | akita | 932 B | 895 B | -37 (-4.0%) | OK |
+| `akita_haystack_router_plugin` | akita | 932 B | 897 B | -35 (-3.8%) | OK |
 | `akita_social_plugin` | akita | 7915 B | 7876 B | -39 (-0.5%) | OK |
 | `akita_arc58_dao_proposal_validator` | akita | 4073 B | 4016 B | -57 (-1.4%) | OK |
 | `akita_staking_power_gate` | akita | 862 B | 802 B | -60 (-7.0%) | OK |

@@ -192,7 +192,7 @@ pub fn clear_state() {}
 "#;
 
 const PARENT_SOURCE: &str = r#"#![no_std]
-use avm_sdk::{arc4::Arc4Create, AppId, Bytes, String};
+use avm_sdk::{arc4::{AbiPayment, Arc4Create}, AppId, Address, Bytes, String};
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -236,6 +236,16 @@ impl Parent {
         Arc4Create::new(&child, Child::METHOD_CREATE)
             .args((greeting,))
             .submit_created()
+    }
+
+    #[avm_sdk::method]
+    pub fn create_child_in_group(&self, greeting: String, receiver: Address) -> AppId {
+        let child = Child::CONTRACT;
+        let group = AbiPayment::new(receiver, 1).begin_counted_group();
+        let receipt = group
+            .call(Arc4Create::new(&child, Child::METHOD_CREATE).args((greeting,)))
+            .submit_receipt();
+        receipt.created_application_id_at(1)
     }
 
     #[avm_sdk::method]
@@ -371,6 +381,10 @@ fn compile_contract_embeds_child_and_arc4_create_deploys_it() {
         parent_teal.contains(&hex(b"GREETING:string")),
         "expected template variable metadata to be embedded in parent TEAL"
     );
+    assert!(
+        parent_teal.contains("gitxn 1 CreatedApplicationID"),
+        "expected grouped Arc4Create receipt to read gitxn 1 CreatedApplicationID"
+    );
     let variants_dir = target_dir.join("avm-template-variants/CHILD");
     let mut variant_approvals = Vec::new();
     if let Ok(entries) = fs::read_dir(&variants_dir) {
@@ -400,6 +414,7 @@ fn compile_contract_embeds_child_and_arc4_create_deploys_it() {
         "create_child_expr",
         "create_child_by_name",
         "create_child_tmpl",
+        "create_child_in_group",
         "lookup_child_selector",
         "child_metadata",
         "child_metadata_strings",

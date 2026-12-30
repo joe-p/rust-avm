@@ -1432,6 +1432,7 @@ pub(crate) enum ParamKind {
 
 #[derive(Clone, Debug)]
 pub(crate) struct MethodParam {
+    pub(crate) name: String,
     pub(crate) ty_str: String,
     pub(crate) kind: ParamKind,
     pub(crate) resource_kind: Option<&'static str>, // "account" | "asset" | "application"
@@ -1460,6 +1461,7 @@ pub(crate) struct AbiMethodSpec {
     pub(crate) create_mode: CreateMode,
     pub(crate) on_completions: Vec<String>,
     pub(crate) params: Vec<MethodParam>,
+    pub(crate) ret_ty_str: String,
     pub(crate) ret_is_unit: bool,
     pub(crate) ret_is_never: bool,
     pub(crate) explicit_selector: Option<(String, [u8; 4])>,
@@ -1501,6 +1503,89 @@ pub(crate) fn classify_resource_kind(ty_str: &str) -> Option<&'static str> {
         "AppId" => Some("application"),
         _ => None,
     }
+}
+
+/// Extracts a parameter binding name (the last identifier before `:`) from a parameter chunk.
+pub(crate) fn parse_param_name(tokens: &[TokenTree], index: usize) -> Result<String, TokenStream> {
+    tokens
+        .iter()
+        .rev()
+        .find_map(|tt| match tt {
+            TokenTree::Ident(id) => Some(id.to_string()),
+            _ => None,
+        })
+        .ok_or_else(|| {
+            compile_err(&format!(
+                "expected parameter name before `:` in ABI method parameter {index}"
+            ))
+        })
+}
+
+/// Parses the optional `-> Type` return type from tokens after the parameter list, rejecting
+/// unsupported method headers (generic methods are detected separately at the parameter list).
+pub(crate) fn parse_method_return_type(
+    after_params: &[TokenTree],
+    label: &str,
+) -> Result<String, TokenStream> {
+    if after_params
+        .iter()
+        .any(|tt| matches!(tt, TokenTree::Ident(id) if id.to_string() == "where"))
+    {
+        return Err(compile_err(&format!(
+            "`where` clauses on ABI method `{label}` are not supported by generated typed call clients"
+        )));
+    }
+    if after_params.is_empty() {
+        return Ok(String::new());
+    }
+    if after_params.len() >= 2
+        && matches!(&after_params[0], TokenTree::Punct(p) if p.as_char() == '-')
+        && matches!(&after_params[1], TokenTree::Punct(p) if p.as_char() == '>')
+    {
+        Ok(tokens_to_string(&after_params[2..]))
+    } else {
+        Err(compile_err(&format!(
+            "unsupported ABI method header on `{label}`; expected `fn name(...) [-> Ret]` with no `where` clause"
+        )))
+    }
+}
+
+/// Returns the method parameter-list group, rejecting generic ABI methods with a clear error.
+pub(crate) fn method_params_group<'a>(
+    tokens: &'a [TokenTree],
+    fn_idx: usize,
+    label: &str,
+) -> Result<&'a Group, TokenStream> {
+    match tokens.get(fn_idx + 2) {
+        Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis => Ok(g),
+        Some(TokenTree::Punct(p)) if p.as_char() == '<' => Err(compile_err(&format!(
+            "generic ABI method `{label}` is not supported by generated typed call clients"
+        ))),
+        _ => Err(compile_err(&format!(
+            "expected parameter list `(...)` on ABI method `{label}`"
+        ))),
+    }
+}
+
+/// Rejects method header qualifiers unsupported by ABI method routing/client generation.
+pub(crate) fn reject_method_qualifiers(
+    header: &[TokenTree],
+    label: &str,
+) -> Result<(), TokenStream> {
+    for tt in header {
+        if let TokenTree::Ident(id) = tt {
+            let name = id.to_string();
+            if matches!(
+                name.as_str(),
+                "async" | "unsafe" | "const" | "extern" | "default"
+            ) {
+                return Err(compile_err(&format!(
+                    "`{name}` ABI method `{label}` is not supported by generated typed call clients"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn on_completion_const(name: &str) -> Option<&'static str> {
@@ -1682,24 +1767,24 @@ fn expand_contract_impl(
         };
         let rust_name = fn_name_ident.to_string();
 
-        // Find parameter list `(...)`.
-        let Some(TokenTree::Group(params_group)) = body_tokens.get(fn_idx + 2) else {
-            return compile_err("expected parameter list `(...)` on contract method");
-        };
-        if params_group.delimiter() != Delimiter::Parenthesis {
-            return compile_err("expected `(...)` parameter list on contract method");
+        // Find parameter list `(...)` and validate the method header.
+        let method_label = format!("{display_contract_name}::{rust_name}");
+        if let Err(e) =
+            reject_method_qualifiers(&body_tokens[sig_start..fn_idx], &method_label)
+        {
+            return e;
         }
+        let params_group = match method_params_group(&body_tokens, fn_idx, &method_label) {
+            Ok(g) => g,
+            Err(e) => return e,
+        };
 
         // Parse optional return type (`-> Type`) before the `{ ... }` body.
         let body_brace_idx = item_end - 1;
         let after_params = &body_tokens[fn_idx + 3..body_brace_idx];
-        let ret_ty_str = if after_params.len() >= 2
-            && matches!(&after_params[0], TokenTree::Punct(p) if p.as_char() == '-')
-            && matches!(&after_params[1], TokenTree::Punct(p) if p.as_char() == '>')
-        {
-            tokens_to_string(&after_params[2..])
-        } else {
-            String::new()
+        let ret_ty_str = match parse_method_return_type(after_params, &method_label) {
+            Ok(v) => v,
+            Err(e) => return e,
         };
         let ret_compact: String = ret_ty_str.chars().filter(|c| !c.is_whitespace()).collect();
         let ret_is_never = ret_compact == "!";
@@ -1820,6 +1905,10 @@ fn expand_contract_impl(
                 else {
                     return compile_err("expected `name: Type` in contract method parameter");
                 };
+                let name = match parse_param_name(&pchunk[..colon_pos], params.len()) {
+                    Ok(v) => v,
+                    Err(e) => return e,
+                };
                 let ty_str = tokens_to_string(&pchunk[colon_pos + 1..]);
                 let kind = classify_param_kind(&ty_str);
                 let resource_kind = if resource_index {
@@ -1828,15 +1917,16 @@ fn expand_contract_impl(
                     None
                 };
                 params.push(MethodParam {
+                    name,
                     ty_str,
                     kind,
                     resource_kind,
                 });
             }
 
-            let explicit_selector = abi_override.map(|sig| {
-                let sel = arc4_selector(&sig);
-                (sig, sel)
+            let explicit_selector = abi_override.as_ref().map(|sig| {
+                let sel = arc4_selector(sig);
+                (sig.clone(), sel)
             });
             let oc_list = on_completions.join(",");
             let create_str = create_mode.as_str();
@@ -1844,6 +1934,12 @@ fn expand_contract_impl(
             let mut aliases = format!(
                 "#[doc(alias = \"__avm_abi_method:{display_contract_name}:{abi_name}:{readonly}:{create_str}:{oc_list}:{res_str}\")]\n"
             );
+            if let Some(sig) = &abi_override {
+                let escaped_sig = sig.replace('\\', "\\\\").replace('"', "\\\"");
+                aliases.push_str(&format!(
+                    "#[doc(alias = \"__avm_abi_override:{escaped_sig}\")]\n"
+                ));
+            }
             for (arg_name, src, data) in &default_args {
                 let safe_data = data.replace(':', "\\:").replace('"', "\\\"");
                 aliases.push_str(&format!(
@@ -1866,6 +1962,7 @@ fn expand_contract_impl(
                 create_mode,
                 on_completions,
                 params,
+                ret_ty_str,
                 ret_is_unit,
                 ret_is_never,
                 explicit_selector,
@@ -1950,6 +2047,13 @@ fn expand_contract_impl(
         }
 
         i = item_end;
+    }
+
+    // Generate inherent typed call clients (`Contract::__avm_call_<method>`) from the
+    // declared `#[method]` signatures.
+    match crate::abi_client::generate_contract_clients(&contract_name, &abi_methods) {
+        Ok(ts) => new_impl_body.extend(ts),
+        Err(e) => return e,
     }
 
     // Reconstruct the `impl ContractName { ... }` block.
@@ -2063,7 +2167,9 @@ pub(crate) fn emit_abi_method_body(
         .map(|(i, _)| i)
         .collect();
 
-    // Decode preceding group transaction arguments (if any).
+    // Decode preceding group transaction arguments (if any). Callers emit the preceding
+    // transactions in method declaration order before the application call, so the first
+    // declared txn param is at `group_index - total_txns` and the last at `group_index - 1`.
     let total_txns = txn_indices.len();
     for (txn_pos, &param_idx) in txn_indices.iter().enumerate() {
         let offset = total_txns - txn_pos;
@@ -3541,9 +3647,14 @@ pub fn expand_logicsig(attr: TokenStream, item: TokenStream) -> TokenStream {
         else {
             return compile_err("expected `name: Type` in #[logicsig] parameter");
         };
+        let name = match parse_param_name(&pchunk[..colon_pos], params.len()) {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
         let ty_str = tokens_to_string(&pchunk[colon_pos + 1..]);
         let kind = classify_param_kind(&ty_str);
         params.push(MethodParam {
+            name,
             ty_str,
             kind,
             resource_kind: None,

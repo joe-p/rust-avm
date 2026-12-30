@@ -4,6 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
+use avm_sdk::arc4::{AbiAssetTransfer, AbiCall, AbiCallArgs, AbiPayment};
 use avm_sdk::{
     Address, AppId, AssetId, FixedBytes, GlobalState, String, DynamicArray, global, tx,
 };
@@ -32,6 +33,21 @@ pub struct HyperSwapPlugin {
 
 #[avm_sdk::contract(name = "HyperSwapPlugin")]
 impl HyperSwapPlugin {
+    fn call_hyper_swap_with_rekey<A: AbiCallArgs>(
+        &self,
+        app_id: AppId,
+        selector: &[u8; 4],
+        sender: Address,
+        rekey: Address,
+        args: A,
+    ) {
+        AbiCall::new(app_id, selector)
+            .args(args)
+            .sender(sender)
+            .rekey_to(rekey)
+            .submit();
+    }
+
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
         self.version.set(version);
@@ -54,31 +70,16 @@ impl HyperSwapPlugin {
         let meta_merkle_cost = costs.mm.root + costs.mm.data;
         let offer_mbr = costs.offers + costs.participants + (meta_merkle_cost * 2);
         let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
-        emit_payment(
-            true,
-            true,
-            sender,
-            app_id.address(),
-            offer_mbr,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
-            app_id,
-            SEL_HYPER_SWAP_OFFER,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        push_arg(root);
-        push_arg(leaves);
-        push_arg(participantsRoot);
-        push_arg(participantLeaves);
-        push_arg(expiration);
-        submit_inner();
+        AbiPayment::new(app_id.address(), offer_mbr)
+            .sender(sender)
+            .begin_group()
+            .call(
+                AbiCall::new(app_id, SEL_HYPER_SWAP_OFFER)
+                    .args((root, leaves, participantsRoot, participantLeaves, expiration))
+                    .sender(sender)
+                    .rekey_to(rekey_address(rekeyBack, wallet)),
+            )
+            .submit();
     }
 
     #[avm_sdk::method]
@@ -93,29 +94,16 @@ impl HyperSwapPlugin {
         let sender = get_controlled_spending_account(wallet);
         let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
         let participants_mbr = hyper_swap_mbr().participants;
-        emit_payment(
-            true,
-            true,
-            sender,
-            app_id.address(),
-            participants_mbr,
-            false,
-            Address::zero(),
-        );
-        emit_app_call(
-            false,
-            app_id,
-            SEL_HYPER_SWAP_ACCEPT,
-            true,
-            sender,
-            true,
-            rekey_address(rekeyBack, wallet),
-            0,
-        );
-        push_arg(id);
-        push_arg(proof);
-        push_arg(terms);
-        submit_inner();
+        AbiPayment::new(app_id.address(), participants_mbr)
+            .sender(sender)
+            .begin_group()
+            .call(
+                AbiCall::new(app_id, SEL_HYPER_SWAP_ACCEPT)
+                    .args((id, proof, terms))
+                    .sender(sender)
+                    .rekey_to(rekey_address(rekeyBack, wallet)),
+            )
+            .submit();
     }
 
     #[avm_sdk::method]
@@ -135,93 +123,43 @@ impl HyperSwapPlugin {
         let rekey = rekey_address(rekeyBack, wallet);
         if asset == 0 {
             let pay_amount = amount + hyper_swap_mbr().hashes;
-            emit_payment(
-                true,
-                true,
-                sender,
-                hyper_swap_addr,
-                pay_amount,
-                false,
-                Address::zero(),
-            );
-            emit_app_call(
-                false,
-                hyper_swap_app,
-                SEL_HYPER_SWAP_ESCROW,
-                true,
-                sender,
-                true,
-                rekey,
-                0,
-            );
-            push_arg(id);
-            push_arg(receiver);
-            push_arg(amount);
-            push_arg(proof);
-            submit_inner();
+            AbiPayment::new(hyper_swap_addr, pay_amount)
+                .sender(sender)
+                .begin_group()
+                .call(
+                    AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW)
+                        .args((id, receiver, amount, proof))
+                        .sender(sender)
+                        .rekey_to(rekey),
+                )
+                .submit();
         } else {
             let mut mbr_amount = hyper_swap_mbr().hashes;
             if !receiver.is_opted_in_asset(AssetId(asset)) {
                 mbr_amount += global::asset_opt_in_min_balance();
             }
             if !hyper_swap_addr.is_opted_in_asset(AssetId(asset)) {
-                emit_payment(
-                    true,
-                    true,
-                    sender,
-                    hyper_swap_addr,
-                    global::asset_opt_in_min_balance(),
-                    false,
-                    Address::zero(),
-                );
-                emit_app_call(
-                    false,
-                    hyper_swap_app,
-                    SEL_HYPER_SWAP_OPT_IN,
-                    true,
-                    sender,
-                    false,
-                    Address::zero(),
-                    0,
-                );
-                push_arg(asset);
-                submit_inner();
+                AbiPayment::new(hyper_swap_addr, global::asset_opt_in_min_balance())
+                    .sender(sender)
+                    .begin_group()
+                    .call(
+                        AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_OPT_IN)
+                            .args((asset,))
+                            .sender(sender),
+                    )
+                    .submit();
             }
-            emit_payment(
-                true,
-                true,
-                sender,
-                hyper_swap_addr,
-                mbr_amount,
-                false,
-                Address::zero(),
-            );
-            emit_asset_transfer(
-                false,
-                true,
-                sender,
-                AssetId(asset),
-                hyper_swap_addr,
-                amount,
-                false,
-                Address::zero(),
-            );
-            emit_app_call(
-                false,
-                hyper_swap_app,
-                SEL_HYPER_SWAP_ESCROW_ASA,
-                true,
-                sender,
-                true,
-                rekey,
-                0,
-            );
-            push_arg(id);
-            push_arg(receiver);
-            push_arg(asset);
-            push_arg(amount);
-            push_arg(proof);
-            submit_inner();
+            AbiPayment::new(hyper_swap_addr, mbr_amount)
+                .sender(sender)
+                .begin_group()
+                .next(AbiAssetTransfer::new(AssetId(asset), hyper_swap_addr, amount).sender(sender))
+                .call(
+                    AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW_ASA)
+                        .args((id, receiver, asset, amount, proof))
+                        .sender(sender)
+                        .rekey_to(rekey),
+                )
+                .submit();
         }
     }
 
@@ -238,22 +176,13 @@ impl HyperSwapPlugin {
     ) {
         let sender = get_controlled_spending_account(wallet);
         let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
-        emit_app_call(
-            true,
+        self.call_hyper_swap_with_rekey(
             app_id,
             SEL_HYPER_SWAP_DISBURSE,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (id, receiverWallet, receiver, asset, amount),
         );
-        push_arg(id);
-        push_arg(receiverWallet);
-        push_arg(receiver);
-        push_arg(asset);
-        push_arg(amount);
-        submit_inner();
     }
 
     #[avm_sdk::method]
@@ -266,19 +195,13 @@ impl HyperSwapPlugin {
     ) {
         let sender = get_controlled_spending_account(wallet);
         let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
-        emit_app_call(
-            true,
+        self.call_hyper_swap_with_rekey(
             app_id,
             SEL_HYPER_SWAP_CANCEL,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (id, proof),
         );
-        push_arg(id);
-        push_arg(proof);
-        submit_inner();
     }
 
     #[avm_sdk::method]
@@ -294,22 +217,13 @@ impl HyperSwapPlugin {
     ) {
         let sender = get_controlled_spending_account(wallet);
         let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
-        emit_app_call(
-            true,
+        self.call_hyper_swap_with_rekey(
             app_id,
             SEL_HYPER_SWAP_WITHDRAW,
-            true,
             sender,
-            true,
             rekey_address(rekeyBack, wallet),
-            0,
+            (id, receiver, asset, amount, proof),
         );
-        push_arg(id);
-        push_arg(receiver);
-        push_arg(asset);
-        push_arg(amount);
-        push_arg(proof);
-        submit_inner();
     }
 
     #[avm_sdk::method(name = "updateAkitaDAO")]
