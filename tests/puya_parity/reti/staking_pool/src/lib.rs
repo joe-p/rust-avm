@@ -63,7 +63,6 @@ pub struct StakingPool {
     #[state(key = "algodVer")]
     algod_ver: GlobalState<Bytes>,
     /// The ledger of stakers.
-    #[state(key = "stakers")]
     stakers: StateBox<FixedArray<StakedInfo, { MAX_STAKERS_PER_POOL as usize }>>,
 
     // Stake APR calculation values

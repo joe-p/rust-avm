@@ -18,41 +18,34 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(name = "Listing", avm_version = "11")]
 pub struct Listing {
-    #[state(key = "prize")]
     prize: GlobalState<u64>,
-    #[state(key = "is_prize_box")]
-    isPrizeBox: GlobalState<bool>,
-    #[state(key = "price")]
+    #[state(name = "isPrizeBox")]
+    is_prize_box: GlobalState<bool>,
     price: GlobalState<u64>,
-    #[state(key = "payment_asset")]
-    paymentAsset: GlobalState<AssetId>,
-    #[state(key = "expiration")]
+    #[state(name = "paymentAsset")]
+    payment_asset: GlobalState<AssetId>,
     expiration: GlobalState<u64>,
-    #[state(key = "seller")]
     seller: GlobalState<Address>,
-    #[state(key = "reserved_for")]
-    reservedFor: GlobalState<Address>,
-    #[state(key = "creator_royalty")]
-    creatorRoyalty: GlobalState<u64>,
-    #[state(key = "gate_id")]
-    gateID: GlobalState<u64>,
-    #[state(key = "marketplace")]
+    #[state(name = "reservedFor")]
+    reserved_for: GlobalState<Address>,
+    #[state(name = "creatorRoyalty")]
+    creator_royalty: GlobalState<u64>,
+    #[state(name = "gateID")]
+    gate_id: GlobalState<u64>,
     marketplace: GlobalState<Address>,
-    #[state(key = "marketplace_royalties")]
-    marketplaceRoyalties: GlobalState<u64>,
-    #[state(key = "prize_amount")]
-    prizeAmount: GlobalState<u64>,
-    #[state(key = "price_round")]
-    lastPriceRound: GlobalState<u64>,
-    #[state(key = "rev")]
+    #[state(name = "marketplaceRoyalties")]
+    marketplace_royalties: GlobalState<u64>,
+    #[state(name = "prizeAmount")]
+    prize_amount: GlobalState<u64>,
+    #[state(key = "price_round", name = "lastPriceRound")]
+    last_price_round: GlobalState<u64>,
     rev: GlobalState<u64>,
-    #[state(key = "seller_referrer")]
-    sellerReferrer: GlobalState<Address>,
-    #[state(key = "factory_float")]
-    factoryFloat: GlobalState<u64>,
+    #[state(name = "sellerReferrer")]
+    seller_referrer: GlobalState<Address>,
+    #[state(name = "factoryFloat")]
+    factory_float: GlobalState<u64>,
     // The shared fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`)
     // comes from the `FeeGeneratorState` trait implemented below.
-    #[state(key = "funder")]
     funder: GlobalState<FunderInfo>,
 }
 
@@ -65,8 +58,8 @@ impl FeeGeneratorState for Listing {}
 )]
 impl Listing {
     fn getAmounts(&self, amount: u64) -> RoyaltyAmounts {
-        let fees = get_nft_fees(self.akitaDAO().value());
-        let impact = get_user_impact(self.akitaDAO().value(), self.seller.value());
+        let fees = get_nft_fees(self.akita_dao().value());
+        let impact = get_user_impact(self.akita_dao().value(), self.seller.value());
         let tax = impact_range(
             impact,
             fees.marketplace_sale_percentage_min,
@@ -76,21 +69,21 @@ impl Listing {
     }
 
     fn assertPriceSettles(&self, price: u64) {
-        let max = get_nft_fees(self.akitaDAO().value()).marketplace_sale_percentage_max;
+        let max = get_nft_fees(self.akita_dao().value()).marketplace_sale_percentage_max;
         self.amountsAt(price, max);
     }
 
     fn amountsAt(&self, amount: u64, akitaTaxRate: u64) -> RoyaltyAmounts {
-        let mut creatorAmount = calc_percent(amount, self.creatorRoyalty.value());
-        if creatorAmount == 0 && self.creatorRoyalty.value() > 0 && amount > 0 {
+        let mut creatorAmount = calc_percent(amount, self.creator_royalty.value());
+        if creatorAmount == 0 && self.creator_royalty.value() > 0 && amount > 0 {
             creatorAmount = 1;
         }
         let mut akitaAmount = calc_percent(amount, akitaTaxRate);
         if akitaAmount == 0 && amount > 0 {
             akitaAmount = 1;
         }
-        let mut marketplaceAmount = calc_percent(amount, self.marketplaceRoyalties.value());
-        if marketplaceAmount == 0 && self.marketplaceRoyalties.value() > 0 && amount > 0 {
+        let mut marketplaceAmount = calc_percent(amount, self.marketplace_royalties.value());
+        if marketplaceAmount == 0 && self.marketplace_royalties.value() > 0 && amount > 0 {
             marketplaceAmount = 1;
         }
         let fees = creatorAmount + akitaAmount + (2 * marketplaceAmount);
@@ -115,13 +108,13 @@ impl Listing {
             // EscrowConfig = (string,uint64); the app id is at offset 2 after the string tail pointer.
             config.extract_u64(2)
         } else {
-            self.akitaDAOEscrow().value().app
+            self.akita_dao_escrow().value().app
         };
         AppId(app_id).address()
     }
 
     fn assertPriceSettled(&self) {
-        let last = self.lastPriceRound.value();
+        let last = self.last_price_round.value();
         if last > 0 {
             if !(global::round() > last + LISTING_PRICE_CHANGE_COOLDOWN_ROUNDS) {
                 avm_sdk::logged_err!("errPrcd");
@@ -130,13 +123,13 @@ impl Listing {
     }
 
     fn transferPurchaseToBuyer(&self, buyer: Address) {
-        if self.isPrizeBox.value() {
+        if self.is_prize_box.value() {
             AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((buyer,)).submit();
             return;
         }
         let prizeAsset = AssetId(self.prize.value());
         let balance = prizeAsset.balance(global::current_application_address());
-        if balance < self.prizeAmount.value() {
+        if balance < self.prize_amount.value() {
             avm_sdk::logged_err!("errPchg");
         }
         if is_opted_in(buyer, prizeAsset.id()) {
@@ -150,7 +143,7 @@ impl Listing {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((buyer, balance));
             create_instant_disbursement(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 prizeAsset.id(),
                 0,
                 MAX_UINT64,
@@ -166,8 +159,8 @@ impl Listing {
         let amounts = self.getAmounts(self.price.value());
         let escrow = self.feeEscrow();
         let referral = send_referral_payment_to(
-            self.akitaDAO().value(),
-            self.sellerReferrer.value(),
+            self.akita_dao().value(),
+            self.seller_referrer.value(),
             0,
             amounts.akita,
             escrow,
@@ -186,7 +179,7 @@ impl Listing {
             escrow
         };
         AbiPayment::new(buyerMarket, amounts.marketplace).submit();
-        if self.isPrizeBox.value() {
+        if self.is_prize_box.value() {
             AbiPayment::new(self.seller.value(), amounts.seller).submit();
         } else {
             let assetPrize = AssetId(self.prize.value());
@@ -205,17 +198,17 @@ impl Listing {
     fn completeAsaPayments(&self, marketplace: Address) {
         let amounts = self.getAmounts(self.price.value());
         let escrow = self.feeEscrow();
-        let payAsset = self.paymentAsset.value();
+        let payAsset = self.payment_asset.value();
         let payAssetId = payAsset.id();
         let referral = send_referral_payment_to(
-            self.akitaDAO().value(),
-            self.sellerReferrer.value(),
+            self.akita_dao().value(),
+            self.seller_referrer.value(),
             payAssetId,
             amounts.akita,
             escrow,
         );
         AbiAssetTransfer::new(payAsset, escrow, referral.leftover).submit();
-        if !self.isPrizeBox.value() {
+        if !self.is_prize_box.value() {
             let creator = AssetId(self.prize.value()).creator();
             if is_opted_in(creator, payAssetId) {
                 AbiAssetTransfer::new(payAsset, creator, amounts.creator).submit();
@@ -223,7 +216,7 @@ impl Listing {
                 let mut allocations = Array::<(Address, u64)>::new();
                 allocations.push((creator, amounts.creator));
                 create_instant_disbursement(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     payAssetId,
                     0,
                     MAX_UINT64,
@@ -241,7 +234,7 @@ impl Listing {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((listingMarket, amounts.marketplace));
             create_instant_disbursement(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 payAssetId,
                 0,
                 MAX_UINT64,
@@ -257,7 +250,7 @@ impl Listing {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((marketplace, amounts.marketplace));
             create_instant_disbursement(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 payAssetId,
                 0,
                 MAX_UINT64,
@@ -280,7 +273,7 @@ impl Listing {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((seller, remaining));
             create_instant_disbursement(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 payAssetId,
                 0,
                 MAX_UINT64,
@@ -317,28 +310,28 @@ impl Listing {
             avm_sdk::logged_err!("errMbff");
         }
         self.prize.set(prize);
-        self.isPrizeBox.set(isPrizeBox);
+        self.is_prize_box.set(isPrizeBox);
         self.price.set(price);
-        self.paymentAsset.set(AssetId(paymentAsset));
+        self.payment_asset.set(AssetId(paymentAsset));
         if !(expiration == 0 || expiration > global::latest_timestamp()) {
             avm_sdk::logged_err!("errIexp");
         }
         self.expiration.set(expiration);
         self.seller.set(seller);
         self.funder.set(funder);
-        self.reservedFor.set(reservedFor);
-        self.creatorRoyalty.set(creatorRoyalty);
-        self.gateID.set(gateID);
+        self.reserved_for.set(reservedFor);
+        self.creator_royalty.set(creatorRoyalty);
+        self.gate_id.set(gateID);
         self.marketplace.set(marketplace);
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
-        self.prizeAmount.set(prizeAmount);
-        self.lastPriceRound.set(0);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
+        self.prize_amount.set(prizeAmount);
+        self.last_price_round.set(0);
         self.rev.set(LISTING_REVISION);
-        self.sellerReferrer.set(sellerReferrer);
-        self.factoryFloat.set(factoryFloat);
-        self.marketplaceRoyalties
+        self.seller_referrer.set(sellerReferrer);
+        self.factory_float.set(factoryFloat);
+        self.marketplace_royalties
             .set(get_nft_fees(akitaDAO).marketplace_composable_percentage);
         self.assertPriceSettles(price);
     }
@@ -348,7 +341,7 @@ impl Listing {
         if tx::sender() != global::creator_address() {
             avm_sdk::logged_err!("errMbff");
         }
-        if self.paymentAsset.value().id() != 0 {
+        if self.payment_asset.value().id() != 0 {
             avm_sdk::logged_err!("errPama");
         }
         if !(self.expiration.value() == 0
@@ -357,8 +350,8 @@ impl Listing {
             avm_sdk::logged_err!("errLexp");
         }
         self.assertPriceSettled();
-        if self.reservedFor.value() != global::zero_address() {
-            if buyer != self.reservedFor.value() {
+        if self.reserved_for.value() != global::zero_address() {
+            if buyer != self.reserved_for.value() {
                 avm_sdk::logged_err!("errRfda");
             }
         }
@@ -390,7 +383,7 @@ impl Listing {
         if tx::sender() != global::creator_address() {
             avm_sdk::logged_err!("errMbff");
         }
-        if self.paymentAsset.value().id() == 0 {
+        if self.payment_asset.value().id() == 0 {
             avm_sdk::logged_err!("errPana");
         }
         if !(self.expiration.value() == 0
@@ -399,12 +392,12 @@ impl Listing {
             avm_sdk::logged_err!("errLexp");
         }
         self.assertPriceSettled();
-        if self.reservedFor.value() != global::zero_address() {
-            if buyer != self.reservedFor.value() {
+        if self.reserved_for.value() != global::zero_address() {
+            if buyer != self.reserved_for.value() {
                 avm_sdk::logged_err!("errRfda");
             }
         }
-        if assetXfer.xfer_asset().id() != self.paymentAsset.value().id() {
+        if assetXfer.xfer_asset().id() != self.payment_asset.value().id() {
             avm_sdk::logged_err!("errIxfr");
         }
         if assetXfer.asset_receiver() != global::current_application_address() {
@@ -431,14 +424,14 @@ impl Listing {
             avm_sdk::logged_err!("errOscd");
         }
         let prizeAsset = AssetId(self.prize.value());
-        let payAsset = self.paymentAsset.value();
+        let payAsset = self.payment_asset.value();
         if payAsset.id() != 0 {
             let closeTarget = if is_opted_in(self.seller.value(), payAsset.id()) {
                 self.seller.value()
             } else {
                 payAsset.creator()
             };
-            if self.isPrizeBox.value() {
+            if self.is_prize_box.value() {
                 AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((self.seller.value(),)).submit();
                 itxn::begin();
                 itxn::field_type_enum(TxnType::AssetTransfer);
@@ -467,7 +460,7 @@ impl Listing {
                 itxn::field_fee(0);
                 itxn::submit();
             }
-        } else if self.isPrizeBox.value() {
+        } else if self.is_prize_box.value() {
             AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((self.seller.value(),)).submit();
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
@@ -498,7 +491,7 @@ impl Listing {
         }
         self.assertPriceSettles(price);
         self.price.set(price);
-        self.lastPriceRound.set(global::round());
+        self.last_price_round.set(global::round());
     }
 
 }

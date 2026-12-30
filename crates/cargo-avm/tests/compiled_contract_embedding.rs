@@ -145,9 +145,7 @@ pub struct Child {
     pub greeting: GlobalState<String>,
     pub count: GlobalState<u64>,
     pub extra_count: GlobalState<u64>,
-    #[state(key = "local")]
     pub local: LocalState<u64>,
-    #[state(key = "local_bytes")]
     pub local_bytes: LocalState<String>,
 }
 

@@ -49,12 +49,11 @@ const GATE_MUST_CHECK_FOR: &[u8; 4] =
 
 #[avm_sdk::contract]
 pub struct StakingPoolPlugin {
-    #[state(key = "version")]
     version: GlobalState<String>,
     #[state(key = "pool_factory")]
     factory: GlobalState<u64>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<u64>,
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<u64>,
 }
 
 #[avm_sdk::contract]
@@ -63,7 +62,7 @@ impl StakingPoolPlugin {
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version.set(version);
         self.factory.set(factory);
-        self.akitaDAO.set(akitaDAO);
+        self.akita_dao.set(akitaDAO);
     }
 
     fn is_hinted_pool(&self, appId: u64) -> bool {
@@ -89,7 +88,7 @@ impl StakingPoolPlugin {
     }
 
     fn legacy_child_gate_subject(&self, sender: Address) -> Address {
-        let registered = legacy_wallet_of(self.akitaDAO.get(), sender);
+        let registered = legacy_wallet_of(self.akita_dao.get(), sender);
         if registered == 0 {
             sender
         } else {
@@ -124,7 +123,7 @@ impl StakingPoolPlugin {
         begin_payment(Some(sender), appAddr, total, None);
 
         if gateID != 0 {
-            let gate = get_akita_app_list(self.akitaDAO.get()).gate;
+            let gate = get_akita_app_list(self.akita_dao.get()).gate;
             next_app_call(Some(sender), gate, None);
             app_selector(GATE_MUST_CHECK);
             app_arg(subject);
@@ -322,8 +321,8 @@ impl StakingPoolPlugin {
         begin_payment(Some(sender), appAddr, total, None);
 
         if gateID != 0 {
-            let ctx = gate_ctx(plugin_principal_of(self.akitaDAO.get(), wallet));
-            let gate = get_akita_app_list(self.akitaDAO.get()).gate;
+            let ctx = gate_ctx(plugin_principal_of(self.akita_dao.get(), wallet));
+            let gate = get_akita_app_list(self.akita_dao.get()).gate;
             next_app_call(Some(sender), gate, None);
             app_selector(GATE_MUST_CHECK_FOR);
             app_arg(ctx);

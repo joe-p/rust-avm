@@ -25,7 +25,6 @@ const FACTORY_NEW_ACCOUNT: &[u8; 4] = selector!(
 
 #[avm_sdk::contract(name = "WelcomePlugin")]
 pub struct WelcomePlugin {
-    #[state(key = "factory")]
     factory: GlobalState<AppId>,
 }
 

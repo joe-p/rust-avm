@@ -26,37 +26,25 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 pub struct XGovRegistry {
     // Role-Based Access Control (RBAC)
-    #[state(key = "xgov_manager")]
     xgov_manager: GlobalState<Address>,
-    #[state(key = "xgov_subscriber")]
     xgov_subscriber: GlobalState<Address>,
-    #[state(key = "xgov_payor")]
     xgov_payor: GlobalState<Address>,
-    #[state(key = "kyc_provider")]
     kyc_provider: GlobalState<Address>,
-    #[state(key = "committee_manager")]
     committee_manager: GlobalState<Address>,
 
     // xGov Treasury
-    #[state(key = "outstanding_funds")]
     outstanding_funds: GlobalState<u64>,
 
     // Fees
-    #[state(key = "xgov_fee")]
     xgov_fee: GlobalState<u64>,
-    #[state(key = "proposer_fee")]
     proposer_fee: GlobalState<u64>,
 
     // xGov Committee
-    #[state(key = "max_committee_size")]
     max_committee_size: GlobalState<u64>,
 
     // Counters
-    #[state(key = "xgovs")]
     xgovs: GlobalState<u64>,
-    #[state(key = "pending_proposals")]
     pending_proposals: GlobalState<u64>,
-    #[state(key = "request_id")]
     request_id: GlobalState<u64>,
 
     // Boxes

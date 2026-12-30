@@ -23,7 +23,6 @@ const DUAL_STAKE_REDEEM: &[u8; 4] = selector!("redeem()void");
 
 #[avm_sdk::contract(name = "DualStakePlugin")]
 pub struct DualStakePlugin {
-    #[state(key = "registry")]
     registry: GlobalState<AppId>,
 }
 

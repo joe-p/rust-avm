@@ -34,19 +34,14 @@ fn to_u32(v: u64) -> arc4::UInt32 {
 )]
 pub struct Proposal {
     // Base State
-    #[state(key = "proposer")]
     proposer: GlobalState<Address>,
-    #[state(key = "registry_app_id")]
     registry_app_id: GlobalState<u64>,
 
     // From xGov Registry
-    #[state(key = "committee_id", value_type = "byte[32]")]
+    #[state(value_type = "byte[32]")]
     committee_id: GlobalState<Bytes32>,
-    #[state(key = "committee_members")]
     committee_members: GlobalState<u64>,
-    #[state(key = "committee_votes")]
     committee_votes: GlobalState<u64>,
-    #[state(key = "open_proposal_fee")]
     open_proposal_fee: GlobalState<u64>,
     #[state(key = "daemon_operation_funding_bps")]
     daemon_ops_funding_bps: GlobalState<u64>,
@@ -60,49 +55,29 @@ pub struct Proposal {
     vote_open_ts: GlobalState<u64>,
 
     // Proposal State
-    #[state(key = "status")]
     status: GlobalState<u64>,
-    #[state(key = "finalized")]
     finalized: GlobalState<bool>,
-    #[state(key = "metadata_uploaded")]
     metadata_uploaded: GlobalState<bool>,
 
     // Proposal Configuration
-    #[state(key = "title")]
     title: GlobalState<String>,
-    #[state(key = "funding_category")]
     funding_category: GlobalState<u64>,
-    #[state(key = "focus")]
     focus: GlobalState<u64>,
-    #[state(key = "funding_type")]
     funding_type: GlobalState<u64>,
-    #[state(key = "requested_amount")]
     requested_amount: GlobalState<u64>,
-    #[state(key = "locked_amount")]
     locked_amount: GlobalState<u64>,
-    #[state(key = "discussion_duration")]
     discussion_duration: GlobalState<u64>,
-    #[state(key = "voting_duration")]
     voting_duration: GlobalState<u64>,
-    #[state(key = "quorum_threshold")]
     quorum_threshold: GlobalState<u64>,
-    #[state(key = "weighted_quorum_threshold")]
     weighted_quorum_threshold: GlobalState<u64>,
 
     // Proposal Vote
-    #[state(key = "assigned_members")]
     assigned_members: GlobalState<u64>,
-    #[state(key = "assigned_votes")]
     assigned_votes: GlobalState<u64>,
-    #[state(key = "voted_members")]
     voted_members: GlobalState<u64>,
-    #[state(key = "boycotted_members")]
     boycotted_members: GlobalState<u64>,
-    #[state(key = "approvals")]
     approvals: GlobalState<u64>,
-    #[state(key = "rejections")]
     rejections: GlobalState<u64>,
-    #[state(key = "nulls")]
     nulls: GlobalState<u64>,
 
     // Boxes

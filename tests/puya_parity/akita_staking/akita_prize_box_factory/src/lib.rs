@@ -54,8 +54,8 @@ impl PrizeBoxFactory {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.childContractVersion().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.child_contract_version().set(version);
+        self.akita_dao().set(akitaDAO);
     }
 
     // FACTORY METHODS -----------------------------------------------------------------------

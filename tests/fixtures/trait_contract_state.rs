@@ -29,16 +29,12 @@ use avm_sdk::{
 
 #[contract]
 pub trait BaseState {
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<u64>;
 
-    #[state(key = "dao")]
     fn dao(&self) -> GlobalState<Address>;
 
-    #[state(key = "owner")]
     fn owner(&self) -> LocalState<u64>;
 
-    #[state(key = "flags")]
     fn flags(&self) -> LocalState<Bytes>;
 
     #[state(key_prefix = "gm:")]
@@ -50,21 +46,17 @@ pub trait BaseState {
     #[state(key_prefix = "bm:")]
     fn bmap(&self) -> BoxMap<Address, u64>;
 
-    #[state(key = "stash")]
     fn stash(&self) -> Box<u64>;
 
-    #[state(key = "rawbox")]
     fn rawbox(&self) -> BoxRef;
 
-    #[state(key = "vec")]
     fn vec(&self) -> BoxVec<u64>;
 
     // Raw-identifier getter with default key: canonical field/key name must be `"type"`.
-    #[state]
     fn r#type(&self) -> GlobalState<u64>;
 
     // Explicit key/value type overrides.
-    #[state(key = "typed", key_type = "AVMBytes", value_type = "byte[32]")]
+    #[state(key_type = "AVMBytes", value_type = "byte[32]")]
     fn typed(&self) -> GlobalState<Bytes>;
 
     /// Optional non-ABI helper default method (no `#[state]`) calling a getter.
@@ -75,7 +67,6 @@ pub trait BaseState {
 
 #[contract]
 pub trait FeeState: BaseState {
-    #[state(key = "fee_bps")]
     fn fee_bps(&self) -> GlobalState<u64>;
 
     #[state(key_prefix = "fb:")]
@@ -88,10 +79,8 @@ pub trait FeeState: BaseState {
 
 #[contract]
 pub trait FactoryState: BaseState + FeeState {
-    #[state(key = "factory")]
     fn factory(&self) -> GlobalState<Address>;
 
-    #[state(key = "diamond_note")]
     fn diamond_note(&self) -> GlobalState<u64>;
 }
 
@@ -197,7 +186,6 @@ pub trait MetaOps {
 
 #[contract(name = "TraitStateContract")]
 pub struct TraitStateContract {
-    #[state(key = "contract_u")]
     pub contract_u: GlobalState<u64>,
     #[state(key_prefix = "cb:")]
     pub contract_map: BoxMap<Address, u64>,

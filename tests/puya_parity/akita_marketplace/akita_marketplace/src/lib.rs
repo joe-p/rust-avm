@@ -45,9 +45,9 @@ impl Marketplace {
         isPrizeBox: bool,
     ) -> ListingCostInfo {
         listing_cost(
-            self.akitaDAO().value(),
-            self.akitaDAOEscrow().value(),
-            self.boxedContract().key(),
+            self.akita_dao().value(),
+            self.akita_dao_escrow().value(),
+            self.boxed_contract().key(),
             prize,
             paymentAsset,
             isPrizeBox,
@@ -97,11 +97,11 @@ impl Marketplace {
     }
 
     fn assertGatePassed(&self, gateTxn: ApplicationCallTransaction, appId: u64, wallet: u64) {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         let gateID = intrinsics::app_global_get_ex_u64(appId, Bytes::from_slice(LISTING_KEY_GATE_ID)).0;
         if !gate_check_ctx(
             gateTxn,
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             gate_ctx(p),
             gateID,
         ) {
@@ -110,16 +110,16 @@ impl Marketplace {
     }
 
     fn assertLegacyGatePassed(&self, gateTxn: ApplicationCallTransaction, appId: u64) {
-        let wallet = legacy_wallet_of(self.akitaDAO().value(), tx::sender());
+        let wallet = legacy_wallet_of(self.akita_dao().value(), tx::sender());
         let origin = legacy_origin_or_txn_sender(wallet);
         let gateID = intrinsics::app_global_get_ex_u64(appId, Bytes::from_slice(LISTING_KEY_GATE_ID)).0;
-        if !gate_check(gateTxn, self.akitaDAO().value(), origin, gateID) {
+        if !gate_check(gateTxn, self.akita_dao().value(), origin, gateID) {
             avm_sdk::logged_err!("errFgte");
         }
     }
 
     fn legacySellerReferrer(&self) -> Address {
-        legacy_seller_referrer(self.akitaDAO().value())
+        legacy_seller_referrer(self.akita_dao().value())
     }
 
     fn assertListingPayment(
@@ -262,9 +262,9 @@ impl Marketplace {
     ) -> u64 {
         let clear_program = Bytes::from_slice(LISTING_CLEAR_PROGRAM);
         let extra = self.child_extra_pages_at_least(clear_program.len() as u64, 1);
-        let childVersion = self.childContractVersion().value();
-        let dao = self.akitaDAO().value();
-        let escrow = self.akitaDAOEscrow().value();
+        let childVersion = self.child_contract_version().value();
+        let dao = self.akita_dao().value();
+        let escrow = self.akita_dao_escrow().value();
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_global_num_uint(13);
@@ -334,7 +334,7 @@ impl Marketplace {
         if price < LISTING_MINIMUM_PRICE {
             avm_sdk::logged_err!("errPrlo");
         }
-        if !self.boxedContract().exists() {
+        if !self.boxed_contract().exists() {
             avm_sdk::logged_err!("errCnst");
         }
         assert_safe_asset_transfer(assetXfer, tx::sender());
@@ -351,7 +351,7 @@ impl Marketplace {
         let cost = self.listingCost(assetXfer.xfer_asset().id(), paymentAsset, false);
         let float = self.assertListingPayment(payment, cost, isAlgoPayment, false, legacyPayment);
         let creatorRoyalty = royalties(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             assetXfer.xfer_asset().id(),
             name,
             proof,
@@ -385,11 +385,11 @@ impl Marketplace {
         AbiAssetTransfer::new(assetXfer.xfer_asset(), listingAddr, assetXfer.asset_amount()).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
-            let escrow = self.akitaDAOEscrow().value();
+            let escrow = self.akita_dao_escrow().value();
             let escrowAddr = AppId(escrow.app).address();
             if !is_opted_in(escrowAddr, paymentAsset) {
                 opt_akita_escrow_in_and_send(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     escrow,
                     paymentAsset,
                     0,
@@ -415,7 +415,7 @@ impl Marketplace {
         if price < LISTING_MINIMUM_PRICE {
             avm_sdk::logged_err!("errPrlo");
         }
-        if !self.boxedContract().exists() {
+        if !self.boxed_contract().exists() {
             avm_sdk::logged_err!("errCnst");
         }
         if !(prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(SEL_PRIZE_BOX_TRANSFER)
@@ -427,7 +427,7 @@ impl Marketplace {
             avm_sdk::logged_err!("errNpbo");
         }
         let prizeBoxId = prizeBoxTransferTxn.app_id().0;
-        if get_prize_box_owner(self.akitaDAO().value(), prizeBoxId)
+        if get_prize_box_owner(self.akita_dao().value(), prizeBoxId)
             != global::current_application_address()
         {
             avm_sdk::logged_err!("errNpbo");
@@ -460,11 +460,11 @@ impl Marketplace {
         AbiCall::new(prizeBoxTransferTxn.app_id(), SEL_PRIZE_BOX_TRANSFER).args((listingAddr,)).submit();
         if !isAlgoPayment {
             self.optinChild(listingAppId, paymentAsset);
-            let escrow = self.akitaDAOEscrow().value();
+            let escrow = self.akita_dao_escrow().value();
             let escrowAddr = AppId(escrow.app).address();
             if !is_opted_in(escrowAddr, paymentAsset) {
                 opt_akita_escrow_in_and_send(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     escrow,
                     paymentAsset,
                     0,
@@ -483,9 +483,9 @@ impl Marketplace {
         akitaDAOEscrow: EscrowConfig,
     ) {
         self.version().set(version);
-        self.childContractVersion().set(childVersion);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.child_contract_version().set(childVersion);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     #[avm_sdk::method(name = "optInPrize")]
@@ -521,7 +521,7 @@ impl Marketplace {
         wallet: u64,
         maxCreatorRoyalty: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         self.listImpl(
             payment,
             assetXfer,
@@ -584,7 +584,7 @@ impl Marketplace {
         marketplace: Address,
         wallet: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         self.listPrizeBoxImpl(
             prizeBoxTransferTxn,
             payment,

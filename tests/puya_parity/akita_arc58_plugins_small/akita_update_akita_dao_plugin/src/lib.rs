@@ -71,22 +71,21 @@ pub struct EscrowConfig {
 
 #[avm_sdk::contract(name = "UpdateAkitaDAOPlugin")]
 pub struct UpdateAkitaDAOPlugin {
-    #[state(key = "version")]
     version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
-    #[state(key = "child_contract_version")]
-    childContractVersion: GlobalState<String>,
-    #[state(key = "clear_program")]
-    clearProgram: GlobalState<Bytes>,
-    #[state(key = "bc")]
-    boxedContract: BoxRef,
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<AppId>,
+    #[state(name = "childContractVersion")]
+    child_contract_version: GlobalState<String>,
+    #[state(name = "clearProgram")]
+    clear_program: GlobalState<Bytes>,
+    #[state(key = "bc", name = "boxedContract")]
+    boxed_contract: BoxRef,
 }
 
 #[avm_sdk::contract(name = "UpdateAkitaDAOPlugin")]
 impl UpdateAkitaDAOPlugin {
     fn get_akita_dao_wallet(&self) -> AppId {
-        akita_dao_wallet(self.akitaDAO.value())
+        akita_dao_wallet(self.akita_dao.value())
     }
 
     fn op_up_call(&self, app_id: AppId) {
@@ -134,7 +133,7 @@ impl UpdateAkitaDAOPlugin {
             Bytes::from_slice(b"admin"),
         );
         if rekey_sender.as_bytes() == admin {
-            let dao = self.akitaDAO.value();
+            let dao = self.akita_dao.value();
             self.op_up_call(dao);
             self.op_up_call(dao);
             if read_proposal {
@@ -160,7 +159,7 @@ impl UpdateAkitaDAOPlugin {
 
         let lease32 = FixedBytes::<32>::from_bytes_unchecked(lease);
         if read_proposal {
-            let dao = self.akitaDAO.value();
+            let dao = self.akita_dao.value();
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(dao);
@@ -191,7 +190,7 @@ impl UpdateAkitaDAOPlugin {
                 "errNupx"
             );
         } else {
-            let dao = self.akitaDAO.value();
+            let dao = self.akita_dao.value();
             itxn::begin();
             itxn::field_type_enum(TxnType::ApplicationCall);
             itxn::field_application_id(dao);
@@ -282,7 +281,7 @@ impl UpdateAkitaDAOPlugin {
         global_num_bytes: u64,
     ) {
         let key = Bytes::from_slice(b"bc");
-        let clear_program = self.clearProgram.value();
+        let clear_program = self.clear_program.value();
         let grow_to = self.extra_pages_to_grow(app_id, self.boxed_program_size(key), clear_program.len());
 
         let (current_uints, _) = intrinsics::app_params_global_num_uint(app_id);
@@ -295,7 +294,7 @@ impl UpdateAkitaDAOPlugin {
         let chunk1 = self.boxed_program_chunk(key, 1);
         let chunk2 = self.boxed_program_chunk(key, 2);
         let chunk3 = self.boxed_program_chunk(key, 3);
-        let version = self.childContractVersion.value();
+        let version = self.child_contract_version.value();
         let rekey_to = rekey_address(rekeyBack, wallet);
 
         if grow_schema || grow_to > 0 {
@@ -353,25 +352,25 @@ impl UpdateAkitaDAOPlugin {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId, clearProgram: Bytes) {
         self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
-        self.clearProgram.set(clearProgram);
+        self.akita_dao.set(akitaDAO);
+        self.clear_program.set(clearProgram);
     }
 
     #[avm_sdk::method]
     pub fn setClearProgram(&self, wallet: AppId, rekeyBack: bool, clearProgram: Bytes) {
         self.require_terminal_update(wallet);
-        self.clearProgram.set(clearProgram);
+        self.clear_program.set(clearProgram);
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
     #[avm_sdk::method]
     pub fn initBoxedContract(&self, wallet: AppId, version: String, size: u64) {
         self.require_terminal_update(wallet);
-        self.childContractVersion.set(version);
-        if !self.boxedContract.exists() {
-            self.boxedContract.create(size);
+        self.child_contract_version.set(version);
+        if !self.boxed_contract.exists() {
+            self.boxed_contract.create(size);
         } else {
-            self.boxedContract.resize(size);
+            self.boxed_contract.resize(size);
         }
     }
 
@@ -393,8 +392,8 @@ impl UpdateAkitaDAOPlugin {
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
-        avm_sdk::logged_assert!(self.boxedContract.exists(), "errCnst");
-        self.boxedContract.replace(offset, data);
+        avm_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
+        self.boxed_contract.replace(offset, data);
     }
 
     #[avm_sdk::method]
@@ -403,7 +402,7 @@ impl UpdateAkitaDAOPlugin {
         let dao_wallet = self.get_akita_dao_wallet();
         avm_sdk::logged_assert!(wallet == dao_wallet, "errNdao");
         avm_sdk::logged_assert!(sender == dao_wallet.address(), "errNdao");
-        self.boxedContract.delete();
+        self.boxed_contract.delete();
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
@@ -477,7 +476,7 @@ impl UpdateAkitaDAOPlugin {
 
     #[avm_sdk::method]
     pub fn updateRevocation(&self, wallet: AppId, rekeyBack: bool, app: AppId) {
-        let appId = akita_app_list_u64(self.akitaDAO.value(), 11);
+        let appId = akita_app_list_u64(self.akita_dao.value(), 11);
         let sender = self.require_upgrade_execution(wallet, appId);
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -494,9 +493,9 @@ impl UpdateAkitaDAOPlugin {
     pub fn updateFactoryChildContract(&self, wallet: AppId, rekeyBack: bool, factoryAppId: AppId) {
         let sender = self.require_upgrade_execution(wallet, factoryAppId.0);
         self.require_preceding_load();
-        avm_sdk::logged_assert!(self.boxedContract.exists(), "errCnst");
-        let contract_size = self.boxedContract.length();
-        let version = self.childContractVersion.value();
+        avm_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
+        let contract_size = self.boxed_contract.length();
+        let version = self.child_contract_version.value();
 
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -515,7 +514,7 @@ impl UpdateAkitaDAOPlugin {
             } else {
                 FACTORY_LOAD_CHUNK_SIZE
             };
-            let chunk = self.boxedContract.extract(offset, chunk_size);
+            let chunk = self.boxed_contract.extract(offset, chunk_size);
             let is_last_chunk = offset + chunk_size >= contract_size;
             itxn::next();
             itxn::field_type_enum(TxnType::ApplicationCall);

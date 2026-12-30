@@ -9,7 +9,6 @@ use avm_sdk::{AppId, GlobalState, contract};
 
 #[contract]
 pub trait ClientState {
-    #[state(key = "x")]
     fn x(&self) -> GlobalState<u64>;
 }
 

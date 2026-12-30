@@ -46,9 +46,9 @@ impl PollFactory {
         akitaDAOEscrow: EscrowConfig,
     ) {
         self.version().set(version);
-        self.childContractVersion().set(childVersion);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.child_contract_version().set(childVersion);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     #[avm_sdk::method(name = "new")]
@@ -75,7 +75,7 @@ impl PollFactory {
 
         let mint = Arc4Create::new(&Poll::CONTRACT, Poll::METHOD_CREATE)
             .args((
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 r#type,
                 endTime,
                 maxSelected,

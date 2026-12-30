@@ -42,15 +42,15 @@ impl GateBaseState for MerkleAssetGate {}
 impl MerkleAssetGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("(address,string)"));
-        self.checkShape().set(String::from_str("(uint64,byte[32][])"));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("(address,string)"));
+        self.check_shape().set(String::from_str("(uint64,byte[32][])"));
     }
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -89,7 +89,7 @@ impl MerkleAssetGate {
         let leaf = FixedBytes::<32>::from_bytes_unchecked(crypto::sha256(crypto::sha256(
             Bytes::from_u64(params.asset),
         )));
-        let meta = akita_app_list_meta_merkles_id(self.akitaDAO().value());
+        let meta = akita_app_list_meta_merkles_id(self.akita_dao().value());
         AbiCall::new(AppId(meta), META_VERIFY_SELECTOR)
             .args((
                 info.creator,

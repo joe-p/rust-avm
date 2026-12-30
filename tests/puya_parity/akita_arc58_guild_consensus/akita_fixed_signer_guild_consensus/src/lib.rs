@@ -74,28 +74,28 @@ pub struct FixedSignerGuildConsensus {
     // GLOBAL STATE
     #[state(key = "signer_threshold")]
     threshold: GlobalState<u64>,
-    #[state(key = "member_count")]
-    memberCount: GlobalState<u64>,
-    #[state(key = "member_power")]
-    eligiblePower: GlobalState<u64>,
-    #[state(key = "members_locked")]
-    membershipLocked: GlobalState<bool>,
-    #[state(key = "weight_mode")]
-    weightMode: GlobalState<arc4::UInt8>,
-    #[state(key = "membership_epoch")]
-    membershipEpoch: GlobalState<u64>,
-    #[state(key = "maximum_member_weight")]
-    maximumMemberWeight: GlobalState<u64>,
+    #[state(name = "memberCount")]
+    member_count: GlobalState<u64>,
+    #[state(key = "member_power", name = "eligiblePower")]
+    eligible_power: GlobalState<u64>,
+    #[state(key = "members_locked", name = "membershipLocked")]
+    membership_locked: GlobalState<bool>,
+    #[state(name = "weightMode")]
+    weight_mode: GlobalState<arc4::UInt8>,
+    #[state(name = "membershipEpoch")]
+    membership_epoch: GlobalState<u64>,
+    #[state(name = "maximumMemberWeight")]
+    maximum_member_weight: GlobalState<u64>,
 
     // BOXES
     #[state(key_prefix = "m")]
     members: BoxMap<Address, Object75E64AB9>,
-    #[state(key_prefix = "h")]
-    memberHistory: BoxMap<ObjectA760343E, ObjectA68503ED>,
-    #[state(key_prefix = "s")]
-    memberSnapshots: BoxMap<u64, ObjectEEB10897>,
-    #[state(key = "w")]
-    memberWeights: Box<Bytes>,
+    #[state(key_prefix = "h", name = "memberHistory")]
+    member_history: BoxMap<ObjectA760343E, ObjectA68503ED>,
+    #[state(key_prefix = "s", name = "memberSnapshots")]
+    member_snapshots: BoxMap<u64, ObjectEEB10897>,
+    #[state(key = "w", name = "memberWeights")]
+    member_weights: Box<Bytes>,
 }
 
 impl GuildConsensusState for FixedSignerGuildConsensus {}
@@ -106,13 +106,13 @@ impl GuildConsensusState for FixedSignerGuildConsensus {}
 impl FixedSignerGuildConsensus {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.activeBallots().set(0);
+        self.active_ballots().set(0);
         self.activated().set(false);
-        self.memberCount.set(0);
-        self.eligiblePower.set(0);
-        self.membershipLocked.set(false);
-        self.membershipEpoch.set(0);
-        self.maximumMemberWeight.set(0);
+        self.member_count.set(0);
+        self.eligible_power.set(0);
+        self.membership_locked.set(false);
+        self.membership_epoch.set(0);
+        self.maximum_member_weight.set(0);
     }
 
     // PRIVATE METHODS ------------------------------------------------------------------------------
@@ -128,7 +128,7 @@ impl FixedSignerGuildConsensus {
 
     fn require_membership_mutable(&self) {
         avm_sdk::logged_assert!(
-            !self.membershipLocked.value(),
+            !self.membership_locked.value(),
             "errGmlk"
         );
     }
@@ -136,10 +136,10 @@ impl FixedSignerGuildConsensus {
     fn power_for_mode(&self, mode: arc4::UInt8) -> u64 {
         let m = mode.as_u64();
         if m == WEIGHT_MODE_EQUAL {
-            return self.memberCount.value();
+            return self.member_count.value();
         }
         if m == WEIGHT_MODE_ASSIGNED {
-            return self.eligiblePower.value();
+            return self.eligible_power.value();
         }
         0
     }
@@ -149,28 +149,28 @@ impl FixedSignerGuildConsensus {
         avm_sdk::logged_assert!(weight > 0, "errGwgt");
         avm_sdk::logged_assert!(!self.members.exists(account), "errGmex");
         let mut slot = 0u64;
-        if !self.memberWeights.exists() {
-            let _ = self.memberWeights.create(8);
+        if !self.member_weights.exists() {
+            let _ = self.member_weights.create(8);
         } else {
-            let size = self.memberWeights.length();
+            let size = self.member_weights.length();
             let slots = size / 8;
             slot = slots;
-            if self.memberCount.value() < slots {
+            if self.member_count.value() < slots {
                 slot = 0;
                 while slot < slots
-                    && intrinsics::btoi(self.memberWeights.extract(slot * 8, 8)) != 0
+                    && intrinsics::btoi(self.member_weights.extract(slot * 8, 8)) != 0
                 {
                     avm_sdk::ensure_budget(300);
                     slot += 1;
                 }
             }
             if slot == slots {
-                self.memberWeights.resize(size + 8);
+                self.member_weights.resize(size + 8);
             }
         }
-        self.memberWeights.replace(slot * 8, intrinsics::itob(weight));
-        let epoch = self.membershipEpoch.value() + 1;
-        self.membershipEpoch.set(epoch);
+        self.member_weights.replace(slot * 8, intrinsics::itob(weight));
+        let epoch = self.membership_epoch.value() + 1;
+        self.membership_epoch.set(epoch);
         self.members.set(
             account,
             Object75E64AB9 {
@@ -179,11 +179,11 @@ impl FixedSignerGuildConsensus {
                 slot,
             },
         );
-        if weight > self.maximumMemberWeight.value() {
-            self.maximumMemberWeight.set(weight);
+        if weight > self.maximum_member_weight.value() {
+            self.maximum_member_weight.set(weight);
         }
-        self.memberCount.set(self.memberCount.value() + 1);
-        self.eligiblePower.set(self.eligiblePower.value() + weight);
+        self.member_count.set(self.member_count.value() + 1);
+        self.eligible_power.set(self.eligible_power.value() + weight);
     }
 
     fn validate_member_batch(&self, mode: arc4::UInt8, members: Array<FixedSignerMember>) {
@@ -195,12 +195,12 @@ impl FixedSignerGuildConsensus {
         let len = members.len();
         avm_sdk::logged_assert!(len > 0, "errGmem");
         avm_sdk::logged_assert!(
-            self.memberCount.value() + len <= MAX_FIXED_SIGNER_MEMBERS,
+            self.member_count.value() + len <= MAX_FIXED_SIGNER_MEMBERS,
             "errGmlm"
         );
-        if self.memberCount.value() > 0 {
+        if self.member_count.value() > 0 {
             avm_sdk::logged_assert!(
-                self.weightMode.value() == mode,
+                self.weight_mode.value() == mode,
                 "errGtyp"
             );
         }
@@ -233,10 +233,10 @@ impl FixedSignerGuildConsensus {
 
     fn validate_member_removal(&self, member: Address) {
         avm_sdk::logged_assert!(self.members.exists(member), "errGmmi");
-        let remainingCount = self.memberCount.value() - 1;
-        let remainingAssignedPower = self.eligiblePower.value() - self.members.get(member).weight;
+        let remainingCount = self.member_count.value() - 1;
+        let remainingAssignedPower = self.eligible_power.value() - self.members.get(member).weight;
         avm_sdk::logged_assert!(remainingCount > 0, "errGthr");
-        let mode = self.weightMode.value().as_u64();
+        let mode = self.weight_mode.value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
             avm_sdk::logged_assert!(
                 remainingCount >= self.threshold.value(),
@@ -252,12 +252,12 @@ impl FixedSignerGuildConsensus {
 
     fn validate_member_weight(&self, member: Address, weight: u64) {
         avm_sdk::logged_assert!(
-            self.weightMode.value().as_u64() == WEIGHT_MODE_ASSIGNED && weight > 0,
+            self.weight_mode.value().as_u64() == WEIGHT_MODE_ASSIGNED && weight > 0,
             "errGwgt"
         );
         avm_sdk::logged_assert!(self.members.exists(member), "errGmmi");
         let eligiblePower =
-            self.eligiblePower.value() - self.members.get(member).weight + weight;
+            self.eligible_power.value() - self.members.get(member).weight + weight;
         avm_sdk::logged_assert!(
             eligiblePower >= self.threshold.value(),
             "errGthr"
@@ -267,7 +267,7 @@ impl FixedSignerGuildConsensus {
     fn validate_threshold(&self, threshold: u64) {
         avm_sdk::logged_assert!(
             threshold > 0
-                && (self.memberCount.value() == 0 || threshold <= self.total_member_power()),
+                && (self.member_count.value() == 0 || threshold <= self.total_member_power()),
             "errGthr"
         );
     }
@@ -279,7 +279,7 @@ impl FixedSignerGuildConsensus {
             "errGwgt"
         );
         avm_sdk::logged_assert!(
-            self.memberCount.value() == 0 || self.threshold.value() <= self.power_for_mode(mode),
+            self.member_count.value() == 0 || self.threshold.value() <= self.power_for_mode(mode),
             "errGthr"
         );
     }
@@ -288,7 +288,7 @@ impl FixedSignerGuildConsensus {
         if !self.members.exists(account) {
             return 0;
         }
-        let mode = self.weightMode.value().as_u64();
+        let mode = self.weight_mode.value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
             return 1;
         }
@@ -299,12 +299,12 @@ impl FixedSignerGuildConsensus {
     }
 
     fn total_member_power(&self) -> u64 {
-        let mode = self.weightMode.value().as_u64();
+        let mode = self.weight_mode.value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
-            return self.memberCount.value();
+            return self.member_count.value();
         }
         if mode == WEIGHT_MODE_ASSIGNED {
-            return self.eligiblePower.value();
+            return self.eligible_power.value();
         }
         0
     }
@@ -323,7 +323,7 @@ impl FixedSignerGuildConsensus {
     fn validate_configuration(&self) {
         let eligible_power = self.total_member_power();
         avm_sdk::logged_assert!(
-            self.memberCount.value() > 0
+            self.member_count.value() > 0
                 && self.threshold.value() > 0
                 && self.threshold.value() <= eligible_power,
             "errGthr"
@@ -332,9 +332,9 @@ impl FixedSignerGuildConsensus {
 
     fn checkpoint_member(&self, account: Address) {
         let member = self.members.get(account);
-        let epoch = self.membershipEpoch.value() + 1;
-        self.membershipEpoch.set(epoch);
-        self.memberHistory.set(
+        let epoch = self.membership_epoch.value() + 1;
+        self.membership_epoch.set(epoch);
+        self.member_history.set(
             ObjectA760343E {
                 account,
                 since: member.since,
@@ -348,33 +348,33 @@ impl FixedSignerGuildConsensus {
 
     fn recalculate_maximum_weight(&self) {
         let mut maximum = 0u64;
-        let size = self.memberWeights.length();
+        let size = self.member_weights.length();
         let mut offset = 0u64;
         while offset < size {
             avm_sdk::ensure_budget(300);
-            let weight = intrinsics::btoi(self.memberWeights.extract(offset, 8));
+            let weight = intrinsics::btoi(self.member_weights.extract(offset, 8));
             if weight > maximum {
                 maximum = weight;
             }
             offset += 8;
         }
-        self.maximumMemberWeight.set(maximum);
+        self.maximum_member_weight.set(maximum);
     }
 
     fn snapshot_power(&self, account: Address, proposalID: u64, evidence: Bytes) -> u64 {
         avm_sdk::logged_assert!(
-            self.memberSnapshots.exists(proposalID),
+            self.member_snapshots.exists(proposalID),
             "errGmem"
         );
-        let snapshot = self.memberSnapshots.get(proposalID);
+        let snapshot = self.member_snapshots.get(proposalID);
         let mut weight = 0u64;
         if self.members.exists(account) && self.members.get(account).since <= snapshot.epoch {
             weight = self.members.get(account).weight;
         } else if evidence.len() == 8 {
             let since = intrinsics::btoi(evidence);
             let key = ObjectA760343E { account, since };
-            if since <= snapshot.epoch && self.memberHistory.exists(key) {
-                let checkpoint = self.memberHistory.get(key);
+            if since <= snapshot.epoch && self.member_history.exists(key) {
+                let checkpoint = self.member_history.get(key);
                 if snapshot.epoch < checkpoint.until {
                     weight = checkpoint.weight;
                 }
@@ -447,8 +447,8 @@ impl FixedSignerGuildConsensus {
         members: Array<FixedSignerMember>,
     ) {
         self.validate_member_batch(mode, members);
-        if self.memberCount.value() == 0 {
-            self.weightMode.set(mode);
+        if self.member_count.value() == 0 {
+            self.weight_mode.set(mode);
         }
         avm_sdk::logged_assert!(
             payment_matches(
@@ -475,16 +475,16 @@ impl FixedSignerGuildConsensus {
 
     fn remove_member(&self, member: Address) {
         self.validate_member_removal(member);
-        let remainingCount = self.memberCount.value() - 1;
+        let remainingCount = self.member_count.value() - 1;
         let member_state = self.members.get(member);
-        let remainingAssignedPower = self.eligiblePower.value() - member_state.weight;
+        let remainingAssignedPower = self.eligible_power.value() - member_state.weight;
         let slot = member_state.slot;
         self.checkpoint_member(member);
-        self.memberWeights
+        self.member_weights
             .replace(slot * 8, intrinsics::itob(0));
-        self.eligiblePower.set(remainingAssignedPower);
+        self.eligible_power.set(remainingAssignedPower);
         let _ = self.members.delete(member);
-        self.memberCount.set(remainingCount);
+        self.member_count.set(remainingCount);
         self.recalculate_maximum_weight();
         if self.activated().value() {
             self.validate_guild_settings();
@@ -494,10 +494,10 @@ impl FixedSignerGuildConsensus {
     fn set_member_weight(&self, member: Address, weight: u64) {
         self.validate_member_weight(member, weight);
         let old = self.members.get(member);
-        let eligiblePower = self.eligiblePower.value() - old.weight + weight;
+        let eligiblePower = self.eligible_power.value() - old.weight + weight;
         self.checkpoint_member(member);
-        self.eligiblePower.set(eligiblePower);
-        let epoch = self.membershipEpoch.value();
+        self.eligible_power.set(eligiblePower);
+        let epoch = self.membership_epoch.value();
         self.members.set(
             member,
             Object75E64AB9 {
@@ -506,7 +506,7 @@ impl FixedSignerGuildConsensus {
                 slot: old.slot,
             },
         );
-        self.memberWeights
+        self.member_weights
             .replace(old.slot * 8, intrinsics::itob(weight));
         self.recalculate_maximum_weight();
         if self.activated().value() {
@@ -526,7 +526,7 @@ impl FixedSignerGuildConsensus {
 
     fn set_weight_mode(&self, mode: arc4::UInt8) {
         self.validate_weight_mode(mode);
-        self.weightMode.set(mode);
+        self.weight_mode.set(mode);
         if self.activated().value() {
             self.validate_guild_settings();
         }
@@ -534,7 +534,7 @@ impl FixedSignerGuildConsensus {
 
     fn lock_membership(&self) {
         self.validate_configuration();
-        self.membershipLocked.set(true);
+        self.membership_locked.set(true);
     }
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
@@ -542,7 +542,7 @@ impl FixedSignerGuildConsensus {
     #[avm_sdk::method(name = "memberAdditionMbr", readonly)]
     pub fn member_addition_mbr(&self, count: u64) -> u64 {
         (FIXED_SIGNER_MEMBER_MBR + FIXED_SIGNER_WEIGHT_SLOT_MBR) * count
-            + (if self.memberWeights.exists() {
+            + (if self.member_weights.exists() {
                 0
             } else {
                 FIXED_SIGNER_WEIGHTS_BOX_MBR
@@ -557,11 +557,11 @@ impl FixedSignerGuildConsensus {
     #[avm_sdk::method(name = "validateSettings", readonly)]
     pub fn validate_settings(&self, settings: GuildProposalSettings) {
         validate_settings_base(settings);
-        if self.memberCount.value() > 0 {
-            let maximum = if self.weightMode.value().as_u64() == WEIGHT_MODE_EQUAL {
+        if self.member_count.value() > 0 {
+            let maximum = if self.weight_mode.value().as_u64() == WEIGHT_MODE_EQUAL {
                 1
             } else {
-                self.maximumMemberWeight.value()
+                self.maximum_member_weight.value()
             };
             avm_sdk::logged_assert!(
                 settings.power <= maximum
@@ -592,7 +592,7 @@ impl FixedSignerGuildConsensus {
             voters,
         );
         if remaining == 0 {
-            let _ = self.memberSnapshots.delete(proposalID);
+            let _ = self.member_snapshots.delete(proposalID);
             AbiPayment::new(self.guild().value().address(), FIXED_SIGNER_SNAPSHOT_MBR).submit();
         }
         remaining
@@ -628,21 +628,21 @@ impl FixedSignerGuildConsensus {
             self.total_member_power(),
             self.ballot_mbr(),
         );
-        self.memberSnapshots.set(
+        self.member_snapshots.set(
             proposalID,
             ObjectEEB10897 {
-                epoch: self.membershipEpoch.value(),
-                mode: self.weightMode.value(),
+                epoch: self.membership_epoch.value(),
+                mode: self.weight_mode.value(),
             },
         );
-        self.activeBallots().set(self.activeBallots().value() + 1);
+        self.active_ballots().set(self.active_ballots().value() + 1);
     }
 
     #[avm_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
         let result = resolve_ballot_impl(self.ballots(), proposalID);
-        self.activeBallots().set(self.activeBallots().value() - 1);
+        self.active_ballots().set(self.active_ballots().value() - 1);
         result
     }
 
@@ -746,7 +746,7 @@ impl FixedSignerGuildConsensus {
         );
         self.initialize_consensus();
         self.threshold.set(config.threshold);
-        self.weightMode
+        self.weight_mode
             .set(arc4::UInt8::from_u64(WEIGHT_MODE_EQUAL));
     }
 

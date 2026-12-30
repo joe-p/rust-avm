@@ -15,7 +15,6 @@ pub struct PluginInfo {
 
 #[avm_sdk::contract]
 pub struct MutableObjectDemo {
-    #[state(key_prefix = "plugins")]
     plugins: BoxMap<String, PluginInfo>,
 }
 

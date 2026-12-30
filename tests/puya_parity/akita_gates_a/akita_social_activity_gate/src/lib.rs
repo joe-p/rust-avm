@@ -40,13 +40,13 @@ impl GateBaseState for SocialActivityGate {}
 impl SocialActivityGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("(uint8,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("(uint8,uint64)"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn activity_gate(&self, user: Address, op: arc4::UInt8, value: u64) -> bool {
-        let social = social_app_list_social_id(self.akitaDAO().value());
+        let social = social_app_list_social_id(self.akita_dao().value());
         let has_meta: bool = AbiCall::new(AppId(social), SOCIAL_GET_META_EXISTS_SELECTOR)
             .args((user,))
             .submit_ret();
@@ -79,7 +79,7 @@ impl SocialActivityGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

@@ -7,10 +7,8 @@ use avm_sdk::{AppId, BoxRef, Bytes, GlobalState, contract};
 
 #[contract]
 pub trait GenericAppState<T> {
-    #[state(key = "app")]
     fn app(&self) -> GlobalState<T>;
 
-    #[state(key = "raw_ref")]
     fn raw_ref(&self) -> BoxRef;
 }
 
@@ -34,7 +32,6 @@ pub trait GenericAppOps: GenericAppState<AppId> {
 
 #[contract(name = "TraitStateVariance")]
 pub struct TraitStateVariance {
-    #[state(key = "own")]
     pub own: GlobalState<u64>,
 }
 

@@ -19,21 +19,21 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "AkitaDAOPlugin",
 )]
 pub struct AkitaDAOPlugin {
-    #[state(key = "dao_id")]
-    daoAppID: GlobalState<AppId>,
+    #[state(key = "dao_id", name = "daoAppID")]
+    dao_app_id: GlobalState<AppId>,
 }
 
 #[avm_sdk::contract(name = "AkitaDAOPlugin")]
 impl AkitaDAOPlugin {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, daoAppID: u64) {
-        self.daoAppID.set(AppId(daoAppID));
+        self.dao_app_id.set(AppId(daoAppID));
     }
 
     #[avm_sdk::method]
     pub fn setup(&self, wallet: u64, rekeyBack: bool, nickname: String, salt: FixedBytes<32>) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         let _: u64 = app_call_ret::<_, u64>(
             true,
@@ -55,7 +55,7 @@ impl AkitaDAOPlugin {
         actions: Array<(u8, Bytes)>,
     ) -> u64 {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
 
         let costs: ProposalCostInfo = app_call_ret::<_, ProposalCostInfo>(
             true,
@@ -94,7 +94,7 @@ impl AkitaDAOPlugin {
         actions: Array<(u8, Bytes)>,
     ) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
 
         let proposal: ProposalDetails = app_call_ret::<_, ProposalDetails>(
             true,
@@ -151,7 +151,7 @@ impl AkitaDAOPlugin {
     #[avm_sdk::method]
     pub fn submitProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         app_call_void(
             true,
@@ -173,7 +173,7 @@ impl AkitaDAOPlugin {
         vote: u8,
     ) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
 
         let participation: GovernanceParticipation = app_call_ret::<_, GovernanceParticipation>(
             true,
@@ -210,7 +210,7 @@ impl AkitaDAOPlugin {
     #[avm_sdk::method]
     pub fn finalizeProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         app_call_void(
             true,
@@ -226,7 +226,7 @@ impl AkitaDAOPlugin {
     #[avm_sdk::method]
     pub fn executeProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         app_call_void(
             true,
@@ -242,7 +242,7 @@ impl AkitaDAOPlugin {
     #[avm_sdk::method]
     pub fn deleteProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         app_call_void(
             true,
@@ -258,7 +258,7 @@ impl AkitaDAOPlugin {
     #[avm_sdk::method]
     pub fn cancelProposal(&self, wallet: u64, rekeyBack: bool, proposalID: u64) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        let dao = self.daoAppID.value();
+        let dao = self.dao_app_id.value();
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         app_call_void(
             true,

@@ -38,13 +38,13 @@ impl GateBaseState for PollGate {}
 impl PollGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("uint64"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("uint64"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn poll_gate(&self, user: Address, poll_app: u64) -> bool {
-        let poll_factory = other_app_list_poll_id(self.akitaDAO().value());
+        let poll_factory = other_app_list_poll_id(self.akita_dao().value());
         let (creator, exists) = intrinsics::app_params_creator(AppId(poll_app));
         if !exists || creator != AppId(poll_factory).address() {
             return false;
@@ -57,7 +57,7 @@ impl PollGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

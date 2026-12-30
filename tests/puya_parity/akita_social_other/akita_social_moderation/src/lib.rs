@@ -87,7 +87,7 @@ impl AkitaSocialModeration {
         flagsValue: u64,
         updateFlags: bool,
     ) -> u64 {
-        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
+        let social = get_akita_social_app_list(self.akita_dao().value()).social;
         let post = AbiCall::new(AppId(social), SEL_SOCIAL_GET_POST)
             .args((r#ref,))
             .submit_ret::<PostValue>();
@@ -127,13 +127,13 @@ impl AkitaSocialModeration {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]
     pub fn addModerator(&self, address: Address) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(!self.moderators.exists(address), "errEmod");
@@ -144,7 +144,7 @@ impl AkitaSocialModeration {
     #[avm_sdk::method]
     pub fn removeModerator(&self, address: Address) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(self.moderators.exists(address), "errNmod");
@@ -197,7 +197,7 @@ impl AkitaSocialModeration {
     #[avm_sdk::method]
     pub fn addAction(&self, actionAppID: u64, content: FixedBytes<36>) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(!self.actions.exists(actionAppID), "errEact");
@@ -207,7 +207,7 @@ impl AkitaSocialModeration {
     #[avm_sdk::method]
     pub fn removeAction(&self, actionAppID: u64) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(self.actions.exists(actionAppID), "errEact");

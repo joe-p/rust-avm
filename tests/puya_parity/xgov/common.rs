@@ -512,85 +512,55 @@ pub struct VotingState {
 #[avm_sdk::contract]
 pub trait XgovRegistryConfigState {
     // Role-Based Access Control (RBAC)
-    #[state(key = "xgov_council")]
     fn xgov_council(&self) -> GlobalState<Address>;
-    #[state(key = "xgov_daemon")]
     fn xgov_daemon(&self) -> GlobalState<Address>;
 
     // Registry Control States
-    #[state(key = "paused_registry")]
     fn paused_registry(&self) -> GlobalState<bool>;
-    #[state(key = "paused_proposals")]
     fn paused_proposals(&self) -> GlobalState<bool>;
 
     // Fees
-    #[state(key = "open_proposal_fee")]
     fn open_proposal_fee(&self) -> GlobalState<u64>;
     #[state(key = "daemon_operation_funding_bps")]
     fn daemon_ops_funding_bps(&self) -> GlobalState<u64>;
-    #[state(key = "proposal_commitment_bps")]
     fn proposal_commitment_bps(&self) -> GlobalState<u64>;
 
     // Requested Amount Limits
-    #[state(key = "min_requested_amount")]
     fn min_requested_amount(&self) -> GlobalState<u64>;
-    #[state(key = "max_requested_amount_small")]
     fn max_requested_amount_small(&self) -> GlobalState<u64>;
-    #[state(key = "max_requested_amount_medium")]
     fn max_requested_amount_medium(&self) -> GlobalState<u64>;
-    #[state(key = "max_requested_amount_large")]
     fn max_requested_amount_large(&self) -> GlobalState<u64>;
 
     // Time Limits
-    #[state(key = "discussion_duration_small")]
     fn discussion_duration_small(&self) -> GlobalState<u64>;
-    #[state(key = "discussion_duration_medium")]
     fn discussion_duration_medium(&self) -> GlobalState<u64>;
-    #[state(key = "discussion_duration_large")]
     fn discussion_duration_large(&self) -> GlobalState<u64>;
-    #[state(key = "discussion_duration_xlarge")]
     fn discussion_duration_xlarge(&self) -> GlobalState<u64>;
-    #[state(key = "voting_duration_small")]
     fn voting_duration_small(&self) -> GlobalState<u64>;
-    #[state(key = "voting_duration_medium")]
     fn voting_duration_medium(&self) -> GlobalState<u64>;
-    #[state(key = "voting_duration_large")]
     fn voting_duration_large(&self) -> GlobalState<u64>;
-    #[state(key = "voting_duration_xlarge")]
     fn voting_duration_xlarge(&self) -> GlobalState<u64>;
 
     // xGov Committee
-    #[state(key = "committee_id", value_type = "byte[32]")]
+    #[state(value_type = "byte[32]")]
     fn committee_id(&self) -> GlobalState<Bytes32>;
-    #[state(key = "committee_members")]
     fn committee_members(&self) -> GlobalState<u64>;
-    #[state(key = "committee_votes")]
     fn committee_votes(&self) -> GlobalState<u64>;
 
     // Quorums
-    #[state(key = "quorum_small")]
     fn quorum_small(&self) -> GlobalState<u64>;
-    #[state(key = "quorum_medium")]
     fn quorum_medium(&self) -> GlobalState<u64>;
-    #[state(key = "quorum_large")]
     fn quorum_large(&self) -> GlobalState<u64>;
 
     // Weighted Quorums
-    #[state(key = "weighted_quorum_small")]
     fn weighted_quorum_small(&self) -> GlobalState<u64>;
-    #[state(key = "weighted_quorum_medium")]
     fn weighted_quorum_medium(&self) -> GlobalState<u64>;
-    #[state(key = "weighted_quorum_large")]
     fn weighted_quorum_large(&self) -> GlobalState<u64>;
 
     // New Variables (introduced after MainNet deployment)
-    #[state(key = "absence_tolerance")]
     fn absence_tolerance(&self) -> GlobalState<u64>;
-    #[state(key = "governance_period")]
     fn governance_period(&self) -> GlobalState<u64>;
-    #[state(key = "committee_grace_period")]
     fn committee_grace_period(&self) -> GlobalState<u64>;
-    #[state(key = "committee_last_anchor")]
     fn committee_last_anchor(&self) -> GlobalState<u64>;
 }
 

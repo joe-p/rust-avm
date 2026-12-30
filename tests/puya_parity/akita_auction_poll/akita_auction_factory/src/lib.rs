@@ -51,9 +51,9 @@ impl AuctionFactory {
         akitaDAOEscrow: EscrowConfig,
     ) {
         self.version().set(version);
-        self.childContractVersion().set(childVersion);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.child_contract_version().set(childVersion);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     fn validate_raffle_config(&self, bidFee: u64, startingBid: u64, weightsListCount: u64) {
@@ -74,18 +74,18 @@ impl AuctionFactory {
     }
 
     fn creation_fee(&self) -> u64 {
-        get_nft_fees(self.akitaDAO().value()).auctionCreationFee
+        get_nft_fees(self.akita_dao().value()).auctionCreationFee
     }
 
     fn pay_creation_fee(&self, fee: u64) {
         if fee > 0 {
-            let escrow_address = AppId(self.akitaDAOEscrow().value().app).address();
+            let escrow_address = AppId(self.akita_dao_escrow().value().app).address();
             AbiPayment::new(escrow_address, fee).submit();
         }
     }
 
     fn child_extra_pages(&self, clear_size: u64) -> u64 {
-        let approval_size = boxed_program_size(self.boxedContract().key());
+        let approval_size = boxed_program_size(self.boxed_contract().key());
         program_extra_pages(
             approval_size,
             clear_size,
@@ -159,12 +159,12 @@ impl AuctionFactory {
         akita_config: AkitaConfig,
         seller_referrer: Address,
     ) -> AppId {
-        let chunk0 = boxed_program_chunk(self.boxedContract().key(), 0);
-        let chunk1 = boxed_program_chunk(self.boxedContract().key(), 1);
-        let chunk2 = boxed_program_chunk(self.boxedContract().key(), 2);
-        let chunk3 = boxed_program_chunk(self.boxedContract().key(), 3);
+        let chunk0 = boxed_program_chunk(self.boxed_contract().key(), 0);
+        let chunk1 = boxed_program_chunk(self.boxed_contract().key(), 1);
+        let chunk2 = boxed_program_chunk(self.boxed_contract().key(), 2);
+        let chunk3 = boxed_program_chunk(self.boxed_contract().key(), 3);
         let extra_pages = self.child_extra_pages(4);
-        let version = self.childContractVersion().value();
+        let version = self.child_contract_version().value();
 
         let tail = (akita_config, seller_referrer);
 
@@ -223,7 +223,7 @@ impl AuctionFactory {
             endTimestamp > startTimestamp + 300,
             "errEmfm"
         );
-        avm_sdk::logged_assert!(self.boxedContract().exists(), "errCnst");
+        avm_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
         self.validate_raffle_config(bidFee, startingBid, weightsListCount);
 
         let is_algo_bid = bidAssetID == 0;
@@ -238,12 +238,12 @@ impl AuctionFactory {
 
         let axfer_asset = assetXfer.xfer_asset().0;
         let mut disbursement_mbr = disbursement_cost(1)
-            + rewards_opt_in_cost(self.akitaDAO().value(), axfer_asset);
+            + rewards_opt_in_cost(self.akita_dao().value(), axfer_asset);
         if is_algo_bid {
             disbursement_mbr += disbursement_cost(1);
         } else {
             disbursement_mbr += disbursement_cost(5)
-                + rewards_opt_in_cost(self.akitaDAO().value(), bidAssetID);
+                + rewards_opt_in_cost(self.akita_dao().value(), bidAssetID);
         }
 
         let child_app_mbr = global::min_balance()
@@ -280,7 +280,7 @@ impl AuctionFactory {
         );
 
         let creator_royalty = royalties(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             axfer_asset,
             name,
             proof,
@@ -306,8 +306,8 @@ impl AuctionFactory {
             gateID,
             marketplace,
             AkitaConfig {
-                akitaDAO: self.akitaDAO().value(),
-                akitaDAOEscrow: self.akitaDAOEscrow().value(),
+                akitaDAO: self.akita_dao().value(),
+                akitaDAOEscrow: self.akita_dao_escrow().value(),
             },
             sellerReferrer,
         );
@@ -349,7 +349,7 @@ impl AuctionFactory {
         weightsListCount: u64,
         wallet: u64,
     ) -> u64 {
-        let seller_referrer = principal_of(self.akitaDAO().value(), wallet).referrer;
+        let seller_referrer = principal_of(self.akita_dao().value(), wallet).referrer;
         self.new_auction_impl(
             payment,
             assetXfer,
@@ -385,7 +385,7 @@ impl AuctionFactory {
         marketplace: Address,
         weightsListCount: u64,
     ) -> u64 {
-        let seller_referrer = get_legacy_seller_referrer(self.akitaDAO().value());
+        let seller_referrer = get_legacy_seller_referrer(self.akita_dao().value());
         self.new_auction_impl(
             payment,
             assetXfer,
@@ -426,7 +426,7 @@ impl AuctionFactory {
         );
         let prize_box_id = prizeBoxTransferTxn.app_id().0;
         avm_sdk::logged_assert!(
-            get_prize_box_owner(self.akitaDAO().value(), prize_box_id)
+            get_prize_box_owner(self.akita_dao().value(), prize_box_id)
                 == global::current_application_address(),
             "errNpbo"
         );
@@ -435,7 +435,7 @@ impl AuctionFactory {
             endTimestamp > startTimestamp + 300,
             "errEmfm"
         );
-        avm_sdk::logged_assert!(self.boxedContract().exists(), "errCnst");
+        avm_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
         self.validate_raffle_config(bidFee, startingBid, weightsListCount);
 
         let is_algo_bid = bidAssetID == 0;
@@ -455,7 +455,7 @@ impl AuctionFactory {
             disbursement_cost(1)
         } else {
             disbursement_cost(4)
-                + rewards_opt_in_cost(self.akitaDAO().value(), bidAssetID)
+                + rewards_opt_in_cost(self.akita_dao().value(), bidAssetID)
         };
 
         let child_app_mbr = global::min_balance()
@@ -479,7 +479,7 @@ impl AuctionFactory {
 
         let empty_proof = avm_sdk::Array::<FixedBytes<32>>::new();
         let creator_royalty = royalties(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             0,
             String::empty(),
             empty_proof,
@@ -505,8 +505,8 @@ impl AuctionFactory {
             gateID,
             marketplace,
             AkitaConfig {
-                akitaDAO: self.akitaDAO().value(),
-                akitaDAOEscrow: self.akitaDAOEscrow().value(),
+                akitaDAO: self.akita_dao().value(),
+                akitaDAOEscrow: self.akita_dao_escrow().value(),
             },
             sellerReferrer,
         );
@@ -544,7 +544,7 @@ impl AuctionFactory {
         weightsListCount: u64,
         wallet: u64,
     ) -> u64 {
-        let seller_referrer = principal_of(self.akitaDAO().value(), wallet).referrer;
+        let seller_referrer = principal_of(self.akita_dao().value(), wallet).referrer;
         self.new_prize_box_auction_impl(
             prizeBoxTransferTxn,
             payment,
@@ -576,7 +576,7 @@ impl AuctionFactory {
         marketplace: Address,
         weightsListCount: u64,
     ) -> u64 {
-        let seller_referrer = get_legacy_seller_referrer(self.akitaDAO().value());
+        let seller_referrer = get_legacy_seller_referrer(self.akita_dao().value());
         self.new_prize_box_auction_impl(
             prizeBoxTransferTxn,
             payment,
@@ -656,18 +656,18 @@ impl AuctionFactory {
         let mut disbursement_mbr: u64 = 0;
         if !isPrizeBox {
             disbursement_mbr +=
-                disbursement_cost(1) + rewards_opt_in_cost(self.akitaDAO().value(), prizeAssetID);
+                disbursement_cost(1) + rewards_opt_in_cost(self.akita_dao().value(), prizeAssetID);
             if is_algo_bid {
                 disbursement_mbr += disbursement_cost(1);
             } else {
                 disbursement_mbr += disbursement_cost(5)
-                    + rewards_opt_in_cost(self.akitaDAO().value(), bidAssetID);
+                    + rewards_opt_in_cost(self.akita_dao().value(), bidAssetID);
             }
         } else if is_algo_bid {
             disbursement_mbr = disbursement_cost(1);
         } else {
             disbursement_mbr =
-                disbursement_cost(4) + rewards_opt_in_cost(self.akitaDAO().value(), bidAssetID);
+                disbursement_cost(4) + rewards_opt_in_cost(self.akita_dao().value(), bidAssetID);
         }
 
         let child_app_mbr = global::min_balance()

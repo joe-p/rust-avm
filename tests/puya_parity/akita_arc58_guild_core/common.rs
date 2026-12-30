@@ -736,19 +736,18 @@ pub fn release_payer(record: Bytes, owner: Address) -> Address {
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
     /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<AppId>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<AppId>;
 }
 
 /// `AkitaBaseFeeGeneratorContract` storage: Akita base plus the configured fee escrow.
 #[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
-    #[state(key = "akita_escrow")]
-    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+    #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
+    fn akita_dao_escrow(&self) -> GlobalState<EscrowConfig>;
 }
 
 /// `GuildProgramRegistry` storage: shared by guild factory contracts.
@@ -898,7 +897,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAOEscrow().set(config);
+        self.akita_dao_escrow().set(config);
     }
 }
 
@@ -907,7 +906,7 @@ pub trait FeeGeneratorBase: FeeGeneratorState + AkitaBase {
 pub trait AkitaBase: AkitaBaseState {
     fn get_akita_dao_wallet(&self) -> AppId {
         let (walletID, _) = intrinsics::app_global_get_ex_u64(
-            self.akitaDAO().get().0,
+            self.akita_dao().get().0,
             Bytes::from_str(GS_KEY_DAO_WALLET),
         );
         AppId(walletID)
@@ -920,7 +919,7 @@ pub trait AkitaBase: AkitaBaseState {
             "errNdao"
         );
         let (plugins, _) = intrinsics::app_global_get_ex_bytes(
-            self.akitaDAO().get().0,
+            self.akita_dao().get().0,
             Bytes::from_str(GS_KEY_DAO_PLUGIN_APP_LIST),
         );
         let pluginList = arc4::decode::<PluginAppList>(plugins);
@@ -937,7 +936,7 @@ pub trait AkitaBase: AkitaBaseState {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "opUp")]

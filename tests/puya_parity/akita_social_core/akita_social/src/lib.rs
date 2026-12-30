@@ -37,14 +37,14 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 )]
 pub struct AkitaSocial {
     // GLOBAL STATE
-    #[state(key = "paywall_id")]
-    payWallId: GlobalState<u64>,
-    #[state(key = "ref_type_counter")]
-    refTypeCounter: GlobalState<u64>,
-    #[state(key = "legacy_list_cutoff")]
-    legacyListCutoff: GlobalState<u64>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
+    #[state(key = "paywall_id", name = "payWallId")]
+    pay_wall_id: GlobalState<u64>,
+    #[state(name = "refTypeCounter")]
+    ref_type_counter: GlobalState<u64>,
+    #[state(name = "legacyListCutoff")]
+    legacy_list_cutoff: GlobalState<u64>,
+    #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
+    akita_dao_escrow: GlobalState<EscrowConfig>,
     // The shared Akita base state (`version`, `akitaDAO`) comes from the
     // `AkitaBaseState` trait implemented below.
 
@@ -57,29 +57,29 @@ pub struct AkitaSocial {
     votes: BoxMap<Bytes32, VotesValue>,
     #[state(key_prefix = "o")]
     votelist: BoxMap<VoteListKey, VoteListValue>,
-    #[state(key_prefix = "x")]
-    voteRecords: BoxMap<Bytes32, VoteListValue>,
+    #[state(key_prefix = "x", name = "voteRecords")]
+    vote_records: BoxMap<Bytes32, VoteListValue>,
     #[state(key_prefix = "r")]
     reactions: BoxMap<ReactionsKey, u64>,
     #[state(key_prefix = "e")]
     reactionlist: BoxMap<ReactionListKey, Empty>,
-    #[state(key_prefix = "y")]
-    reactionRecords: BoxMap<Bytes32, Empty>,
+    #[state(key_prefix = "y", name = "reactionRecords")]
+    reaction_records: BoxMap<Bytes32, Empty>,
     #[state(key_prefix = "m")]
     meta: BoxMap<Address, MetaValue>,
-    #[state(key_prefix = "t")]
-    refTypes: BoxMap<u64, RefTypeValue>,
+    #[state(key_prefix = "t", name = "refTypes")]
+    ref_types: BoxMap<u64, RefTypeValue>,
 }
 
 impl AkitaSocial {
     #[inline(always)]
     fn dao(&self) -> u64 {
-        self.akitaDAO().value()
+        self.akita_dao().value()
     }
 
     #[inline(always)]
     fn escrow_address(&self) -> Address {
-        AppId(self.akitaDAOEscrow.value().app).address()
+        AppId(self.akita_dao_escrow.value().app).address()
     }
 
     #[inline(always)]
@@ -126,16 +126,16 @@ impl AkitaSocial {
 
     #[inline(always)]
     fn stamp_legacy_cutoff(&self) {
-        if !self.legacyListCutoff.exists() {
-            self.legacyListCutoff.set(global::latest_timestamp());
+        if !self.legacy_list_cutoff.exists() {
+            self.legacy_list_cutoff.set(global::latest_timestamp());
         }
     }
 
     #[inline(always)]
     fn assert_legacy_ref(&self, ref_: Bytes32) {
         if self.posts.exists(ref_) {
-            let ok = if self.legacyListCutoff.exists() {
-                self.posts.get(ref_).timestamp < self.legacyListCutoff.value()
+            let ok = if self.legacy_list_cutoff.exists() {
+                self.posts.get(ref_).timestamp < self.legacy_list_cutoff.value()
             } else {
                 true
             };
@@ -220,7 +220,7 @@ impl AkitaSocial {
                 creator = app.creator();
             }
             _ => {
-                avm_sdk::logged_assert!(self.refTypes.exists(ty), "errNrtp");
+                avm_sdk::logged_assert!(self.ref_types.exists(ty), "errNrtp");
                 ref_bytes = FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
                     intrinsics::itob(ty).concat(ref_),
                 ));
@@ -534,7 +534,7 @@ impl AkitaSocial {
 
     fn create_vote_list(&self, ref_: Bytes32, is_up: bool, account: Address, impact: u64) {
         let key = self.vote_key(account, ref_);
-        self.voteRecords.set(
+        self.vote_records.set(
             key,
             VoteListValue {
                 impact,
@@ -546,7 +546,7 @@ impl AkitaSocial {
     fn record_vote_payer(&self, mbr_payment: PaymentTransaction, ref_: Bytes32) {
         let key = self.vote_key(tx::sender(), ref_);
         record_payer(
-            self.voteRecords.box_key(key),
+            self.vote_records.box_key(key),
             mbr_payment.sender(),
             tx::sender(),
         );
@@ -691,7 +691,7 @@ impl AkitaSocial {
     ) {
         let creator = self.load_post_with_access_check(ref_);
         avm_sdk::logged_assert!(
-            !self.voteRecords.exists(self.vote_key(tx::sender(), ref_))
+            !self.vote_records.exists(self.vote_key(tx::sender(), ref_))
                 && !self.votelist.exists(self.legacy_vote_key(tx::sender(), ref_)),
             "errAvot"
         );
@@ -753,7 +753,7 @@ impl AkitaSocial {
 
         let record_key = self.reaction_key(tx::sender(), ref_, nft);
         avm_sdk::logged_assert!(
-            !self.reactionRecords.exists(record_key)
+            !self.reaction_records.exists(record_key)
                 && !self
                     .reactionlist
                     .exists(self.legacy_reaction_key(tx::sender(), ref_, nft)),
@@ -788,9 +788,9 @@ impl AkitaSocial {
             self.reactions.set(reaction_key, 1);
         }
 
-        let _ = intrinsics::box_create(self.reactionRecords.box_key(record_key), 0);
+        let _ = intrinsics::box_create(self.reaction_records.box_key(record_key), 0);
         record_payer(
-            self.reactionRecords.box_key(record_key),
+            self.reaction_records.box_key(record_key),
             mbr_payment.sender(),
             tx::sender(),
         );
@@ -1031,11 +1031,11 @@ impl AkitaSocial {
         let key = self.vote_key(tx::sender(), ref_);
         let mut impact = 0u64;
         let mut is_up = false;
-        if self.voteRecords.exists(key) {
-            let record = self.voteRecords.get(key);
+        if self.vote_records.exists(key) {
+            let record = self.vote_records.get(key);
             impact = record.impact;
             is_up = record.isUp;
-            let _ = self.voteRecords.delete(key);
+            let _ = self.vote_records.delete(key);
         } else {
             let legacy_key = self.legacy_vote_key(tx::sender(), ref_);
             avm_sdk::logged_assert!(self.votelist.exists(legacy_key), "errNvot");
@@ -1050,7 +1050,7 @@ impl AkitaSocial {
 
         if !flip {
             let (receiver, amount) = release_deposit(
-                self.voteRecords.box_key(key),
+                self.vote_records.box_key(key),
                 tx::sender(),
                 VOTELIST_MBR,
             );
@@ -1153,15 +1153,15 @@ impl AkitaBaseState for AkitaSocial {}
 impl AkitaSocial {
     #[avm_sdk::init]
     pub fn init_state(&mut self) {
-        self.payWallId.set(1);
-        self.refTypeCounter.set(BUILT_IN_REF_TYPE_COUNT);
+        self.pay_wall_id.set(1);
+        self.ref_type_counter.set(BUILT_IN_REF_TYPE_COUNT);
     }
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, akitaDAOEscrow: EscrowConfig) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow.set(akitaDAOEscrow);
     }
 
     #[avm_sdk::method]
@@ -1730,8 +1730,8 @@ impl AkitaSocial {
     pub fn deleteReaction(&self, r#ref: Bytes32, NFT: u64) {
         let record_key = self.reaction_key(tx::sender(), r#ref, NFT);
         let mut refund = REACTION_RECORD_MBR;
-        if self.reactionRecords.exists(record_key) {
-            let _ = self.reactionRecords.delete(record_key);
+        if self.reaction_records.exists(record_key) {
+            let _ = self.reaction_records.delete(record_key);
         } else {
             let legacy_key = self.legacy_reaction_key(tx::sender(), r#ref, NFT);
             avm_sdk::logged_assert!(self.reactionlist.exists(legacy_key), "errArct");
@@ -1748,7 +1748,7 @@ impl AkitaSocial {
         self.reactions.set(reaction_key, cur - 1);
 
         let (receiver, amount) = release_deposit(
-            self.reactionRecords.box_key(record_key),
+            self.reaction_records.box_key(record_key),
             tx::sender(),
             refund,
         );
@@ -1836,8 +1836,8 @@ impl AkitaSocial {
                 && mbrPayment.amount() == pay_wall_mbr_value(payWall),
             "errIpay"
         );
-        let id = self.payWallId.value();
-        self.payWallId.set(id + 1);
+        let id = self.pay_wall_id.value();
+        self.pay_wall_id.set(id + 1);
         self.paywall.set(id, payWall);
         id
     }
@@ -1926,9 +1926,9 @@ impl AkitaSocial {
                 && mbrPayment.amount() == mbr_data(0, name.len(), schema.len()).refTypes,
             "errIpay"
         );
-        let id = self.refTypeCounter.value() + 1;
-        self.refTypeCounter.set(id);
-        self.refTypes.set(id, RefTypeValue { name, schema });
+        let id = self.ref_type_counter.value() + 1;
+        self.ref_type_counter.set(id);
+        self.ref_types.set(id, RefTypeValue { name, schema });
         id
     }
 
@@ -1966,8 +1966,8 @@ impl AkitaSocial {
     #[avm_sdk::method(readonly)]
     pub fn getVote(&self, account: Address, r#ref: Bytes32) -> VoteListValue {
         let key = self.vote_key(account, r#ref);
-        if self.voteRecords.exists(key) {
-            return self.voteRecords.get(key);
+        if self.vote_records.exists(key) {
+            return self.vote_records.get(key);
         }
         let legacy_key = self.legacy_vote_key(account, r#ref);
         avm_sdk::logged_assert!(self.votelist.exists(legacy_key), "errNvot");
@@ -1986,8 +1986,8 @@ impl AkitaSocial {
             let (user, ref_) = keys.get(i);
             let key = self.vote_key(user, ref_);
             let legacy_key = self.legacy_vote_key(user, ref_);
-            if self.voteRecords.exists(key) {
-                let v = self.voteRecords.get(key);
+            if self.vote_records.exists(key) {
+                let v = self.vote_records.get(key);
                 out.push((v.impact, v.isUp));
             } else if self.votelist.exists(legacy_key) {
                 let v = self.votelist.get(legacy_key);
@@ -2034,7 +2034,7 @@ impl AkitaSocial {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAOEscrow.set(config);
+        self.akita_dao_escrow.set(config);
     }
 
 }

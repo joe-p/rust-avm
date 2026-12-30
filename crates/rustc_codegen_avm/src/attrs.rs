@@ -216,13 +216,15 @@ pub fn method_event_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<String> {
 }
 
 /// Storage metadata parsed from `#[doc(alias = "__avm_storage:<kind>:<field>:<key>")]`,
-/// with optional per-field type overrides from
+/// with optional per-field ARC-56 display name from
+/// `#[doc(alias = "__avm_storage_name:<field>:<name>")]` and type overrides from
 /// `#[doc(alias = "__avm_storage_key_type:<field>:<type>")]` and
 /// `#[doc(alias = "__avm_storage_value_type:<field>:<type>")]`.
 #[derive(Clone, Debug)]
 pub struct StorageAttr {
     pub kind: String,
     pub field_name: String,
+    pub name: String,
     pub key: String,
     pub key_type: Option<String>,
     pub value_type: Option<String>,
@@ -230,10 +232,15 @@ pub struct StorageAttr {
 
 pub fn storage_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<StorageAttr> {
     let aliases = doc_aliases(tcx, def_id);
+    let mut names = std::collections::HashMap::new();
     let mut key_types = std::collections::HashMap::new();
     let mut value_types = std::collections::HashMap::new();
     for alias in &aliases {
-        if let Some(rest) = alias.strip_prefix("__avm_storage_key_type:")
+        if let Some(rest) = alias.strip_prefix("__avm_storage_name:")
+            && let Some((field, value)) = rest.split_once(':')
+        {
+            names.insert(field.to_string(), value.replace("\\:", ":"));
+        } else if let Some(rest) = alias.strip_prefix("__avm_storage_key_type:")
             && let Some((field, value)) = rest.split_once(':')
         {
             key_types.insert(field.to_string(), value.to_string());
@@ -251,11 +258,16 @@ pub fn storage_attrs(tcx: TyCtxt<'_>, def_id: DefId) -> Vec<StorageAttr> {
                 (parts.next(), parts.next(), parts.next())
             {
                 let field_name = field_name.to_string();
+                let name = names
+                    .get(&field_name)
+                    .cloned()
+                    .unwrap_or_else(|| field_name.clone());
                 let key_type = key_types.get(&field_name).cloned();
                 let value_type = value_types.get(&field_name).cloned();
                 out.push(StorageAttr {
                     kind: kind.to_string(),
                     field_name,
+                    name,
                     key: key.replace("\\:", ":"),
                     key_type,
                     value_type,

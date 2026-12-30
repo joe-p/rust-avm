@@ -797,12 +797,11 @@ pub fn gate_selector(principal_abi: bool) -> &'static [u8; 4] {
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
     /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<AppId>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<AppId>;
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
@@ -811,10 +810,10 @@ pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO().value()).address(),
+            tx::sender() == get_akita_dao_wallet(self.akita_dao().value()).address(),
             "errNdao"
         );
-        self.akitaDAO().set(AppId(akitaDAO));
+        self.akita_dao().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]

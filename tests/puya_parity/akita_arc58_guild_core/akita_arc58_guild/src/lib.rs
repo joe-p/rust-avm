@@ -31,46 +31,40 @@ fn invalidAction() -> ! {
     state_totals(global_bytes = 24, global_uints = 12)
 )]
 pub struct Guild {
-    #[state(key = "state")]
     state: GlobalState<arc4::UInt8>,
-    #[state(key = "consensus")]
     consensus: GlobalState<AppId>,
-    #[state(key = "version")]
     version: GlobalState<String>,
-    #[state(key = "creator")]
     creator: GlobalState<Address>,
-    #[state(key = "wallet")]
     wallet: GlobalState<AppId>,
-    #[state(key = "wallet_factory")]
-    walletFactory: GlobalState<AppId>,
-    #[state(key = "proposal_action_limit")]
-    proposalActionLimit: GlobalState<u64>,
-    #[state(key = "proposal_id")]
-    proposalID: GlobalState<u64>,
-    #[state(key = "plugins_locked")]
-    pluginSetLocked: GlobalState<u64>,
-    #[state(key = "reserved")]
+    #[state(name = "walletFactory")]
+    wallet_factory: GlobalState<AppId>,
+    #[state(name = "proposalActionLimit")]
+    proposal_action_limit: GlobalState<u64>,
+    #[state(name = "proposalID")]
+    proposal_id: GlobalState<u64>,
+    #[state(key = "plugins_locked", name = "pluginSetLocked")]
+    plugin_set_locked: GlobalState<u64>,
     reserved: GlobalState<u64>,
-    #[state(key = "upgrade_app_ps")]
-    upgradeAppProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "add_plugin_ps")]
-    addPluginProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "remove_execution_ps")]
-    removeExecutionProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "remove_plugin_ps")]
-    removePluginProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "add_allowances_ps")]
-    addAllowancesProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "remove_allowances_ps")]
-    removeAllowancesProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "new_escrow_ps")]
-    newEscrowProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "toggle_escrow_ps")]
-    toggleEscrowLockProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "update_guild_ps")]
-    updateGuildProposalSettings: GlobalState<GuildProposalSettings>,
-    #[state(key = "fee_asset")]
-    feeAsset: GlobalState<u64>,
+    #[state(key = "upgrade_app_ps", name = "upgradeAppProposalSettings")]
+    upgrade_app_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "add_plugin_ps", name = "addPluginProposalSettings")]
+    add_plugin_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "remove_execution_ps", name = "removeExecutionProposalSettings")]
+    remove_execution_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "remove_plugin_ps", name = "removePluginProposalSettings")]
+    remove_plugin_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "add_allowances_ps", name = "addAllowancesProposalSettings")]
+    add_allowances_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "remove_allowances_ps", name = "removeAllowancesProposalSettings")]
+    remove_allowances_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "new_escrow_ps", name = "newEscrowProposalSettings")]
+    new_escrow_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "toggle_escrow_ps", name = "toggleEscrowLockProposalSettings")]
+    toggle_escrow_lock_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(key = "update_guild_ps", name = "updateGuildProposalSettings")]
+    update_guild_proposal_settings: GlobalState<GuildProposalSettings>,
+    #[state(name = "feeAsset")]
+    fee_asset: GlobalState<u64>,
 
     #[state(key_prefix = "g")]
     plugins: BoxMap<GuildPluginKey, GuildProposalSettings>,
@@ -78,10 +72,10 @@ pub struct Guild {
     proposals: BoxMap<u64, GuildProposal>,
     #[state(key_prefix = "x")]
     executions: BoxMap<Bytes, GuildExecutionMetadata>,
-    #[state(key_prefix = "c")]
-    consensusActions: BoxMap<u64, GuildProposalSettings>,
-    #[state(key_prefix = "f")]
-    feeTokenReserves: BoxMap<u64, u64>,
+    #[state(key_prefix = "c", name = "consensusActions")]
+    consensus_actions: BoxMap<u64, GuildProposalSettings>,
+    #[state(key_prefix = "f", name = "feeTokenReserves")]
+    fee_token_reserves: BoxMap<u64, u64>,
 }
 
 #[avm_sdk::contract(name = "Guild")]
@@ -89,10 +83,10 @@ impl Guild {
     #[avm_sdk::init]
     pub fn init(&self) {
         self.state.set(arc4::UInt8::from_u64(GUILD_STATE_DRAFT));
-        self.proposalID.set(1);
-        self.pluginSetLocked.set(0);
+        self.proposal_id.set(1);
+        self.plugin_set_locked.set(0);
         self.reserved.set(0);
-        self.feeAsset.set(0);
+        self.fee_asset.set(0);
     }
 
     // =========================================================================
@@ -133,26 +127,26 @@ impl Guild {
 
         self.version.set(version);
         self.creator.set(creator);
-        self.proposalActionLimit.set(config.proposalActionLimit);
-        self.upgradeAppProposalSettings
+        self.proposal_action_limit.set(config.proposalActionLimit);
+        self.upgrade_app_proposal_settings
             .set(config.proposalSettings.upgradeApp);
-        self.addPluginProposalSettings
+        self.add_plugin_proposal_settings
             .set(config.proposalSettings.addPlugin);
-        self.removeExecutionProposalSettings
+        self.remove_execution_proposal_settings
             .set(config.proposalSettings.removeExecution);
-        self.removePluginProposalSettings
+        self.remove_plugin_proposal_settings
             .set(config.proposalSettings.removePlugin);
-        self.addAllowancesProposalSettings
+        self.add_allowances_proposal_settings
             .set(config.proposalSettings.addAllowances);
-        self.removeAllowancesProposalSettings
+        self.remove_allowances_proposal_settings
             .set(config.proposalSettings.removeAllowances);
-        self.newEscrowProposalSettings
+        self.new_escrow_proposal_settings
             .set(config.proposalSettings.newEscrow);
-        self.toggleEscrowLockProposalSettings
+        self.toggle_escrow_lock_proposal_settings
             .set(config.proposalSettings.toggleEscrowLock);
-        self.updateGuildProposalSettings
+        self.update_guild_proposal_settings
             .set(config.proposalSettings.updateGuild);
-        self.walletFactory.set(walletFactory);
+        self.wallet_factory.set(walletFactory);
     }
 
     // =========================================================================
@@ -277,15 +271,15 @@ impl Guild {
 
     fn reserveTokens(&self, asset: u64, amount: u64) {
         if amount > 0 {
-            let cur = self.feeTokenReserves.get(asset);
-            self.feeTokenReserves.set(asset, cur + amount);
+            let cur = self.fee_token_reserves.get(asset);
+            self.fee_token_reserves.set(asset, cur + amount);
         }
     }
 
     fn releaseTokens(&self, asset: u64, amount: u64) {
         if amount > 0 {
-            let cur = self.feeTokenReserves.get(asset);
-            self.feeTokenReserves.set(asset, cur - amount);
+            let cur = self.fee_token_reserves.get(asset);
+            self.fee_token_reserves.set(asset, cur - amount);
         }
     }
 
@@ -298,7 +292,7 @@ impl Guild {
         if !self_addr.is_opted_in_asset(AssetId(asset)) {
             mbr += global::asset_opt_in_min_balance();
         }
-        if !self.feeTokenReserves.exists(asset) {
+        if !self.fee_token_reserves.exists(asset) {
             mbr += GUILD_FEE_TOKEN_RESERVE_MBR;
         }
         if self.wallet.exists() && !self.treasury().is_opted_in_asset(AssetId(asset)) {
@@ -335,14 +329,14 @@ impl Guild {
             if !self_addr.is_opted_in_asset(AssetId(asset)) {
                 self.sendTokens(self_addr, asset, 0);
             }
-            if !self.feeTokenReserves.exists(asset) {
-                self.feeTokenReserves.set(asset, 0);
+            if !self.fee_token_reserves.exists(asset) {
+                self.fee_token_reserves.set(asset, 0);
             }
             if self.wallet.exists() {
                 self.optInTreasury(asset);
             }
         }
-        self.feeAsset.set(asset);
+        self.fee_asset.set(asset);
     }
 
     fn releaseReserve(&self, proposalID: u64, payer: Address, held: u64, spent: u64) {
@@ -433,25 +427,25 @@ impl Guild {
 
     fn classSettings(&self, t: u8) -> GuildProposalSettings {
         if self.isUpdateGuildAction(t) {
-            return self.updateGuildProposalSettings.get();
+            return self.update_guild_proposal_settings.get();
         }
         match t {
             GUILD_ACTION_UPGRADE_APP | GUILD_ACTION_UPDATE_WALLET | GUILD_ACTION_CHANGE_ADMIN => {
-                self.upgradeAppProposalSettings.get()
+                self.upgrade_app_proposal_settings.get()
             }
             GUILD_ACTION_ADD_PLUGIN
             | GUILD_ACTION_ADD_NAMED_PLUGIN
-            | GUILD_ACTION_SET_PLUGIN_SETTINGS => self.addPluginProposalSettings.get(),
-            GUILD_ACTION_REMOVE_EXECUTION => self.removeExecutionProposalSettings.get(),
+            | GUILD_ACTION_SET_PLUGIN_SETTINGS => self.add_plugin_proposal_settings.get(),
+            GUILD_ACTION_REMOVE_EXECUTION => self.remove_execution_proposal_settings.get(),
             GUILD_ACTION_REMOVE_PLUGIN | GUILD_ACTION_REMOVE_NAMED_PLUGIN => {
-                self.removePluginProposalSettings.get()
+                self.remove_plugin_proposal_settings.get()
             }
-            GUILD_ACTION_ADD_ALLOWANCES => self.addAllowancesProposalSettings.get(),
-            GUILD_ACTION_REMOVE_ALLOWANCES => self.removeAllowancesProposalSettings.get(),
-            GUILD_ACTION_NEW_ESCROW => self.newEscrowProposalSettings.get(),
+            GUILD_ACTION_ADD_ALLOWANCES => self.add_allowances_proposal_settings.get(),
+            GUILD_ACTION_REMOVE_ALLOWANCES => self.remove_allowances_proposal_settings.get(),
+            GUILD_ACTION_NEW_ESCROW => self.new_escrow_proposal_settings.get(),
             GUILD_ACTION_TOGGLE_ESCROW_LOCK
             | GUILD_ACTION_RECLAIM
-            | GUILD_ACTION_DELETE_ESCROW => self.toggleEscrowLockProposalSettings.get(),
+            | GUILD_ACTION_DELETE_ESCROW => self.toggle_escrow_lock_proposal_settings.get(),
             _ => invalidAction()
         }
     }
@@ -505,16 +499,16 @@ impl Guild {
             let target = update.actionType;
             if self.isConfigurableAction(target) {
                 return self.strongerSettings(
-                    self.updateGuildProposalSettings.get(),
+                    self.update_guild_proposal_settings.get(),
                     self.classSettings(target),
                 );
             }
-            return self.updateGuildProposalSettings.get();
+            return self.update_guild_proposal_settings.get();
         }
         if t == GUILD_ACTION_SET_CONSENSUS_ACTION_SETTINGS {
             let action = arc4::decode::<GuildProposalConsensusActionSettings>(data);
             return self.strongerSettings(
-                self.updateGuildProposalSettings.get(),
+                self.update_guild_proposal_settings.get(),
                 self.getConsensusActionSettings(action.code),
             );
         }
@@ -526,11 +520,11 @@ impl Guild {
             };
             if self.plugins.exists(key) {
                 return self.strongerSettings(
-                    self.addPluginProposalSettings.get(),
+                    self.add_plugin_proposal_settings.get(),
                     self.plugins.get(key),
                 );
             }
-            return self.addPluginProposalSettings.get();
+            return self.add_plugin_proposal_settings.get();
         }
         self.classSettings(t)
     }
@@ -613,7 +607,7 @@ impl Guild {
             || t == GUILD_ACTION_REMOVE_PLUGIN
             || t == GUILD_ACTION_REMOVE_NAMED_PLUGIN
         {
-            logged_assert!(self.pluginSetLocked.get() == 0, "errGplk");
+            logged_assert!(self.plugin_set_locked.get() == 0, "errGplk");
         }
 
         if self.requiresWallet(action) {
@@ -785,7 +779,7 @@ impl Guild {
     fn validateActions(&self, actions: DynamicArray<(u8, Bytes)>) {
         logged_assert!(actions.len() > 0, "errGacn");
         logged_assert!(
-            actions.len() <= self.proposalActionLimit.get(),
+            actions.len() <= self.proposal_action_limit.get(),
             "errGmax"
         );
         self.validateEachAction(actions);
@@ -806,8 +800,8 @@ impl Guild {
     }
 
     fn nextProposalID(&self) -> u64 {
-        let id = self.proposalID.get();
-        self.proposalID.set(id + 1);
+        let id = self.proposal_id.get();
+        self.proposal_id.set(id + 1);
         id
     }
 
@@ -844,7 +838,7 @@ impl Guild {
                     votingTs: 0,
                     created: global::latest_timestamp(),
                     feesPaid,
-                    feeAsset: self.feeAsset.get(),
+                    feeAsset: self.fee_asset.get(),
                     feeTokensPaid,
                     actions,
                 },
@@ -875,7 +869,7 @@ impl Guild {
                 votingTs: 0,
                 created,
                 feesPaid,
-                feeAsset: self.feeAsset.get(),
+                feeAsset: self.fee_asset.get(),
                 feeTokensPaid,
                 actions,
             },
@@ -905,38 +899,38 @@ impl Guild {
         self.validateSettings(settings);
         self.requireAttainable(proposalID, self.classSettings(t), settings);
         if self.isUpdateGuildAction(t) {
-            self.updateGuildProposalSettings.set(settings);
+            self.update_guild_proposal_settings.set(settings);
             return;
         }
         match t {
             GUILD_ACTION_UPGRADE_APP
             | GUILD_ACTION_UPDATE_WALLET
-            | GUILD_ACTION_CHANGE_ADMIN => self.upgradeAppProposalSettings.set(settings),
+            | GUILD_ACTION_CHANGE_ADMIN => self.upgrade_app_proposal_settings.set(settings),
             GUILD_ACTION_ADD_PLUGIN
             | GUILD_ACTION_ADD_NAMED_PLUGIN
-            | GUILD_ACTION_SET_PLUGIN_SETTINGS => self.addPluginProposalSettings.set(settings),
+            | GUILD_ACTION_SET_PLUGIN_SETTINGS => self.add_plugin_proposal_settings.set(settings),
             GUILD_ACTION_REMOVE_EXECUTION => {
-                self.removeExecutionProposalSettings.set(settings)
+                self.remove_execution_proposal_settings.set(settings)
             }
             GUILD_ACTION_REMOVE_PLUGIN | GUILD_ACTION_REMOVE_NAMED_PLUGIN => {
-                self.removePluginProposalSettings.set(settings)
+                self.remove_plugin_proposal_settings.set(settings)
             }
-            GUILD_ACTION_ADD_ALLOWANCES => self.addAllowancesProposalSettings.set(settings),
+            GUILD_ACTION_ADD_ALLOWANCES => self.add_allowances_proposal_settings.set(settings),
             GUILD_ACTION_REMOVE_ALLOWANCES => {
-                self.removeAllowancesProposalSettings.set(settings)
+                self.remove_allowances_proposal_settings.set(settings)
             }
-            GUILD_ACTION_NEW_ESCROW => self.newEscrowProposalSettings.set(settings),
+            GUILD_ACTION_NEW_ESCROW => self.new_escrow_proposal_settings.set(settings),
             GUILD_ACTION_TOGGLE_ESCROW_LOCK
             | GUILD_ACTION_RECLAIM
             | GUILD_ACTION_DELETE_ESCROW => {
-                self.toggleEscrowLockProposalSettings.set(settings)
+                self.toggle_escrow_lock_proposal_settings.set(settings)
             }
             _ => logged_err!("errGacn"),
         }
     }
 
     fn addPlugin(&self, data: GuildProposalAddNamedPlugin) {
-        logged_assert!(self.pluginSetLocked.get() == 0, "errGplk");
+        logged_assert!(self.plugin_set_locked.get() == 0, "errGplk");
         let plugin = data;
         let escrowKey = if plugin.defaultToEscrow {
             String::empty()
@@ -1008,7 +1002,7 @@ impl Guild {
     }
 
     fn removePlugin(&self, data: GuildProposalRemoveNamedPlugin) {
-        logged_assert!(self.pluginSetLocked.get() == 0, "errGplk");
+        logged_assert!(self.plugin_set_locked.get() == 0, "errGplk");
         let wallet = self.wallet.get();
         if !data.name.is_empty() {
             let key: WalletPluginKey = AbiCall::new(wallet, SEL_ACCOUNT_GET_NAMED_PLUGIN_KEY)
@@ -1042,7 +1036,7 @@ impl Guild {
 
     fn createWallet(&self, nickname: String, salt: FixedBytes<32>) -> u64 {
         logged_assert!(!self.wallet.exists(), "errGwst");
-        let walletFactory = self.walletFactory.get();
+        let walletFactory = self.wallet_factory.get();
         let cost = self.setupCost();
         let walletID: u64 = AbiCall::new(walletFactory, SEL_ACCOUNT_FACTORY_NEW_ACCOUNT)
             .txns((AbiPayment::new(walletFactory.address(), cost),))
@@ -1061,8 +1055,8 @@ impl Guild {
             .submit_ret::<u64>();
 
         self.wallet.set(AppId(walletID));
-        if self.feeAsset.get() != 0 {
-            self.optInTreasury(self.feeAsset.get());
+        if self.fee_asset.get() != 0 {
+            self.optInTreasury(self.fee_asset.get());
         }
         walletID
     }
@@ -1120,7 +1114,7 @@ impl Guild {
     pub fn setConsensusActionSettings(&self, code: u64, settings: GuildProposalSettings) {
         self.requireCreatorDraft();
         self.validateSettings(settings);
-        self.consensusActions.set(code, settings);
+        self.consensus_actions.set(code, settings);
     }
 
     #[avm_sdk::method]
@@ -1130,7 +1124,7 @@ impl Guild {
             limit > 0 && limit <= MAX_GUILD_PROPOSAL_ACTIONS,
             "errGmax"
         );
-        self.proposalActionLimit.set(limit);
+        self.proposal_action_limit.set(limit);
     }
 
     #[avm_sdk::method]
@@ -1147,7 +1141,7 @@ impl Guild {
     #[avm_sdk::method]
     pub fn lockPluginSet(&self) {
         self.requireCreatorDraft();
-        self.pluginSetLocked.set(1);
+        self.plugin_set_locked.set(1);
     }
 
     #[avm_sdk::method]
@@ -1184,10 +1178,10 @@ impl Guild {
         actions: DynamicArray<(u8, Bytes)>,
         evidence: Bytes,
     ) -> u64 {
-        logged_assert!(self.feeAsset.get() != 0, "errGpay");
+        logged_assert!(self.fee_asset.get() != 0, "errGpay");
         self.requireTokenPayment(
             feePayment,
-            self.feeAsset.get(),
+            self.fee_asset.get(),
             self.tokenFee(self.proposalCost(actions)),
         );
         self.draftProposal(
@@ -1261,7 +1255,7 @@ impl Guild {
 
     fn requireCurrentFeeAsset(&self, proposal: GuildProposal) {
         logged_assert!(
-            proposal.feeAsset == self.feeAsset.get(),
+            proposal.feeAsset == self.fee_asset.get(),
             "errGfas"
         );
     }
@@ -1794,7 +1788,7 @@ impl Guild {
                 }
                 GUILD_ACTION_SET_PROPOSAL_ACTION_LIMIT => {
                     let limit = arc4::decode::<GuildProposalSetActionLimit>(data).limit;
-                    self.proposalActionLimit.set(limit);
+                    self.proposal_action_limit.set(limit);
                 }
                 GUILD_ACTION_NEW_WALLET => {
                     let action = arc4::decode::<GuildProposalNewWallet>(data);
@@ -1816,14 +1810,14 @@ impl Guild {
                         self.getConsensusActionSettings(action.code),
                         action.settings,
                     );
-                    self.consensusActions.set(action.code, action.settings);
+                    self.consensus_actions.set(action.code, action.settings);
                 }
                 GUILD_ACTION_UPDATE_WALLET => {
                     logged_assert!(
-                        self.walletFactory.exists(),
+                        self.wallet_factory.exists(),
                         "errGwlf"
                     );
-                    AbiCall::new(self.walletFactory.get(), SEL_ACCOUNT_FACTORY_UPDATE_WALLET)
+                    AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_UPDATE_WALLET)
                         .args((self.wallet.get().0,))
                         .submit();
                 }
@@ -1843,7 +1837,7 @@ impl Guild {
                     self.state.set(arc4::UInt8::from_u64(GUILD_STATE_FULLY_INITIALIZED));
                 }
                 GUILD_ACTION_LOCK_PLUGIN_SET => {
-                    self.pluginSetLocked.set(1);
+                    self.plugin_set_locked.set(1);
                 }
                 GUILD_ACTION_SET_FEE_ASSET => {
                     let asset = arc4::decode::<GuildProposalSetFeeAsset>(data).asset;
@@ -1972,8 +1966,8 @@ impl Guild {
         if !optedIn {
             return 0;
         }
-        let held: u64 = if self.feeTokenReserves.exists(asset) {
-            self.feeTokenReserves.get(asset)
+        let held: u64 = if self.fee_token_reserves.exists(asset) {
+            self.fee_token_reserves.get(asset)
         } else {
             0
         };
@@ -1982,7 +1976,7 @@ impl Guild {
 
     #[avm_sdk::method(readonly)]
     pub fn setupCost(&self) -> u64 {
-        AbiCall::new(self.walletFactory.get(), SEL_ACCOUNT_FACTORY_COST)
+        AbiCall::new(self.wallet_factory.get(), SEL_ACCOUNT_FACTORY_COST)
             .submit_ret::<u64>()
     }
 
@@ -2001,7 +1995,7 @@ impl Guild {
             participation: 0,
             approval: 0,
             minimumApprovals: 0,
-            feeAsset: self.feeAsset.get(),
+            feeAsset: self.fee_asset.get(),
         };
 
         let mut i = 0u64;
@@ -2015,7 +2009,7 @@ impl Guild {
                 mbr += GUILD_EXECUTION_MBR;
             } else if action.0 == GUILD_ACTION_NEW_WALLET {
                 mbr += self.setupCost();
-                if self.feeAsset.get() != 0 {
+                if self.fee_asset.get() != 0 {
                     mbr += global::asset_opt_in_min_balance();
                 }
             } else if action.0 == GUILD_ACTION_SET_FEE_ASSET {
@@ -2044,7 +2038,7 @@ impl Guild {
                 mbr += self.consensusActionMbr(action.1);
             } else if action.0 == GUILD_ACTION_SET_CONSENSUS_ACTION_SETTINGS {
                 let code = arc4::decode::<GuildProposalConsensusActionSettings>(action.1).code;
-                if !self.consensusActions.exists(code) {
+                if !self.consensus_actions.exists(code) {
                     mbr += GUILD_CONSENSUS_ACTION_SETTINGS_MBR;
                 }
             }
@@ -2100,10 +2094,10 @@ impl Guild {
 
     #[avm_sdk::method(readonly)]
     pub fn getConsensusActionSettings(&self, code: u64) -> GuildProposalSettings {
-        if self.consensusActions.exists(code) {
-            return self.consensusActions.get(code);
+        if self.consensus_actions.exists(code) {
+            return self.consensus_actions.get(code);
         }
-        self.updateGuildProposalSettings.get()
+        self.update_guild_proposal_settings.get()
     }
 
     #[avm_sdk::method(readonly)]
@@ -2128,7 +2122,7 @@ impl Guild {
 
     #[avm_sdk::method(readonly)]
     pub fn canChangePluginSet(&self) -> bool {
-        self.pluginSetLocked.get() == 0
+        self.plugin_set_locked.get() == 0
     }
 
     #[avm_sdk::method]

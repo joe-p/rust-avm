@@ -17,7 +17,6 @@ pub struct Quote {
 
 #[contract]
 pub trait ExternalVault {
-    #[state(key = "ext_counter")]
     fn ext_counter(&self) -> GlobalState<u64>;
 
     #[method]

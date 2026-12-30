@@ -19,12 +19,12 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 #[avm_sdk::contract(name = "Meta", avm_version = "13", autosalt = "false")]
 pub struct Meta {
-    #[state(key = "types_id")]
-    typesID: GlobalState<u64>,
-    #[state(key = "type_fees")]
-    typeFees: GlobalState<u64>,
-    #[state(key = "policy_writer")]
-    policyWriter: GlobalState<u64>,
+    #[state(name = "typesID")]
+    types_id: GlobalState<u64>,
+    #[state(name = "typeFees")]
+    type_fees: GlobalState<u64>,
+    #[state(name = "policyWriter")]
+    policy_writer: GlobalState<u64>,
     // The shared fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`)
     // comes from the `FeeGeneratorState` trait implemented below.
     #[state(key_prefix = "t")]
@@ -44,8 +44,8 @@ impl FeeGeneratorState for Meta {}
 )]
 impl Meta {
     fn newTypesID(&self) -> u64 {
-        let id = self.typesID.value();
-        self.typesID.set(id + 1);
+        let id = self.types_id.value();
+        self.types_id.set(id + 1);
         id
     }
 
@@ -132,7 +132,7 @@ impl Meta {
         if !self.isPolicyKey(k) {
             avm_sdk::logged_err!("errMnpk");
         }
-        let writer = self.policyWriter.value();
+        let writer = self.policy_writer.value();
         if !(writer != 0 && global::caller_application_id().0 == writer) {
             avm_sdk::logged_err!("errMpwr");
         }
@@ -296,11 +296,11 @@ impl Meta {
 
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
-        self.typesID.set(0);
-        self.typeFees.set(0);
+        self.types_id.set(0);
+        self.type_fees.set(0);
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.policyWriter.set(0);
+        self.akita_dao().set(akitaDAO);
+        self.policy_writer.set(0);
         avm_sdk::app_params::set_foreign_box_reads(true);
     }
 
@@ -599,14 +599,14 @@ impl Meta {
             },
         );
         let storage = global::current_application_address().min_balance() - minBefore;
-        self.typeFees
-            .set(self.typeFees.value() + META_TYPE_FEE - storage);
+        self.type_fees
+            .set(self.type_fees.value() + META_TYPE_FEE - storage);
     }
 
     #[avm_sdk::method(name = "collectTypeFees")]
     pub fn collectTypeFees(&self) -> u64 {
-        let has = self.akitaDAOEscrow().exists();
-        let escrowApp = if has { self.akitaDAOEscrow().value().app } else { 0 };
+        let has = self.akita_dao_escrow().exists();
+        let escrowApp = if has { self.akita_dao_escrow().value().app } else { 0 };
         if !(has && escrowApp != 0) {
             avm_sdk::logged_err!("errNesc");
         }
@@ -614,12 +614,12 @@ impl Meta {
         let balance = app.balance();
         let min = app.min_balance();
         let spare = if balance > min { balance - min } else { 0 };
-        let fees = self.typeFees.value();
+        let fees = self.type_fees.value();
         let amount = if fees < spare { fees } else { spare };
         if amount == 0 {
             return 0;
         }
-        self.typeFees.set(fees - amount);
+        self.type_fees.set(fees - amount);
         AbiPayment::new(AppId(escrowApp).address(), amount).submit();
         amount
     }
@@ -719,8 +719,8 @@ impl Meta {
 
     #[avm_sdk::method(name = "setPolicyWriter")]
     pub fn setPolicyWriter(&self, writer: u64) {
-        let dao = get_dao_wallet_id(self.akitaDAO().value());
-        let authorized = (self.policyWriter.value() == 0
+        let dao = get_dao_wallet_id(self.akita_dao().value());
+        let authorized = (self.policy_writer.value() == 0
             && tx::sender() == global::creator_address())
             || (dao != 0 && tx::sender() == AppId(dao).address());
         if !authorized {
@@ -729,7 +729,7 @@ impl Meta {
         if writer == 0 {
             avm_sdk::logged_err!("errMpwr");
         }
-        self.policyWriter.set(writer);
+        self.policy_writer.set(writer);
     }
 
     #[avm_sdk::method(name = "setPolicy")]

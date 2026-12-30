@@ -278,12 +278,11 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
     /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<AppId>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<AppId>;
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` trait getters.
@@ -295,14 +294,14 @@ pub trait AkitaBase: AkitaBaseState {
             tx::sender() == self.getAkitaDAOWallet().address(),
             "errNdao"
         );
-        self.akitaDAO().set(AppId(akitaDAO));
+        self.akita_dao().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
     fn opUp(&self) {}
 
     fn getAkitaDAOWallet(&self) -> AppId {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let (wallet_id, _) = intrinsics::app_global_get_ex_u64(
             dao.0,
             Bytes::from_slice(AKITA_DAO_WALLET_KEY),

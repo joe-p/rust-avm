@@ -48,7 +48,7 @@ impl RafflePlugin {
     pub fn create(&self, version: String, factory: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO()
+        self.akita_dao()
             .set(AppId(app_global_u64_ignoring_existence(
                 AppId(factory),
                 KEY_AKITA_DAO,
@@ -169,7 +169,7 @@ impl RafflePlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         avm_sdk::logged_assert!(
-            get_prize_box_owner(self.akitaDAO().value(), AppId(prizeBox)) == sender,
+            get_prize_box_owner(self.akita_dao().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
 
@@ -386,9 +386,9 @@ impl RafflePlugin {
         if ticketAsset == 0 {
             if gated {
                 let principalAbi = self.hasPrincipalAbi(AppId(appId));
-                let gate = akita_app_gate(self.akitaDAO().value());
+                let gate = akita_app_gate(self.akita_dao().value());
                 let subject = raffle_gate_subject(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     AppId(wallet),
                     sender,
                     principalAbi,
@@ -444,9 +444,9 @@ impl RafflePlugin {
             }
         } else if gated {
             let principalAbi = self.hasPrincipalAbi(AppId(appId));
-            let gate = akita_app_gate(self.akitaDAO().value());
+            let gate = akita_app_gate(self.akita_dao().value());
             let subject = raffle_gate_subject(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 AppId(wallet),
                 sender,
                 principalAbi,
@@ -525,9 +525,9 @@ impl RafflePlugin {
         if ticketAsset == 0 {
             if gated {
                 let principalAbi = self.hasPrincipalAbi(AppId(appId));
-                let gate = akita_app_gate(self.akitaDAO().value());
+                let gate = akita_app_gate(self.akita_dao().value());
                 let subject = raffle_gate_subject(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     AppId(wallet),
                     sender,
                     principalAbi,
@@ -583,9 +583,9 @@ impl RafflePlugin {
             }
         } else if gated {
             let principalAbi = self.hasPrincipalAbi(AppId(appId));
-            let gate = akita_app_gate(self.akitaDAO().value());
+            let gate = akita_app_gate(self.akita_dao().value());
             let subject = raffle_gate_subject(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 AppId(wallet),
                 sender,
                 principalAbi,

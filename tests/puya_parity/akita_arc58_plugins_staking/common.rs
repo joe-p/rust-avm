@@ -636,11 +636,10 @@ pub type Proof = avm_sdk::Array<FixedBytes<32>>;
 /// classic Akita plugins in this group through `#[avm_sdk::contract]` state traits.
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<u64>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<u64>;
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
@@ -648,8 +647,8 @@ pub trait AkitaBaseState {
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
-        require_akita_dao_wallet(self.akitaDAO().get());
-        self.akitaDAO().set(akitaDAO);
+        require_akita_dao_wallet(self.akita_dao().get());
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]

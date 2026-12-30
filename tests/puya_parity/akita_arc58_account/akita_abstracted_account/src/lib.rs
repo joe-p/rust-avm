@@ -26,63 +26,53 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 30, global_uints = 12)
 )]
 pub struct AbstractedAccount {
-    #[state(key = "version")]
     version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
-    #[state(key = "admin")]
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<AppId>,
     admin: GlobalState<Address>,
-    #[state(key = "domain")]
     domain: GlobalState<String>,
-    #[state(key = "controlled_address")]
-    controlledAddress: GlobalState<Address>,
-    #[state(key = "nickname")]
+    #[state(name = "controlledAddress")]
+    controlled_address: GlobalState<Address>,
     nickname: GlobalState<String>,
-    #[state(key = "avatar")]
     avatar: GlobalState<AssetId>,
-    #[state(key = "banner")]
     banner: GlobalState<AssetId>,
-    #[state(key = "bio")]
     bio: GlobalState<String>,
-    #[state(key = "last_user_interaction")]
-    lastUserInteraction: GlobalState<u64>,
-    #[state(key = "last_change")]
-    lastChange: GlobalState<u64>,
-    #[state(key = "spending_address")]
-    spendingAddress: GlobalState<Address>,
-    #[state(key = "current_plugin")]
-    currentPlugin: GlobalState<PluginKey>,
-    #[state(key = "rekey_index")]
-    rekeyIndex: GlobalState<u64>,
-    #[state(key = "escrow_factory")]
-    escrowFactory: GlobalState<AppId>,
-    #[state(key = "factory_app")]
-    factoryApp: GlobalState<AppId>,
-    #[state(key = "revocation")]
+    #[state(name = "lastUserInteraction")]
+    last_user_interaction: GlobalState<u64>,
+    #[state(name = "lastChange")]
+    last_change: GlobalState<u64>,
+    #[state(name = "spendingAddress")]
+    spending_address: GlobalState<Address>,
+    #[state(name = "currentPlugin")]
+    current_plugin: GlobalState<PluginKey>,
+    #[state(name = "rekeyIndex")]
+    rekey_index: GlobalState<u64>,
+    #[state(name = "escrowFactory")]
+    escrow_factory: GlobalState<AppId>,
+    #[state(name = "factoryApp")]
+    factory_app: GlobalState<AppId>,
     revocation: GlobalState<AppId>,
-    #[state(key = "referrer")]
     referrer: GlobalState<Address>,
-    #[state(key = "update_settings")]
-    factoryUpdateSettings: GlobalState<FactoryUpdateSettings>,
-    #[state(key = "salt")]
+    #[state(key = "update_settings", name = "factoryUpdateSettings")]
+    factory_update_settings: GlobalState<FactoryUpdateSettings>,
     salt: GlobalState<FixedBytes<32>>,
 
     #[state(key_prefix = "p")]
     plugins: BoxMap<PluginKey, PluginInfo>,
-    #[state(key_prefix = "n")]
-    namedPlugins: BoxMap<String, PluginKey>,
+    #[state(key_prefix = "n", name = "namedPlugins")]
+    named_plugins: BoxMap<String, PluginKey>,
     #[state(key_prefix = "e")]
     escrows: BoxMap<String, EscrowInfo>,
-    #[state(key_prefix = "r")]
-    escrowRefs: BoxMap<String, u64>,
-    #[state(key_prefix = "g")]
-    defaultEscrows: BoxMap<PluginKey, String>,
+    #[state(key_prefix = "r", name = "escrowRefs")]
+    escrow_refs: BoxMap<String, u64>,
+    #[state(key_prefix = "g", name = "defaultEscrows")]
+    default_escrows: BoxMap<PluginKey, String>,
     #[state(key_prefix = "a")]
     allowances: BoxMap<AllowanceKey, AllowanceInfo>,
     #[state(key_prefix = "x")]
     executions: BoxMap<Bytes, ExecutionInfo>,
-    #[state(key_prefix = "d")]
-    domainKeys: BoxMap<Address, String>,
+    #[state(key_prefix = "d", name = "domainKeys")]
+    domain_keys: BoxMap<Address, String>,
 }
 
 fn is_on_cooldown(epochRef: u64, lastCalled: u64, cooldown: u64) -> bool {
@@ -102,11 +92,11 @@ impl AbstractedAccount {
     // ------------------------------------------------------------------------
 
     fn update_last_user_interaction(&self) {
-        self.lastUserInteraction.set(global::latest_timestamp());
+        self.last_user_interaction.set(global::latest_timestamp());
     }
 
     fn update_last_change(&self) {
-        self.lastChange.set(global::latest_timestamp());
+        self.last_change.set(global::latest_timestamp());
     }
 
     fn _touch_state(&self) {
@@ -181,7 +171,7 @@ impl AbstractedAccount {
     }
 
     fn _pay_mbr_from_controlled(&self, amount: u64) {
-        let controlled = self.controlledAddress.value();
+        let controlled = self.controlled_address.value();
         if controlled != global::current_application_address() {
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
@@ -194,7 +184,7 @@ impl AbstractedAccount {
     }
 
     fn _refund_mbr_to_controlled(&self, amount: u64) {
-        let controlled = self.controlledAddress.value();
+        let controlled = self.controlled_address.value();
         if controlled != global::current_application_address() {
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
@@ -206,11 +196,11 @@ impl AbstractedAccount {
     }
 
     fn count_escrow_refs(&self, escrow: String, added: u64, removed: u64) {
-        if escrow == String::empty() || !self.escrowRefs.exists(escrow) {
+        if escrow == String::empty() || !self.escrow_refs.exists(escrow) {
             return;
         }
-        let refs = self.escrowRefs.get(escrow) + added;
-        self.escrowRefs
+        let refs = self.escrow_refs.get(escrow) + added;
+        self.escrow_refs
             .set(escrow, if refs > removed { refs - removed } else { 0 });
     }
 
@@ -218,12 +208,12 @@ impl AbstractedAccount {
         let mut escrow = key.escrow;
         let mut refund = 0u64;
         if escrow == String::empty() {
-            if id == 0 || !self.defaultEscrows.exists(key) {
+            if id == 0 || !self.default_escrows.exists(key) {
                 return 0;
             }
-            escrow = self.defaultEscrows.get(key);
+            escrow = self.default_escrows.get(key);
             refund = default_escrow_mbr(escrow);
-            let _ = self.defaultEscrows.delete(key);
+            let _ = self.default_escrows.delete(key);
         }
         if self.escrows.exists(escrow) && self.escrows.get(escrow).id == id {
             self.count_escrow_refs(escrow, 0, 1);
@@ -257,8 +247,8 @@ impl AbstractedAccount {
         self._pay_mbr_from_controlled(escrows_mbr(escrow) + escrow_refs_mbr(escrow));
 
         let id = if address == global::zero_address() {
-            let controlled = self.controlledAddress.value();
-            let factory = self.escrowFactory.value();
+            let controlled = self.controlled_address.value();
+            let factory = self.escrow_factory.value();
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
             itxn::field_sender(controlled);
@@ -291,7 +281,7 @@ impl AbstractedAccount {
                 locked: false,
             },
         );
-        self.escrowRefs.set(escrow, 0);
+        self.escrow_refs.set(escrow, 0);
         id
     }
 
@@ -302,8 +292,8 @@ impl AbstractedAccount {
         }
         let domain = self.domain.value();
         domain != String::empty()
-            && self.domainKeys.exists(sender)
-            && self.domainKeys.get(sender) == domain
+            && self.domain_keys.exists(sender)
+            && self.domain_keys.get(sender) == domain
     }
 
     fn can_revoke(&self) -> bool {
@@ -371,9 +361,9 @@ impl AbstractedAccount {
         let groupSize = global::group_size();
         while i < groupSize {
             let txn = gtxn::Transaction::from_group_index(i);
-            if (txn.sender() == self.controlledAddress.value()
+            if (txn.sender() == self.controlled_address.value()
                 && txn.rekey_to() == global::current_application_address())
-                || (self.spendingAddress.value() == self.controlledAddress.value()
+                || (self.spending_address.value() == self.controlled_address.value()
                     && self.is_verify_auth_call(txn))
             {
                 rekeysBack = true;
@@ -545,7 +535,7 @@ impl AbstractedAccount {
 
     fn opt_in_escrow(&self, escrow: String, assets: DynamicArray<u64>) {
         let escrowAddress = self.escrows.get(escrow).address;
-        let controlled = self.controlledAddress.value();
+        let controlled = self.controlled_address.value();
 
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
@@ -571,7 +561,7 @@ impl AbstractedAccount {
 
     fn reclaim(&self, escrow: String, reclaims: DynamicArray<EscrowReclaim>, allowCloseOut: bool) {
         let sender = self.escrows.get(escrow).address;
-        let controlled = self.controlledAddress.value();
+        let controlled = self.controlled_address.value();
 
         let mut i = 0u64;
         while i < reclaims.len() {
@@ -616,7 +606,7 @@ impl AbstractedAccount {
             };
             self.verify_allowance(allowanceKey, req);
 
-            let controlled = self.controlledAddress.value();
+            let controlled = self.controlled_address.value();
             if req.asset != 0 {
                 itxn::begin();
                 itxn::field_type_enum(TxnType::AssetTransfer);
@@ -699,8 +689,8 @@ impl AbstractedAccount {
     }
 
     fn get_auth_address(&self) -> Address {
-        let spending = self.spendingAddress.value();
-        let controlled = self.controlledAddress.value();
+        let spending = self.spending_address.value();
+        let controlled = self.controlled_address.value();
         if spending == controlled && controlled == global::current_application_address() {
             global::zero_address()
         } else {
@@ -730,7 +720,7 @@ impl AbstractedAccount {
         let isNamed = name != String::empty();
         if isNamed {
             avm_sdk::logged_assert!(
-                !self.namedPlugins.exists(name),
+                !self.named_plugins.exists(name),
                 "errEplg"
             );
         }
@@ -789,7 +779,7 @@ impl AbstractedAccount {
         let escrowID = self.maybe_new_escrow(escrow);
         if defaultToEscrow {
             assert(escrowID != 0);
-            self.defaultEscrows.set(key, escrow);
+            self.default_escrows.set(key, escrow);
         }
         self.count_escrow_refs(escrow, 1, 0);
         let epochRef = if useRounds {
@@ -821,7 +811,7 @@ impl AbstractedAccount {
         );
 
         if isNamed {
-            self.namedPlugins.set(name, key);
+            self.named_plugins.set(name, key);
         }
 
         self._touch_state();
@@ -857,21 +847,21 @@ impl AbstractedAccount {
         );
 
         self.version.set(version);
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akita_dao.set(AppId(akitaDAO));
         self.admin.set(admin);
         self.domain.set(domain);
-        self.controlledAddress.set(if controlledAddress == global::zero_address() {
+        self.controlled_address.set(if controlledAddress == global::zero_address() {
             global::current_application_address()
         } else {
             controlledAddress
         });
-        self.escrowFactory.set(AppId(escrowFactory));
-        self.spendingAddress.set(global::zero_address());
+        self.escrow_factory.set(AppId(escrowFactory));
+        self.spending_address.set(global::zero_address());
         self.revocation.set(AppId(revocationApp));
         self.nickname.set(nickname);
-        self.factoryApp.set(global::caller_application_id());
+        self.factory_app.set(global::caller_application_id());
         self.referrer.set(referrer);
-        self.factoryUpdateSettings.set(FactoryUpdateSettings {
+        self.factory_update_settings.set(FactoryUpdateSettings {
             allowed: true,
             automatic: automaticUpdates,
         });
@@ -890,7 +880,7 @@ impl AbstractedAccount {
             assert(app != 0);
         }
 
-        let factory = self.escrowFactory.value();
+        let factory = self.escrow_factory.value();
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
         itxn::field_receiver(AppId(factory.0).address());
@@ -908,8 +898,8 @@ impl AbstractedAccount {
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     pub fn update(&self, version: String) {
         let allowed = self.is_admin()
-            || (self.factoryUpdateSettings.value().allowed
-                && tx::sender() == AppId(self.factoryApp.value().0).address());
+            || (self.factory_update_settings.value().allowed
+                && tx::sender() == AppId(self.factory_app.value().0).address());
         avm_sdk::logged_assert!(allowed, "errOacu");
         self.version.set(version);
     }
@@ -933,7 +923,7 @@ impl AbstractedAccount {
     #[avm_sdk::method(name = "setAkitaDAO")]
     pub fn set_akita_dao(&self, akitaDAO: u64) {
         self._require_admin();
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akita_dao.set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method(name = "setNickname")]
@@ -963,7 +953,7 @@ impl AbstractedAccount {
     #[avm_sdk::method(name = "setFactoryUpdateSettings")]
     pub fn set_factory_update_settings(&self, allowed: bool, automatic: bool) {
         self._require_admin();
-        self.factoryUpdateSettings
+        self.factory_update_settings
             .set(FactoryUpdateSettings { allowed, automatic });
     }
 
@@ -971,7 +961,7 @@ impl AbstractedAccount {
     pub fn arc58_change_admin(&self, newAdmin: Address) {
         self._require_admin();
         avm_sdk::logged_assert!(
-            newAdmin != self.controlledAddress.value(),
+            newAdmin != self.controlled_address.value(),
             "errAcbc"
         );
         self.admin.set(newAdmin);
@@ -980,7 +970,7 @@ impl AbstractedAccount {
 
     #[avm_sdk::method(name = "arc58_pluginChangeAdmin")]
     pub fn arc58_plugin_change_admin(&self, newAdmin: Address) {
-        let key = self.currentPlugin.value();
+        let key = self.current_plugin.value();
         let plugin = key.plugin;
         let escrow = key.escrow;
         avm_sdk::logged_assert!(escrow == String::empty(), "errApne");
@@ -989,7 +979,7 @@ impl AbstractedAccount {
             "errSmap"
         );
         avm_sdk::logged_assert!(
-            account_auth_address(self.controlledAddress.value()) == AppId(plugin).address(),
+            account_auth_address(self.controlled_address.value()) == AppId(plugin).address(),
             "errPdcw"
         );
         avm_sdk::logged_assert!(
@@ -997,7 +987,7 @@ impl AbstractedAccount {
             "errPdap"
         );
         avm_sdk::logged_assert!(
-            newAdmin != self.controlledAddress.value(),
+            newAdmin != self.controlled_address.value(),
             "errAcbc"
         );
         self.admin.set(newAdmin);
@@ -1011,22 +1001,22 @@ impl AbstractedAccount {
     #[avm_sdk::method(name = "arc58_verifyAuthAddress")]
     pub fn arc58_verify_auth_address(&self) {
         avm_sdk::logged_assert!(
-            account_auth_address(self.spendingAddress.value()) == self.get_auth_address(),
+            account_auth_address(self.spending_address.value()) == self.get_auth_address(),
             "errAuam"
         );
-        self.spendingAddress.set(global::zero_address());
-        self.currentPlugin.set(PluginKey {
+        self.spending_address.set(global::zero_address());
+        self.current_plugin.set(PluginKey {
             plugin: 0,
             caller: global::current_application_address(),
             escrow: String::empty(),
         });
-        self.rekeyIndex.set(0);
+        self.rekey_index.set(0);
     }
 
     #[avm_sdk::method(name = "arc58_rekeyTo")]
     pub fn arc58_rekey_to(&self, address: Address, flash: bool) {
         self._require_admin();
-        let controlled = self.controlledAddress.value();
+        let controlled = self.controlled_address.value();
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
         itxn::field_sender(controlled);
@@ -1073,7 +1063,7 @@ impl AbstractedAccount {
         };
 
         self._require_plugin(key);
-        self.currentPlugin.set(key);
+        self.current_plugin.set(key);
         let escrowID = self.plugins.get(key).escrow;
 
         if escrow != String::empty() || escrowID != 0 {
@@ -1082,10 +1072,10 @@ impl AbstractedAccount {
             } else {
                 self.escrows.get(escrow).address
             };
-            self.spendingAddress.set(spendingAddress);
+            self.spending_address.set(spendingAddress);
             self.transfer_funds(escrow, spendingAddress, fundsRequest);
         } else {
-            self.spendingAddress.set(self.controlledAddress.value());
+            self.spending_address.set(self.controlled_address.value());
         }
 
         self.assert_valid_group(key, methodOffsets);
@@ -1095,7 +1085,7 @@ impl AbstractedAccount {
             let maxFee = (MAX_INNER_TXN_COUNT + MAX_OUTER_TXN_COUNT) * global::min_txn_fee();
             let fee = tx::fee();
             let reimbursement = if fee < maxFee { fee } else { maxFee };
-            let spending = self.spendingAddress.value();
+            let spending = self.spending_address.value();
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
             itxn::field_sender(spending);
@@ -1105,7 +1095,7 @@ impl AbstractedAccount {
             itxn::field_fee(0);
             itxn::submit();
         } else {
-            let spending = self.spendingAddress.value();
+            let spending = self.spending_address.value();
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
             itxn::field_sender(spending);
@@ -1116,7 +1106,7 @@ impl AbstractedAccount {
             itxn::submit();
         }
 
-        self.rekeyIndex.set(tx::group_index());
+        self.rekey_index.set(tx::group_index());
 
         if self.plugins.get(key).delegationType == DELEGATION_TYPE_SELF {
             self.update_last_user_interaction();
@@ -1132,7 +1122,7 @@ impl AbstractedAccount {
         methodOffsets: DynamicArray<u64>,
         fundsRequest: DynamicArray<FundsRequest>,
     ) {
-        let plugin = self.namedPlugins.get(name).plugin;
+        let plugin = self.named_plugins.get(name).plugin;
         self.arc58_rekey_to_plugin(plugin, r#type, escrow, methodOffsets, fundsRequest);
     }
 
@@ -1176,15 +1166,15 @@ impl AbstractedAccount {
     pub fn assign_domain(&self, caller: Address, domain: String) {
         avm_sdk::logged_assert!(self.is_admin(), "errOaap");
 
-        if self.domainKeys.exists(caller) {
-            let old = self.domainKeys.get(caller);
+        if self.domain_keys.exists(caller) {
+            let old = self.domain_keys.get(caller);
             self._refund_mbr_to_controlled(domain_keys_mbr(old));
-            let _ = self.domainKeys.delete(caller);
+            let _ = self.domain_keys.delete(caller);
         }
 
         if domain != String::empty() {
             self._pay_mbr_from_controlled(domain_keys_mbr(domain));
-            self.domainKeys.set(caller, domain);
+            self.domain_keys.set(caller, domain);
         }
     }
 
@@ -1252,10 +1242,10 @@ impl AbstractedAccount {
     pub fn arc58_remove_named_plugin(&self, name: String) {
         self._require_admin_or_revoke();
         avm_sdk::logged_assert!(
-            self.namedPlugins.exists(name),
+            self.named_plugins.exists(name),
             "errNplg"
         );
-        let app = self.namedPlugins.get(name);
+        let app = self.named_plugins.get(name);
 
         let mut refund = named_plugins_mbr(name, app.escrow);
         if self.plugins.exists(app) {
@@ -1265,7 +1255,7 @@ impl AbstractedAccount {
             let _ = self.plugins.delete(app);
         }
 
-        let _ = self.namedPlugins.delete(name);
+        let _ = self.named_plugins.delete(name);
         self._refund_mbr_to_controlled(refund);
         self._touch_state();
     }
@@ -1342,16 +1332,16 @@ impl AbstractedAccount {
         let address = info.address;
 
         let mut boxRefund = escrows_mbr(escrow);
-        if self.escrowRefs.exists(escrow) {
+        if self.escrow_refs.exists(escrow) {
             avm_sdk::logged_assert!(
-                self.escrowRefs.get(escrow) == 0,
+                self.escrow_refs.get(escrow) == 0,
                 "errEuse"
             );
-            let _ = self.escrowRefs.delete(escrow);
+            let _ = self.escrow_refs.delete(escrow);
             boxRefund += escrow_refs_mbr(escrow);
         }
 
-        let controlled = self.controlledAddress.value();
+        let controlled = self.controlled_address.value();
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
         itxn::field_sender(address);
@@ -1361,14 +1351,14 @@ impl AbstractedAccount {
         itxn::submit();
 
         if id != 0 {
-            let factory = self.escrowFactory.value();
+            let factory = self.escrow_factory.value();
             let mut factoryRefund = NEW_COST_FOR_ARC58;
 
             let onRecord: bool = AbiCall::new(factory, SELECTOR_ESCROW_FACTORY_EXISTS)
                 .args((address,))
                 .submit_ret::<bool>();
             if !onRecord {
-                let controlled = self.controlledAddress.value();
+                let controlled = self.controlled_address.value();
                 itxn::begin();
                 itxn::field_type_enum(TxnType::Payment);
                 itxn::field_sender(controlled);
@@ -1452,7 +1442,7 @@ impl AbstractedAccount {
         self._require_plugin_caller(key, true);
 
         avm_sdk::logged_assert!(
-            mbrPayment.receiver() == self.controlledAddress.value()
+            mbrPayment.receiver() == self.controlled_address.value()
                 && mbrPayment.amount()
                     == global::asset_opt_in_min_balance() * assets.len(),
             "errIpay"
@@ -1635,8 +1625,8 @@ impl AbstractedAccount {
         let mut i = 0u64;
         while i < names.len() {
             let name = names.get(i);
-            if self.namedPlugins.exists(name) {
-                let nameKey = self.namedPlugins.get(name);
+            if self.named_plugins.exists(name) {
+                let nameKey = self.named_plugins.get(name);
                 if self.plugins.exists(nameKey) {
                     result.push(self.plugins.get(nameKey));
                     i += 1;
@@ -1652,10 +1642,10 @@ impl AbstractedAccount {
     #[avm_sdk::method(name = "arc58_getNamedPluginKey", readonly)]
     pub fn arc58_get_named_plugin_key(&self, name: String) -> PluginKey {
         avm_sdk::logged_assert!(
-            self.namedPlugins.exists(name),
+            self.named_plugins.exists(name),
             "errNplg"
         );
-        self.namedPlugins.get(name)
+        self.named_plugins.get(name)
     }
 
     #[avm_sdk::method(name = "arc58_getEscrows", readonly)]
@@ -1725,8 +1715,8 @@ impl AbstractedAccount {
         let mut i = 0u64;
         while i < addresses.len() {
             let address = addresses.get(i);
-            if self.domainKeys.exists(address) {
-                result.push(self.domainKeys.get(address));
+            if self.domain_keys.exists(address) {
+                result.push(self.domain_keys.get(address));
             } else {
                 result.push(String::empty());
             }

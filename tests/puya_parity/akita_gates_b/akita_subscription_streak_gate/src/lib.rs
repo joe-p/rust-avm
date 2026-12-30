@@ -42,10 +42,10 @@ impl GateBaseState for SubscriptionStreakGate {}
 impl SubscriptionStreakGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape()
+        self.registry_cursor().set(1);
+        self.registration_shape()
             .set(String::from_str("(address,uint64,uint8,uint64)"));
-        self.checkShape().set(String::from_str("(address,uint64)"));
+        self.check_shape().set(String::from_str("(address,uint64)"));
     }
 
     fn streak_passes(&self, sub: ActiveSubscription, op: UInt8, streak: u64) -> bool {
@@ -58,7 +58,7 @@ impl SubscriptionStreakGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -86,7 +86,7 @@ impl SubscriptionStreakGate {
         );
         let _service: Service =
             AbiCall::new(
-                AppId(akita_app_list_subscriptions_id(self.akitaDAO().value())),
+                AppId(akita_app_list_subscriptions_id(self.akita_dao().value())),
                 SUBSCRIPTIONS_GET_SERVICE_SELECTOR,
             )
             .args((info.merchant, info.serviceID))
@@ -104,12 +104,12 @@ impl SubscriptionStreakGate {
         let info = self.registry.get(registryID);
         let params = arc4::decode::<SubscriptionGateCheckParams>(args);
 
-        if !subscriber_controlled_by(self.akitaDAO().value(), params.subscriber, caller) {
+        if !subscriber_controlled_by(self.akita_dao().value(), params.subscriber, caller) {
             return false;
         }
 
         let sub = get_active_subscription(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             params.subscriber,
             params.id,
             info.merchant,
@@ -125,12 +125,12 @@ impl SubscriptionStreakGate {
         let info = self.registry.get(registryID);
         let params = arc4::decode::<SubscriptionGateCheckParams>(args);
 
-        if !ctx_owns_of(self.akitaDAO().value(), ctx, params.subscriber) {
+        if !ctx_owns_of(self.akita_dao().value(), ctx, params.subscriber) {
             return false;
         }
 
         let sub = get_active_subscription(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             params.subscriber,
             params.id,
             info.merchant,

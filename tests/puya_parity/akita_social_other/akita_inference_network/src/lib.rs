@@ -34,18 +34,16 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "InferenceNetwork",
 )]
 pub struct InferenceNetwork {
-    #[state(key = "admin")]
     admin: GlobalState<Address>,
-    #[state(key = "settings")]
     settings: GlobalState<InferenceSettings>,
-    #[state(key = "providers")]
-    providerCount: GlobalState<u64>,
-    #[state(key = "tickets")]
-    ticketCount: GlobalState<u64>,
-    #[state(key = "pools")]
-    poolCount: GlobalState<u64>,
-    #[state(key = "deposits")]
-    unclaimedDeposits: GlobalState<u64>,
+    #[state(key = "providers", name = "providerCount")]
+    provider_count: GlobalState<u64>,
+    #[state(key = "tickets", name = "ticketCount")]
+    ticket_count: GlobalState<u64>,
+    #[state(key = "pools", name = "poolCount")]
+    pool_count: GlobalState<u64>,
+    #[state(key = "deposits", name = "unclaimedDeposits")]
+    unclaimed_deposits: GlobalState<u64>,
     // The shared fee-generator state (`akitaDAOEscrow`, `version`, `akitaDAO`) comes
     // from the `FeeGeneratorState` trait implemented below.
 
@@ -59,8 +57,8 @@ pub struct InferenceNetwork {
     tickets: BoxMap<FixedBytes<32>, Ticket>,
     #[state(key_prefix = "o")]
     pools: BoxMap<u64, Pool>,
-    #[state(key_prefix = "q")]
-    poolProviders: BoxMap<PoolProviderKey, u64>,
+    #[state(key_prefix = "q", name = "poolProviders")]
+    pool_providers: BoxMap<PoolProviderKey, u64>,
     #[state(key_prefix = "u")]
     usage: BoxMap<UsageKey, Usage>,
     #[state(key_prefix = "x")]
@@ -76,13 +74,13 @@ impl FeeGeneratorState for InferenceNetwork {}
 impl InferenceNetwork {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.unclaimedDeposits.set(0);
+        self.unclaimed_deposits.set(0);
     }
 
     // ---- shared helpers ----
 
     fn get_escrow(&self, name: String) -> EscrowInfo {
-        let wallet = get_akita_dao_wallet_app(self.akitaDAO().value());
+        let wallet = get_akita_dao_wallet_app(self.akita_dao().value());
         let escrows: Array<EscrowInfo> =
             AbiCall::new(wallet, SEL_ARC58_GET_ESCROWS)
                 .args((Array::<String>::from((name,)),))
@@ -93,9 +91,9 @@ impl InferenceNetwork {
     }
 
     fn opt_akita_escrow_in_and_send(&self, asset: u64, amount: u64) -> u64 {
-        let wallet = get_akita_dao_wallet_app(self.akitaDAO().value());
-        let revenueManager = get_plugin_app_list(self.akitaDAO().value()).revenueManager;
-        let escrow = self.akitaDAOEscrow().value();
+        let wallet = get_akita_dao_wallet_app(self.akita_dao().value());
+        let revenueManager = get_plugin_app_list(self.akita_dao().value()).revenueManager;
+        let escrow = self.akita_dao_escrow().value();
         let escrow_info = self.get_escrow(escrow.name);
         avm_sdk::logged_assert!(escrow_info.id == escrow.app, "errWesc");
 
@@ -201,7 +199,7 @@ impl InferenceNetwork {
     fn require_admin(&self) {
         let admin = self.admin.value();
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value())
+            tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value())
                 || (admin != Address::zero() && tx::sender() == admin),
             "errInad"
         );
@@ -232,7 +230,7 @@ impl InferenceNetwork {
     }
 
     fn wallet_principal(&self, wallet: u64) -> Principal {
-        let who = principal_of(self.akitaDAO().value(), wallet);
+        let who = principal_of(self.akita_dao().value(), wallet);
         avm_sdk::logged_assert!(
             who.wallet != 0 && who.origin != Address::zero(),
             "errInwl"
@@ -264,13 +262,13 @@ impl InferenceNetwork {
         );
         avm_sdk::logged_assert!(amount > 0, "errInzc");
 
-        let mut percentage = get_inference_fees(self.akitaDAO().value()).chargePercentage;
+        let mut percentage = get_inference_fees(self.akita_dao().value()).chargePercentage;
         if percentage > INFERENCE_MAX_FEE_PERCENTAGE {
             percentage = INFERENCE_MAX_FEE_PERCENTAGE;
         }
         let id = id_of(principal, request);
         avm_sdk::logged_assert!(!self.tickets.exists(id), "errInte");
-        self.ticketCount.set(self.ticketCount.value() + 1);
+        self.ticket_count.set(self.ticket_count.value() + 1);
         let expiresAt =
             global::latest_timestamp() + self.settings.value().settleWindow;
         self.tickets.set(
@@ -318,7 +316,7 @@ impl InferenceNetwork {
         request: FixedBytes<32>,
     ) -> FixedBytes<32> {
         avm_sdk::logged_assert!(
-            self.poolProviders
+            self.pool_providers
                 .exists(PoolProviderKey { pool, provider }),
             "errInpl"
         );
@@ -376,7 +374,7 @@ impl InferenceNetwork {
     }
 
     fn paid_subscription(&self, info: Pool, subscription: SubscriptionKey) -> u64 {
-        let subscriptions = get_akita_app_list(self.akitaDAO().value()).subscriptions;
+        let subscriptions = get_akita_app_list(self.akita_dao().value()).subscriptions;
         let sub: SubscriptionInfoWithExistence =
             AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION)
                 .args((subscription,))
@@ -410,8 +408,8 @@ impl InferenceNetwork {
         } else if self.can_receive(info.principal, 0) {
             AbiPayment::new(info.principal, INFERENCE_TICKET_MBR).submit();
         } else {
-            self.unclaimedDeposits
-                .set(self.unclaimedDeposits.value() + INFERENCE_TICKET_MBR);
+            self.unclaimed_deposits
+                .set(self.unclaimed_deposits.value() + INFERENCE_TICKET_MBR);
         }
         if info.pool == 0 {
             if self.can_receive(info.payer, info.asset) {
@@ -481,7 +479,7 @@ impl InferenceNetwork {
     fn escrow_opt_in_cost(&self, asset: u64) -> u64 {
         global::asset_opt_in_min_balance()
             * split_opt_in_count(
-                AppId(self.akitaDAOEscrow().value().app).address(),
+                AppId(self.akita_dao_escrow().value().app).address(),
                 AssetId(asset),
             )
     }
@@ -491,9 +489,9 @@ impl InferenceNetwork {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, admin: Address) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
         self.admin.set(admin);
-        self.akitaDAOEscrow().set(EscrowConfig {
+        self.akita_dao_escrow().set(EscrowConfig {
             name: String::empty(),
             app: 0,
         });
@@ -502,9 +500,9 @@ impl InferenceNetwork {
             settleWindow: 3_600,
             openRegistration: false,
         });
-        self.providerCount.set(0);
-        self.ticketCount.set(0);
-        self.poolCount.set(0);
+        self.provider_count.set(0);
+        self.ticket_count.set(0);
+        self.pool_count.set(0);
     }
 
     // ---- admin ----
@@ -520,7 +518,7 @@ impl InferenceNetwork {
         self.require_admin();
         avm_sdk::logged_assert!(
             !settings.openRegistration
-                || get_inference_fees(self.akitaDAO().value()).providerBond > 0,
+                || get_inference_fees(self.akita_dao().value()).providerBond > 0,
             "errInnb"
         );
         avm_sdk::logged_assert!(
@@ -620,7 +618,7 @@ impl InferenceNetwork {
 
     #[avm_sdk::method]
     pub fn optInDaoEscrow(&self, payment: PaymentTxn, asset: u64) {
-        avm_sdk::logged_assert!(self.akitaDAOEscrow().value().app != 0, "errInne");
+        avm_sdk::logged_assert!(self.akita_dao_escrow().value().app != 0, "errInne");
         let cost = self.escrow_opt_in_cost(asset);
         self.require_storage_payment(payment, cost);
         if cost > 0 {
@@ -630,7 +628,7 @@ impl InferenceNetwork {
 
     #[avm_sdk::method]
     pub fn sweepFees(&self, asset: u64) -> u64 {
-        let escrow_id = self.akitaDAOEscrow().value().app;
+        let escrow_id = self.akita_dao_escrow().value().app;
         let condition = if escrow_id != 0 {
             if asset == 0 {
                 true
@@ -649,8 +647,8 @@ impl InferenceNetwork {
             a
         });
         if asset == 0 {
-            fees = fees + self.unclaimedDeposits.value();
-            self.unclaimedDeposits.set(0);
+            fees = fees + self.unclaimed_deposits.value();
+            self.unclaimed_deposits.set(0);
         }
         let escrow_addr = AppId(escrow_id).address();
         self.send(escrow_addr, asset, fees);
@@ -669,7 +667,7 @@ impl InferenceNetwork {
         metadata: String,
     ) -> u64 {
         let settings = self.settings.value();
-        let bondAsset = get_akita_assets(self.akitaDAO().value()).akta;
+        let bondAsset = get_akita_assets(self.akita_dao().value()).akta;
         avm_sdk::logged_assert!(
             claimer != Address::zero() && payout != Address::zero(),
             "errInza"
@@ -679,15 +677,15 @@ impl InferenceNetwork {
             INFERENCE_PROVIDER_MBR + self.metadata_cost(metadata),
         );
         let amount = self.receive(bond, bondAsset);
-        let floor = get_inference_fees(self.akitaDAO().value()).providerBond;
+        let floor = get_inference_fees(self.akita_dao().value()).providerBond;
         avm_sdk::logged_assert!(amount >= floor, "errInbl");
         avm_sdk::logged_assert!(
             !settings.openRegistration || floor > 0,
             "errInnb"
         );
 
-        let id = self.providerCount.value() + 1;
-        self.providerCount.set(id);
+        let id = self.provider_count.value() + 1;
+        self.provider_count.set(id);
         let status = if settings.openRegistration {
             PROVIDER_ACTIVE
         } else {
@@ -870,8 +868,8 @@ impl InferenceNetwork {
                 && TransactionBase::rekey_to(payment) == Address::zero(),
             "errInbp"
         );
-        let id = self.poolCount.value() + 1;
-        self.poolCount.set(id);
+        let id = self.pool_count.value() + 1;
+        self.pool_count.set(id);
         self.pools.set(
             id,
             Pool {
@@ -928,16 +926,16 @@ impl InferenceNetwork {
     ) {
         let info = self.require_sponsor(pool);
         let key = PoolProviderKey { pool, provider };
-        let listed = self.poolProviders.exists(key);
+        let listed = self.pool_providers.exists(key);
         if allowed && !listed {
             let _ = self.must_get_provider(provider);
             self.require_storage_payment(payment, INFERENCE_POOL_PROVIDER_MBR);
-            self.poolProviders.set(key, 1);
+            self.pool_providers.set(key, 1);
             return;
         }
         self.require_storage_payment(payment, 0);
         if !allowed && listed {
-            self.poolProviders.delete(key);
+            self.pool_providers.delete(key);
             AbiPayment::new(info.sponsor, INFERENCE_POOL_PROVIDER_MBR).submit();
         }
     }
@@ -973,7 +971,7 @@ impl InferenceNetwork {
         let who = self.wallet_principal(wallet);
         let ctx = (who.principal, who.wallet, who.spender);
         avm_sdk::logged_assert!(
-            ctx_owns_of(self.akitaDAO().value(), ctx, subscription.address),
+            ctx_owns_of(self.akita_dao().value(), ctx, subscription.address),
             "errInpd"
         );
         self.require_storage_payment(payment, INFERENCE_TICKET_MBR);
@@ -1009,13 +1007,13 @@ impl InferenceNetwork {
         avm_sdk::logged_assert!(
             memberWallet != 0
                 && member == AppId(memberWallet).address()
-                && owns_at_rest_of(self.akitaDAO().value(), memberWallet, member),
+                && owns_at_rest_of(self.akita_dao().value(), memberWallet, member),
             "errInwl"
         );
         avm_sdk::logged_assert!(
             subscription.address == member
                 || owns_at_rest_of(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     memberWallet,
                     subscription.address
                 ),
@@ -1135,7 +1133,7 @@ impl InferenceNetwork {
 
     #[avm_sdk::method(readonly)]
     pub fn poolPays(&self, pool: u64, provider: u64) -> bool {
-        self.poolProviders
+        self.pool_providers
             .exists(PoolProviderKey { pool, provider })
     }
 

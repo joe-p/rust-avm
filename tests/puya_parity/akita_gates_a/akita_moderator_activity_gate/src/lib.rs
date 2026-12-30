@@ -36,13 +36,13 @@ impl GateBaseState for ModeratorActivityGate {}
 impl ModeratorActivityGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("(uint64,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("(uint64,uint64)"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn activity_gate(&self, user: Address, min_actions: u64, epochs_back: u64) -> bool {
-        let moderation = social_app_list_moderation_id(self.akitaDAO().value());
+        let moderation = social_app_list_moderation_id(self.akita_dao().value());
         let (exists, _last_active, _epoch, actions, previous_actions): (
             bool,
             u64,
@@ -68,7 +68,7 @@ impl ModeratorActivityGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

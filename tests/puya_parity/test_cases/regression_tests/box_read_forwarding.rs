@@ -27,17 +27,11 @@ pub struct NativeOuter {
 
 #[avm_sdk::contract]
 pub struct BoxReadForwarding {
-    #[state(key = "b")]
     b: BoxRef,
-    #[state(key = "a")]
     a: StateBox<UInt64Array>,
-    #[state(key = "d")]
     d: StateBox<Inner>,
-    #[state(key = "t")]
     t: StateBox<Array<u64>>,
-    #[state(key = "n")]
     n: StateBox<NativeInner>,
-    #[state(key = "o")]
     o: StateBox<NativeOuter>,
 }
 

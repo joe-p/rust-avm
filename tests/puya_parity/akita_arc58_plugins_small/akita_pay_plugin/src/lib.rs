@@ -47,10 +47,9 @@ struct Limits {
 
 #[avm_sdk::contract(name = "PayPlugin", avm_version = "13", autosalt = "false")]
 pub struct PayPlugin {
-    #[state(key = "registry")]
     registry: GlobalState<AppId>,
-    #[state(key = "policy_format")]
-    policyFormat: GlobalState<u64>,
+    #[state(name = "policyFormat")]
+    policy_format: GlobalState<u64>,
 }
 
 #[avm_sdk::contract(name = "PayPlugin")]
@@ -59,7 +58,7 @@ impl PayPlugin {
     pub fn create(&self, registry: AppId) {
         avm_sdk::logged_assert!(registry.0 > 0, "errMreg");
         self.registry.set(registry);
-        self.policyFormat.set(PAY_POLICY_FORMAT_MERKLE);
+        self.policy_format.set(PAY_POLICY_FORMAT_MERKLE);
     }
 
     fn opened_as_admin(&self, wallet: AppId, key: PluginKey) -> bool {

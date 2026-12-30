@@ -28,7 +28,6 @@ pub struct ListingValue {
 
 #[avm_sdk::contract]
 pub struct DigitalMarketplaceWithImmStruct {
-    #[state(key_prefix = "listings")]
     listings: BoxMap<ListingKey, ListingValue>,
 }
 

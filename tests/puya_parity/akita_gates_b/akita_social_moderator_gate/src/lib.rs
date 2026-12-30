@@ -39,13 +39,13 @@ impl GateBaseState for SocialModeratorGate {}
 impl SocialModeratorGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("(uint8,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("(uint8,uint64)"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn moderator_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
-        let moderation = social_app_list_moderation_id(self.akitaDAO().value());
+        let moderation = social_app_list_moderation_id(self.akita_dao().value());
         let (exists, last_active): (bool, u64) =
             AbiCall::new(AppId(moderation), MODERATOR_META_SELECTOR)
                 .args((user,))
@@ -64,7 +64,7 @@ impl SocialModeratorGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

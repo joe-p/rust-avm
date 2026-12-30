@@ -24,13 +24,9 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "SocialClaim",
 )]
 pub struct SocialClaim {
-    #[state(key = "welcome")]
     welcome: GlobalState<AppId>,
-    #[state(key = "pay")]
     pay: GlobalState<AppId>,
-    #[state(key = "attestor")]
     attestor: GlobalState<FixedBytes<32>>,
-    #[state(key = "manager")]
     manager: GlobalState<Address>,
     #[state(key_prefix = "p")]
     pending: BoxMap<FixedBytes<32>, u64>,

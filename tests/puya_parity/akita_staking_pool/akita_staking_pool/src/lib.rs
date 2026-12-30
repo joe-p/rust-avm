@@ -44,69 +44,62 @@ const SEL_ADD_REWARD: &[u8; 4] =
     name = "StakingPool",
 )]
 pub struct StakingPool {
-    #[state(key = "status")]
     status: GlobalState<arc4::UInt8>,
-    #[state(key = "title")]
     title: GlobalState<String>,
-    #[state(key = "type")]
     r#type: GlobalState<arc4::UInt8>,
-    #[state(key = "signup_timestamp")]
-    signupTimestamp: GlobalState<u64>,
-    #[state(key = "allow_late_signups")]
-    allowLateSignups: GlobalState<bool>,
-    #[state(key = "start_timestamp")]
-    startTimestamp: GlobalState<u64>,
-    #[state(key = "end_timestamp")]
-    endTimestamp: GlobalState<u64>,
-    #[state(key = "max_entries")]
-    maxEntries: GlobalState<u64>,
-    #[state(key = "entry_count")]
-    entryID: GlobalState<u64>,
-    #[state(key = "live_entries")]
-    liveEntries: GlobalState<u64>,
-    #[state(key = "reward_count")]
-    rewardID: GlobalState<u64>,
-    #[state(key = "stake_key")]
-    stakeKey: GlobalState<RootKey>,
-    #[state(key = "minimum_stake_amount")]
-    minimumStakeAmount: GlobalState<u64>,
-    #[state(key = "gate_id")]
-    gateID: GlobalState<u64>,
-    #[state(key = "creator")]
+    #[state(name = "signupTimestamp")]
+    signup_timestamp: GlobalState<u64>,
+    #[state(name = "allowLateSignups")]
+    allow_late_signups: GlobalState<bool>,
+    #[state(name = "startTimestamp")]
+    start_timestamp: GlobalState<u64>,
+    #[state(name = "endTimestamp")]
+    end_timestamp: GlobalState<u64>,
+    #[state(name = "maxEntries")]
+    max_entries: GlobalState<u64>,
+    #[state(key = "entry_count", name = "entryID")]
+    entry_id: GlobalState<u64>,
+    #[state(name = "liveEntries")]
+    live_entries: GlobalState<u64>,
+    #[state(key = "reward_count", name = "rewardID")]
+    reward_id: GlobalState<u64>,
+    #[state(name = "stakeKey")]
+    stake_key: GlobalState<RootKey>,
+    #[state(name = "minimumStakeAmount")]
+    minimum_stake_amount: GlobalState<u64>,
+    #[state(name = "gateID")]
+    gate_id: GlobalState<u64>,
     creator: GlobalState<Address>,
-    #[state(key = "marketplace")]
     marketplace: GlobalState<Address>,
-    #[state(key = "marketplace_royalties")]
-    marketplaceRoyalties: GlobalState<u64>,
-    #[state(key = "akita_royalty")]
-    akitaRoyalty: GlobalState<u64>,
-    #[state(key = "salt")]
+    #[state(name = "marketplaceRoyalties")]
+    marketplace_royalties: GlobalState<u64>,
+    #[state(name = "akitaRoyalty")]
+    akita_royalty: GlobalState<u64>,
     salt: GlobalState<FixedBytes<32>>,
-    #[state(key = "pv")]
-    principalVersion: GlobalState<u64>,
-    #[state(key = "funder")]
+    #[state(key = "pv", name = "principalVersion")]
+    principal_version: GlobalState<u64>,
     funder: GlobalState<FunderInfo>,
 
     #[state(key_prefix = "e")]
     entries: BoxMap<u64, EntryData>,
     #[state(key_prefix = "u")]
     uniques: BoxMap<Address, u64>,
-    #[state(key_prefix = "a")]
-    entriesByAddress: BoxMap<EntryKey, u64>,
+    #[state(key_prefix = "a", name = "entriesByAddress")]
+    entries_by_address: BoxMap<EntryKey, u64>,
     #[state(key_prefix = "r")]
     rewards: BoxMap<u64, Reward>,
     #[state(key_prefix = "d")]
     disbursements: BoxMap<u64, FixedBytes<0>>,
-    #[state(key = "x")]
-    activeRounds: Box<u64>,
+    #[state(key = "x", name = "activeRounds")]
+    active_rounds: Box<u64>,
     #[state(key_prefix = "b")]
     budgets: BoxMap<u64, u64>,
     #[state(key_prefix = "c")]
     committed: BoxMap<u64, u64>,
-    #[state(key_prefix = "p")]
-    roundPaid: BoxMap<u64, u64>,
-    #[state(key_prefix = "w")]
-    roundRewards: BoxMap<u64, u64>,
+    #[state(key_prefix = "p", name = "roundPaid")]
+    round_paid: BoxMap<u64, u64>,
+    #[state(key_prefix = "w", name = "roundRewards")]
+    round_rewards: BoxMap<u64, u64>,
     #[state(key_prefix = "i")]
     principals: BoxMap<Address, StoredPrincipal>,
 }
@@ -123,24 +116,24 @@ impl StakingPool {
     // ========================================================================
 
     fn liveEntryCount(&self) -> u64 {
-        let (value, exists) = self.liveEntries.maybe();
+        let (value, exists) = self.live_entries.maybe();
         if exists { value } else { 0 }
     }
 
     fn newEntryID(&self) -> u64 {
-        let id = self.entryID.value();
-        self.entryID.set(id + 1);
+        let id = self.entry_id.value();
+        self.entry_id.set(id + 1);
         id
     }
 
     fn newRewardID(&self) -> u64 {
-        let id = self.rewardID.value();
-        self.rewardID.set(id + 1);
+        let id = self.reward_id.value();
+        self.reward_id.set(id + 1);
         id
     }
 
     fn openRounds(&self) -> u64 {
-        let (n, exists) = self.activeRounds.maybe();
+        let (n, exists) = self.active_rounds.maybe();
         if exists { n } else { 0 }
     }
 
@@ -149,15 +142,15 @@ impl StakingPool {
     }
 
     fn openRound(&self) {
-        self.activeRounds.set(self.openRounds() + 1);
+        self.active_rounds.set(self.openRounds() + 1);
     }
 
     fn releaseRound(&self) {
         let n = self.openRounds();
         if n > 1 {
-            self.activeRounds.set(n - 1);
+            self.active_rounds.set(n - 1);
         } else if n == 1 {
-            let _ = self.activeRounds.delete();
+            let _ = self.active_rounds.delete();
         }
     }
 
@@ -194,9 +187,9 @@ impl StakingPool {
     }
 
     fn addRoundPaid(&self, rewardID: u64, amount: u64) {
-        let (paid, tracked) = self.roundPaid.maybe(rewardID);
+        let (paid, tracked) = self.round_paid.maybe(rewardID);
         if tracked {
-            self.roundPaid.set(rewardID, paid + amount);
+            self.round_paid.set(rewardID, paid + amount);
         }
     }
 
@@ -224,7 +217,7 @@ impl StakingPool {
     }
 
     fn isEnded(&self) -> bool {
-        let end = self.endTimestamp.value();
+        let end = self.end_timestamp.value();
         end != 0 && global::latest_timestamp() > end
     }
 
@@ -270,11 +263,11 @@ impl StakingPool {
         qualifiedStakers: u64,
     ) -> u64 {
         let mut amount = self.roundRequirement(distribution, rate, qualifiedStakers);
-        amount = calc_percent(amount, self.akitaRoyalty.value());
+        amount = calc_percent(amount, self.akita_royalty.value());
         if amount == 0 {
             return 0;
         }
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let escrow_addr = AppId(escrow.app).address();
         if asset == 0 {
             AbiPayment::new(escrow_addr, amount).submit();
@@ -287,7 +280,7 @@ impl StakingPool {
 
     fn batchEnd(&self, cursor: u64, iterationAmount: u64) -> u64 {
         let end = cursor + iterationAmount;
-        let entry_id = self.entryID.value();
+        let entry_id = self.entry_id.value();
         if end > entry_id { entry_id } else { end }
     }
 
@@ -331,7 +324,7 @@ impl StakingPool {
         reward.qualifiedStake += total;
         reward.disbursementCursor = end;
 
-        let entry_id = self.entryID.value();
+        let entry_id = self.entry_id.value();
         if end < entry_id {
             self.rewards.set(rewardID, reward);
             return;
@@ -350,7 +343,7 @@ impl StakingPool {
         );
         if reward.distribution == DISTRIBUTION_TYPE_EVEN {
             let adjusted = (reward.rate
-                - calc_percent(required, self.akitaRoyalty.value()))
+                - calc_percent(required, self.akita_royalty.value()))
                 / reward.qualifiedStakers;
             if adjusted == 0 {
                 self.rewards.set(rewardID, reward);
@@ -415,7 +408,7 @@ impl StakingPool {
             reward.qualifiedStakers,
         );
         self.debitBudget(rewardID, reward.asset, reward.royaltyAmount);
-        self.roundPaid.set(rewardID, 0);
+        self.round_paid.set(rewardID, 0);
 
         self.rewards.set(rewardID, reward);
         self.assertAlgoReservesCovered();
@@ -524,7 +517,7 @@ impl StakingPool {
         self.addRoundPaid(rewardID, sum);
 
         let mut reward = self.rewards.get(rewardID);
-        if end >= self.entryID.value() {
+        if end >= self.entry_id.value() {
             reward.phase = DISBURSEMENT_PHASE_FINALIZATION;
             reward.disbursementCursor = 1;
         } else {
@@ -547,7 +540,7 @@ impl StakingPool {
         let mut allocations = DynamicArray::<UserAllocation>::new();
         let mut sum = 0u64;
         while steps < iterationAmount && ticket < ticketCount {
-            logged_assert!(id < self.entryID.value(), "errShfx");
+            logged_assert!(id < self.entry_id.value(), "errShfx");
             steps += 1;
             if self.entries.exists(id) {
                 let entry = self.entries.get(id);
@@ -613,7 +606,7 @@ impl StakingPool {
             };
         }
 
-        let staking_app = get_akita_app_list(self.akitaDAO().value()).staking;
+        let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
         if poolType == POOL_STAKING_TYPE_SOFT as u64 {
             let (valid, balance): (bool, u64) =
                 AbiCall::new(AppId(staking_app), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE)
@@ -665,7 +658,7 @@ impl StakingPool {
 
     fn getLatestWindowStart(&self, interval: u64) -> u64 {
         let latest = global::latest_timestamp();
-        latest - ((latest - self.startTimestamp.value()) % interval)
+        latest - ((latest - self.start_timestamp.value()) % interval)
     }
 
     fn validWindow(&self, interval: u64, last: u64) -> bool {
@@ -682,7 +675,7 @@ impl StakingPool {
             };
         } else if poolType == POOL_STAKING_TYPE_HEARTBEAT as u64 {
             let entry = self.entries.get(id);
-            let staking_app = get_akita_app_list(self.akitaDAO().value()).staking;
+            let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
             let avg: u64 = AbiCall::new(
                 AppId(staking_app),
                 SEL_STAKING_GET_HEARTBEAT_AVERAGE,
@@ -707,7 +700,7 @@ impl StakingPool {
     }
 
     fn createRewards(&self, title: String, timeToUnlock: u64, expiration: u64) -> u64 {
-        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
+        let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
         let rewards_addr = AppId(rewards_app).address();
         let reward_mbr = MIN_DISBURSEMENTS_MBR + (BOX_COST_PER_BYTE * title.as_bytes().len());
         abi_call_pay_ret::<(String, u64, u64, String), u64>(
@@ -720,7 +713,7 @@ impl StakingPool {
     }
 
     fn fundRewardMbrCredits(&self, disbursementID: u64, allocationCount: u64) {
-        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
+        let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
         let rewards_addr = AppId(rewards_app).address();
         let mbr_amount = USER_ALLOCATION_MBR * allocationCount;
         if mbr_amount == 0 {
@@ -745,7 +738,7 @@ impl StakingPool {
         if allocations.len() == 0 {
             return;
         }
-        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
+        let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
         let rewards_addr = AppId(rewards_app).address();
         if asset == 0 {
             abi_call_pay_void(
@@ -768,8 +761,8 @@ impl StakingPool {
     }
 
     fn settleDisbursement(&self, rewardID: u64, disbursementID: u64, expiration: u64) {
-        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
-        let (paid, tracked) = self.roundPaid.maybe(rewardID);
+        let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
+        let (paid, tracked) = self.round_paid.maybe(rewardID);
         if tracked && paid == 0 {
             AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
                 .args((disbursementID,))
@@ -790,7 +783,7 @@ impl StakingPool {
         AbiCall::new(AppId(rewards_app), SEL_REWARDS_FINALIZE_DISBURSEMENT)
             .args((disbursementID,))
             .submit();
-        self.roundRewards.set(disbursementID, rewardID);
+        self.round_rewards.set(disbursementID, rewardID);
     }
 
     fn closeRound(&self, rewardID: u64) {
@@ -810,8 +803,8 @@ impl StakingPool {
         };
         reward.winningTickets = DynamicArray::new();
         self.rewards.set(rewardID, reward);
-        if self.roundPaid.exists(rewardID) {
-            let _ = self.roundPaid.delete(rewardID);
+        if self.round_paid.exists(rewardID) {
+            let _ = self.round_paid.delete(rewardID);
         }
         self.releaseRound();
     }
@@ -819,7 +812,7 @@ impl StakingPool {
     fn validateReward(&self, reward: AddRewardParams) {
         if reward.distribution == DISTRIBUTION_TYPE_PERCENTAGE {
             logged_assert!(
-                self.stakeKey.value().address != Address::zero(),
+                self.stake_key.value().address != Address::zero(),
                 "errSkyr"
             );
         }
@@ -840,7 +833,7 @@ impl StakingPool {
         }
         if reward.distribution == DISTRIBUTION_TYPE_EVEN {
             logged_assert!(
-                self.maxEntries.value() <= reward.rate,
+                self.max_entries.value() <= reward.rate,
                 "errMegr"
             );
         }
@@ -889,7 +882,7 @@ impl StakingPool {
                 asset: entry.0,
             };
             logged_assert!(
-                !self.entriesByAddress.exists(key),
+                !self.entries_by_address.exists(key),
                 "errEexs"
             );
             total += byAddressMbr;
@@ -918,12 +911,12 @@ impl StakingPool {
     }
 
     fn legacyEnterCost(&self, address: Address, entries: DynamicArray<StakeEntry>) -> u64 {
-        if self.gateID.value() == 0 {
+        if self.gate_id.value() == 0 {
             return self.exactEnterCost(address, entries, DynamicArray::new(), 0);
         }
         let mut pair_wallet = 0u64;
         if entries.len() > 0 && !self.principals.exists(address) {
-            pair_wallet = legacy_wallet_of(self.akitaDAO().value(), address).0;
+            pair_wallet = legacy_wallet_of(self.akita_dao().value(), address).0;
         }
         self.getEnterCost(
             address,
@@ -945,9 +938,9 @@ impl StakingPool {
     ) {
         logged_assert!(self.signUpsOpen(), "errSuno");
         self.assertNoOpenRound();
-        if self.maxEntries.value() != 0 {
+        if self.max_entries.value() != 0 {
             logged_assert!(
-                self.liveEntryCount() + entries.len() <= self.maxEntries.value(),
+                self.liveEntryCount() + entries.len() <= self.max_entries.value(),
                 "errPmer"
             );
         }
@@ -1023,10 +1016,10 @@ impl StakingPool {
             );
         }
 
-        let stakeKey = self.stakeKey.value();
+        let stakeKey = self.stake_key.value();
         let address = stakeKey.address;
         let name = stakeKey.name;
-        let staking_app = get_akita_app_list(self.akitaDAO().value()).staking;
+        let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
         let staking_addr = AppId(staking_app).address();
         let poolType = self.r#type.value().as_u64();
 
@@ -1046,7 +1039,7 @@ impl StakingPool {
             } else {
                 logged_assert!(quantity > 0, "errIqty");
                 logged_assert!(
-                    quantity >= self.minimumStakeAmount.value(),
+                    quantity >= self.minimum_stake_amount.value(),
                     "errQbms"
                 );
             }
@@ -1055,7 +1048,7 @@ impl StakingPool {
                 let leaf = FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
                     intrinsics::sha256(Bytes::from_u64(asset)),
                 ));
-                let meta_app = get_akita_app_list(self.akitaDAO().value()).metaMerkles;
+                let meta_app = get_akita_app_list(self.akita_dao().value()).metaMerkles;
                 let verified: bool = AbiCall::new(AppId(meta_app), SEL_META_VERIFY)
                     .args((address, name, leaf, proof, MERKLE_TREE_TYPE_ASSET))
                     .submit_ret::<bool>();
@@ -1084,7 +1077,7 @@ impl StakingPool {
                 asset,
             };
             logged_assert!(
-                !self.entriesByAddress.exists(a_key),
+                !self.entries_by_address.exists(a_key),
                 "errEexs"
             );
 
@@ -1107,7 +1100,7 @@ impl StakingPool {
             }
 
             let entry_id = self.newEntryID();
-            self.liveEntries.set(self.liveEntryCount() + 1);
+            self.live_entries.set(self.liveEntryCount() + 1);
             self.entries.set(
                 entry_id,
                 EntryData {
@@ -1120,7 +1113,7 @@ impl StakingPool {
                     heldOut: false,
                 },
             );
-            self.entriesByAddress.set(a_key, entry_id);
+            self.entries_by_address.set(a_key, entry_id);
             let (count, entered) = self.uniques.maybe(sender);
             self.uniques.set(sender, if entered { count + 1 } else { 1 });
             i += 1;
@@ -1186,13 +1179,13 @@ impl StakingPool {
         akitaDAO: u64,
         akitaDAOEscrow: EscrowConfig,
     ) {
-        self.signupTimestamp.set(0);
-        self.allowLateSignups.set(false);
-        self.startTimestamp.set(0);
-        self.endTimestamp.set(0);
-        self.entryID.set(1);
-        self.liveEntries.set(0);
-        self.rewardID.set(1);
+        self.signup_timestamp.set(0);
+        self.allow_late_signups.set(false);
+        self.start_timestamp.set(0);
+        self.end_timestamp.set(0);
+        self.entry_id.set(1);
+        self.live_entries.set(0);
+        self.reward_id.set(1);
 
         self.status.set(arc4::UInt8::from_u64(POOL_STATUS_DRAFT as u64));
         self.title.set(title);
@@ -1200,16 +1193,16 @@ impl StakingPool {
         self.creator.set(creator);
         self.funder.set(funder);
         self.marketplace.set(marketplace);
-        self.stakeKey.set(stakeKey);
-        self.minimumStakeAmount.set(minimumStakeAmount);
-        self.allowLateSignups.set(allowLateSignups);
-        self.gateID.set(gateID);
-        self.maxEntries.set(maxEntries);
+        self.stake_key.set(stakeKey);
+        self.minimum_stake_amount.set(minimumStakeAmount);
+        self.allow_late_signups.set(allowLateSignups);
+        self.gate_id.set(gateID);
+        self.max_entries.set(maxEntries);
         self.salt
             .set(FixedBytes::<32>::from_bytes_unchecked(tx::tx_id()));
-        self.principalVersion.set(POOL_PRINCIPAL_VERSION);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.principal_version.set(POOL_PRINCIPAL_VERSION);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     #[avm_sdk::method]
@@ -1218,7 +1211,7 @@ impl StakingPool {
             global::caller_application_address() == global::creator_address(),
             "errFoin"
         );
-        self.akitaRoyalty.set(akitaRoyalty);
+        self.akita_royalty.set(akitaRoyalty);
     }
 
     #[avm_sdk::method(allow_actions = ["DeleteApplication"])]
@@ -1256,10 +1249,10 @@ impl StakingPool {
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         let mut optin_mbr = global::asset_opt_in_min_balance();
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let escrow_addr = AppId(escrow.app).address();
         if !is_opted_in(escrow_addr, asset) {
-            let count = split_opt_in_count(self.akitaDAO().value(), escrow_addr, asset);
+            let count = split_opt_in_count(self.akita_dao().value(), escrow_addr, asset);
             optin_mbr += global::asset_opt_in_min_balance() * count;
         }
         let rewards_mbr = rewards_mbr(WINNER_COUNT_CAP) * 2;
@@ -1282,8 +1275,8 @@ impl StakingPool {
 
     fn optAkitaEscrowInAndSend(&self, asset: u64, amount: u64) -> u64 {
         opt_akita_escrow_in_and_send(
-            self.akitaDAO().value(),
-            self.akitaDAOEscrow().value(),
+            self.akita_dao().value(),
+            self.akita_dao_escrow().value(),
             asset,
             amount,
         )
@@ -1360,7 +1353,7 @@ impl StakingPool {
         logged_assert!(assetXfer.asset_amount() > 0, "errIxfr");
         self.addReward(payment, reward);
         self.creditBudget(
-            self.rewardID.value() - 1,
+            self.reward_id.value() - 1,
             reward.asset,
             assetXfer.asset_amount(),
         );
@@ -1430,7 +1423,7 @@ impl StakingPool {
         let latest = global::latest_timestamp();
         logged_assert!(
             signupTimestamp > latest
-                || (signupTimestamp == 0 && self.allowLateSignups.value()),
+                || (signupTimestamp == 0 && self.allow_late_signups.value()),
             "errIsut"
         );
         let mut start = startTimestamp;
@@ -1439,7 +1432,7 @@ impl StakingPool {
         }
         if start == 0 {
             logged_assert!(
-                signupTimestamp == 0 && self.allowLateSignups.value(),
+                signupTimestamp == 0 && self.allow_late_signups.value(),
                 "errIszl"
             );
             start = latest;
@@ -1450,9 +1443,9 @@ impl StakingPool {
                 "errIett"
             );
         }
-        self.signupTimestamp.set(signupTimestamp);
-        self.startTimestamp.set(start);
-        self.endTimestamp.set(endTimestamp);
+        self.signup_timestamp.set(signupTimestamp);
+        self.start_timestamp.set(start);
+        self.end_timestamp.set(endTimestamp);
         self.status.set(arc4::UInt8::from_u64(POOL_STATUS_FINAL as u64));
     }
 
@@ -1463,8 +1456,8 @@ impl StakingPool {
             self.status.value().as_u64() == POOL_STATUS_FINAL as u64,
             "errPmbd"
         );
-        logged_assert!(self.endTimestamp.value() == 0, "errIett");
-        self.endTimestamp
+        logged_assert!(self.end_timestamp.value() == 0, "errIett");
+        self.end_timestamp
             .set(global::latest_timestamp() + END_POOL_GRACE_PERIOD);
     }
 
@@ -1476,11 +1469,11 @@ impl StakingPool {
         entries: DynamicArray<StakeEntry>,
         wallet: u64,
     ) {
-        let p = principal_of(self.akitaDAO().value(), wallet);
-        logged_assert!(self.gateID.value() != 0, "errGins");
+        let p = principal_of(self.akita_dao().value(), wallet);
+        logged_assert!(self.gate_id.value() != 0, "errGins");
         let ctx: GateCtx = (p.principal, p.wallet, p.spender);
         logged_assert!(
-            gate_check_ctx(gateTxn, self.akitaDAO().value(), ctx, self.gateID.value()),
+            gate_check_ctx(gateTxn, self.akita_dao().value(), ctx, self.gate_id.value()),
             "errFgte"
         );
         self.createPoolEntries(
@@ -1500,11 +1493,11 @@ impl StakingPool {
         gateTxn: AppCallTxn,
         entries: DynamicArray<StakeEntry>,
     ) {
-        let wallet = legacy_wallet_of(self.akitaDAO().value(), tx::sender());
+        let wallet = legacy_wallet_of(self.akita_dao().value(), tx::sender());
         let origin = legacy_origin_or_txn_sender(wallet);
-        logged_assert!(self.gateID.value() != 0, "errGins");
+        logged_assert!(self.gate_id.value() != 0, "errGins");
         logged_assert!(
-            gate_check(gateTxn, self.akitaDAO().value(), origin, self.gateID.value()),
+            gate_check(gateTxn, self.akita_dao().value(), origin, self.gate_id.value()),
             "errFgte"
         );
         self.createPoolEntries(
@@ -1519,7 +1512,7 @@ impl StakingPool {
 
     #[avm_sdk::method]
     pub fn enter(&self, payment: PaymentTxn, entries: DynamicArray<StakeEntry>) {
-        logged_assert!(self.gateID.value() == 0, "errGist");
+        logged_assert!(self.gate_id.value() == 0, "errGist");
         self.createPoolEntries(
             payment,
             entries,
@@ -1538,11 +1531,11 @@ impl StakingPool {
             "errNent"
         );
         let key = EntryKey { address, asset };
-        logged_assert!(self.entriesByAddress.exists(key), "errEnfd");
-        let id = self.entriesByAddress.get(key);
+        logged_assert!(self.entries_by_address.exists(key), "errEnfd");
+        let id = self.entries_by_address.get(key);
 
         let mut refund = POOL_ENTRIES_MBR + POOL_ENTRIES_BY_ADDRESS_MBR;
-        let _ = self.entriesByAddress.delete(key);
+        let _ = self.entries_by_address.delete(key);
         if self.entries.exists(id) {
             let entry = self.entries.get(id);
             if !entry.legacyCharged {
@@ -1553,7 +1546,7 @@ impl StakingPool {
             let _ = self.entries.delete(id);
             let live = self.liveEntryCount();
             if live > 0 {
-                self.liveEntries.set(live - 1);
+                self.live_entries.set(live - 1);
             }
         }
 
@@ -1574,7 +1567,7 @@ impl StakingPool {
         }
 
         if self.r#type.value().as_u64() == POOL_STAKING_TYPE_SOFT as u64 {
-            let staking = get_akita_app_list(self.akitaDAO().value()).staking;
+            let staking = get_akita_app_list(self.akita_dao().value()).staking;
             AbiCall::new(AppId(staking), SEL_STAKING_RECLAIM_APP_STAKE)
                 .args((address, asset))
                 .submit();
@@ -1661,7 +1654,7 @@ impl StakingPool {
                 >= reward.activeDisbursementRoundStart + BEACON_LAG_ROUNDS,
             "errBnrd"
         );
-        let beacon_app = get_other_app_list(self.akitaDAO().value()).vrfBeacon;
+        let beacon_app = get_other_app_list(self.akita_dao().value()).vrfBeacon;
         let seed: Bytes = AbiCall::new(AppId(beacon_app), SEL_BEACON_GET)
             .args((
                 reward.activeDisbursementRoundStart,
@@ -1674,7 +1667,7 @@ impl StakingPool {
                     >= reward.activeDisbursementRoundStart + BEACON_MAX_WAIT_ROUNDS,
                 "errBnrd"
             );
-            let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
+            let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
             AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
                 .args((reward.activeDisbursementID,))
                 .submit();
@@ -1746,7 +1739,7 @@ impl StakingPool {
 
     #[avm_sdk::method]
     pub fn abortRound(&self, rewardID: u64, mode: u64) {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let dao_wallet = get_akita_dao_wallet(dao);
         let dao_wallet_addr = AppId(dao_wallet).address();
         logged_assert!(
@@ -1785,7 +1778,7 @@ impl StakingPool {
                 AbiCall::new(AppId(rewards_app), SEL_REWARDS_FINALIZE_DISBURSEMENT)
                     .args((reward.activeDisbursementID,))
                     .submit();
-                self.roundRewards
+                self.round_rewards
                     .set(reward.activeDisbursementID, rewardID);
             } else {
                 logged_assert!(mode == ABORT_CLOSE, "errIdph");
@@ -1805,11 +1798,11 @@ impl StakingPool {
         close: bool,
     ) {
         logged_assert!(
-            self.roundRewards.exists(disbursementID),
+            self.round_rewards.exists(disbursementID),
             "errRnfd"
         );
-        let rewardID = self.roundRewards.get(disbursementID);
-        let rewards_app = get_akita_app_list(self.akitaDAO().value()).rewards;
+        let rewardID = self.round_rewards.get(disbursementID);
+        let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
 
         if reclaims.len() > 0 {
             let mut asset = 0u64;
@@ -1841,7 +1834,7 @@ impl StakingPool {
             AbiCall::new(AppId(rewards_app), SEL_REWARDS_CLOSE_DISBURSEMENT)
                 .args((disbursementID,))
                 .submit();
-            let _ = self.roundRewards.delete(disbursementID);
+            let _ = self.round_rewards.delete(disbursementID);
         }
     }
 
@@ -1849,28 +1842,28 @@ impl StakingPool {
     pub fn check(&self, address: Address, asset: u64) -> ObjectC3416591 {
         self.assertNoOpenRound();
         let key = EntryKey { address, asset };
-        let id = self.entriesByAddress.get(key);
+        let id = self.entries_by_address.get(key);
         self.checkByID(id, 0)
     }
 
     #[avm_sdk::method]
     pub fn gateCheck(&self, address: Address, asset: u64) {
-        logged_assert!(self.gateID.value() != 0, "errGins");
+        logged_assert!(self.gate_id.value() != 0, "errGins");
         self.assertNoOpenRound();
         let key = EntryKey { address, asset };
-        let id = self.entriesByAddress.get(key);
+        let id = self.entries_by_address.get(key);
 
         let mut ctx: GateCtx = (address, 0, address);
         if self.principals.exists(address) {
             let pair = self.principals.get(address);
             ctx = (
                 at_rest_principal_of(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     address,
                     pair.wallet,
                     pair.principal,
                 ),
-                if owns_at_rest_of(self.akitaDAO().value(), pair.wallet, address) {
+                if owns_at_rest_of(self.akita_dao().value(), pair.wallet, address) {
                     pair.wallet
                 } else {
                     0
@@ -1878,11 +1871,11 @@ impl StakingPool {
                 address,
             );
         } else if self.entries.get(id).legacyCharged {
-            let wallet = legacy_wallet_of(self.akitaDAO().value(), address);
-            if wallet.0 != 0 && owns_at_rest_of(self.akitaDAO().value(), wallet.0, address) {
+            let wallet = legacy_wallet_of(self.akita_dao().value(), address);
+            if wallet.0 != 0 && owns_at_rest_of(self.akita_dao().value(), wallet.0, address) {
                 ctx = (
                     at_rest_principal_of(
-                        self.akitaDAO().value(),
+                        self.akita_dao().value(),
                         address,
                         wallet.0,
                         AppId(wallet.0).address(),
@@ -1892,10 +1885,10 @@ impl StakingPool {
                 );
             }
         }
-        let gate_app = get_akita_app_list(self.akitaDAO().value()).gate;
+        let gate_app = get_akita_app_list(self.akita_dao().value()).gate;
         let entry = self.entries.get(id);
         let passes: bool = AbiCall::new(AppId(gate_app), SEL_GATE_CHECK_FOR)
-            .args((ctx, self.gateID.value(), entry.gateArgs))
+            .args((ctx, self.gate_id.value(), entry.gateArgs))
             .submit_ret::<bool>();
         if !passes {
             let mut updated = entry;
@@ -1916,7 +1909,7 @@ impl StakingPool {
         args: GateArgs,
         wallet: u64,
     ) -> u64 {
-        if self.gateID.value() == 0 {
+        if self.gate_id.value() == 0 {
             return self.exactEnterCost(address, entries, DynamicArray::new(), 0);
         }
         self.exactEnterCost(address, entries, args, wallet)
@@ -1933,9 +1926,9 @@ impl StakingPool {
 
     #[avm_sdk::method(readonly)]
     pub fn optInCost(&self, asset: u64) -> u64 {
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let count = split_opt_in_count(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             AppId(escrow.app).address(),
             asset,
         );
@@ -1972,20 +1965,20 @@ impl StakingPool {
     #[avm_sdk::method(readonly)]
     pub fn signUpsOpen(&self) -> bool {
         let latest = global::latest_timestamp();
-        let end = self.endTimestamp.value();
-        let signup = self.signupTimestamp.value();
-        let start = self.startTimestamp.value();
+        let end = self.end_timestamp.value();
+        let signup = self.signup_timestamp.value();
+        let start = self.start_timestamp.value();
         self.status.value().as_u64() != POOL_STATUS_DRAFT as u64
             && (latest <= end || end == 0)
             && ((latest >= signup && latest < start)
-                || (self.allowLateSignups.value() && latest >= start))
+                || (self.allow_late_signups.value() && latest >= start))
     }
 
     #[avm_sdk::method(readonly)]
     pub fn isLive(&self) -> bool {
         let latest = global::latest_timestamp();
-        let start = self.startTimestamp.value();
-        let end = self.endTimestamp.value();
+        let start = self.start_timestamp.value();
+        let end = self.end_timestamp.value();
         self.status.value().as_u64() != POOL_STATUS_DRAFT as u64
             && latest >= start
             && (latest <= end || end == 0)
@@ -2013,16 +2006,16 @@ impl StakingPool {
             status: self.status.value().as_u64() as u8,
             title: self.title.value(),
             r#type: self.r#type.value().as_u64() as u8,
-            signupTimestamp: self.signupTimestamp.value(),
-            startTimestamp: self.startTimestamp.value(),
-            allowLateSignups: self.allowLateSignups.value(),
-            endTimestamp: self.endTimestamp.value(),
-            maxEntries: self.maxEntries.value(),
-            entryCount: self.entryID.value() - 1,
-            rewardCount: self.rewardID.value() - 1,
-            stakeKey: self.stakeKey.value(),
-            minimumStakeAmount: self.minimumStakeAmount.value(),
-            gateID: self.gateID.value(),
+            signupTimestamp: self.signup_timestamp.value(),
+            startTimestamp: self.start_timestamp.value(),
+            allowLateSignups: self.allow_late_signups.value(),
+            endTimestamp: self.end_timestamp.value(),
+            maxEntries: self.max_entries.value(),
+            entryCount: self.entry_id.value() - 1,
+            rewardCount: self.reward_id.value() - 1,
+            stakeKey: self.stake_key.value(),
+            minimumStakeAmount: self.minimum_stake_amount.value(),
+            gateID: self.gate_id.value(),
             creator: self.creator.value(),
         }
     }

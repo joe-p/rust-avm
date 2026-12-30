@@ -23,7 +23,6 @@ const MAX_POLICY_ENTRIES: u64 = 8;
     avm_version = 13,
 )]
 pub struct InferencePlugin {
-    #[state(key = "registry")]
     registry: GlobalState<AppId>,
 }
 

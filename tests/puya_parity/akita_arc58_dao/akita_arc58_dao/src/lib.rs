@@ -26,87 +26,85 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 pub struct AkitaDAO {
     #[state(key = "initialized")]
     state: GlobalState<UInt8>,
-    #[state(key = "version")]
     version: GlobalState<String>,
-    #[state(key = "wallet")]
     wallet: GlobalState<AppId>,
-    #[state(key = "proposal_action_limit")]
-    proposalActionLimit: GlobalState<u64>,
-    #[state(key = "content_policy")]
-    contentPolicy: GlobalState<FixedBytes<36>>,
-    #[state(key = "min_rewards_impact")]
-    minRewardsImpact: GlobalState<u64>,
-    #[state(key = "aal")]
-    akitaAppList: GlobalState<AkitaAppList>,
-    #[state(key = "sal")]
-    akitaSocialAppList: GlobalState<AkitaSocialAppList>,
-    #[state(key = "pal")]
-    pluginAppList: GlobalState<PluginAppList>,
-    #[state(key = "oal")]
-    otherAppList: GlobalState<OtherAppList>,
-    #[state(key = "wallet_fees")]
-    walletFees: GlobalState<WalletFees>,
-    #[state(key = "guild_fees")]
-    guildFees: GlobalState<GuildFees>,
-    #[state(key = "social_fees")]
-    socialFees: GlobalState<SocialFees>,
-    #[state(key = "staking_fees")]
-    stakingFees: GlobalState<StakingFees>,
-    #[state(key = "subscription_fees")]
-    subscriptionFees: GlobalState<SubscriptionFees>,
-    #[state(key = "nft_fees")]
-    nftFees: GlobalState<NFTFees>,
-    #[state(key = "swap_fees")]
-    swapFees: GlobalState<SwapFees>,
-    #[state(key = "inference_fees")]
-    inferenceFees: GlobalState<InferenceFees>,
-    #[state(key = "akita_assets")]
-    akitaAssets: GlobalState<AkitaAssets>,
-    #[state(key = "revenue_splits")]
-    revenueSplits: GlobalState<Array<Split>>,
-    #[state(key = "upgrade_app_ps")]
-    upgradeAppProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "add_plugin_ps")]
-    addPluginProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "remove_plugin_ps")]
-    removePluginProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "remove_execute_plugin_ps")]
-    removeExecutePluginProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "add_allowance_ps")]
-    addAllowancesProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "remove_allowance_ps")]
-    removeAllowancesProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "new_escrow_ps")]
-    newEscrowProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "toggle_escrow_lock_ps")]
-    toggleEscrowLockProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "update_fields_ps")]
-    updateFieldsProposalSettings: GlobalState<ProposalSettings>,
-    #[state(key = "proposal_id")]
-    proposalID: GlobalState<u64>,
-    #[state(key = "bootstrap_key_count")]
-    bootstrapKeyCount: GlobalState<u64>,
+    #[state(name = "proposalActionLimit")]
+    proposal_action_limit: GlobalState<u64>,
+    #[state(name = "contentPolicy")]
+    content_policy: GlobalState<FixedBytes<36>>,
+    #[state(name = "minRewardsImpact")]
+    min_rewards_impact: GlobalState<u64>,
+    #[state(key = "aal", name = "akitaAppList")]
+    akita_app_list: GlobalState<AkitaAppList>,
+    #[state(key = "sal", name = "akitaSocialAppList")]
+    akita_social_app_list: GlobalState<AkitaSocialAppList>,
+    #[state(key = "pal", name = "pluginAppList")]
+    plugin_app_list: GlobalState<PluginAppList>,
+    #[state(key = "oal", name = "otherAppList")]
+    other_app_list: GlobalState<OtherAppList>,
+    #[state(name = "walletFees")]
+    wallet_fees: GlobalState<WalletFees>,
+    #[state(name = "guildFees")]
+    guild_fees: GlobalState<GuildFees>,
+    #[state(name = "socialFees")]
+    social_fees: GlobalState<SocialFees>,
+    #[state(name = "stakingFees")]
+    staking_fees: GlobalState<StakingFees>,
+    #[state(name = "subscriptionFees")]
+    subscription_fees: GlobalState<SubscriptionFees>,
+    #[state(name = "nftFees")]
+    nft_fees: GlobalState<NFTFees>,
+    #[state(name = "swapFees")]
+    swap_fees: GlobalState<SwapFees>,
+    #[state(name = "inferenceFees")]
+    inference_fees: GlobalState<InferenceFees>,
+    #[state(name = "akitaAssets")]
+    akita_assets: GlobalState<AkitaAssets>,
+    #[state(name = "revenueSplits")]
+    revenue_splits: GlobalState<Array<Split>>,
+    #[state(key = "upgrade_app_ps", name = "upgradeAppProposalSettings")]
+    upgrade_app_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "add_plugin_ps", name = "addPluginProposalSettings")]
+    add_plugin_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "remove_plugin_ps", name = "removePluginProposalSettings")]
+    remove_plugin_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "remove_execute_plugin_ps", name = "removeExecutePluginProposalSettings")]
+    remove_execute_plugin_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "add_allowance_ps", name = "addAllowancesProposalSettings")]
+    add_allowances_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "remove_allowance_ps", name = "removeAllowancesProposalSettings")]
+    remove_allowances_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "new_escrow_ps", name = "newEscrowProposalSettings")]
+    new_escrow_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "toggle_escrow_lock_ps", name = "toggleEscrowLockProposalSettings")]
+    toggle_escrow_lock_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(key = "update_fields_ps", name = "updateFieldsProposalSettings")]
+    update_fields_proposal_settings: GlobalState<ProposalSettings>,
+    #[state(name = "proposalID")]
+    proposal_id: GlobalState<u64>,
+    #[state(name = "bootstrapKeyCount")]
+    bootstrap_key_count: GlobalState<u64>,
 
     #[state(key_prefix = "p")]
     plugins: BoxMap<DAOPluginKey, ProposalSettings>,
     #[state(key_prefix = "l")]
     proposals: BoxMap<u64, ProposalDetails>,
-    #[state(key_prefix = "v")]
-    proposalVotes: BoxMap<ProposalVoteKey, ProposalVoteInfo>,
-    #[state(key_prefix = "w")]
-    voteReceipts: BoxMap<ProposalVoteKey, ProposalVoteReceipt>,
+    #[state(key_prefix = "v", name = "proposalVotes")]
+    proposal_votes: BoxMap<ProposalVoteKey, ProposalVoteInfo>,
+    #[state(key_prefix = "w", name = "voteReceipts")]
+    vote_receipts: BoxMap<ProposalVoteKey, ProposalVoteReceipt>,
     #[state(key_prefix = "r")]
     participation: BoxMap<Address, GovernanceParticipation>,
     #[state(key_prefix = "x")]
     executions: BoxMap<FixedBytes<32>, ExecutionMetadata>,
     #[state(key_prefix = "t")]
     tallies: BoxMap<u64, ProposalTally>,
-    #[state(key_prefix = "b")]
-    bootstrapKeys: BoxMap<FixedBytes<32>, u64>,
-    #[state(key_prefix = "u")]
-    upgradeLeases: BoxMap<u64, Array<UpgradeLease>>,
-    #[state(key_prefix = "g")]
-    bootstrapGrants: BoxMap<PluginKey, u64>,
+    #[state(key_prefix = "b", name = "bootstrapKeys")]
+    bootstrap_keys: BoxMap<FixedBytes<32>, u64>,
+    #[state(key_prefix = "u", name = "upgradeLeases")]
+    upgrade_leases: BoxMap<u64, Array<UpgradeLease>>,
+    #[state(key_prefix = "g", name = "bootstrapGrants")]
+    bootstrap_grants: BoxMap<PluginKey, u64>,
 }
 
 #[avm_sdk::contract(name = "AkitaDAO")]
@@ -141,7 +139,7 @@ impl AkitaDAO {
             0
         };
         AbiCall::new(
-            AppId(self.otherAppList.value().daoProposalValidator),
+            AppId(self.other_app_list.value().daoProposalValidator),
             SEL_VALIDATE_ACTIONS,
         )
         .args((walletApp, actions))
@@ -156,7 +154,7 @@ impl AkitaDAO {
 
     fn lockedThrough(&self, account: Address, asset: u64, through: u64) -> (u64, u64) {
         let info: (u64, u64, u64, u64) = AbiCall::new(
-            AppId(self.akitaAppList.value().staking),
+            AppId(self.akita_app_list.value().staking),
             SEL_STAKING_GET_INFO,
         )
         .args((account, (asset, 40u8)))
@@ -181,7 +179,7 @@ impl AkitaDAO {
     }
 
     fn governanceWeight(&self, account: Address, through: u64) -> (u64, u64) {
-        let assets = self.akitaAssets.value();
+        let assets = self.akita_assets.value();
         if assets.akta == 0 || assets.bones == 0 {
             return (0, 0);
         }
@@ -194,7 +192,7 @@ impl AkitaDAO {
     }
 
     fn lockedStake(&self) -> u64 {
-        let assets = self.akitaAssets.value();
+        let assets = self.akita_assets.value();
         if assets.akta == 0 || assets.bones == 0 {
             return 0;
         }
@@ -202,7 +200,7 @@ impl AkitaDAO {
         list.push(assets.akta);
         list.push(assets.bones);
         let totals: Array<(u64, u64, u64)> = AbiCall::new(
-            AppId(self.akitaAppList.value().staking),
+            AppId(self.akita_app_list.value().staking),
             SEL_STAKING_GET_TOTALS,
         )
         .args((list,))
@@ -217,7 +215,7 @@ impl AkitaDAO {
     }
 
     fn bootstrapKeysOutstanding(&self) -> u64 {
-        self.bootstrapKeyCount.get()
+        self.bootstrap_key_count.get()
     }
 
     fn trackBootstrapKey(&self, lease: FixedBytes<32>, lastValid: u64) {
@@ -225,14 +223,14 @@ impl AkitaDAO {
             lastValid <= global::round() + MAX_BOOTSTRAP_KEY_ROUNDS,
             "errBsfb"
         );
-        if self.bootstrapKeys.exists(lease) {
-            if lastValid > self.bootstrapKeys.get(lease) {
-                self.bootstrapKeys.set(lease, lastValid);
+        if self.bootstrap_keys.exists(lease) {
+            if lastValid > self.bootstrap_keys.get(lease) {
+                self.bootstrap_keys.set(lease, lastValid);
             }
             return;
         }
-        self.bootstrapKeys.set(lease, lastValid);
-        self.bootstrapKeyCount
+        self.bootstrap_keys.set(lease, lastValid);
+        self.bootstrap_key_count
             .set(self.bootstrapKeysOutstanding() + 1);
     }
 
@@ -249,8 +247,8 @@ impl AkitaDAO {
 
     fn recordUpgradeLease(&self, app: u64, lease: FixedBytes<32>, lastValid: u64) {
         let mut kept = Array::<UpgradeLease>::new();
-        if self.upgradeLeases.exists(app) {
-            let current = self.upgradeLeases.get(app);
+        if self.upgrade_leases.exists(app) {
+            let current = self.upgrade_leases.get(app);
             let mut i = 0u64;
             while i < current.len() {
                 let entry = current.get(i);
@@ -261,7 +259,7 @@ impl AkitaDAO {
             }
         }
         kept.push(UpgradeLease { lease, lastValid });
-        self.upgradeLeases.set(app, kept);
+        self.upgrade_leases.set(app, kept);
     }
 
     fn maxSettings(&self, a: ProposalSettings, b: ProposalSettings) -> ProposalSettings {
@@ -287,7 +285,7 @@ impl AkitaDAO {
     }
 
     fn updateFieldSettings(&self, field: String) -> ProposalSettings {
-        let base = self.updateFieldsProposalSettings.value();
+        let base = self.update_fields_proposal_settings.value();
         let fb = field.as_bytes();
         if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_APP_LIST.as_bytes())
             || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_SOCIAL_APP_LIST.as_bytes())
@@ -297,21 +295,21 @@ impl AkitaDAO {
             || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REVENUE_SPLITS.as_bytes())
             || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPGRADE_APP_PS.as_bytes())
         {
-            self.maxSettings(base, self.upgradeAppProposalSettings.value())
+            self.maxSettings(base, self.upgrade_app_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_PLUGIN_PS.as_bytes()) {
-            self.maxSettings(base, self.addPluginProposalSettings.value())
+            self.maxSettings(base, self.add_plugin_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_PLUGIN_PS.as_bytes()) {
-            self.maxSettings(base, self.removePluginProposalSettings.value())
+            self.maxSettings(base, self.remove_plugin_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_EXECUTE_PLUGIN_PS.as_bytes()) {
-            self.maxSettings(base, self.removeExecutePluginProposalSettings.value())
+            self.maxSettings(base, self.remove_execute_plugin_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_ALLOWANCES_PS.as_bytes()) {
-            self.maxSettings(base, self.addAllowancesProposalSettings.value())
+            self.maxSettings(base, self.add_allowances_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_ALLOWANCES_PS.as_bytes()) {
-            self.maxSettings(base, self.removeAllowancesProposalSettings.value())
+            self.maxSettings(base, self.remove_allowances_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NEW_ESCROW_PS.as_bytes()) {
-            self.maxSettings(base, self.newEscrowProposalSettings.value())
+            self.maxSettings(base, self.new_escrow_proposal_settings.value())
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_TOGGLE_ESCROW_LOCK_PS.as_bytes()) {
-            self.maxSettings(base, self.toggleEscrowLockProposalSettings.value())
+            self.maxSettings(base, self.toggle_escrow_lock_proposal_settings.value())
         } else {
             base
         }
@@ -380,7 +378,7 @@ impl AkitaDAO {
     ) -> u64 {
         logged_assert!(actions.len() > 0, "errNact");
         logged_assert!(
-            actions.len() <= self.proposalActionLimit.value(),
+            actions.len() <= self.proposal_action_limit.value(),
             "errMxac"
         );
 
@@ -450,26 +448,26 @@ impl AkitaDAO {
         match action_type {
             PROPOSAL_ACTION_TYPE_UPGRADE_APP
             | PROPOSAL_ACTION_TYPE_UPDATE_WALLET
-            | PROPOSAL_ACTION_TYPE_CHANGE_ADMIN => self.upgradeAppProposalSettings.value(),
+            | PROPOSAL_ACTION_TYPE_CHANGE_ADMIN => self.upgrade_app_proposal_settings.value(),
             PROPOSAL_ACTION_TYPE_ADD_PLUGIN | PROPOSAL_ACTION_TYPE_ADD_NAMED_PLUGIN => {
                 let plugin = if action_type == PROPOSAL_ACTION_TYPE_ADD_PLUGIN {
                     arc4::decode::<ProposalAddPlugin>(data).plugin
                 } else {
                     arc4::decode::<ProposalAddNamedPlugin>(data).plugin
                 };
-                if plugin == self.pluginAppList.value().update {
+                if plugin == self.plugin_app_list.value().update {
                     self.maxSettings(
-                        self.addPluginProposalSettings.value(),
-                        self.upgradeAppProposalSettings.value(),
+                        self.add_plugin_proposal_settings.value(),
+                        self.upgrade_app_proposal_settings.value(),
                     )
                 } else {
-                    self.addPluginProposalSettings.value()
+                    self.add_plugin_proposal_settings.value()
                 }
             }
             PROPOSAL_ACTION_TYPE_EXECUTE_PLUGIN => {
                 let a = arc4::decode::<ProposalExecutePlugin>(data);
                 logged_assert!(
-                    a.plugin != self.pluginAppList.value().update,
+                    a.plugin != self.plugin_app_list.value().update,
                     "errIact"
                 );
                 let key = DAOPluginKey {
@@ -480,20 +478,20 @@ impl AkitaDAO {
                 self.plugins.get(key)
             }
             PROPOSAL_ACTION_TYPE_REMOVE_EXECUTE_PLUGIN => {
-                self.removeExecutePluginProposalSettings.value()
+                self.remove_execute_plugin_proposal_settings.value()
             }
             PROPOSAL_ACTION_TYPE_REMOVE_PLUGIN | PROPOSAL_ACTION_TYPE_REMOVE_NAMED_PLUGIN => {
-                self.removePluginProposalSettings.value()
+                self.remove_plugin_proposal_settings.value()
             }
-            PROPOSAL_ACTION_TYPE_ADD_ALLOWANCES => self.addAllowancesProposalSettings.value(),
+            PROPOSAL_ACTION_TYPE_ADD_ALLOWANCES => self.add_allowances_proposal_settings.value(),
             PROPOSAL_ACTION_TYPE_REMOVE_ALLOWANCES => {
-                self.removeAllowancesProposalSettings.value()
+                self.remove_allowances_proposal_settings.value()
             }
-            PROPOSAL_ACTION_TYPE_NEW_ESCROW => self.newEscrowProposalSettings.value(),
+            PROPOSAL_ACTION_TYPE_NEW_ESCROW => self.new_escrow_proposal_settings.value(),
             PROPOSAL_ACTION_TYPE_TOGGLE_ESCROW_LOCK
             | PROPOSAL_ACTION_TYPE_RECLAIM
             | PROPOSAL_ACTION_TYPE_DELETE_ESCROW => {
-                self.toggleEscrowLockProposalSettings.value()
+                self.toggle_escrow_lock_proposal_settings.value()
             }
             PROPOSAL_ACTION_TYPE_UPDATE_FIELDS => {
                 let a = arc4::decode::<ProposalUpdateField>(data);
@@ -515,7 +513,7 @@ impl AkitaDAO {
             escrow
         };
 
-        if plugin == self.pluginAppList.value().update {
+        if plugin == self.plugin_app_list.value().update {
             logged_assert!(
                 caller == Address::zero() && data.useExecutionKey,
                 "errIact"
@@ -523,7 +521,7 @@ impl AkitaDAO {
         }
 
         if bootstrap && caller != Address::zero() {
-            self.bootstrapGrants.set(
+            self.bootstrap_grants.set(
                 PluginKey {
                     plugin,
                     caller,
@@ -629,8 +627,8 @@ impl AkitaDAO {
             caller,
             escrow,
         };
-        if self.bootstrapGrants.exists(grant_key) {
-            self.bootstrapGrants.delete(grant_key);
+        if self.bootstrap_grants.exists(grant_key) {
+            self.bootstrap_grants.delete(grant_key);
         }
 
         if !name.is_empty() {
@@ -677,72 +675,72 @@ impl AkitaDAO {
     fn updateField(&self, field: String, value: Bytes) {
         let fb = field.as_bytes();
         if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_CONTENT_POLICY.as_bytes()) {
-            self.contentPolicy.set(FixedBytes::<36>::from_bytes(value));
+            self.content_policy.set(FixedBytes::<36>::from_bytes(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PROPOSAL_ACTION_LIMIT.as_bytes()) {
-            self.proposalActionLimit.set(value.as_u64());
+            self.proposal_action_limit.set(value.as_u64());
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_MIN_REWARDS_IMPACT.as_bytes()) {
-            self.minRewardsImpact.set(value.as_u64());
+            self.min_rewards_impact.set(value.as_u64());
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_APP_LIST.as_bytes()) {
-            self.akitaAppList
+            self.akita_app_list
                 .set(arc4::decode::<AkitaAppList>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_SOCIAL_APP_LIST.as_bytes()) {
-            self.akitaSocialAppList
+            self.akita_social_app_list
                 .set(arc4::decode::<AkitaSocialAppList>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PLUGIN_APP_LIST.as_bytes()) {
-            self.pluginAppList
+            self.plugin_app_list
                 .set(arc4::decode::<PluginAppList>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_OTHER_APP_LIST.as_bytes()) {
-            self.otherAppList
+            self.other_app_list
                 .set(arc4::decode::<OtherAppList>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_WALLET_FEES.as_bytes()) {
-            self.walletFees.set(arc4::decode::<WalletFees>(value));
+            self.wallet_fees.set(arc4::decode::<WalletFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_GUILD_FEES.as_bytes()) {
-            self.guildFees.set(arc4::decode::<GuildFees>(value));
+            self.guild_fees.set(arc4::decode::<GuildFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SOCIAL_FEES.as_bytes()) {
-            self.socialFees.set(arc4::decode::<SocialFees>(value));
+            self.social_fees.set(arc4::decode::<SocialFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_STAKING_FEES.as_bytes()) {
-            self.stakingFees.set(arc4::decode::<StakingFees>(value));
+            self.staking_fees.set(arc4::decode::<StakingFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SUBSCRIPTION_FEES.as_bytes()) {
-            self.subscriptionFees
+            self.subscription_fees
                 .set(arc4::decode::<SubscriptionFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NFT_FEES.as_bytes()) {
-            self.nftFees.set(arc4::decode::<NFTFees>(value));
+            self.nft_fees.set(arc4::decode::<NFTFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SWAP_FEES.as_bytes()) {
-            self.swapFees.set(arc4::decode::<SwapFees>(value));
+            self.swap_fees.set(arc4::decode::<SwapFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_INFERENCE_FEES.as_bytes()) {
-            self.inferenceFees
+            self.inference_fees
                 .set(arc4::decode::<InferenceFees>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_ASSETS.as_bytes()) {
-            self.akitaAssets.set(arc4::decode::<AkitaAssets>(value));
+            self.akita_assets.set(arc4::decode::<AkitaAssets>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPGRADE_APP_PS.as_bytes()) {
-            self.upgradeAppProposalSettings
+            self.upgrade_app_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_PLUGIN_PS.as_bytes()) {
-            self.addPluginProposalSettings
+            self.add_plugin_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_PLUGIN_PS.as_bytes()) {
-            self.removePluginProposalSettings
+            self.remove_plugin_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_ALLOWANCES_PS.as_bytes()) {
-            self.addAllowancesProposalSettings
+            self.add_allowances_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_ALLOWANCES_PS.as_bytes()) {
-            self.removeAllowancesProposalSettings
+            self.remove_allowances_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NEW_ESCROW_PS.as_bytes()) {
-            self.newEscrowProposalSettings
+            self.new_escrow_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_EXECUTE_PLUGIN_PS.as_bytes()) {
-            self.removeExecutePluginProposalSettings
+            self.remove_execute_plugin_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_TOGGLE_ESCROW_LOCK_PS.as_bytes()) {
-            self.toggleEscrowLockProposalSettings
+            self.toggle_escrow_lock_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPDATE_FIELDS_PS.as_bytes()) {
-            self.updateFieldsProposalSettings
+            self.update_fields_proposal_settings
                 .set(arc4::decode::<ProposalSettings>(value));
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REVENUE_SPLITS.as_bytes()) {
-            self.revenueSplits
+            self.revenue_splits
                 .set(arc4::decode::<Array<Split>>(value));
         }
     }
@@ -766,13 +764,13 @@ impl AkitaDAO {
     }
 
     fn newProposalID(&self) -> u64 {
-        let id = self.proposalID.value();
-        self.proposalID.set(id + 1);
+        let id = self.proposal_id.value();
+        self.proposal_id.set(id + 1);
         id
     }
 
     fn updateWallet(&self) {
-        let factoryAppId = self.akitaAppList.value().wallet;
+        let factoryAppId = self.akita_app_list.value().wallet;
         AbiCall::new(AppId(factoryAppId), SEL_FACTORY_UPDATE_WALLET)
             .args((self.wallet.value().0,))
             .submit();
@@ -796,12 +794,12 @@ impl AkitaDAO {
         logged_assert!(version.len() != 0, "errIver");
 
         self.version.set(version);
-        self.proposalActionLimit.set(5);
-        self.akitaAssets.set(AkitaAssets { akta, bones: 0 });
-        self.contentPolicy.set(contentPolicy);
-        self.minRewardsImpact.set(minRewardsImpact);
+        self.proposal_action_limit.set(5);
+        self.akita_assets.set(AkitaAssets { akta, bones: 0 });
+        self.content_policy.set(contentPolicy);
+        self.min_rewards_impact.set(minRewardsImpact);
 
-        self.akitaAppList.set(AkitaAppList {
+        self.akita_app_list.set(AkitaAppList {
             staking: apps.staking,
             rewards: apps.rewards,
             pool: apps.pool,
@@ -815,18 +813,18 @@ impl AkitaDAO {
             marketplace: apps.marketplace,
             wallet: apps.wallet,
         });
-        self.akitaSocialAppList.set(AkitaSocialAppList {
+        self.akita_social_app_list.set(AkitaSocialAppList {
             social: apps.social,
             graph: apps.graph,
             impact: apps.impact,
             moderation: apps.moderation,
         });
-        self.pluginAppList.set(PluginAppList {
+        self.plugin_app_list.set(PluginAppList {
             optin: apps.optin,
             revenueManager: apps.revenueManager,
             update: apps.update,
         });
-        self.otherAppList.set(OtherAppList {
+        self.other_app_list.set(OtherAppList {
             vrfBeacon: apps.vrfBeacon,
             nfdRegistry: apps.nfdRegistry,
             assetInbox: apps.assetInbox,
@@ -835,28 +833,28 @@ impl AkitaDAO {
             akitaNfd: apps.akitaNfd,
             daoProposalValidator: apps.daoProposalValidator,
         });
-        self.walletFees.set(WalletFees {
+        self.wallet_fees.set(WalletFees {
             createFee: fees.walletCreateFee,
             referrerPercentage: fees.walletReferrerPercentage,
         });
-        self.guildFees.set(GuildFees { createFee: 0 });
-        self.socialFees.set(SocialFees {
+        self.guild_fees.set(GuildFees { createFee: 0 });
+        self.social_fees.set(SocialFees {
             postFee: fees.postFee,
             reactFee: fees.reactFee,
             impactTaxMin: fees.impactTaxMin,
             impactTaxMax: fees.impactTaxMax,
         });
-        self.stakingFees.set(StakingFees {
+        self.staking_fees.set(StakingFees {
             creationFee: fees.poolCreationFee,
             impactTaxMin: fees.poolImpactTaxMin,
             impactTaxMax: fees.poolImpactTaxMax,
         });
-        self.subscriptionFees.set(SubscriptionFees {
+        self.subscription_fees.set(SubscriptionFees {
             serviceCreationFee: fees.subscriptionServiceCreationFee,
             paymentPercentage: fees.subscriptionPaymentPercentage,
             triggerPercentage: fees.subscriptionTriggerPercentage,
         });
-        self.nftFees.set(NFTFees {
+        self.nft_fees.set(NFTFees {
             marketplaceSalePercentageMin: fees.marketplaceSalePercentageMin,
             marketplaceSalePercentageMax: fees.marketplaceSalePercentageMax,
             marketplaceComposablePercentage: fees.marketplaceComposablePercentage,
@@ -873,30 +871,30 @@ impl AkitaDAO {
             raffleSaleImpactTaxMax: fees.raffleSaleImpactTaxMax,
             raffleComposablePercentage: fees.raffleComposablePercentage,
         });
-        self.swapFees.set(SwapFees {
+        self.swap_fees.set(SwapFees {
             impactTaxMin: fees.swapFeeImpactTaxMin,
             impactTaxMax: fees.swapFeeImpactTaxMax,
         });
-        self.upgradeAppProposalSettings
+        self.upgrade_app_proposal_settings
             .set(proposalSettings.upgradeApp);
-        self.addPluginProposalSettings.set(proposalSettings.addPlugin);
-        self.removeExecutePluginProposalSettings
+        self.add_plugin_proposal_settings.set(proposalSettings.addPlugin);
+        self.remove_execute_plugin_proposal_settings
             .set(proposalSettings.removeExecutePlugin);
-        self.removePluginProposalSettings
+        self.remove_plugin_proposal_settings
             .set(proposalSettings.removePlugin);
-        self.addAllowancesProposalSettings
+        self.add_allowances_proposal_settings
             .set(proposalSettings.addAllowance);
-        self.removeAllowancesProposalSettings
+        self.remove_allowances_proposal_settings
             .set(proposalSettings.removeAllowance);
-        self.newEscrowProposalSettings
+        self.new_escrow_proposal_settings
             .set(proposalSettings.newEscrow);
-        self.toggleEscrowLockProposalSettings
+        self.toggle_escrow_lock_proposal_settings
             .set(proposalSettings.toggleEscrowLock);
-        self.updateFieldsProposalSettings
+        self.update_fields_proposal_settings
             .set(proposalSettings.updateFields);
 
-        self.revenueSplits.set(revenueSplits);
-        self.proposalID.set(1);
+        self.revenue_splits.set(revenueSplits);
+        self.proposal_id.set(1);
     }
 
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
@@ -905,7 +903,7 @@ impl AkitaDAO {
             tx::sender() == self.wallet.value().address(),
             "errNdao"
         );
-        let updatePlugin = self.pluginAppList.value().update;
+        let updatePlugin = self.plugin_app_list.value().update;
         logged_assert!(
             global::caller_application_id().0 == updatePlugin,
             "errIupg"
@@ -922,7 +920,7 @@ impl AkitaDAO {
         );
         logged_assert!(!self.wallet.exists(), "errWsup");
 
-        let appId = self.akitaAppList.value().wallet;
+        let appId = self.akita_app_list.value().wallet;
         let cost = self.setupCost();
         let walletID: u64 =
             AbiCall::new(AppId(appId), SEL_FACTORY_NEW_ACCOUNT)
@@ -959,11 +957,11 @@ impl AkitaDAO {
             "errInit"
         );
         logged_assert!(self.bootstrapKeysOutstanding() == 0, "errBsko");
-        let assets = self.akitaAssets.value();
+        let assets = self.akita_assets.value();
         logged_assert!(
             assets.akta != 0
                 && assets.bones != 0
-                && self.akitaAppList.value().staking != 0,
+                && self.akita_app_list.value().staking != 0,
             "errGnrd"
         );
         self.state.set(UInt8::from_u64(DAO_STATE_FULLY_INITIALIZED as u64));
@@ -974,8 +972,8 @@ impl AkitaDAO {
         let mut i = 0u64;
         while i < leases.len() {
             let lease = leases.get(i);
-            logged_assert!(self.bootstrapKeys.exists(lease), "errNexk");
-            let lastValid = self.bootstrapKeys.get(lease);
+            logged_assert!(self.bootstrap_keys.exists(lease), "errNexk");
+            let lastValid = self.bootstrap_keys.get(lease);
             let mut lease_arr = Array::<FixedBytes<32>>::new();
             lease_arr.push(lease);
             let infos: Array<ExecutionInfo> =
@@ -991,8 +989,8 @@ impl AkitaDAO {
                 );
                 self.removeExecution(lease);
             }
-            self.bootstrapKeys.delete(lease);
-            self.bootstrapKeyCount
+            self.bootstrap_keys.delete(lease);
+            self.bootstrap_key_count
                 .set(self.bootstrapKeysOutstanding() - 1);
             i += 1;
         }
@@ -1189,21 +1187,21 @@ impl AkitaDAO {
             power: 0,
             weight: 0,
         };
-        let revote = self.voteReceipts.exists(key);
+        let revote = self.vote_receipts.exists(key);
         let mut cost: u64 = 0;
         let mut released: u64 = 0;
         if revote {
-            previous = self.voteReceipts.get(key);
+            previous = self.vote_receipts.get(key);
         } else {
             cost += DAO_PROPOSAL_VOTES_MBR;
-            if self.proposalVotes.exists(key) {
-                let legacy = self.proposalVotes.get(key);
+            if self.proposal_votes.exists(key) {
+                let legacy = self.proposal_votes.get(key);
                 previous = ProposalVoteReceipt {
                     r#type: legacy.r#type,
                     power: legacy.power,
                     weight: 0,
                 };
-                self.proposalVotes.delete(key);
+                self.proposal_votes.delete(key);
                 released = DAO_LEGACY_PROPOSAL_VOTES_MBR;
             } else {
                 rules.voteCount += 1;
@@ -1232,7 +1230,7 @@ impl AkitaDAO {
         let mut p = proposal;
         p.votes = new_votes;
         self.proposals.set(proposalID, p);
-        self.voteReceipts.set(
+        self.vote_receipts.set(
             key,
             ProposalVoteReceipt {
                 r#type: vote,
@@ -1242,7 +1240,7 @@ impl AkitaDAO {
         );
         if !revote {
             record_payer(
-                self.voteReceipts.box_key(key),
+                self.vote_receipts.box_key(key),
                 mbrPayment.sender(),
                 tx::sender(),
             );
@@ -1407,7 +1405,7 @@ impl AkitaDAO {
                 PROPOSAL_ACTION_TYPE_EXECUTE_PLUGIN => {
                     let a = arc4::decode::<ProposalExecutePlugin>(data);
                     logged_assert!(
-                        a.plugin != self.pluginAppList.value().update,
+                        a.plugin != self.plugin_app_list.value().update,
                         "errIact"
                     );
                     self.assertFreshLease(a.executionKey);
@@ -1535,16 +1533,16 @@ impl AkitaDAO {
             };
             let mut receiver = voter;
             let mut deposit: u64 = DAO_PROPOSAL_VOTES_MBR;
-            if self.voteReceipts.exists(key) {
-                let receipt_key = self.voteReceipts.box_key(key);
-                self.voteReceipts.delete(key);
+            if self.vote_receipts.exists(key) {
+                let receipt_key = self.vote_receipts.box_key(key);
+                self.vote_receipts.delete(key);
                 let (payer, amount) =
                     release_deposit(receipt_key, voter, DAO_PROPOSAL_VOTES_MBR);
                 receiver = payer;
                 deposit = amount;
             } else {
-                logged_assert!(self.proposalVotes.exists(key), "errNpvt");
-                self.proposalVotes.delete(key);
+                logged_assert!(self.proposal_votes.exists(key), "errNpvt");
+                self.proposal_votes.delete(key);
                 deposit = DAO_LEGACY_PROPOSAL_VOTES_MBR;
             }
             if can_receive_algo(receiver, deposit) {
@@ -1562,7 +1560,7 @@ impl AkitaDAO {
 
     #[avm_sdk::method(name = "setupCost", readonly)]
     pub fn setupCost(&self) -> u64 {
-        let appId = self.akitaAppList.value().wallet;
+        let appId = self.akita_app_list.value().wallet;
         AbiCall::new(AppId(appId), SEL_FACTORY_COST).submit_ret()
     }
 
@@ -1656,10 +1654,10 @@ impl AkitaDAO {
 
     #[avm_sdk::method(name = "isUpgradeLease", readonly)]
     pub fn isUpgradeLease(&self, app: u64, lease: FixedBytes<32>) -> bool {
-        if !self.upgradeLeases.exists(app) {
+        if !self.upgrade_leases.exists(app) {
             return false;
         }
-        let entries = self.upgradeLeases.get(app);
+        let entries = self.upgrade_leases.get(app);
         let mut i = 0u64;
         while i < entries.len() {
             let entry = entries.get(i);

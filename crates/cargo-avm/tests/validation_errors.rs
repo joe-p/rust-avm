@@ -504,7 +504,6 @@ fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
 #[contract]
 pub trait BaseState {
-    #[state(key = "x")]
     fn x(&self) -> GlobalState<u64>;
 }
 
@@ -512,7 +511,6 @@ pub trait BaseState {
 pub struct BadFlattenField {
     #[flatten]
     pub base: LegacyBase,
-    #[state(key = "own")]
     pub own: GlobalState<u64>,
 }
 
@@ -536,7 +534,7 @@ fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
 #[contract]
 pub trait BadBodyState {
-    #[state(key = "x")]
+    #[state]
     fn x(&self) -> GlobalState<u64> {
         avm_sdk::GlobalState::<u64>::new(b"x")
     }
@@ -558,7 +556,7 @@ fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
 #[contract]
 pub trait BadParamState {
-    #[state(key = "x")]
+    #[state]
     fn x(&self, extra: u64) -> GlobalState<u64>;
 }
 "#,
@@ -578,7 +576,7 @@ fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
 #[contract]
 pub trait BadReceiverState {
-    #[state(key = "x")]
+    #[state]
     fn x(&mut self) -> GlobalState<u64>;
 }
 "#,
@@ -598,7 +596,7 @@ fn panic(_: &PanicInfo) -> ! { avm_sdk::abort() }
 
 #[contract]
 pub trait BadReturnState {
-    #[state(key = "x")]
+    #[state]
     fn x(&self) -> u64;
 }
 "#,

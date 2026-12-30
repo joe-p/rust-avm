@@ -24,8 +24,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 pub struct NFDPlugin {
     #[state(key = "nfd_registry")]
     registry: GlobalState<AppId>,
-    #[state(key_prefix = "r")]
-    autoRenewals: BoxMap<AutoRenewalKey, AutoRenewal>,
+    #[state(key_prefix = "r", name = "autoRenewals")]
+    auto_renewals: BoxMap<AutoRenewalKey, AutoRenewal>,
 }
 
 #[avm_sdk::contract(name = "NFDPlugin")]
@@ -515,7 +515,7 @@ impl NFDPlugin {
             wallet: wallet.0,
             nfd: appId.0,
         };
-        if !self.autoRenewals.exists(key) {
+        if !self.auto_renewals.exists(key) {
             AbiPayment::new(global::current_application_address(), NFD_PLUGIN_AUTO_RENEW_MBR)
                 .sender(sender)
                 .rekey_to(rekey_address(rekeyBack, wallet))
@@ -523,7 +523,7 @@ impl NFDPlugin {
         } else {
             self.hand_back(sender, rekeyBack, wallet);
         }
-        self.autoRenewals.set(
+        self.auto_renewals.set(
             key,
             AutoRenewal {
                 maxPriceUsd,
@@ -545,10 +545,10 @@ impl NFDPlugin {
             wallet: wallet.0,
             nfd: appId,
         };
-        avm_sdk::logged_assert!(self.autoRenewals.exists(key), "errNenr");
-        let enrolled = self.autoRenewals.get(key);
+        avm_sdk::logged_assert!(self.auto_renewals.exists(key), "errNenr");
+        let enrolled = self.auto_renewals.get(key);
         let payer = enrolled.account;
-        self.autoRenewals.delete(key);
+        self.auto_renewals.delete(key);
         AbiPayment::new(payer, NFD_PLUGIN_AUTO_RENEW_MBR).submit();
         self.hand_back(sender, rekeyBack, wallet);
     }
@@ -567,8 +567,8 @@ impl NFDPlugin {
             wallet: wallet.0,
             nfd: appId.0,
         };
-        avm_sdk::logged_assert!(self.autoRenewals.exists(key), "errNenr");
-        let enrolled = self.autoRenewals.get(key);
+        avm_sdk::logged_assert!(self.auto_renewals.exists(key), "errNenr");
+        let enrolled = self.auto_renewals.get(key);
         avm_sdk::logged_assert!(enrolled.account == sender, "errNenr");
         self.assert_owned_by(appId, sender);
 

@@ -24,10 +24,9 @@ type Proof = DynamicArray<FixedBytes<32>>;
     name = "HyperSwapPlugin",
 )]
 pub struct HyperSwapPlugin {
-    #[state(key = "version")]
     version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<AppId>,
 }
 
 #[avm_sdk::contract(name = "HyperSwapPlugin")]
@@ -50,7 +49,7 @@ impl HyperSwapPlugin {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
         self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.akita_dao.set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -68,7 +67,7 @@ impl HyperSwapPlugin {
         let costs = hyper_swap_mbr();
         let meta_merkle_cost = costs.mm.root + costs.mm.data;
         let offer_mbr = costs.offers + costs.participants + (meta_merkle_cost * 2);
-        let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
+        let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         AbiPayment::new(app_id.address(), offer_mbr)
             .sender(sender)
             .begin_group()
@@ -91,7 +90,7 @@ impl HyperSwapPlugin {
         terms: FixedBytes<32>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
+        let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         let participants_mbr = hyper_swap_mbr().participants;
         AbiPayment::new(app_id.address(), participants_mbr)
             .sender(sender)
@@ -117,7 +116,7 @@ impl HyperSwapPlugin {
         proof: Proof,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let hyper_swap_app = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
+        let hyper_swap_app = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         let hyper_swap_addr = hyper_swap_app.address();
         let rekey = rekey_address(rekeyBack, wallet);
         if asset == 0 {
@@ -174,7 +173,7 @@ impl HyperSwapPlugin {
         amount: u64,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
+        let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         self.call_hyper_swap_with_rekey(
             app_id,
             SEL_HYPER_SWAP_DISBURSE,
@@ -193,7 +192,7 @@ impl HyperSwapPlugin {
         proof: Proof,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
+        let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         self.call_hyper_swap_with_rekey(
             app_id,
             SEL_HYPER_SWAP_CANCEL,
@@ -215,7 +214,7 @@ impl HyperSwapPlugin {
         proof: Proof,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let app_id = AppId(get_akita_app_list(self.akitaDAO.get()).hyperSwap);
+        let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         self.call_hyper_swap_with_rekey(
             app_id,
             SEL_HYPER_SWAP_WITHDRAW,
@@ -228,10 +227,10 @@ impl HyperSwapPlugin {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     pub fn update_akita_dao(&self, akitaDAO: AppId) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO.get()).address(),
+            tx::sender() == get_akita_dao_wallet(self.akita_dao.get()).address(),
             "errNdao"
         );
-        self.akitaDAO.set(akitaDAO);
+        self.akita_dao.set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "opUp")]

@@ -41,10 +41,10 @@ impl GateBaseState for SocialFollowerIndexGate {}
 impl SocialFollowerIndexGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape()
+        self.registry_cursor().set(1);
+        self.registration_shape()
             .set(String::from_str("(address,uint8,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn follower_index_gate(
@@ -54,7 +54,7 @@ impl SocialFollowerIndexGate {
         op: UInt8,
         value: u64,
     ) -> bool {
-        let graph = social_app_list_graph_id(self.akitaDAO().value());
+        let graph = social_app_list_graph_id(self.akita_dao().value());
 
         let is_following: bool = AbiCall::new(AppId(graph), GRAPH_IS_FOLLOWING_SELECTOR)
             .args((follower, user))
@@ -73,8 +73,8 @@ impl SocialFollowerIndexGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.registryCursor().set(1);
+        self.akita_dao().set(akitaDAO);
+        self.registry_cursor().set(1);
     }
 
     #[avm_sdk::method(name = "cost")]

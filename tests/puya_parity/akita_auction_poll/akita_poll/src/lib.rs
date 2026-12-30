@@ -22,42 +22,39 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "Poll",
 )]
 pub struct Poll {
-    #[state(key = "type")]
     r#type: GlobalState<arc4::UInt8>,
-    #[state(key = "gate_id")]
-    gateID: GlobalState<u64>,
-    #[state(key = "end_time")]
-    endTime: GlobalState<u64>,
-    #[state(key = "option_count")]
-    optionCount: GlobalState<u64>,
-    #[state(key = "max_selected")]
-    maxSelected: GlobalState<u64>,
-    #[state(key = "box_count")]
-    boxCount: GlobalState<u64>,
-    #[state(key = "funder")]
+    #[state(name = "gateID")]
+    gate_id: GlobalState<u64>,
+    #[state(name = "endTime")]
+    end_time: GlobalState<u64>,
+    #[state(name = "optionCount")]
+    option_count: GlobalState<u64>,
+    #[state(name = "maxSelected")]
+    max_selected: GlobalState<u64>,
+    #[state(name = "boxCount")]
+    box_count: GlobalState<u64>,
     funder: GlobalState<FunderInfo>,
-    #[state(key = "question")]
     question: GlobalState<String>,
-    #[state(key = "option_one")]
-    optionOne: GlobalState<String>,
-    #[state(key = "option_two")]
-    optionTwo: GlobalState<String>,
-    #[state(key = "option_three")]
-    optionThree: GlobalState<String>,
-    #[state(key = "option_four")]
-    optionFour: GlobalState<String>,
-    #[state(key = "option_five")]
-    optionFive: GlobalState<String>,
-    #[state(key = "votes_one")]
-    votesOne: GlobalState<u64>,
-    #[state(key = "votes_two")]
-    votesTwo: GlobalState<u64>,
-    #[state(key = "votes_three")]
-    votesThree: GlobalState<u64>,
-    #[state(key = "votes_four")]
-    votesFour: GlobalState<u64>,
-    #[state(key = "votes_five")]
-    votesFive: GlobalState<u64>,
+    #[state(name = "optionOne")]
+    option_one: GlobalState<String>,
+    #[state(name = "optionTwo")]
+    option_two: GlobalState<String>,
+    #[state(name = "optionThree")]
+    option_three: GlobalState<String>,
+    #[state(name = "optionFour")]
+    option_four: GlobalState<String>,
+    #[state(name = "optionFive")]
+    option_five: GlobalState<String>,
+    #[state(name = "votesOne")]
+    votes_one: GlobalState<u64>,
+    #[state(name = "votesTwo")]
+    votes_two: GlobalState<u64>,
+    #[state(name = "votesThree")]
+    votes_three: GlobalState<u64>,
+    #[state(name = "votesFour")]
+    votes_four: GlobalState<u64>,
+    #[state(name = "votesFive")]
+    votes_five: GlobalState<u64>,
     // The shared Akita base state (`version`, `akitaDAO`) comes from the
     // `AkitaBaseState` trait implemented below.
     #[state(key_prefix = "")]
@@ -72,24 +69,24 @@ impl AkitaBaseState for Poll {}
 impl Poll {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.votesOne.set(0);
-        self.votesTwo.set(0);
-        self.votesThree.set(0);
-        self.votesFour.set(0);
-        self.votesFive.set(0);
+        self.votes_one.set(0);
+        self.votes_two.set(0);
+        self.votes_three.set(0);
+        self.votes_four.set(0);
+        self.votes_five.set(0);
     }
 
     fn add_impact_to_option(&self, option: u64, impact: u64) {
         if option == 0 {
-            self.votesOne.set(self.votesOne.value() + impact);
+            self.votes_one.set(self.votes_one.value() + impact);
         } else if option == 1 {
-            self.votesTwo.set(self.votesTwo.value() + impact);
+            self.votes_two.set(self.votes_two.value() + impact);
         } else if option == 2 {
-            self.votesThree.set(self.votesThree.value() + impact);
+            self.votes_three.set(self.votes_three.value() + impact);
         } else if option == 3 {
-            self.votesFour.set(self.votesFour.value() + impact);
+            self.votes_four.set(self.votes_four.value() + impact);
         } else if option == 4 {
-            self.votesFive.set(self.votesFive.value() + impact);
+            self.votes_five.set(self.votes_five.value() + impact);
         }
     }
 
@@ -99,7 +96,7 @@ impl Poll {
         if poll_type == POLL_TYPE_SINGLE_CHOICE_IMPACT as u64
             || poll_type == POLL_TYPE_MULTIPLE_CHOICE_IMPACT as u64
         {
-            impact = get_user_impact(self.akitaDAO().value(), tx::sender());
+            impact = get_user_impact(self.akita_dao().value(), tx::sender());
         }
 
         if poll_type == POLL_TYPE_SINGLE_CHOICE as u64
@@ -107,15 +104,15 @@ impl Poll {
         {
             avm_sdk::logged_assert!(votes.len() == 1, "errIvct");
             let vote = votes.get(0);
-            avm_sdk::logged_assert!(vote <= self.optionCount.value() - 1, "errIvop");
+            avm_sdk::logged_assert!(vote <= self.option_count.value() - 1, "errIvop");
             self.add_impact_to_option(vote, impact);
         } else {
-            avm_sdk::logged_assert!(votes.len() <= self.maxSelected.value(), "errIvct");
+            avm_sdk::logged_assert!(votes.len() <= self.max_selected.value(), "errIvct");
             let len = votes.len();
             let mut i: u64 = 0;
             while i < len {
                 let vote = votes.get(i);
-                avm_sdk::logged_assert!(vote <= self.optionCount.value() - 1, "errIvop");
+                avm_sdk::logged_assert!(vote <= self.option_count.value() - 1, "errIvop");
                 let mut j = i + 1;
                 while j < len {
                     avm_sdk::logged_assert!(vote != votes.get(j), "errIvop");
@@ -127,7 +124,7 @@ impl Poll {
         }
 
         let _ = intrinsics::box_create(self.votes.box_key(tx::sender()), 0);
-        self.boxCount.set(self.boxCount.value() + 1);
+        self.box_count.set(self.box_count.value() + 1);
     }
 
     #[avm_sdk::method(name = "create", create = "require")]
@@ -156,10 +153,10 @@ impl Poll {
             "errIpty"
         );
 
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
         self.r#type.set(r#type);
-        self.gateID.set(gateID);
-        self.endTime.set(endTime);
+        self.gate_id.set(gateID);
+        self.end_time.set(endTime);
         self.funder.set(funder);
         self.question.set(question);
 
@@ -175,29 +172,29 @@ impl Poll {
                 maxSelected >= 2 && maxSelected <= options.len() - 1,
                 "errImxs"
             );
-            self.maxSelected.set(maxSelected);
+            self.max_selected.set(maxSelected);
         }
 
-        self.optionCount.set(options.len());
-        self.boxCount.set(0);
+        self.option_count.set(options.len());
+        self.box_count.set(0);
 
-        self.optionOne.set(options.get(0));
-        self.optionTwo.set(options.get(1));
+        self.option_one.set(options.get(0));
+        self.option_two.set(options.get(1));
         if options.len() >= 3 {
-            self.optionThree.set(options.get(2));
+            self.option_three.set(options.get(2));
         }
         if options.len() >= 4 {
-            self.optionFour.set(options.get(3));
+            self.option_four.set(options.get(3));
         }
         if options.len() >= 5 {
-            self.optionFive.set(options.get(4));
+            self.option_five.set(options.get(4));
         }
     }
 
     #[avm_sdk::method(name = "deleteBoxes")]
     pub fn delete_boxes(&self, addresses: Array<Address>) {
         avm_sdk::logged_assert!(
-            global::latest_timestamp() > self.endTime.value(),
+            global::latest_timestamp() > self.end_time.value(),
             "errPact"
         );
         avm_sdk::logged_assert!(
@@ -224,7 +221,7 @@ impl Poll {
                 itxn::submit();
             }
 
-            self.boxCount.set(self.boxCount.value() - 1);
+            self.box_count.set(self.box_count.value() - 1);
             i += 1;
         }
     }
@@ -236,10 +233,10 @@ impl Poll {
             "errMcff"
         );
         avm_sdk::logged_assert!(
-            global::latest_timestamp() > self.endTime.value(),
+            global::latest_timestamp() > self.end_time.value(),
             "errPact"
         );
-        avm_sdk::logged_assert!(self.boxCount.value() == 0, "errShvb");
+        avm_sdk::logged_assert!(self.box_count.value() == 0, "errShvb");
 
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
@@ -256,7 +253,7 @@ impl Poll {
         votes: Array<u64>,
     ) {
         avm_sdk::logged_assert!(
-            global::latest_timestamp() <= self.endTime.value(),
+            global::latest_timestamp() <= self.end_time.value(),
             "errPend"
         );
         avm_sdk::logged_assert!(
@@ -270,9 +267,9 @@ impl Poll {
         avm_sdk::logged_assert!(
             gate_check(
                 gateTxn.group_index(),
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 tx::sender(),
-                self.gateID.value()
+                self.gate_id.value()
             ),
             "errFgte"
         );
@@ -298,7 +295,7 @@ impl Poll {
     #[avm_sdk::method(name = "vote")]
     pub fn vote(&self, mbrPayment: PaymentTransaction, votes: Array<u64>) {
         avm_sdk::logged_assert!(
-            global::latest_timestamp() <= self.endTime.value(),
+            global::latest_timestamp() <= self.end_time.value(),
             "errPend"
         );
         avm_sdk::logged_assert!(
@@ -309,7 +306,7 @@ impl Poll {
             votes.len() <= 5 && votes.len() >= 1,
             "errIvot"
         );
-        avm_sdk::logged_assert!(self.gateID.value() == 0, "errHgte");
+        avm_sdk::logged_assert!(self.gate_id.value() == 0, "errHgte");
         assert_plain_payment(mbrPayment);
         avm_sdk::logged_assert!(
             mbrPayment.receiver() == global::current_application_address(),

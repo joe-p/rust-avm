@@ -63,7 +63,7 @@ impl AkitaSocialGraph {
     }
 
     fn is_banned(&self, account: Address) -> bool {
-        let moderation = get_akita_social_app_list(self.akitaDAO().value()).moderation;
+        let moderation = get_akita_social_app_list(self.akita_dao().value()).moderation;
         AbiCall::new(AppId(moderation), SEL_MODERATION_IS_BANNED)
             .args((account,))
             .submit_ret::<bool>()
@@ -86,7 +86,7 @@ impl AkitaSocialGraph {
     }
 
     fn get_meta(&self, address: Address) -> MetaValue {
-        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
+        let social = get_akita_social_app_list(self.akita_dao().value()).social;
         AbiCall::new(AppId(social), SEL_SOCIAL_GET_META)
             .args((address,))
             .submit_ret::<MetaValue>()
@@ -98,7 +98,7 @@ impl AkitaSocialGraph {
         newFollowerIndex: u64,
         newFollowerCount: u64,
     ) {
-        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
+        let social = get_akita_social_app_list(self.akita_dao().value()).social;
         AbiCall::new(AppId(social), SEL_SOCIAL_UPDATE_FOLLOWER_META)
             .args((account, newFollowerIndex, newFollowerCount))
             .submit();
@@ -143,7 +143,7 @@ impl AkitaSocialGraph {
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, akitaDao: u64, version: String) {
-        self.akitaDAO().set(akitaDao);
+        self.akita_dao().set(akitaDao);
         self.version().set(version);
     }
 
@@ -193,12 +193,12 @@ impl AkitaSocialGraph {
         address: Address,
         wallet: u64,
     ) {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         let followGateID = self.get_meta(address).followGateID;
         avm_sdk::logged_assert!(
             gate_check_ctx(
                 gateTxn,
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 (p.principal, p.wallet, p.spender),
                 followGateID
             ),
@@ -216,7 +216,7 @@ impl AkitaSocialGraph {
     ) {
         let followGateID = self.get_meta(address).followGateID;
         avm_sdk::logged_assert!(
-            gate_check(gateTxn, self.akitaDAO().value(), tx::sender(), followGateID),
+            gate_check(gateTxn, self.akita_dao().value(), tx::sender(), followGateID),
             "errFgte"
         );
         self.follow_impl(mbrPayment, address);

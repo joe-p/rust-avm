@@ -34,7 +34,7 @@ impl PollPluginContract {
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO().set(AppId(akitaDAO));
+        self.akita_dao().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
@@ -123,7 +123,7 @@ impl PollPluginContract {
         let receiver = AppId(pollAppID).address();
 
         if args.len() > 0 {
-            let gate = akita_app_gate(self.akitaDAO().value());
+            let gate = akita_app_gate(self.akita_dao().value());
             let gateID = app_global_u64_ignoring_existence(AppId(pollAppID), KEY_POLL_GATE_ID);
             emit_payment(true, sender, receiver, POLL_VOTES_MBR);
             emit_gate_call(

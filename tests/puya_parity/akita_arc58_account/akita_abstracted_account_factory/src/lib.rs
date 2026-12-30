@@ -26,22 +26,19 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct AbstractedAccountFactory {
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
-    #[state(key = "akita_escrow")]
-    akitaDAOEscrow: GlobalState<EscrowConfig>,
-    #[state(key = "version")]
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<AppId>,
+    #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
+    akita_dao_escrow: GlobalState<EscrowConfig>,
     version: GlobalState<String>,
-    #[state(key = "child_contract_version")]
-    childContractVersion: GlobalState<String>,
-    #[state(key = "escrow_factory")]
-    escrowFactory: GlobalState<AppId>,
-    #[state(key = "revocation")]
+    #[state(name = "childContractVersion")]
+    child_contract_version: GlobalState<String>,
+    #[state(name = "escrowFactory")]
+    escrow_factory: GlobalState<AppId>,
     revocation: GlobalState<AppId>,
-    #[state(key = "domain")]
     domain: GlobalState<String>,
-    #[state(key = "bc")]
-    boxedContract: BoxRef,
+    #[state(key = "bc", name = "boxedContract")]
+    boxed_contract: BoxRef,
 }
 
 #[avm_sdk::contract(name = "AbstractedAccountFactory")]
@@ -88,7 +85,7 @@ impl AbstractedAccountFactory {
     }
 
     fn get_akita_dao_wallet(&self) -> AppId {
-        AppId(get_dao_wallet_id(self.akitaDAO.value().0))
+        AppId(get_dao_wallet_id(self.akita_dao.value().0))
     }
 
     fn plugin_install_cost(&self, plugins: DynamicArray<PluginInstall>) -> u64 {
@@ -133,7 +130,7 @@ impl AbstractedAccountFactory {
         if creationFee == 0 || referrer == global::zero_address() {
             return creationFee;
         }
-        let dao = self.akitaDAO.value().0;
+        let dao = self.akita_dao.value().0;
         let fees = get_wallet_fees(dao);
         let mut cut = calc_percent(creationFee, fees.referrerPercentage);
         if cut == 0 {
@@ -142,7 +139,7 @@ impl AbstractedAccountFactory {
         if creationFee < cut + cost_instant_disbursement(dao, 0, 1) {
             return creationFee;
         }
-        let escrowApp = self.akitaDAOEscrow.value().app;
+        let escrowApp = self.akita_dao_escrow.value().app;
         let (leftover, referralMbr) = send_referral_payment_to(
             dao,
             referrer,
@@ -154,11 +151,11 @@ impl AbstractedAccountFactory {
     }
 
     fn opt_akita_escrow_in_and_send(&self, asset: u64, amount: u64) -> u64 {
-        let dao = self.akitaDAO.value().0;
+        let dao = self.akita_dao.value().0;
         let wallet = self.get_akita_dao_wallet();
         let revenueManager = get_plugin_app_revenue_manager(dao);
 
-        let escrow = self.akitaDAOEscrow.value();
+        let escrow = self.akita_dao_escrow.value();
         let mut names = DynamicArray::<String>::new();
         names.push(escrow.name);
         let infos: DynamicArray<EscrowInfo> =
@@ -240,10 +237,10 @@ impl AbstractedAccountFactory {
         revocation: u64,
         domain: String,
     ) {
-        self.akitaDAO.set(AppId(akitaDAO));
-        self.akitaDAOEscrow.set(akitaDAOEscrow);
+        self.akita_dao.set(AppId(akitaDAO));
+        self.akita_dao_escrow.set(akitaDAOEscrow);
         self.version.set(version);
-        self.escrowFactory.set(AppId(escrowFactory));
+        self.escrow_factory.set(AppId(escrowFactory));
         self.revocation.set(AppId(revocation));
         self.domain.set(domain);
     }
@@ -277,7 +274,7 @@ impl AbstractedAccountFactory {
         assets: DynamicArray<u64>,
         plugins: DynamicArray<PluginInstall>,
     ) -> u64 {
-        let dao = self.akitaDAO.value().0;
+        let dao = self.akita_dao.value().0;
         let creationFee = get_wallet_fees(dao).createFee;
         let extraPages = self.child_extra_pages(ABSTRACTED_ACCOUNT_CLEAR_LEN);
 
@@ -328,12 +325,12 @@ impl AbstractedAccountFactory {
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_args(Bytes::from_slice(SELECTOR_CREATE));
-        arg(self.childContractVersion.value());
+        arg(self.child_contract_version.value());
         arg(dao);
         arg(controlledAddress);
         arg(initialAdmin);
         arg(self.domain.value());
-        arg(self.escrowFactory.value().0);
+        arg(self.escrow_factory.value().0);
         arg(self.revocation.value().0);
         arg(nickname);
         arg(referrer);
@@ -471,7 +468,7 @@ impl AbstractedAccountFactory {
         }
 
         if leftover > 0 {
-            let escrowApp = self.akitaDAOEscrow.value().app;
+            let escrowApp = self.akita_dao_escrow.value().app;
             itxn::begin();
             itxn::field_type_enum(TxnType::Payment);
             itxn::field_receiver(AppId(escrowApp).address());
@@ -485,7 +482,7 @@ impl AbstractedAccountFactory {
 
     #[avm_sdk::method(name = "cost", readonly)]
     pub fn cost(&self) -> u64 {
-        let dao = self.akitaDAO.value().0;
+        let dao = self.akita_dao.value().0;
         self.child_pages_mbr(ABSTRACTED_ACCOUNT_CLEAR_LEN)
             + (GLOBAL_STATE_KEY_UINT_COST * ABSTRACTED_ACCOUNT_GLOBAL_UINTS)
             + (GLOBAL_STATE_KEY_BYTES_COST * ABSTRACTED_ACCOUNT_GLOBAL_BYTES)
@@ -525,7 +522,7 @@ impl AbstractedAccountFactory {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_id(AppId(wallet));
         itxn::field_application_args(Bytes::from_slice(SELECTOR_UPDATE));
-        arg(self.childContractVersion.value());
+        arg(self.child_contract_version.value());
         itxn::field_clear_state_program_pages(clearProgram);
         let mut chunkIdx = 0u64;
         while chunkIdx < 4 {
@@ -547,18 +544,18 @@ impl AbstractedAccountFactory {
 
     #[avm_sdk::method(name = "initBoxedContract")]
     pub fn init_boxed_contract(&self, version: String, size: u64) {
-        let daoWalletId = get_dao_wallet_id(self.akitaDAO.value().0);
+        let daoWalletId = get_dao_wallet_id(self.akita_dao.value().0);
         let authorized = if daoWalletId == 0 {
             tx::sender() == global::creator_address()
         } else {
             tx::sender() == AppId(daoWalletId).address()
         };
         avm_sdk::logged_assert!(authorized, "errNdao");
-        self.childContractVersion.set(version);
-        if !self.boxedContract.exists() {
-            let _ = self.boxedContract.create(size);
+        self.child_contract_version.set(version);
+        if !self.boxed_contract.exists() {
+            let _ = self.boxed_contract.create(size);
         } else {
-            self.boxedContract.resize(size);
+            self.boxed_contract.resize(size);
         }
     }
 
@@ -577,8 +574,8 @@ impl AbstractedAccountFactory {
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
-        avm_sdk::logged_assert!(self.boxedContract.exists(), "errCnst");
-        self.boxedContract.replace(offset, data);
+        avm_sdk::logged_assert!(self.boxed_contract.exists(), "errCnst");
+        self.boxed_contract.replace(offset, data);
     }
 
     #[avm_sdk::method(name = "deleteBoxedContract")]
@@ -587,13 +584,13 @@ impl AbstractedAccountFactory {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        let _ = self.boxedContract.delete();
+        let _ = self.boxed_contract.delete();
     }
 
     #[avm_sdk::method(name = "optIn")]
     pub fn opt_in(&self, payment: PaymentTransaction, asset: u64) {
-        let escrow = self.akitaDAOEscrow.value();
-        let dao = self.akitaDAO.value().0;
+        let escrow = self.akita_dao_escrow.value();
+        let dao = self.akita_dao.value().0;
         let count = split_opt_in_count(dao, AppId(escrow.app).address(), AssetId(asset));
 
         avm_sdk::logged_assert!(
@@ -620,8 +617,8 @@ impl AbstractedAccountFactory {
 
     #[avm_sdk::method(name = "optInCost", readonly)]
     pub fn opt_in_cost(&self, asset: u64) -> u64 {
-        let dao = self.akitaDAO.value().0;
-        let escrow = self.akitaDAOEscrow.value();
+        let dao = self.akita_dao.value().0;
+        let escrow = self.akita_dao_escrow.value();
         let count = split_opt_in_count(dao, AppId(escrow.app).address(), AssetId(asset));
         global::asset_opt_in_min_balance() * (1 + count)
     }
@@ -632,12 +629,12 @@ impl AbstractedAccountFactory {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAOEscrow.set(config);
+        self.akita_dao_escrow.set(config);
     }
 
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     pub fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO.value().0;
+        let dao = self.akita_dao.value().0;
         avm_sdk::logged_assert!(
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
@@ -656,6 +653,6 @@ impl AbstractedAccountFactory {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akita_dao.set(AppId(akitaDAO));
     }
 }

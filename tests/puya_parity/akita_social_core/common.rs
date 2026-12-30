@@ -1384,12 +1384,11 @@ pub fn _keep_origin_helper(w: u64) -> Address {
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
     /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<u64>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<u64>;
 }
 
 /// `AkitaBaseContract` methods; default bodies reach the shared `AkitaBaseState` getters.
@@ -1397,7 +1396,7 @@ pub trait AkitaBaseState {
 pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         avm_sdk::logged_assert!(
             tx::sender() == AppId(get_dao_wallet(dao)).address(),
             "errNdao"
@@ -1413,10 +1412,10 @@ pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
         avm_sdk::logged_assert!(
-            tx::sender() == AppId(get_dao_wallet(self.akitaDAO().value())).address(),
+            tx::sender() == AppId(get_dao_wallet(self.akita_dao().value())).address(),
             "errNdao"
         );
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "opUp")]

@@ -23,80 +23,75 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "Auction",
 )]
 pub struct Auction {
-    #[state(key = "prize")]
     prize: GlobalState<u64>,
-    #[state(key = "is_prize_box")]
-    isPrizeBox: GlobalState<bool>,
-    #[state(key = "prize_claimed")]
-    prizeClaimed: GlobalState<bool>,
-    #[state(key = "bid_asset")]
-    bidAsset: GlobalState<u64>,
-    #[state(key = "bid_fee")]
-    bidFee: GlobalState<u64>,
-    #[state(key = "starting_bid")]
-    startingBid: GlobalState<u64>,
-    #[state(key = "bid_minimum_increase")]
-    bidMinimumIncrease: GlobalState<u64>,
-    #[state(key = "start_timestamp")]
-    startTimestamp: GlobalState<u64>,
-    #[state(key = "end_timestamp")]
-    endTimestamp: GlobalState<u64>,
-    #[state(key = "seller")]
+    #[state(name = "isPrizeBox")]
+    is_prize_box: GlobalState<bool>,
+    #[state(name = "prizeClaimed")]
+    prize_claimed: GlobalState<bool>,
+    #[state(name = "bidAsset")]
+    bid_asset: GlobalState<u64>,
+    #[state(name = "bidFee")]
+    bid_fee: GlobalState<u64>,
+    #[state(name = "startingBid")]
+    starting_bid: GlobalState<u64>,
+    #[state(name = "bidMinimumIncrease")]
+    bid_minimum_increase: GlobalState<u64>,
+    #[state(name = "startTimestamp")]
+    start_timestamp: GlobalState<u64>,
+    #[state(name = "endTimestamp")]
+    end_timestamp: GlobalState<u64>,
     seller: GlobalState<Address>,
-    #[state(key = "creator_royalty")]
-    creatorRoyalty: GlobalState<u64>,
-    #[state(key = "marketplace")]
+    #[state(name = "creatorRoyalty")]
+    creator_royalty: GlobalState<u64>,
     marketplace: GlobalState<Address>,
-    #[state(key = "marketplace_royalties")]
-    marketplaceRoyalties: GlobalState<u64>,
-    #[state(key = "gate_id")]
-    gateID: GlobalState<u64>,
-    #[state(key = "vrf_failure_count")]
-    vrfFailureCount: GlobalState<u64>,
-    #[state(key = "refund_count")]
-    refundCount: GlobalState<u64>,
-    #[state(key = "bid_total")]
-    bidTotal: GlobalState<arc4::UInt128>,
-    #[state(key = "weighted_bid_total")]
-    weightedBidTotal: GlobalState<u64>,
-    #[state(key = "highest_bid")]
-    highestBid: GlobalState<u64>,
-    #[state(key = "bid_id")]
-    bidID: GlobalState<u64>,
-    #[state(key = "raffle_amount")]
-    raffleAmount: GlobalState<u64>,
-    #[state(key = "raffle_prize_claimed")]
-    rafflePrizeClaimed: GlobalState<bool>,
-    #[state(key = "unique_address_count")]
-    uniqueAddressCount: GlobalState<u64>,
-    #[state(key = "weights_box_count")]
-    weightsBoxCount: GlobalState<u64>,
-    #[state(key = "find_winner_cursors")]
-    findWinnerCursors: GlobalState<FindWinnerCursors>,
-    #[state(key = "refund_mbr_cursor")]
-    refundMBRCursor: GlobalState<u64>,
-    #[state(key = "winning_ticket")]
-    winningTicket: GlobalState<u64>,
-    #[state(key = "raffle_winner")]
-    raffleWinner: GlobalState<Address>,
-    #[state(key = "salt")]
+    #[state(name = "marketplaceRoyalties")]
+    marketplace_royalties: GlobalState<u64>,
+    #[state(name = "gateID")]
+    gate_id: GlobalState<u64>,
+    #[state(name = "vrfFailureCount")]
+    vrf_failure_count: GlobalState<u64>,
+    #[state(name = "refundCount")]
+    refund_count: GlobalState<u64>,
+    #[state(name = "bidTotal")]
+    bid_total: GlobalState<arc4::UInt128>,
+    #[state(name = "weightedBidTotal")]
+    weighted_bid_total: GlobalState<u64>,
+    #[state(name = "highestBid")]
+    highest_bid: GlobalState<u64>,
+    #[state(name = "bidID")]
+    bid_id: GlobalState<u64>,
+    #[state(name = "raffleAmount")]
+    raffle_amount: GlobalState<u64>,
+    #[state(name = "rafflePrizeClaimed")]
+    raffle_prize_claimed: GlobalState<bool>,
+    #[state(name = "uniqueAddressCount")]
+    unique_address_count: GlobalState<u64>,
+    #[state(name = "weightsBoxCount")]
+    weights_box_count: GlobalState<u64>,
+    #[state(name = "findWinnerCursors")]
+    find_winner_cursors: GlobalState<FindWinnerCursors>,
+    #[state(name = "refundMBRCursor")]
+    refund_mbr_cursor: GlobalState<u64>,
+    #[state(name = "winningTicket")]
+    winning_ticket: GlobalState<u64>,
+    #[state(name = "raffleWinner")]
+    raffle_winner: GlobalState<Address>,
     salt: GlobalState<Bytes>,
-    #[state(key = "raffle_round")]
-    raffleRound: GlobalState<u64>,
-    #[state(key = "seller_referrer")]
-    sellerReferrer: GlobalState<Address>,
+    #[state(name = "raffleRound")]
+    raffle_round: GlobalState<u64>,
+    #[state(name = "sellerReferrer")]
+    seller_referrer: GlobalState<Address>,
     // The shared fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`)
     // comes from the `FeeGeneratorState` trait implemented below.
-    #[state(key = "funder")]
     funder: GlobalState<FunderInfo>,
-    #[state(key = "t")]
-    weightTotals: Box<Bytes>,
+    #[state(key = "t", name = "weightTotals")]
+    weight_totals: Box<Bytes>,
     #[state(key_prefix = "b")]
     bids: BoxMap<u64, BidInfo>,
     #[state(key_prefix = "w")]
     weights: BoxMap<u64, Bytes>,
-    #[state(key_prefix = "a")]
-    bidsByAddress: BoxMap<Address, u64>,
+    #[state(key_prefix = "a", name = "bidsByAddress")]
+    bids_by_address: BoxMap<Address, u64>,
     #[state(key_prefix = "l")]
     locations: BoxMap<u64, Address>,
 }
@@ -173,23 +168,23 @@ fn pcg64_random_one(state0: u64, state1: u64, lower_bound: u64, upper_bound: u64
 impl Auction {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.vrfFailureCount.set(0);
-        self.refundCount.set(0);
-        self.weightedBidTotal.set(0);
-        self.highestBid.set(0);
-        self.bidID.set(1);
-        self.raffleAmount.set(0);
-        self.rafflePrizeClaimed.set(false);
-        self.uniqueAddressCount.set(0);
-        self.weightsBoxCount.set(0);
-        self.refundMBRCursor.set(1);
-        self.winningTicket.set(0);
-        self.raffleRound.set(0);
+        self.vrf_failure_count.set(0);
+        self.refund_count.set(0);
+        self.weighted_bid_total.set(0);
+        self.highest_bid.set(0);
+        self.bid_id.set(1);
+        self.raffle_amount.set(0);
+        self.raffle_prize_claimed.set(false);
+        self.unique_address_count.set(0);
+        self.weights_box_count.set(0);
+        self.refund_mbr_cursor.set(1);
+        self.winning_ticket.set(0);
+        self.raffle_round.set(0);
     }
 
     fn new_bid_id(&self) -> u64 {
-        let id = self.bidID.value();
-        self.bidID.set(id + 1);
+        let id = self.bid_id.value();
+        self.bid_id.set(id + 1);
         id
     }
 
@@ -199,12 +194,12 @@ impl Auction {
         self.weights
             .box_at(box_num)
             .replace((loc % CHUNK_SIZE) * 8, Bytes::from_u64(weight));
-        self.weightTotals.replace(
+        self.weight_totals.replace(
             box_num * 8,
             Bytes::from_u64(self.box_total(box_num) - last + weight),
         );
-        self.weightedBidTotal
-            .set(self.weightedBidTotal.value() - last + weight);
+        self.weighted_bid_total
+            .set(self.weighted_bid_total.value() - last + weight);
     }
 
     fn weight_of(&self, loc: u64) -> u64 {
@@ -215,7 +210,7 @@ impl Auction {
     }
 
     fn box_total(&self, box_num: u64) -> u64 {
-        self.weightTotals.extract(box_num * 8, 8).as_u64()
+        self.weight_totals.extract(box_num * 8, 8).as_u64()
     }
 
     fn allocate_weight(&self, loc: u64) {
@@ -227,12 +222,12 @@ impl Auction {
         }
         avm_sdk::logged_assert!(box_num < MAX_WEIGHTS_BOXES, "errTmpt");
         let _ = self.weights.box_at(box_num).create_with_size(8);
-        self.weightTotals.resize((box_num + 1) * 8);
-        self.weightsBoxCount.set(box_num + 1);
+        self.weight_totals.resize((box_num + 1) * 8);
+        self.weights_box_count.set(box_num + 1);
     }
 
     fn release_weight_slot(&self) {
-        let count = self.weightsBoxCount.value();
+        let count = self.weights_box_count.value();
         if count == 0 {
             return;
         }
@@ -244,12 +239,12 @@ impl Auction {
             return;
         }
         let _ = self.weights.delete(box_num);
-        self.weightTotals.resize(box_num * 8);
-        self.weightsBoxCount.set(box_num);
+        self.weight_totals.resize(box_num * 8);
+        self.weights_box_count.set(box_num);
     }
 
     fn refund_deposit(&self) -> u64 {
-        if self.bidAsset.value() == 0 {
+        if self.bid_asset.value() == 0 {
             0
         } else {
             AUCTION_REFUND_DISBURSEMENT_MBR - AUCTION_MBR_BIDS
@@ -257,35 +252,35 @@ impl Auction {
     }
 
     fn raffle_pool(&self) -> u64 {
-        self.raffleAmount.value() - self.get_bid_fee(self.highestBid.value())
+        self.raffle_amount.value() - self.get_bid_fee(self.highest_bid.value())
     }
 
     fn exclude_winner_weight(&self) {
-        if self.bidID.value() == 1 {
+        if self.bid_id.value() == 1 {
             return;
         }
-        let bid = self.bids.get(self.bidID.value() - 1);
+        let bid = self.bids.get(self.bid_id.value() - 1);
         let account = bid.account;
-        if !self.bidsByAddress.exists(account) {
+        if !self.bids_by_address.exists(account) {
             return;
         }
-        self.set_weight(self.bidsByAddress.get(account), 0);
+        self.set_weight(self.bids_by_address.get(account), 0);
     }
 
     fn settle_without_raffle(&self) {
         let _ = send_to_akita_escrow(
-            self.akitaDAO().value(),
-            self.akitaDAOEscrow().value(),
-            self.bidAsset.value(),
+            self.akita_dao().value(),
+            self.akita_dao_escrow().value(),
+            self.bid_asset.value(),
             self.raffle_pool(),
         );
-        self.rafflePrizeClaimed.set(true);
+        self.raffle_prize_claimed.set(true);
     }
 
     fn reset_draw(&self) {
-        self.winningTicket.set(0);
-        self.raffleRound.set(0);
-        self.findWinnerCursors.set(FindWinnerCursors {
+        self.winning_ticket.set(0);
+        self.raffle_round.set(0);
+        self.find_winner_cursors.set(FindWinnerCursors {
             startingIndex: 0,
             currentRangeStart: 1,
         });
@@ -296,37 +291,37 @@ impl Auction {
     }
 
     fn assert_not_self_outbid(&self) {
-        if self.bidFee.value() > 0 && self.bidID.value() > 1 {
-            let last_bid = self.bids.get(self.bidID.value() - 1);
+        if self.bid_fee.value() > 0 && self.bid_id.value() > 1 {
+            let last_bid = self.bids.get(self.bid_id.value() - 1);
             avm_sdk::logged_assert!(last_bid.account != tx::sender(), "errCobs");
         }
     }
 
     fn is_live_impl(&self) -> bool {
-        global::latest_timestamp() >= self.startTimestamp.value()
-            && global::latest_timestamp() <= self.endTimestamp.value()
+        global::latest_timestamp() >= self.start_timestamp.value()
+            && global::latest_timestamp() <= self.end_timestamp.value()
     }
 
     fn assert_gated(&self, gate_idx: u64, legacy: bool, wallet: u64) {
         avm_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
         let passed = if legacy {
             let origin = legacy_origin_or_txn_sender(legacy_wallet_of(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 tx::sender(),
             ));
             gate_check(
                 gate_idx,
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 origin,
-                self.gateID.value(),
+                self.gate_id.value(),
             )
         } else {
-            let p = principal_of(self.akitaDAO().value(), wallet);
+            let p = principal_of(self.akita_dao().value(), wallet);
             gate_check_ctx(
                 gate_idx,
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 gate_ctx(p),
-                self.gateID.value(),
+                self.gate_id.value(),
             )
         };
         avm_sdk::logged_assert!(passed, "errFgte");
@@ -334,15 +329,15 @@ impl Auction {
 
     fn assert_ungated(&self) {
         avm_sdk::logged_assert!(self.is_live_impl(), "errAnlv");
-        avm_sdk::logged_assert!(self.gateID.value() == 0, "errHgte");
+        avm_sdk::logged_assert!(self.gate_id.value() == 0, "errHgte");
     }
 
     fn bid_mbr(&self) -> u64 {
         let data = self.mbr();
         let mut mbr = data.bids;
-        if !self.bidsByAddress.exists(tx::sender()) {
+        if !self.bids_by_address.exists(tx::sender()) {
             mbr += data.bidsByAddress;
-            if self.bidFee.value() > 0 {
+            if self.bid_fee.value() > 0 {
                 mbr += data.locations;
             }
         }
@@ -350,8 +345,8 @@ impl Auction {
     }
 
     fn get_bid_fee(&self, amount: u64) -> u64 {
-        let fee = calc_percent(amount, self.bidFee.value());
-        if fee == 0 && self.bidFee.value() > 0 && amount > 0 {
+        let fee = calc_percent(amount, self.bid_fee.value());
+        if fee == 0 && self.bid_fee.value() > 0 && amount > 0 {
             return 1;
         }
         fee
@@ -359,20 +354,20 @@ impl Auction {
 
     fn get_amounts(&self, amount: u64) -> RoyaltyAmounts {
         let mut creator_amount: u64 = 0;
-        if self.creatorRoyalty.value() > 0 {
-            creator_amount = calc_percent(amount, self.creatorRoyalty.value());
-            if creator_amount == 0 && self.creatorRoyalty.value() > 0 && amount > 0 {
+        if self.creator_royalty.value() > 0 {
+            creator_amount = calc_percent(amount, self.creator_royalty.value());
+            if creator_amount == 0 && self.creator_royalty.value() > 0 && amount > 0 {
                 creator_amount = 1;
             }
         }
 
-        let fees = get_nft_fees(self.akitaDAO().value());
+        let fees = get_nft_fees(self.akita_dao().value());
         let min = fees.auctionSaleImpactTaxMin;
         let max = fees.auctionSaleImpactTaxMax;
         let mut akita_amount: u64 = 0;
         let mut akita_tax_rate: u64 = 0;
         if max > 0 {
-            let impact = get_user_impact(self.akitaDAO().value(), self.seller.value());
+            let impact = get_user_impact(self.akita_dao().value(), self.seller.value());
             akita_tax_rate = impact_range(impact, min, max);
             akita_amount = calc_percent(amount, akita_tax_rate);
             if akita_amount == 0 && amount > 0 {
@@ -381,17 +376,17 @@ impl Auction {
         }
 
         let mut marketplace_amount: u64 = 0;
-        if self.marketplaceRoyalties.value() > 0 {
-            marketplace_amount = calc_percent(amount, self.marketplaceRoyalties.value());
-            if marketplace_amount == 0 && self.marketplaceRoyalties.value() > 0 && amount > 0 {
+        if self.marketplace_royalties.value() > 0 {
+            marketplace_amount = calc_percent(amount, self.marketplace_royalties.value());
+            if marketplace_amount == 0 && self.marketplace_royalties.value() > 0 && amount > 0 {
                 marketplace_amount = 1;
             }
         }
 
         if creator_amount + akita_amount + (2 * marketplace_amount) > amount {
-            creator_amount = calc_percent(amount, self.creatorRoyalty.value());
+            creator_amount = calc_percent(amount, self.creator_royalty.value());
             akita_amount = calc_percent(amount, akita_tax_rate);
-            marketplace_amount = calc_percent(amount, self.marketplaceRoyalties.value());
+            marketplace_amount = calc_percent(amount, self.marketplace_royalties.value());
         }
 
         let seller_amount = amount - (creator_amount + akita_amount + (2 * marketplace_amount));
@@ -404,7 +399,7 @@ impl Auction {
     }
 
     fn transfer_purchase_to_buyer(&self, buyer: Address) {
-        if self.isPrizeBox.value() {
+        if self.is_prize_box.value() {
             AbiCall::new(AppId(self.prize.value()), SEL_PRIZE_BOX_TRANSFER).args((buyer,)).submit();
             return;
         }
@@ -426,7 +421,7 @@ impl Auction {
             let mut allocations = avm_sdk::Array::<(Address, u64)>::new();
             allocations.push((buyer, prize_amount));
             let _ = create_instant_disbursement(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 self.prize.value(),
                 0,
                 MAX_UINT64,
@@ -439,17 +434,17 @@ impl Auction {
     }
 
     fn send_bid_asset(&self, receiver: Address, amount: u64) {
-        if self.bidAsset.value() == 0 {
+        if self.bid_asset.value() == 0 {
             if can_receive_algo(receiver, amount) {
                 AbiPayment::new(receiver, amount).submit();
             }
         } else {
-            AbiAssetTransfer::new(AssetId(self.bidAsset.value()), receiver, amount).submit();
+            AbiAssetTransfer::new(AssetId(self.bid_asset.value()), receiver, amount).submit();
         }
     }
 
     fn send_bid_asset_or_disburse(&self, receiver: Address, amount: u64) -> u64 {
-        let bid_asset = self.bidAsset.value();
+        let bid_asset = self.bid_asset.value();
         if bid_asset == 0 || receiver.is_opted_in_asset(AssetId(bid_asset)) {
             self.send_bid_asset(receiver, amount);
             return 0;
@@ -457,7 +452,7 @@ impl Auction {
         let mut allocations = avm_sdk::Array::<(Address, u64)>::new();
         allocations.push((receiver, amount));
         let (_id, cost) = create_instant_disbursement(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             bid_asset,
             0,
             MAX_UINT64,
@@ -471,17 +466,17 @@ impl Auction {
 
     fn complete_algo_payments(&self, amount: u64, buy_side_marketplace: Address) {
         let amounts = self.get_amounts(amount);
-        let akita_amount = if self.isPrizeBox.value() {
+        let akita_amount = if self.is_prize_box.value() {
             amounts.akita + amounts.creator
         } else {
             amounts.akita
         };
         let mut leftover = akita_amount;
         if akita_amount > 0 {
-            let escrow_app = self.akitaDAOEscrow().value().app;
+            let escrow_app = self.akita_dao_escrow().value().app;
             let info = send_referral_payment_to(
-                self.akitaDAO().value(),
-                self.sellerReferrer.value(),
+                self.akita_dao().value(),
+                self.seller_referrer.value(),
                 0,
                 akita_amount,
                 AppId(escrow_app).address(),
@@ -489,48 +484,48 @@ impl Auction {
             leftover = info.leftover;
         }
         let _ = send_to_akita_escrow(
-            self.akitaDAO().value(),
-            self.akitaDAOEscrow().value(),
-            self.bidAsset.value(),
+            self.akita_dao().value(),
+            self.akita_dao_escrow().value(),
+            self.bid_asset.value(),
             leftover,
         );
         self.send_bid_asset(self.marketplace.value(), amounts.marketplace);
         self.send_bid_asset(buy_side_marketplace, amounts.marketplace);
         self.send_bid_asset(self.seller.value(), amounts.seller);
-        if !self.isPrizeBox.value() {
+        if !self.is_prize_box.value() {
             self.send_bid_asset(AssetId(self.prize.value()).creator(), amounts.creator);
         }
     }
 
     fn complete_asa_payments(&self, amount: u64, buy_side_marketplace: Address) {
         let amounts = self.get_amounts(amount);
-        let akita_amount = if self.isPrizeBox.value() {
+        let akita_amount = if self.is_prize_box.value() {
             amounts.akita + amounts.creator
         } else {
             amounts.akita
         };
         let mut leftover = akita_amount;
         if akita_amount > 0 {
-            let escrow_app = self.akitaDAOEscrow().value().app;
+            let escrow_app = self.akita_dao_escrow().value().app;
             let info = send_referral_payment_to(
-                self.akitaDAO().value(),
-                self.sellerReferrer.value(),
-                self.bidAsset.value(),
+                self.akita_dao().value(),
+                self.seller_referrer.value(),
+                self.bid_asset.value(),
                 akita_amount,
                 AppId(escrow_app).address(),
             );
             leftover = info.leftover;
         }
         let _ = send_to_akita_escrow(
-            self.akitaDAO().value(),
-            self.akitaDAOEscrow().value(),
-            self.bidAsset.value(),
+            self.akita_dao().value(),
+            self.akita_dao_escrow().value(),
+            self.bid_asset.value(),
             leftover,
         );
         let _ = self.send_bid_asset_or_disburse(self.marketplace.value(), amounts.marketplace);
         let _ = self.send_bid_asset_or_disburse(buy_side_marketplace, amounts.marketplace);
         let _ = self.send_bid_asset_or_disburse(self.seller.value(), amounts.seller);
-        if !self.isPrizeBox.value() {
+        if !self.is_prize_box.value() {
             let _ = self.send_bid_asset_or_disburse(
                 AssetId(self.prize.value()).creator(),
                 amounts.creator,
@@ -539,10 +534,10 @@ impl Auction {
     }
 
     fn get_winner_weight_box_info(&self) -> (u64, u64, u64) {
-        let mut starting_index = self.findWinnerCursors.value().startingIndex;
-        let mut current_range_start = self.findWinnerCursors.value().currentRangeStart;
-        let box_count = self.weightsBoxCount.value();
-        let winning_ticket = self.winningTicket.value();
+        let mut starting_index = self.find_winner_cursors.value().startingIndex;
+        let mut current_range_start = self.find_winner_cursors.value().currentRangeStart;
+        let box_count = self.weights_box_count.value();
+        let winning_ticket = self.winning_ticket.value();
         let mut skipped: u64 = 0;
 
         let ahead = box_count - starting_index / CHUNK_SIZE;
@@ -582,37 +577,37 @@ impl Auction {
             },
         );
 
-        if self.bidFee.value() > 0 {
-            if self.bidsByAddress.exists(tx::sender()) {
-                let loc = self.bidsByAddress.get(tx::sender());
+        if self.bid_fee.value() > 0 {
+            if self.bids_by_address.exists(tx::sender()) {
+                let loc = self.bids_by_address.get(tx::sender());
                 self.set_weight(loc, bid_amount);
             } else {
-                let loc = self.uniqueAddressCount.value();
+                let loc = self.unique_address_count.value();
                 self.allocate_weight(loc);
-                self.bidsByAddress.set(tx::sender(), loc);
+                self.bids_by_address.set(tx::sender(), loc);
                 self.locations.set(loc, tx::sender());
-                self.uniqueAddressCount.set(loc + 1);
+                self.unique_address_count.set(loc + 1);
                 self.set_weight(loc, bid_amount);
             }
-        } else if !self.bidsByAddress.exists(tx::sender()) {
-            self.bidsByAddress.set(tx::sender(), 0);
+        } else if !self.bids_by_address.exists(tx::sender()) {
+            self.bids_by_address.set(tx::sender(), 0);
         }
     }
 
     fn record_bid(&self, id: u64, bid_amount: u64, marketplace: Address) {
         self.set_new_bid(id, bid_amount, marketplace);
 
-        if global::latest_timestamp() > self.endTimestamp.value() - SNIPE_RANGE {
-            self.endTimestamp
-                .set(self.endTimestamp.value() + SNIPE_EXTENSION);
+        if global::latest_timestamp() > self.end_timestamp.value() - SNIPE_RANGE {
+            self.end_timestamp
+                .set(self.end_timestamp.value() + SNIPE_EXTENSION);
         }
 
-        if self.bidFee.value() > 0 {
+        if self.bid_fee.value() > 0 {
             let fee = self.get_bid_fee(bid_amount);
-            self.raffleAmount.set(self.raffleAmount.value() + fee);
+            self.raffle_amount.set(self.raffle_amount.value() + fee);
         }
 
-        self.highestBid.set(bid_amount);
+        self.highest_bid.set(bid_amount);
     }
 
     fn create_bid(&self, payment: PaymentTransaction, marketplace: Address) {
@@ -664,17 +659,17 @@ impl Auction {
             asset_xfer.asset_amount() >= minimum_bid_amount,
             "errIxfr"
         );
-        avm_sdk::logged_assert!(asset_xfer.xfer_asset().0 == self.bidAsset.value(), "errIxfr");
+        avm_sdk::logged_assert!(asset_xfer.xfer_asset().0 == self.bid_asset.value(), "errIxfr");
 
         self.record_bid(id, bid_amount, marketplace);
         record_payer(self.bids.box_key(id), payment.sender(), tx::sender());
     }
 
     fn get_minimum_bid_amount_impl(&self) -> u64 {
-        if self.highestBid.value() > 0 {
-            return self.highestBid.value() + self.bidMinimumIncrease.value();
+        if self.highest_bid.value() > 0 {
+            return self.highest_bid.value() + self.bid_minimum_increase.value();
         }
-        self.startingBid.value()
+        self.starting_bid.value()
     }
 
     // LIFE CYCLE METHODS ---------------------------------------------------------------------
@@ -705,41 +700,41 @@ impl Auction {
         );
 
         self.prize.set(prize);
-        self.isPrizeBox.set(isPrizeBox);
-        self.prizeClaimed.set(false);
+        self.is_prize_box.set(isPrizeBox);
+        self.prize_claimed.set(false);
         if bidAsset != 0 {
             avm_sdk::logged_assert!(AssetId(bidAsset).total() > 0, "errIast");
         }
-        self.bidAsset.set(bidAsset);
-        self.bidFee.set(bidFee);
-        self.startingBid.set(startingBid);
-        self.bidMinimumIncrease.set(bidMinimumIncrease);
-        self.startTimestamp.set(startTimestamp);
-        self.endTimestamp.set(endTimestamp);
+        self.bid_asset.set(bidAsset);
+        self.bid_fee.set(bidFee);
+        self.starting_bid.set(startingBid);
+        self.bid_minimum_increase.set(bidMinimumIncrease);
+        self.start_timestamp.set(startTimestamp);
+        self.end_timestamp.set(endTimestamp);
         self.funder.set(funder);
         self.seller.set(seller);
-        self.creatorRoyalty.set(creatorRoyalty);
-        self.gateID.set(gateID);
+        self.creator_royalty.set(creatorRoyalty);
+        self.gate_id.set(gateID);
         self.marketplace.set(marketplace);
-        self.sellerReferrer.set(sellerReferrer);
+        self.seller_referrer.set(sellerReferrer);
 
         avm_sdk::logged_assert!(
             AppId(akitaConfig.akitaDAO).address() != global::zero_address(),
             "errIapp"
         );
-        self.akitaDAO().set(akitaConfig.akitaDAO);
-        self.akitaDAOEscrow().set(akitaConfig.akitaDAOEscrow);
+        self.akita_dao().set(akitaConfig.akitaDAO);
+        self.akita_dao_escrow().set(akitaConfig.akitaDAOEscrow);
 
         self.version().set(version);
 
-        self.findWinnerCursors.set(FindWinnerCursors {
+        self.find_winner_cursors.set(FindWinnerCursors {
             startingIndex: 0,
             currentRangeStart: 1,
         });
-        self.raffleWinner.set(global::zero_address());
+        self.raffle_winner.set(global::zero_address());
         self.salt.set(tx::tx_id());
-        let fees = get_nft_fees(self.akitaDAO().value());
-        self.marketplaceRoyalties
+        let fees = get_nft_fees(self.akita_dao().value());
+        self.marketplace_royalties
             .set(fees.auctionComposablePercentage);
     }
 
@@ -750,13 +745,13 @@ impl Auction {
             tx::sender() == global::creator_address(),
             "errMbff"
         );
-        avm_sdk::logged_assert!(self.bidFee.value() > 0, "errNapp");
+        avm_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
         avm_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
         avm_sdk::logged_assert!(payment.amount() == self.mbr().weights, "errIpay");
-        let _ = self.weightTotals.create(0);
+        let _ = self.weight_totals.create(0);
     }
 
     #[avm_sdk::method(name = "deleteApplication", allow_actions = ["DeleteApplication"])]
@@ -765,27 +760,27 @@ impl Auction {
             tx::sender() == global::creator_address(),
             "errMbff"
         );
-        let expected_refund_count: u64 = if self.bidID.value() > 1 {
-            self.bidID.value() - 2
+        let expected_refund_count: u64 = if self.bid_id.value() > 1 {
+            self.bid_id.value() - 2
         } else {
             0
         };
         avm_sdk::logged_assert!(
-            self.refundCount.value() == expected_refund_count,
+            self.refund_count.value() == expected_refund_count,
             "errNarc"
         );
-        avm_sdk::logged_assert!(self.prizeClaimed.value(), "errPznc");
+        avm_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
         avm_sdk::logged_assert!(
-            self.bidFee.value() == 0 || self.rafflePrizeClaimed.value(),
+            self.bid_fee.value() == 0 || self.raffle_prize_claimed.value(),
             "errRwhc"
         );
-        let refunds_complete = self.bidID.value() == self.refundMBRCursor.value();
+        let refunds_complete = self.bid_id.value() == self.refund_mbr_cursor.value();
         avm_sdk::logged_assert!(refunds_complete, "errNarc");
-        avm_sdk::logged_assert!(self.weightsBoxCount.value() == 0, "errShbb");
-        let _ = self.weightTotals.delete();
+        avm_sdk::logged_assert!(self.weights_box_count.value() == 0, "errShbb");
+        let _ = self.weight_totals.delete();
 
         let current_app = global::current_application_address();
-        if !self.isPrizeBox.value()
+        if !self.is_prize_box.value()
             && current_app.is_opted_in_asset(AssetId(self.prize.value()))
         {
             itxn::begin();
@@ -796,12 +791,12 @@ impl Auction {
             itxn::submit();
         }
 
-        if self.bidAsset.value() != 0
-            && current_app.is_opted_in_asset(AssetId(self.bidAsset.value()))
+        if self.bid_asset.value() != 0
+            && current_app.is_opted_in_asset(AssetId(self.bid_asset.value()))
         {
             itxn::begin();
             itxn::field_type_enum(TxnType::AssetTransfer);
-            itxn::field_xfer_asset(AssetId(self.bidAsset.value()));
+            itxn::field_xfer_asset(AssetId(self.bid_asset.value()));
             itxn::field_asset_close_to(global::creator_address());
             itxn::field_fee(0);
             itxn::submit();
@@ -821,18 +816,18 @@ impl Auction {
             "errMbff"
         );
         avm_sdk::logged_assert!(
-            global::latest_timestamp() < self.startTimestamp.value(),
+            global::latest_timestamp() < self.start_timestamp.value(),
             "errAast"
         );
-        avm_sdk::logged_assert!(self.weightsBoxCount.value() == 0, "errShbb");
-        let _ = self.weightTotals.delete();
+        avm_sdk::logged_assert!(self.weights_box_count.value() == 0, "errShbb");
+        let _ = self.weight_totals.delete();
 
         self.return_prize_to_seller();
 
-        if self.bidAsset.value() != 0 {
+        if self.bid_asset.value() != 0 {
             itxn::begin();
             itxn::field_type_enum(TxnType::AssetTransfer);
-            itxn::field_xfer_asset(AssetId(self.bidAsset.value()));
+            itxn::field_xfer_asset(AssetId(self.bid_asset.value()));
             itxn::field_asset_close_to(global::creator_address());
             itxn::field_fee(0);
             itxn::submit();
@@ -915,7 +910,7 @@ impl Auction {
     #[avm_sdk::method(name = "refundBid")]
     pub fn refund_bid(&self, id: u64) {
         let (receiver, return_amount) = self.mark_refunded(id);
-        if self.bidAsset.value() == 0 {
+        if self.bid_asset.value() == 0 {
             AbiPayment::new(receiver, return_amount).submit();
         } else {
             self.send_bid_asset(receiver, return_amount);
@@ -923,7 +918,7 @@ impl Auction {
     }
 
     fn mark_refunded(&self, id: u64) -> (Address, u64) {
-        avm_sdk::logged_assert!(id < self.bidID.value() - 1, "errCrmr");
+        avm_sdk::logged_assert!(id < self.bid_id.value() - 1, "errCrmr");
         avm_sdk::logged_assert!(self.bids.exists(id), "errBnfd");
         let mut bid = self.bids.get(id);
         avm_sdk::logged_assert!(!bid.refunded, "errBarf");
@@ -932,12 +927,12 @@ impl Auction {
 
         let fee = self.get_bid_fee(bid.amount);
         let return_amount = bid.amount - fee;
-        self.refundCount.set(self.refundCount.value() + 1);
+        self.refund_count.set(self.refund_count.value() + 1);
         (bid.account, return_amount)
     }
 
     fn commit_draw_round(&self) {
-        self.raffleRound.set(
+        self.raffle_round.set(
             (global::round() + DRAW_DELAY_ROUNDS + BEACON_ROUND_INTERVAL - 1)
                 / BEACON_ROUND_INTERVAL
                 * BEACON_ROUND_INTERVAL,
@@ -947,25 +942,25 @@ impl Auction {
     #[avm_sdk::method(name = "raffle")]
     pub fn raffle(&self) {
         avm_sdk::logged_assert!(
-            global::latest_timestamp() > self.endTimestamp.value(),
+            global::latest_timestamp() > self.end_timestamp.value(),
             "errAhne"
         );
-        avm_sdk::logged_assert!(self.bidFee.value() > 0, "errNapp");
-        avm_sdk::logged_assert!(self.winningTicket.value() == 0, "errWadr");
+        avm_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
+        avm_sdk::logged_assert!(self.winning_ticket.value() == 0, "errWadr");
         avm_sdk::logged_assert!(
-            self.raffleWinner.value() == global::zero_address(),
+            self.raffle_winner.value() == global::zero_address(),
             "errWafd"
         );
-        avm_sdk::logged_assert!(!self.rafflePrizeClaimed.value(), "errRapc");
+        avm_sdk::logged_assert!(!self.raffle_prize_claimed.value(), "errRapc");
 
-        if self.raffleRound.value() == 0 {
+        if self.raffle_round.value() == 0 {
             self.exclude_winner_weight();
-            if self.weightedBidTotal.value() == 0 {
+            if self.weighted_bid_total.value() == 0 {
                 self.settle_without_raffle();
                 return;
             }
-            if self.weightedBidTotal.value() == 1 {
-                self.winningTicket.set(1);
+            if self.weighted_bid_total.value() == 1 {
+                self.winning_ticket.set(1);
                 return;
             }
             self.commit_draw_round();
@@ -973,19 +968,19 @@ impl Auction {
         }
 
         avm_sdk::logged_assert!(
-            global::round() >= self.raffleRound.value() + BEACON_LAG_ROUNDS,
+            global::round() >= self.raffle_round.value() + BEACON_LAG_ROUNDS,
             "errNetm"
         );
 
-        let vrf_beacon = get_other_app_list(self.akitaDAO().value()).vrfBeacon;
-        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), SEL_VRF_BEACON_GET).args((self.raffleRound.value(), self.salt.value())).submit_ret::<Bytes>();
+        let vrf_beacon = get_other_app_list(self.akita_dao().value()).vrfBeacon;
+        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), SEL_VRF_BEACON_GET).args((self.raffle_round.value(), self.salt.value())).submit_ret::<Bytes>();
 
         if seed.len() == 0 {
             avm_sdk::logged_assert!(
-                global::round() >= self.raffleRound.value() + BEACON_MAX_WAIT_ROUNDS,
+                global::round() >= self.raffle_round.value() + BEACON_MAX_WAIT_ROUNDS,
                 "errBnrd"
             );
-            self.vrfFailureCount.set(self.vrfFailureCount.value() + 1);
+            self.vrf_failure_count.set(self.vrf_failure_count.value() + 1);
             self.commit_draw_round();
             return;
         }
@@ -994,24 +989,24 @@ impl Auction {
         let state0 = pcg32_init(seed16.extract_u64(0), PCG_FIRST_INCREMENT);
         let state1 = pcg32_init(seed16.extract_u64(8), PCG_SECOND_INCREMENT);
 
-        let mut upper_bound = self.weightedBidTotal.value();
+        let mut upper_bound = self.weighted_bid_total.value();
         if upper_bound < MAX_UINT64 {
             upper_bound += 1;
         }
         let win = pcg64_random_one(state0, state1, 1, upper_bound);
-        self.winningTicket.set(win);
+        self.winning_ticket.set(win);
     }
 
     #[avm_sdk::method(name = "findWinner")]
     pub fn find_winner(&self, mut iterationAmount: u64) {
-        avm_sdk::logged_assert!(self.bidFee.value() > 0, "errNapp");
+        avm_sdk::logged_assert!(self.bid_fee.value() > 0, "errNapp");
         avm_sdk::logged_assert!(
-            global::latest_timestamp() > self.endTimestamp.value(),
+            global::latest_timestamp() > self.end_timestamp.value(),
             "errAhne"
         );
-        avm_sdk::logged_assert!(self.winningTicket.value() != 0, "errWnnf");
+        avm_sdk::logged_assert!(self.winning_ticket.value() != 0, "errWnnf");
         avm_sdk::logged_assert!(
-            self.raffleWinner.value() == global::zero_address(),
+            self.raffle_winner.value() == global::zero_address(),
             "errWafd"
         );
 
@@ -1019,19 +1014,19 @@ impl Auction {
         let mut current_range_start = starting_range_start;
 
         if skipped == MAX_BOX_SKIPS_PER_CALL {
-            self.findWinnerCursors.set(FindWinnerCursors {
+            self.find_winner_cursors.set(FindWinnerCursors {
                 startingIndex: starting_index,
                 currentRangeStart: current_range_start,
             });
             return;
         }
 
-        if starting_index >= self.uniqueAddressCount.value() {
+        if starting_index >= self.unique_address_count.value() {
             self.reset_draw();
             return;
         }
 
-        let remainder = self.uniqueAddressCount.value() - starting_index;
+        let remainder = self.unique_address_count.value() - starting_index;
         if remainder <= iterationAmount {
             iterationAmount = remainder;
         }
@@ -1044,21 +1039,21 @@ impl Auction {
 
         avm_sdk::ensure_budget(iterationAmount * 60);
 
-        let winning_ticket = self.winningTicket.value();
+        let winning_ticket = self.winning_ticket.value();
         let weights_box = self.weights.box_at(starting_index / CHUNK_SIZE);
         let mut i: u64 = 0;
         while i < iterationAmount {
             let current_range_end = current_range_start
                 + weights_box.extract((chunk_offset + i) * 8, 8).as_u64();
             if winning_ticket >= current_range_start && winning_ticket < current_range_end {
-                self.raffleWinner
+                self.raffle_winner
                     .set(self.locations.get(starting_index + i));
             }
             current_range_start = current_range_end;
             i += 1;
         }
 
-        self.findWinnerCursors.set(FindWinnerCursors {
+        self.find_winner_cursors.set(FindWinnerCursors {
             startingIndex: starting_index + iterationAmount,
             currentRangeStart: current_range_start,
         });
@@ -1066,20 +1061,20 @@ impl Auction {
 
     #[avm_sdk::method(name = "refundMBR")]
     pub fn refund_mbr(&self, mut iterationAmount: u64) {
-        avm_sdk::logged_assert!(self.prizeClaimed.value(), "errPznc");
+        avm_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
         avm_sdk::logged_assert!(
-            self.bidFee.value() == 0
-                || self.raffleWinner.value() != global::zero_address()
-                || self.rafflePrizeClaimed.value(),
+            self.bid_fee.value() == 0
+                || self.raffle_winner.value() != global::zero_address()
+                || self.raffle_prize_claimed.value(),
             "errWnfd"
         );
         avm_sdk::logged_assert!(
-            self.bidID.value() != self.refundMBRCursor.value(),
+            self.bid_id.value() != self.refund_mbr_cursor.value(),
             "errArfc"
         );
 
-        let starting_index = self.refundMBRCursor.value();
-        let remainder = self.bidID.value() - self.refundMBRCursor.value();
+        let starting_index = self.refund_mbr_cursor.value();
+        let remainder = self.bid_id.value() - self.refund_mbr_cursor.value();
         if remainder <= iterationAmount {
             iterationAmount = remainder;
         }
@@ -1097,16 +1092,16 @@ impl Auction {
             let refunded = bid.refunded;
             let account = bid.account;
             let mut disbursement_cost: u64 = 0;
-            if !refunded && i != self.bidID.value() - 1 {
+            if !refunded && i != self.bid_id.value() - 1 {
                 let (receiver, return_amount) = self.mark_refunded(i);
                 disbursement_cost = self.send_bid_asset_or_disburse(receiver, return_amount);
             }
 
             let mut refund_amount = bids_fee;
             let _ = self.bids.delete(i);
-            if self.bidsByAddress.exists(account) {
-                let loc = self.bidsByAddress.get(account);
-                let _ = self.bidsByAddress.delete(account);
+            if self.bids_by_address.exists(account) {
+                let loc = self.bids_by_address.get(account);
+                let _ = self.bids_by_address.delete(account);
                 refund_amount += bids_by_address_fee;
                 if self.locations.exists(loc) {
                     let _ = self.locations.delete(loc);
@@ -1125,86 +1120,86 @@ impl Auction {
             i += 1;
         }
 
-        self.refundMBRCursor
-            .set(self.refundMBRCursor.value() + iterationAmount);
+        self.refund_mbr_cursor
+            .set(self.refund_mbr_cursor.value() + iterationAmount);
     }
 
     #[avm_sdk::method(name = "claimPrize")]
     pub fn claim_prize(&self) {
         avm_sdk::logged_assert!(
-            global::latest_timestamp() > self.endTimestamp.value(),
+            global::latest_timestamp() > self.end_timestamp.value(),
             "errAhne"
         );
-        avm_sdk::logged_assert!(!self.prizeClaimed.value(), "errPacl");
+        avm_sdk::logged_assert!(!self.prize_claimed.value(), "errPacl");
 
-        if self.bidID.value() == 1 {
+        if self.bid_id.value() == 1 {
             self.return_prize_to_seller();
-            self.prizeClaimed.set(true);
-            self.rafflePrizeClaimed.set(true);
+            self.prize_claimed.set(true);
+            self.raffle_prize_claimed.set(true);
             return;
         }
 
-        let winning_bid = self.bids.get(self.bidID.value() - 1);
+        let winning_bid = self.bids.get(self.bid_id.value() - 1);
         self.transfer_purchase_to_buyer(winning_bid.account);
 
-        if self.bidAsset.value() == 0 {
+        if self.bid_asset.value() == 0 {
             self.complete_algo_payments(winning_bid.amount, winning_bid.marketplace);
         } else {
             self.complete_asa_payments(winning_bid.amount, winning_bid.marketplace);
         }
 
-        self.prizeClaimed.set(true);
+        self.prize_claimed.set(true);
     }
 
     #[avm_sdk::method(name = "claimRafflePrize")]
     pub fn claim_raffle_prize(&self) {
         avm_sdk::logged_assert!(
-            self.raffleWinner.value() != global::zero_address(),
+            self.raffle_winner.value() != global::zero_address(),
             "errWnfd"
         );
-        avm_sdk::logged_assert!(!self.rafflePrizeClaimed.value(), "errRapc");
+        avm_sdk::logged_assert!(!self.raffle_prize_claimed.value(), "errRapc");
 
         let pool = self.raffle_pool();
-        let fees = get_nft_fees(self.akitaDAO().value());
+        let fees = get_nft_fees(self.akita_dao().value());
         let akita_fee = calc_percent(pool, fees.auctionRafflePercentage);
         let leftover = pool - akita_fee;
 
         let _ = send_to_akita_escrow(
-            self.akitaDAO().value(),
-            self.akitaDAOEscrow().value(),
-            self.bidAsset.value(),
+            self.akita_dao().value(),
+            self.akita_dao_escrow().value(),
+            self.bid_asset.value(),
             akita_fee,
         );
-        let _ = self.send_bid_asset_or_disburse(self.raffleWinner.value(), leftover);
-        self.rafflePrizeClaimed.set(true);
+        let _ = self.send_bid_asset_or_disburse(self.raffle_winner.value(), leftover);
+        self.raffle_prize_claimed.set(true);
     }
 
     #[avm_sdk::method(name = "clearWeightsBoxes")]
     pub fn clear_weights_boxes(&self, iterationAmount: u64) -> u64 {
         let _ = iterationAmount;
         let pre_start_cancel = tx::sender() == self.seller.value()
-            && self.bidID.value() == 1
-            && global::latest_timestamp() < self.startTimestamp.value();
+            && self.bid_id.value() == 1
+            && global::latest_timestamp() < self.start_timestamp.value();
         if !pre_start_cancel {
             avm_sdk::logged_assert!(
-                global::latest_timestamp() > self.endTimestamp.value(),
+                global::latest_timestamp() > self.end_timestamp.value(),
                 "errAhne"
             );
-            avm_sdk::logged_assert!(self.prizeClaimed.value(), "errPznc");
+            avm_sdk::logged_assert!(self.prize_claimed.value(), "errPznc");
             avm_sdk::logged_assert!(
-                self.bidFee.value() == 0 || self.rafflePrizeClaimed.value(),
+                self.bid_fee.value() == 0 || self.raffle_prize_claimed.value(),
                 "errRnpc"
             );
             avm_sdk::logged_assert!(
-                self.bidID.value() == self.refundMBRCursor.value(),
+                self.bid_id.value() == self.refund_mbr_cursor.value(),
                 "errNarc"
             );
         }
 
-        if !self.weightTotals.exists() {
+        if !self.weight_totals.exists() {
             return 0;
         }
-        let _ = self.weightTotals.delete();
+        let _ = self.weight_totals.delete();
 
         let return_amount = self.mbr().weights;
         let funder_account = self.funder.value().account;
@@ -1233,7 +1228,7 @@ impl Auction {
 
     #[avm_sdk::method(name = "hasBid", readonly)]
     pub fn has_bid(&self, address: Address) -> bool {
-        self.bidsByAddress.exists(address)
+        self.bids_by_address.exists(address)
     }
 
     #[avm_sdk::method(name = "getMinimumBidAmount", readonly)]

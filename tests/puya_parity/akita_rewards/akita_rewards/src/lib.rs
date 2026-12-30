@@ -35,8 +35,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 pub struct Rewards {
     // GLOBAL STATE
     /// the disbursement id cursor
-    #[state(key = "disbursement_id")]
-    disbursementID: GlobalState<u64>,
+    #[state(name = "disbursementID")]
+    disbursement_id: GlobalState<u64>,
     // The shared Akita base state (`version`, `akitaDAO`) comes from the
     // `AkitaBaseState` trait implemented below.
 
@@ -45,8 +45,8 @@ pub struct Rewards {
     #[state(key_prefix = "d")]
     disbursements: BoxMap<u64, DisbursementDetails>,
     /// the user allocations of disbursements; key = UserAllocationsKey
-    #[state(key_prefix = "u")]
-    userAllocations: BoxMap<UserAllocationsKey, u64>,
+    #[state(key_prefix = "u", name = "userAllocations")]
+    user_allocations: BoxMap<UserAllocationsKey, u64>,
 }
 
 impl AkitaBaseState for Rewards {}
@@ -57,14 +57,14 @@ impl AkitaBaseState for Rewards {}
 impl Rewards {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.disbursementID.set(1);
+        self.disbursement_id.set(1);
     }
 
     // PRIVATE METHODS ------------------------------------------------------------------------------
 
     fn newDisbursementID(&self) -> u64 {
-        let id = self.disbursementID.value();
-        self.disbursementID.set(id + 1);
+        let id = self.disbursement_id.value();
+        self.disbursement_id.set(id + 1);
         id
     }
 
@@ -117,17 +117,17 @@ impl Rewards {
             asset,
             disbursementID: id,
         };
-        let (previous, exists) = self.userAllocations.maybe(key);
+        let (previous, exists) = self.user_allocations.maybe(key);
 
         let amount_field = self.disbursements.box_at(id).field_amount();
         amount_field.set(amount_field.get() + amount);
 
         if exists {
-            self.userAllocations.set(key, previous + amount);
+            self.user_allocations.set(key, previous + amount);
             return 0;
         }
 
-        self.userAllocations.set(key, amount);
+        self.user_allocations.set(key, amount);
         let allocations_field = self.disbursements.box_at(id).field_allocations();
         allocations_field.set(allocations_field.get() + 1);
         1
@@ -271,7 +271,7 @@ impl Rewards {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(AppId(akitaDAO));
+        self.akita_dao().set(AppId(akitaDAO));
     }
 
     // REWARDS METHODS ------------------------------------------------------------------------------
@@ -713,16 +713,16 @@ impl Rewards {
                 disbursementID: rewardID,
             };
             avm_sdk::logged_assert!(
-                self.userAllocations.exists(key),
+                self.user_allocations.exists(key),
                 "errAlne"
             );
-            let userAllocation = self.userAllocations.get(key);
+            let userAllocation = self.user_allocations.get(key);
 
             let allocations = self.disbursements.box_at(rewardID).field_allocations();
             allocations.set(allocations.get() - 1);
             let distributed = self.disbursements.box_at(rewardID).field_distributed();
             distributed.set(distributed.get() + userAllocation);
-            let _ = self.userAllocations.delete(key);
+            let _ = self.user_allocations.delete(key);
             self.refundAllocationMbr(rewardID);
 
             if asset != 0 {
@@ -770,16 +770,16 @@ impl Rewards {
                 disbursementID: id,
             };
             avm_sdk::logged_assert!(
-                self.userAllocations.exists(key),
+                self.user_allocations.exists(key),
                 "errAlne"
             );
-            let userAllocation = self.userAllocations.get(key);
+            let userAllocation = self.user_allocations.get(key);
 
             let allocations = self.disbursements.box_at(id).field_allocations();
             allocations.set(allocations.get() - 1);
             let amount_field = self.disbursements.box_at(id).field_amount();
             amount_field.set(amount_field.get() - userAllocation);
-            let _ = self.userAllocations.delete(key);
+            let _ = self.user_allocations.delete(key);
             self.refundAllocationMbr(id);
 
             if asset != 0 {
@@ -822,13 +822,13 @@ impl Rewards {
                 asset,
                 disbursementID: id,
             };
-            let (userAllocation, exists) = self.userAllocations.maybe(key);
+            let (userAllocation, exists) = self.user_allocations.maybe(key);
             if exists {
                 let allocations = self.disbursements.box_at(id).field_allocations();
                 allocations.set(allocations.get() - 1);
                 let amount_field = self.disbursements.box_at(id).field_amount();
                 amount_field.set(amount_field.get() - userAllocation);
-                let _ = self.userAllocations.delete(key);
+                let _ = self.user_allocations.delete(key);
                 storage += USER_ALLOCATION_MBR;
 
                 if asset == 0 {

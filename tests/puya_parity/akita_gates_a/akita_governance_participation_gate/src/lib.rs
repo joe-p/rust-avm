@@ -38,15 +38,15 @@ impl GateBaseState for GovernanceParticipationGate {}
 impl GovernanceParticipationGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("(uint64,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("(uint64,uint64)"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn participation_gate(&self, user: Address, within_seconds: u64, min_votes: u64) -> bool {
         let (last_voted_ts, _last_proposal_id, votes): (u64, u64, u64) =
             AbiCall::new(
-                AppId(self.akitaDAO().value()),
+                AppId(self.akita_dao().value()),
                 DAO_GET_GOVERNANCE_PARTICIPATION_SELECTOR,
             )
             .args((user,))
@@ -61,7 +61,7 @@ impl GovernanceParticipationGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

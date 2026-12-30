@@ -39,15 +39,15 @@ impl GateBaseState for SocialImpactGate {}
 impl SocialImpactGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("(uint8,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("(uint8,uint64)"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn impact_gate(&self, user: Address, op: UInt8, value: u64) -> bool {
         let impact: u64 =
             AbiCall::new(
-                AppId(social_app_list_impact_id(self.akitaDAO().value())),
+                AppId(social_app_list_impact_id(self.akita_dao().value())),
                 SOCIAL_GET_USER_IMPACT_SELECTOR,
             )
             .args((user,))
@@ -58,7 +58,7 @@ impl SocialImpactGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

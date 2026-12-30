@@ -36,8 +36,8 @@ impl NFDGateState for NFDGate {}
 impl NFDGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registrationShape().set(String::from_str(""));
-        self.checkShape().set(String::from_str("uint64"));
+        self.registration_shape().set(String::from_str(""));
+        self.check_shape().set(String::from_str("uint64"));
     }
 
     fn nfd_gate(&self, user: Address, appID: u64) -> bool {
@@ -49,7 +49,7 @@ impl NFDGate {
 
         let verified: bool =
             AbiCall::new(
-                AppId(other_app_list_nfd_registry_id(self.akitaDAO().value())),
+                AppId(other_app_list_nfd_registry_id(self.akita_dao().value())),
                 NFD_REGISTRY_IS_VALID_SELECTOR,
             )
             .args((String::from_bytes_unchecked(nfd_name), appID))
@@ -76,7 +76,7 @@ impl NFDGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

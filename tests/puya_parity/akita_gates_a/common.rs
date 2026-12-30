@@ -339,40 +339,39 @@ pub fn sender() -> Address {
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
     /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<u64>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<u64>;
 }
 
 /// Shared storage for the 17 full gate sub-gates.
 #[avm_sdk::contract]
 pub trait GateBaseState: AkitaBaseState {
     /// the registry id cursor
-    #[state(key = "registry_cursor")]
-    fn registryCursor(&self) -> GlobalState<u64>;
+    #[state(name = "registryCursor")]
+    fn registry_cursor(&self) -> GlobalState<u64>;
 
     /// the registration input shape
-    #[state(key = "registration_shape")]
-    fn registrationShape(&self) -> GlobalState<String>;
+    #[state(name = "registrationShape")]
+    fn registration_shape(&self) -> GlobalState<String>;
 
     /// the check input shape
-    #[state(key = "check_shape")]
-    fn checkShape(&self) -> GlobalState<String>;
+    #[state(name = "checkShape")]
+    fn check_shape(&self) -> GlobalState<String>;
 }
 
 /// Shared storage for `NFDGate` (no registry cursor).
 #[avm_sdk::contract]
 pub trait NFDGateState: AkitaBaseState {
     /// the registration input shape
-    #[state(key = "registration_shape")]
-    fn registrationShape(&self) -> GlobalState<String>;
+    #[state(name = "registrationShape")]
+    fn registration_shape(&self) -> GlobalState<String>;
 
     /// the check input shape
-    #[state(key = "check_shape")]
-    fn checkShape(&self) -> GlobalState<String>;
+    #[state(name = "checkShape")]
+    fn check_shape(&self) -> GlobalState<String>;
 }
 
 /// Classic Akita base methods used by `Gate` and `NFDGate`.
@@ -381,10 +380,10 @@ pub trait AkitaBase: AkitaBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
         avm_sdk::logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "opUp")]
@@ -397,10 +396,10 @@ pub trait GateBase: GateBaseState {
     #[avm_sdk::method(name = "updateAkitaDAO")]
     fn update_akita_dao(&self, akitaDAO: u64) {
         avm_sdk::logged_assert!(
-            tx::sender() == dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "opUp")]
@@ -408,8 +407,8 @@ pub trait GateBase: GateBaseState {
 
     /// Allocates the next registry id from the shared cursor.
     fn new_registry_id(&self) -> u64 {
-        let id = self.registryCursor().value();
-        self.registryCursor().set(id + 1);
+        let id = self.registry_cursor().value();
+        self.registry_cursor().set(id + 1);
         id
     }
 }

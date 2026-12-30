@@ -97,7 +97,8 @@ pub fn selector(input: TokenStream) -> TokenStream {
 ///   the removed `interfaces = [...]` and `method_order` options are rejected with migration
 ///   diagnostics.
 /// - On a `trait`: declares a unified contract trait combining storage getters
-///   (`#[state]` declarations rewritten to default getters plus `pub` ZST
+///   (bodyless methods returning a storage handle are inferred as getters; `#[state]` /
+///   `#[state(...)]` overrides options, rewritten to default getters plus `pub` ZST
 ///   `__AvmKey_<Trait>_<field>` markers and `__avm_storage:*` metadata), ARC-4 ABI methods
 ///   (`#[method]`, with default bodies or default stubs), and ordinary helper defaults. Traits
 ///   may extend supertraits (including generic state-only supertraits), preserve docs,

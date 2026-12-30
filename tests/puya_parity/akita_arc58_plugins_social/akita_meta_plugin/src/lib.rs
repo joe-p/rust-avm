@@ -26,7 +26,6 @@ const MAX_SCOPE_NAME_BYTES: u64 = 31;
     avm_version = "13",
 )]
 pub struct MetaPlugin {
-    #[state(key = "registry")]
     registry: GlobalState<AppId>,
 }
 

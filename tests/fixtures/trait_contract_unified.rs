@@ -11,7 +11,6 @@ use avm_sdk::{GlobalState, contract};
 
 #[contract]
 pub trait UnifiedBaseState {
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<u64>;
 
     fn next_version(&self) -> u64 {

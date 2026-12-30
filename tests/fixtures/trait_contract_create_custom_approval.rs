@@ -9,7 +9,6 @@ use avm_sdk::{Bytes, GlobalState, contract};
 
 #[contract]
 pub trait RequireCreateOps {
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<u64>;
 
     #[method(create = "require")]

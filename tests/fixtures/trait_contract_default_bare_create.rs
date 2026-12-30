@@ -8,7 +8,6 @@ use avm_sdk::{GlobalState, contract};
 
 #[contract]
 pub trait DefaultCreateOps {
-    #[state(key = "value")]
     fn value(&self) -> GlobalState<u64>;
 
     #[method]

@@ -41,15 +41,15 @@ impl GateBaseState for StakingPowerGate {}
 impl StakingPowerGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape()
+        self.registry_cursor().set(1);
+        self.registration_shape()
             .set(String::from_str("(uint8,uint64,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn staking_power_gate(&self, user: Address, op: UInt8, asset: u64, power: u64) -> bool {
         let user_power = get_staking_power(
-            akita_app_list_staking_id(self.akitaDAO().value()),
+            akita_app_list_staking_id(self.akita_dao().value()),
             user,
             asset,
         );
@@ -59,7 +59,7 @@ impl StakingPowerGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]

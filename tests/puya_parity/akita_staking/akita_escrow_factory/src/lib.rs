@@ -28,8 +28,8 @@ const ESCROW_DELETE_SELECTOR: &[u8; 4] = selector!("delete()void");
     name = "EscrowFactory",
 )]
 pub struct EscrowFactory {
-    #[state(key_prefix = "")]
-    walletIDsByAccounts: BoxMap<Bytes, Bytes>,
+    #[state(key_prefix = "", name = "walletIDsByAccounts")]
+    wallet_ids_by_accounts: BoxMap<Bytes, Bytes>,
 }
 
 #[avm_sdk::contract(name = "EscrowFactory")]
@@ -101,7 +101,7 @@ impl EscrowFactory {
         }
 
         let appAddress = bytes16(AppId(app).address());
-        logged_assert!(!self.walletIDsByAccounts.exists(appAddress), "errEreg");
+        logged_assert!(!self.wallet_ids_by_accounts.exists(appAddress), "errEreg");
 
         logged_assert!(
             payment.receiver() == global::current_application_address(),
@@ -109,16 +109,16 @@ impl EscrowFactory {
         );
         logged_assert!(payment.amount() == self.mbr(creator.len()), "errIpay");
 
-        self.walletIDsByAccounts.set(appAddress, creator);
+        self.wallet_ids_by_accounts.set(appAddress, creator);
     }
 
     #[avm_sdk::method(name = "delete")]
     pub fn delete(&self, id: u64) {
         let caller = global::caller_application_id().0;
         let key = bytes16(AppId(id).address());
-        logged_assert!(self.walletIDsByAccounts.exists(key), "errNreg");
+        logged_assert!(self.wallet_ids_by_accounts.exists(key), "errNreg");
 
-        let creator = self.walletIDsByAccounts.get(key);
+        let creator = self.wallet_ids_by_accounts.get(key);
         if creator.len() == 8 {
             logged_assert!(caller == creator.as_u64(), "errForb");
         } else {
@@ -149,7 +149,7 @@ impl EscrowFactory {
         let refundAmount: u64 =
             MIN_PAGES + GLOBAL_STATE_KEY_BYTES_COST + self.mbr(creator.len()) + closed;
 
-        self.walletIDsByAccounts.delete(key);
+        self.wallet_ids_by_accounts.delete(key);
 
         let receiver = if creator.len() == 8 {
             global::caller_application_address()
@@ -171,23 +171,23 @@ impl EscrowFactory {
 
     #[avm_sdk::method(name = "exists", readonly)]
     pub fn exists(&self, address: Address) -> bool {
-        self.walletIDsByAccounts.exists(bytes16(address))
+        self.wallet_ids_by_accounts.exists(bytes16(address))
     }
 
     #[avm_sdk::method(name = "get", readonly)]
     pub fn get(&self, address: Address) -> Bytes {
         let key = bytes16(address);
-        if !self.walletIDsByAccounts.exists(key) {
+        if !self.wallet_ids_by_accounts.exists(key) {
             return Bytes::empty();
         }
-        self.walletIDsByAccounts.get(key)
+        self.wallet_ids_by_accounts.get(key)
     }
 
     #[avm_sdk::method(name = "mustGet", readonly)]
     pub fn must_get(&self, address: Address) -> Bytes {
         let key = bytes16(address);
-        logged_assert!(self.walletIDsByAccounts.exists(key), "errNact");
-        self.walletIDsByAccounts.get(key)
+        logged_assert!(self.wallet_ids_by_accounts.exists(key), "errNact");
+        self.wallet_ids_by_accounts.get(key)
     }
 
     #[avm_sdk::method(name = "getList", readonly)]
@@ -197,8 +197,8 @@ impl EscrowFactory {
         while i < addresses.len() {
             let address = addresses.get(i);
             let key = bytes16(address);
-            if self.walletIDsByAccounts.exists(key) {
-                apps.push(self.walletIDsByAccounts.get(key));
+            if self.wallet_ids_by_accounts.exists(key) {
+                apps.push(self.wallet_ids_by_accounts.get(key));
             } else {
                 apps.push(Bytes::empty());
             }
@@ -214,8 +214,8 @@ impl EscrowFactory {
         while i < addresses.len() {
             let address = addresses.get(i);
             let key = bytes16(address);
-            logged_assert!(self.walletIDsByAccounts.exists(key), "errNact");
-            apps.push(self.walletIDsByAccounts.get(key));
+            logged_assert!(self.wallet_ids_by_accounts.exists(key), "errNact");
+            apps.push(self.wallet_ids_by_accounts.get(key));
             i = i + 1;
         }
         apps

@@ -45,12 +45,12 @@ fn stake_as_tuple(s: Stake) -> (u64, u64, u64, u64) {
     name = "Staking",
 )]
 pub struct Staking {
-    #[state(key = "heartbeat_manager_address")]
-    heartbeatManagerAddress: GlobalState<Address>,
+    #[state(name = "heartbeatManagerAddress")]
+    heartbeat_manager_address: GlobalState<Address>,
     #[state(key_prefix = "s")]
     stakes: BoxMap<StakeKey, Stake>,
-    #[state(key_prefix = "a")]
-    appStakes: BoxMap<AppStakeKey, AppStake>,
+    #[state(key_prefix = "a", name = "appStakes")]
+    app_stakes: BoxMap<AppStakeKey, AppStake>,
     #[state(key_prefix = "h")]
     heartbeats: BoxMap<HeartbeatKey, Heartbeats>,
     #[state(key_prefix = "t")]
@@ -70,7 +70,7 @@ impl Staking {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -217,7 +217,7 @@ impl Staking {
     }
 
     fn governanceAssets(&self) -> (u64, u64) {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let (bytes, exists) = intrinsics::app_global_get_ex_bytes(
             dao,
             Bytes::from_slice(AKITA_DAO_GLOBAL_STATE_KEY_AKITA_ASSETS),
@@ -229,7 +229,7 @@ impl Staking {
     }
 
     fn get_akita_dao_wallet(&self) -> AppId {
-        get_akita_dao_wallet(self.akitaDAO().value())
+        get_akita_dao_wallet(self.akita_dao().value())
     }
 
     fn getWeightedStakeForApp(
@@ -263,8 +263,8 @@ impl Staking {
                         + BigUInt::from_u64(info.amount) * BigUInt::from_u64(age);
                 }
             }
-        } else if self.appStakes.exists(appKey) {
-            let info = self.appStakes.get(appKey);
+        } else if self.app_stakes.exists(appKey) {
+            let info = self.app_stakes.get(appKey);
             if held.1 && held.0 >= info.amount {
                 let age = self.getAppWeightedAge(info, acceptInherited);
                 totalAmount = totalAmount + info.amount;
@@ -716,7 +716,7 @@ impl Staking {
     #[avm_sdk::method(name = "createHeartbeat")]
     pub fn create_heartbeat(&self, address: Address, asset: u64) {
         logged_assert!(
-            tx::sender() == self.heartbeatManagerAddress.value(),
+            tx::sender() == self.heartbeat_manager_address.value(),
             "errNhbm"
         );
 
@@ -802,7 +802,7 @@ impl Staking {
         let (balance, optedIn) = self.getHeld(address, asset);
         logged_assert!(optedIn, "errNopt");
 
-        let cost: u64 = if self.appStakes.exists(key) {
+        let cost: u64 = if self.app_stakes.exists(key) {
             0
         } else {
             APP_STAKES_MBR
@@ -813,7 +813,7 @@ impl Staking {
         );
         logged_assert!(payment.amount() == cost, "errIpay");
 
-        if !self.appStakes.exists(key) {
+        if !self.app_stakes.exists(key) {
             logged_assert!(balance >= amount, "errIbal");
 
             let mut inheritedAge: u64 = 0;
@@ -832,7 +832,7 @@ impl Staking {
                 inheritedAge = self.getWeightedAge(root);
             }
 
-            self.appStakes.set(
+            self.app_stakes.set(
                 key,
                 AppStake {
                     amount,
@@ -844,10 +844,10 @@ impl Staking {
             return;
         }
 
-        let current = self.appStakes.get(key);
+        let current = self.app_stakes.get(key);
         let newAmount = current.amount + amount;
         logged_assert!(balance >= newAmount, "errIbal");
-        self.appStakes
+        self.app_stakes
             .set(key, self.calculateUpdatedAppStake(current, newAmount));
     }
 
@@ -865,14 +865,14 @@ impl Staking {
         };
         let (balance, optedIn) = self.getHeld(address, asset);
         let held = if optedIn { balance } else { 0 };
-        if !self.appStakes.exists(key) {
+        if !self.app_stakes.exists(key) {
             return StakeCheck {
                 valid: false,
                 balance: held,
             };
         }
 
-        let info = self.appStakes.get(key);
+        let info = self.app_stakes.get(key);
         let valid = optedIn && balance >= info.amount;
         if !valid {
             let amount = if global::caller_application_id().0 == app {
@@ -880,7 +880,7 @@ impl Staking {
             } else {
                 info.amount
             };
-            self.appStakes.set(
+            self.app_stakes.set(
                 key,
                 AppStake {
                     amount,
@@ -943,7 +943,7 @@ impl Staking {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.heartbeatManagerAddress.set(manager);
+        self.heartbeat_manager_address.set(manager);
     }
 
     #[avm_sdk::method(name = "closeSoftStake")]
@@ -993,7 +993,7 @@ impl Staking {
             address,
             asset,
         };
-        logged_assert!(self.appStakes.exists(key), "errSnex");
+        logged_assert!(self.app_stakes.exists(key), "errSnex");
 
         let (_, appExists) = intrinsics::app_params_creator(AppId(app));
         logged_assert!(
@@ -1001,7 +1001,7 @@ impl Staking {
             "errAsiu"
         );
 
-        self.appStakes.delete(key);
+        self.app_stakes.delete(key);
         AbiPayment::new(address, APP_STAKES_MBR).submit();
     }
 
@@ -1013,9 +1013,9 @@ impl Staking {
             address,
             asset,
         };
-        logged_assert!(self.appStakes.exists(key), "errSnex");
+        logged_assert!(self.app_stakes.exists(key), "errSnex");
 
-        self.appStakes.delete(key);
+        self.app_stakes.delete(key);
         AbiPayment::new(global::current_application_address(), APP_STAKES_MBR).submit();
     }
 
@@ -1055,7 +1055,7 @@ impl Staking {
             address,
             asset,
         };
-        if self.appStakes.exists(key) {
+        if self.app_stakes.exists(key) {
             0
         } else {
             APP_STAKES_MBR

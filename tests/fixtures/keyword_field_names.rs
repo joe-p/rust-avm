@@ -34,7 +34,6 @@ pub struct KeywordEvent {
 pub struct KeywordContract {
     // No explicit `#[state(key = ...)]`: the default key must also normalize to `"type"`.
     pub r#type: GlobalState<u8>,
-    #[state(key = "ref")]
     pub r#ref: GlobalState<arc4::UInt8>,
 }
 

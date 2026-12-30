@@ -26,14 +26,14 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 pub struct RevenueManagerPlugin {
     #[state(key_prefix = "e")]
     escrows: BoxMap<WalletEscrowKey, ReceiveEscrow>,
-    #[state(key_prefix = "a")]
-    receiveAssets: BoxMap<EscrowAssetKey, FixedBytes<0>>,
-    #[state(key_prefix = "m")]
-    managedAssets: BoxMap<ManagedAssetKey, FixedBytes<0>>,
+    #[state(key_prefix = "a", name = "receiveAssets")]
+    receive_assets: BoxMap<EscrowAssetKey, FixedBytes<0>>,
+    #[state(key_prefix = "m", name = "managedAssets")]
+    managed_assets: BoxMap<ManagedAssetKey, FixedBytes<0>>,
     #[state(key_prefix = "s")]
     splits: BoxMap<WalletEscrowKey, DynamicArray<Split>>,
-    #[state(key_prefix = "r")]
-    splitRefs: BoxMap<WalletEscrowKey, SplitRef>,
+    #[state(key_prefix = "r", name = "splitRefs")]
+    split_refs: BoxMap<WalletEscrowKey, SplitRef>,
 }
 
 impl AkitaBaseState for RevenueManagerPlugin {}
@@ -52,13 +52,13 @@ impl RevenueManagerPlugin {
     }
 
     fn validateWallet(&self, wallet: AppId) {
-        let factory = AppId(akita_app_list_u64(self.akitaDAO().get().0, 11));
+        let factory = AppId(akita_app_list_u64(self.akita_dao().get().0, 11));
         let (akita_dao, has_dao) =
             intrinsics::app_global_get_ex_u64(wallet.0, Bytes::from_slice(KEY_AKITA_DAO));
         let (factory_app, has_factory) =
             intrinsics::app_global_get_ex_u64(wallet.0, Bytes::from_slice(KEY_FACTORY_APP));
         let ok = has_dao
-            && akita_dao == self.akitaDAO().get().0
+            && akita_dao == self.akita_dao().get().0
             && has_factory
             && factory_app == factory.0
             && wallet.creator() == factory.address();
@@ -67,7 +67,7 @@ impl RevenueManagerPlugin {
 
     fn requireDaoWallet(&self, wallet: AppId) {
         avm_sdk::logged_assert!(
-            wallet.0 == app_global_u64(self.akitaDAO().get().0, KEY_WALLET),
+            wallet.0 == app_global_u64(self.akita_dao().get().0, KEY_WALLET),
             "errForb"
         );
     }
@@ -105,8 +105,8 @@ impl RevenueManagerPlugin {
         if self.splits.exists(key) {
             return self.splits.get(key);
         }
-        avm_sdk::logged_assert!(self.splitRefs.exists(key), "errSpor");
-        self.referencedSplits(self.splitRefs.get(key))
+        avm_sdk::logged_assert!(self.split_refs.exists(key), "errSpor");
+        self.referencedSplits(self.split_refs.get(key))
     }
 
     fn validateSplits(&self, splits: DynamicArray<Split>) {
@@ -157,7 +157,7 @@ impl RevenueManagerPlugin {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: AppId) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -203,7 +203,7 @@ impl RevenueManagerPlugin {
                 asset,
             };
             avm_sdk::logged_assert!(asset != 0, "errIast");
-            avm_sdk::logged_assert!(!self.managedAssets.exists(asset_key), "errAarg");
+            avm_sdk::logged_assert!(!self.managed_assets.exists(asset_key), "errAarg");
             avm_sdk::logged_assert!(
                 !sender.is_opted_in_asset(AssetId(asset)),
                 "errAopt"
@@ -221,7 +221,7 @@ impl RevenueManagerPlugin {
             });
             itxn::field_fee(0);
             itxn::submit();
-            let _ = self.managedAssets.box_at(asset_key).create();
+            let _ = self.managed_assets.box_at(asset_key).create();
             i += 1;
         }
         info.optinCount += len;
@@ -309,7 +309,7 @@ impl RevenueManagerPlugin {
                 creationDate: global::latest_timestamp(),
             },
         );
-        self.splitRefs.set(key, splitRef);
+        self.split_refs.set(key, splitRef);
         rekey_back_if_necessary(rekeyBack, wallet);
     }
 
@@ -358,7 +358,7 @@ impl RevenueManagerPlugin {
             avm_sdk::logged_assert!(referenced_splits.len() > 0, "errSpem");
             avm_sdk::logged_assert!(referenced_splits.len() <= 10, "errSpgt");
             self.validateSplits(referenced_splits);
-            self.splitRefs.set(key, splitRef);
+            self.split_refs.set(key, splitRef);
         } else {
             avm_sdk::logged_assert!(
                 splitRef.app == 0 && splitRef.key.len() == 0,
@@ -380,12 +380,12 @@ impl RevenueManagerPlugin {
                 asset,
             };
             avm_sdk::logged_assert!(asset != 0, "errIast");
-            avm_sdk::logged_assert!(!self.managedAssets.exists(asset_key), "errAarg");
+            avm_sdk::logged_assert!(!self.managed_assets.exists(asset_key), "errAarg");
             avm_sdk::logged_assert!(
                 escrow_address.is_opted_in_asset(AssetId(asset)),
                 "errIast"
             );
-            let _ = self.managedAssets.box_at(asset_key).create();
+            let _ = self.managed_assets.box_at(asset_key).create();
             i += 1;
         }
         self.escrows.set(key, receiveEscrow);
@@ -460,7 +460,7 @@ impl RevenueManagerPlugin {
                 escrow: escrow_address,
                 asset,
             };
-            avm_sdk::logged_assert!(!self.receiveAssets.exists(receive_key), "errAala");
+            avm_sdk::logged_assert!(!self.receive_assets.exists(receive_key), "errAala");
             let balance: u64;
             let mut frozen = false;
             if asset == 0 {
@@ -471,7 +471,7 @@ impl RevenueManagerPlugin {
                     escrow,
                     asset,
                 };
-                avm_sdk::logged_assert!(self.managedAssets.exists(asset_key), "errAnrg");
+                avm_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
                 let (b, opted_in) =
                     intrinsics::asset_holding_balance(sender, AssetId(asset));
                 balance = b;
@@ -535,7 +535,7 @@ impl RevenueManagerPlugin {
                 }
                 j += 1;
             }
-            let _ = self.receiveAssets.box_at(receive_key).create();
+            let _ = self.receive_assets.box_at(receive_key).create();
             i += 1;
         }
 
@@ -588,16 +588,16 @@ impl RevenueManagerPlugin {
                 escrow: escrow_address,
                 asset,
             };
-            avm_sdk::logged_assert!(!self.receiveAssets.exists(receive_key), "errAala");
+            avm_sdk::logged_assert!(!self.receive_assets.exists(receive_key), "errAala");
             if asset != 0 {
                 let asset_key = ManagedAssetKey {
                     wallet: wallet.0,
                     escrow,
                     asset,
                 };
-                avm_sdk::logged_assert!(self.managedAssets.exists(asset_key), "errAnrg");
+                avm_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
             }
-            let _ = self.receiveAssets.box_at(receive_key).create();
+            let _ = self.receive_assets.box_at(receive_key).create();
             i += 1;
         }
         info.allocationCounter += ids_len;
@@ -634,8 +634,8 @@ impl RevenueManagerPlugin {
             escrow,
             asset,
         };
-        avm_sdk::logged_assert!(self.managedAssets.exists(asset_key), "errAnrg");
-        let _ = self.managedAssets.delete(asset_key);
+        avm_sdk::logged_assert!(self.managed_assets.exists(asset_key), "errAnrg");
+        let _ = self.managed_assets.delete(asset_key);
         info.optinCount -= 1;
         self.escrows.set(key, info);
         rekey_back_if_necessary(rekeyBack, wallet);
@@ -665,8 +665,8 @@ impl RevenueManagerPlugin {
         avm_sdk::logged_assert!(splits.len() > 0, "errSpem");
         avm_sdk::logged_assert!(splits.len() <= 10, "errSpgt");
         self.validateSplits(splits);
-        if self.splitRefs.exists(key) {
-            let _ = self.splitRefs.delete(key);
+        if self.split_refs.exists(key) {
+            let _ = self.split_refs.delete(key);
         }
         if self.splits.exists(key) {
             let _ = self.splits.delete(key);
@@ -710,8 +710,8 @@ impl RevenueManagerPlugin {
                 escrow: escrow_address,
                 asset,
             };
-            avm_sdk::logged_assert!(self.receiveAssets.exists(receive_key), "errAnal");
-            let _ = self.receiveAssets.delete(receive_key);
+            avm_sdk::logged_assert!(self.receive_assets.exists(receive_key), "errAnal");
+            let _ = self.receive_assets.delete(receive_key);
             i += 1;
         }
         info.allocationCounter -= ids_len;

@@ -37,8 +37,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct Subscriptions {
-    #[state(key = "passes_repriced_at")]
-    passesRepricedAt: GlobalState<u64>,
+    #[state(name = "passesRepricedAt")]
+    passes_repriced_at: GlobalState<u64>,
 
     #[state(key_prefix = "s")]
     subscriptions: avm_sdk::BoxMap<SubscriptionKey, SubscriptionInfo>,
@@ -108,7 +108,7 @@ impl Subscriptions {
     }
 
     fn passesCharged(&self, startDate: u64) -> u64 {
-        if self.passesRepricedAt.exists() && startDate < self.passesRepricedAt.value() {
+        if self.passes_repriced_at.exists() && startDate < self.passes_repriced_at.value() {
             LEGACY_PASSES_MBR
         } else {
             self.mbr().passes
@@ -116,13 +116,13 @@ impl Subscriptions {
     }
 
     fn ensurePassesRepriced(&self) {
-        if !self.passesRepricedAt.exists() {
-            self.passesRepricedAt.set(global::latest_timestamp());
+        if !self.passes_repriced_at.exists() {
+            self.passes_repriced_at.set(global::latest_timestamp());
         }
     }
 
     fn getAmounts(&self, amount: u64) -> Amounts {
-        let fees = get_subscription_fees(self.akitaDAO().value());
+        let fees = get_subscription_fees(self.akita_dao().value());
         let mut akita_fee: u64 = 0;
         if fees.paymentPercentage > 0 {
             akita_fee = calc_percent(amount, fees.paymentPercentage);
@@ -236,10 +236,10 @@ impl Subscriptions {
 
         let amounts = self.getAmounts(amount);
         let akita_fees = amounts.akitaFee + amounts.triggerFee;
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let escrow_address = AppId(escrow.app).address();
         let referral = send_referral_payment_to(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             referrer,
             asset,
             akita_fees,
@@ -367,7 +367,7 @@ impl Subscriptions {
     }
 
     fn legacyReferrer(&self) -> Address {
-        referrer_or_zero_address(legacy_wallet_of(self.akitaDAO().value(), tx::sender()))
+        referrer_or_zero_address(legacy_wallet_of(self.akita_dao().value(), tx::sender()))
     }
 
     fn checkSubscribe(
@@ -416,7 +416,7 @@ impl Subscriptions {
         legacy: bool,
     ) -> u64 {
         let gate_id = self.checkSubscribe(recipient, amount, interval, serviceID, gated);
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         if legacy {
             let legacy_wallet = legacy_wallet_of(dao, tx::sender());
             if gated {
@@ -483,7 +483,7 @@ impl Subscriptions {
     }
 
     fn triggerCtx(&self, key: SubscriptionKey, p: Principal) -> GateCtx {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let wallet: u64;
         let principal: Address;
         if self.principals.exists(key) {
@@ -530,7 +530,7 @@ impl Subscriptions {
         }
         let is_asa = sub.asset != 0;
         let amounts = self.getAmounts(sub.amount);
-        let escrow_address = AppId(self.akitaDAOEscrow().value().app).address();
+        let escrow_address = AppId(self.akita_dao_escrow().value().app).address();
         if is_asa {
             AbiAssetTransfer::new(AssetId(sub.asset), escrow_address, amounts.akitaFee).submit();
             AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), amounts.triggerFee).submit();
@@ -576,14 +576,14 @@ impl Subscriptions {
             "errTtlg"
         );
 
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let service_creation_fee = get_subscription_fees(dao).serviceCreationFee;
         let costs = self.mbr();
         let mut required_amount = service_creation_fee + costs.services;
         if needs_services_list_box_mbr {
             required_amount += costs.serviceslist;
         }
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let escrow_address = AppId(escrow.app).address();
         if asset != 0 {
             avm_sdk::logged_assert!(
@@ -625,7 +625,7 @@ impl Subscriptions {
     }
 
     fn serviceCost(&self, referrer: Address) -> u64 {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let service_creation_fee = get_subscription_fees(dao).serviceCreationFee;
         let costs = self.mbr();
         let mut required_amount = service_creation_fee + costs.services;
@@ -665,8 +665,8 @@ impl Subscriptions {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64, akitaDAOEscrow: EscrowConfig) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     // --- Services ---------------------------------------------------------------------------
@@ -687,7 +687,7 @@ impl Subscriptions {
         highlightColor: FixedBytes<3>,
         wallet: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         self.newServiceImpl(
             payment,
             interval,
@@ -1278,7 +1278,7 @@ impl Subscriptions {
         wallet: u64,
     ) {
         let gate_id = self.triggerGateID(key);
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let ctx = self.triggerCtx(key, principal_of(dao, wallet));
         avm_sdk::logged_assert!(
             gate_check_ctx(gateTxn.group_index(), dao, ctx, gate_id),
@@ -1290,7 +1290,7 @@ impl Subscriptions {
     #[avm_sdk::method(name = "gatedTriggerPayment")]
     pub fn gatedTriggerPayment_legacy(&self, gateTxn: AppCallTxn, key: SubscriptionKey) {
         let gate_id = self.triggerGateID(key);
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let wallet = legacy_wallet_of(dao, key.address);
         let origin = legacy_origin_at_rest_or(wallet, key.address);
         avm_sdk::logged_assert!(
@@ -1313,7 +1313,7 @@ impl Subscriptions {
         );
         avm_sdk::logged_assert!(self.subscriptions.get(key).gateID != 0, "errNgtd");
         avm_sdk::logged_assert!(!self.principals.exists(key), "errPexs");
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let wallet = legacy_wallet_of(dao, key.address);
         avm_sdk::logged_assert!(wallet != 0, "errNlwl");
         assert_exact_payment(
@@ -1441,7 +1441,7 @@ impl Subscriptions {
     #[avm_sdk::method(name = "newServiceCost", readonly)]
     pub fn newServiceCost_with_wallet(&self, asset: u64, wallet: u64) -> u64 {
         let _ = asset;
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         self.serviceCost(quote_referrer_of(dao, wallet))
     }
 
@@ -1465,7 +1465,7 @@ impl Subscriptions {
         } else {
             0
         };
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         mbr_amount
             + principal_mbr
             + referral_fee_to(dao, quote_referrer_of(dao, wallet), asset)
@@ -1479,13 +1479,13 @@ impl Subscriptions {
         serviceID: u64,
     ) -> u64 {
         let (mbr_amount, _gate_id) = self.subscriptionMbr(recipient, serviceID);
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         mbr_amount + referral_fee_to(dao, self.legacyReferrer(), asset)
     }
 
     #[avm_sdk::method(readonly)]
     pub fn triggerGateCtx(&self, key: SubscriptionKey, wallet: u64) -> GateCtx {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         self.triggerCtx(key, p)
     }
 
@@ -1668,7 +1668,7 @@ impl Subscriptions {
 
     #[avm_sdk::method]
     pub fn optIn(&self, payment: PaymentTxn, asset: u64) {
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let escrow_address = AppId(escrow.app).address();
         let count = split_opt_in_count(escrow_address, asset);
         avm_sdk::logged_assert!(
@@ -1682,7 +1682,7 @@ impl Subscriptions {
         AbiAssetTransfer::new(AssetId(asset), global::current_application_address(), 0).submit();
         if count > 0 && escrow.name.len() > 0 {
             let _ = opt_akita_escrow_in_and_send(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 escrow,
                 asset,
                 0,
@@ -1692,7 +1692,7 @@ impl Subscriptions {
 
     #[avm_sdk::method(readonly)]
     pub fn optInCost(&self, asset: u64) -> u64 {
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let count = split_opt_in_count(AppId(escrow.app).address(), asset);
         global::asset_opt_in_min_balance() * (1 + count)
     }

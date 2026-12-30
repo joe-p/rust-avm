@@ -22,7 +22,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "MarketplacePlugin",
 )]
 pub struct MarketplacePlugin {
-    #[state(key = "factory")]
     factory: GlobalState<AppId>,
 }
 
@@ -36,7 +35,7 @@ impl MarketplacePlugin {
     pub fn createApplication(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO().set(AppId(akitaDAO));
+        self.akita_dao().set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method]
@@ -162,7 +161,7 @@ impl MarketplacePlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         avm_sdk::logged_assert!(
-            get_prize_box_owner(self.akitaDAO().value(), AppId(prizeBox)) == sender,
+            get_prize_box_owner(self.akita_dao().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
 
@@ -255,10 +254,10 @@ impl MarketplacePlugin {
 
         if paymentAsset == 0 {
             if args.len() > 0 {
-                let gate = akita_app_gate(self.akitaDAO().value());
+                let gate = akita_app_gate(self.akita_dao().value());
                 let gateID =
                     app_global_u64_ignoring_existence(AppId(appId), KEY_LISTING_GATE_ID);
-                let ctx = gate_ctx_bytes(self.akitaDAO().value(), AppId(wallet));
+                let ctx = gate_ctx_bytes(self.akita_dao().value(), AppId(wallet));
                 emit_payment(true, sender, factoryAddress, price);
                 emit_gate_call(
                     false,
@@ -296,9 +295,9 @@ impl MarketplacePlugin {
                 submit_inner();
             }
         } else if args.len() > 0 {
-            let gate = akita_app_gate(self.akitaDAO().value());
+            let gate = akita_app_gate(self.akita_dao().value());
             let gateID = app_global_u64_ignoring_existence(AppId(appId), KEY_LISTING_GATE_ID);
-            let ctx = gate_ctx_bytes(self.akitaDAO().value(), AppId(wallet));
+            let ctx = gate_ctx_bytes(self.akita_dao().value(), AppId(wallet));
             emit_asset_transfer(true, sender, factoryAddress, paymentAsset, price);
             emit_gate_call(
                 false,

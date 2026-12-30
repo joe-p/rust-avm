@@ -35,10 +35,10 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     state_totals(global_bytes = 56, global_uints = 8)
 )]
 pub struct GuildFactory {
-    #[state(key = "child_contract_version")]
-    childContractVersion: GlobalState<String>,
-    #[state(key = "consensus_factory")]
-    consensusFactory: GlobalState<AppId>,
+    #[state(name = "childContractVersion")]
+    child_contract_version: GlobalState<String>,
+    #[state(name = "consensusFactory")]
+    consensus_factory: GlobalState<AppId>,
 }
 
 impl AkitaBaseState for GuildFactory {}
@@ -55,7 +55,7 @@ impl GuildFactory {
 
     fn getAkitaAppList(&self) -> AkitaAppList {
         let (bytes, _) = intrinsics::app_global_get_ex_bytes(
-            self.akitaDAO().get().0,
+            self.akita_dao().get().0,
             Bytes::from_str(GS_KEY_DAO_APP_LIST),
         );
         arc4::decode::<AkitaAppList>(bytes)
@@ -63,7 +63,7 @@ impl GuildFactory {
 
     fn getGuildCreateFee(&self) -> u64 {
         let (fees, exists) = intrinsics::app_global_get_ex_bytes(
-            self.akitaDAO().get().0,
+            self.akita_dao().get().0,
             Bytes::from_str(GS_KEY_DAO_GUILD_FEES),
         );
         logged_assert!(exists, "errGfgf");
@@ -71,7 +71,7 @@ impl GuildFactory {
     }
 
     fn consensusCost(&self, name: String) -> u64 {
-        AbiCall::new(self.consensusFactory.get(), SEL_CONSENSUS_FACTORY_COST)
+        AbiCall::new(self.consensus_factory.get(), SEL_CONSENSUS_FACTORY_COST)
             .args((name,))
             .submit_ret::<u64>()
     }
@@ -102,7 +102,7 @@ impl GuildFactory {
         };
         logged_assert!(tx::sender() == expectedSender, "errNdao");
         let v = self.version().get();
-        self.childContractVersion.set(v);
+        self.child_contract_version.set(v);
         self.initialize_program(mbrPayment, name, size);
     }
 
@@ -123,9 +123,9 @@ impl GuildFactory {
             "errGfcf"
         );
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
-        self.consensusFactory.set(consensusFactory);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
+        self.consensus_factory.set(consensusFactory);
     }
 
     #[avm_sdk::method]
@@ -134,7 +134,7 @@ impl GuildFactory {
             tx::sender() == self.get_akita_dao_wallet().address(),
             "errNdao"
         );
-        self.akitaDAOEscrow().set(config);
+        self.akita_dao_escrow().set(config);
     }
 
     #[avm_sdk::method]
@@ -178,7 +178,7 @@ impl GuildFactory {
             i += 1;
         }
 
-        self.childContractVersion.set(version);
+        self.child_contract_version.set(version);
         self.programs()
             .box_at(String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY))
             .resize(size);
@@ -226,7 +226,7 @@ impl GuildFactory {
             "errGcrt"
         );
 
-        let version = self.childContractVersion.get();
+        let version = self.child_contract_version.get();
         let key = String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY);
         let p0 = self.program_chunk(key, 0);
         let p1 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH);
@@ -266,14 +266,14 @@ impl GuildFactory {
                 && payment.amount() == self.guildMbr() + consensusCost + createFee,
             "errGfpy"
         );
-        let consensusFactory = self.consensusFactory.get();
+        let consensusFactory = self.consensus_factory.get();
         let consensus: AppId =
             AbiCall::new(consensusFactory, SEL_CONSENSUS_FACTORY_NEW_CONSENSUS)
                 .txns((AbiPayment::new(consensusFactory.address(), consensusCost),))
                 .args((consensusName, governanceConfig))
                 .submit_ret::<AppId>();
 
-        let version = self.childContractVersion.get();
+        let version = self.child_contract_version.get();
         let key = String::from_str(GUILD_FACTORY_GUILD_PROGRAM_KEY);
         let p0 = self.program_chunk(key, 0);
         let p1 = self.program_chunk(key, MAX_AVM_BYTE_ARRAY_LENGTH);
@@ -306,7 +306,7 @@ impl GuildFactory {
             .args((guild,))
             .submit();
         if createFee > 0 {
-            inner_pay(self.akitaDAOEscrow().get().app.address(), createFee);
+            inner_pay(self.akita_dao_escrow().get().app.address(), createFee);
         }
         GuildDeployment { guild, consensus }
     }

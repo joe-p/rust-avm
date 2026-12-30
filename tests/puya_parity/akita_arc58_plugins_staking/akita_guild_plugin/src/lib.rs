@@ -67,9 +67,7 @@ const _: &[u8; 4] = selector!("cost(string)uint64");
 
 #[avm_sdk::contract]
 pub struct GuildPlugin {
-    #[state(key = "factory")]
     factory: GlobalState<u64>,
-    #[state(key = "guild")]
     guild: GlobalState<u64>,
 }
 

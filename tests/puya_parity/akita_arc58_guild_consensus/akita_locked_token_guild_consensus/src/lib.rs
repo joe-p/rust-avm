@@ -45,12 +45,12 @@ pub struct LockedTokenGuildConsensus {
     // GLOBAL STATE
     #[state(key = "staking_app")]
     staking: GlobalState<AppId>,
-    #[state(key = "voting_asset")]
-    votingAsset: GlobalState<AssetId>,
-    #[state(key = "lock_approvals")]
-    minimumApprovals: GlobalState<u64>,
-    #[state(key = "voting_unit")]
-    votingUnit: GlobalState<u64>,
+    #[state(name = "votingAsset")]
+    voting_asset: GlobalState<AssetId>,
+    #[state(key = "lock_approvals", name = "minimumApprovals")]
+    minimum_approvals: GlobalState<u64>,
+    #[state(name = "votingUnit")]
+    voting_unit: GlobalState<u64>,
 
 }
 
@@ -62,7 +62,7 @@ impl GuildConsensusState for LockedTokenGuildConsensus {}
 impl LockedTokenGuildConsensus {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.activeBallots().set(0);
+        self.active_ballots().set(0);
         self.activated().set(false);
     }
 
@@ -82,7 +82,7 @@ impl LockedTokenGuildConsensus {
             .args((
                 account,
                 StakeInfo {
-                    asset: self.votingAsset.value().0,
+                    asset: self.voting_asset.value().0,
                     r#type: arc4::UInt8::from_u64(STAKING_TYPE_LOCK),
                 },
             ))
@@ -96,7 +96,7 @@ impl LockedTokenGuildConsensus {
         }
         let (productHigh, productLow) = ops::mulw(info.amount, remainingTime / ONE_DAY);
         let (tokensHigh, tokensLow, _, _) =
-            ops::divmodw(productHigh, productLow, 0, self.votingUnit.value());
+            ops::divmodw(productHigh, productLow, 0, self.voting_unit.value());
         let (powerHigh, powerLow, _, _) =
             ops::divmodw(tokensHigh, tokensLow, 0, ONE_YEAR_IN_DAYS);
         if powerHigh > 0 { MAX_UINT64 } else { powerLow }
@@ -104,17 +104,17 @@ impl LockedTokenGuildConsensus {
 
     fn eligible_locked_power(&self) -> u64 {
         let mut assets = Array::<u64>::new();
-        assets.push(self.votingAsset.value().0);
+        assets.push(self.voting_asset.value().0);
         let totals: Array<TotalsInfo> =
             AbiCall::new(self.staking.value(), STAKING_GET_TOTALS)
                 .args((assets,))
                 .submit_ret::<Array<TotalsInfo>>();
-        totals.get(0).liveLockedStake / self.votingUnit.value()
+        totals.get(0).liveLockedStake / self.voting_unit.value()
     }
 
     fn maximum_lockup(&self) -> u64 {
         let mut assets = Array::<u64>::new();
-        assets.push(self.votingAsset.value().0);
+        assets.push(self.voting_asset.value().0);
         let settings: Array<SettingsCheck> =
             AbiCall::new(self.staking.value(), STAKING_GET_SETTINGS)
                 .args((assets,))
@@ -132,8 +132,8 @@ impl LockedTokenGuildConsensus {
             result.participation == 0,
             "errGset"
         );
-        if self.minimumApprovals.value() > result.minimumApprovals {
-            result.minimumApprovals = self.minimumApprovals.value();
+        if self.minimum_approvals.value() > result.minimumApprovals {
+            result.minimumApprovals = self.minimum_approvals.value();
         }
         result
     }
@@ -148,7 +148,7 @@ impl LockedTokenGuildConsensus {
             "errGstk"
         );
         avm_sdk::logged_assert!(
-            self.minimumApprovals.value() > 0,
+            self.minimum_approvals.value() > 0,
             "errGset"
         );
         self.validate_guild_settings();
@@ -169,9 +169,9 @@ impl LockedTokenGuildConsensus {
             "errGset"
         );
         self.staking.set(staking);
-        self.votingAsset.set(asset);
-        self.votingUnit.set(ops::exp(10, asset.decimals()));
-        self.minimumApprovals.set(minimumApprovals);
+        self.voting_asset.set(asset);
+        self.voting_unit.set(ops::exp(10, asset.decimals()));
+        self.minimum_approvals.set(minimumApprovals);
     }
 
     fn validate_consensus_action(&self, data: Bytes) -> u64 {
@@ -238,14 +238,14 @@ impl LockedTokenGuildConsensus {
             0,
             self.ballot_mbr(),
         );
-        self.activeBallots().set(self.activeBallots().value() + 1);
+        self.active_ballots().set(self.active_ballots().value() + 1);
     }
 
     #[avm_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
         let result = resolve_ballot_impl(self.ballots(), proposalID);
-        self.activeBallots().set(self.activeBallots().value() - 1);
+        self.active_ballots().set(self.active_ballots().value() - 1);
         result
     }
 
@@ -344,7 +344,7 @@ impl LockedTokenGuildConsensus {
             minimumApprovals <= self.demonstrated_approvals(proposalID),
             "errGlko"
         );
-        self.minimumApprovals.set(minimumApprovals);
+        self.minimum_approvals.set(minimumApprovals);
     }
 
 }

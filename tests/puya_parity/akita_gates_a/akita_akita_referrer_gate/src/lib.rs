@@ -39,13 +39,13 @@ impl GateBaseState for AkitaReferrerGate {}
 impl AkitaReferrerGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape().set(String::from_str("address"));
-        self.checkShape().set(String::from_str(""));
+        self.registry_cursor().set(1);
+        self.registration_shape().set(String::from_str("address"));
+        self.check_shape().set(String::from_str(""));
     }
 
     fn referrer_gate(&self, wallet: u64, referrer: Address) -> bool {
-        let factory = akita_app_list_wallet_id(self.akitaDAO().value());
+        let factory = akita_app_list_wallet_id(self.akita_dao().value());
         if wallet == 0 || !is_genuine_wallet(wallet, factory) {
             return false;
         }
@@ -65,7 +65,7 @@ impl AkitaReferrerGate {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method(name = "cost")]
@@ -94,7 +94,7 @@ impl AkitaReferrerGate {
         logged_assert!(self.registry.exists(registryID), "errIrga");
 
         let info = self.registry.get(registryID);
-        let escrow = other_app_list_escrow_id(self.akitaDAO().value());
+        let escrow = other_app_list_escrow_id(self.akita_dao().value());
         let registered: Bytes =
             AbiCall::new(AppId(escrow), ESCROW_GET_SELECTOR)
                 .args((caller,))

@@ -43,7 +43,7 @@ impl StakingPlugin {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -58,7 +58,7 @@ impl StakingPlugin {
         isUpdate: bool,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let stakingAddr = AppId(stakingAppID).address();
 
         let isEscrow = r#type == STAKING_TYPE_HARD || r#type == STAKING_TYPE_LOCK;
@@ -112,7 +112,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn withdraw(&self, wallet: u64, rekeyBack: bool, asset: u64, r#type: u8) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
         app_selector(STAKING_WITHDRAW);
@@ -124,7 +124,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn createHeartbeat(&self, wallet: u64, rekeyBack: bool, address: Address, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
         app_selector(STAKING_CREATE_HEARTBEAT);
@@ -142,7 +142,7 @@ impl StakingPlugin {
     ) -> Array<(bool, u64)> {
         avm_sdk::logged_assert!(stakeKeys.len() > 0, "errEbat");
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let len = stakeKeys.len();
         let mut results = Array::<(bool, u64)>::new();
         let mut i: u64 = 0;
@@ -174,7 +174,7 @@ impl StakingPlugin {
     ) -> Array<(bool, u64)> {
         avm_sdk::logged_assert!(appStakeKeys.len() > 0, "errEbat");
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let len = appStakeKeys.len();
         let mut results = Array::<(bool, u64)>::new();
         let mut i: u64 = 0;
@@ -201,7 +201,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn updateSettings(&self, wallet: u64, rekeyBack: bool, asset: u64, value: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akitaDAO().get()).staking;
+        let appId = get_akita_app_list(self.akita_dao().get()).staking;
 
         let mut assets = Array::<u64>::new();
         assets.push(asset);
@@ -225,7 +225,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn setHeartbeatManager(&self, wallet: u64, rekeyBack: bool, manager: Address) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
         app_selector(STAKING_SET_HEARTBEAT_MANAGER);
@@ -236,7 +236,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn closeSoftStake(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
         app_selector(STAKING_CLOSE_SOFT_STAKE);
@@ -247,7 +247,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn closeHeartbeat(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
         app_selector(STAKING_CLOSE_HEARTBEAT);
@@ -258,7 +258,7 @@ impl StakingPlugin {
     #[avm_sdk::method]
     pub fn releaseAppStake(&self, wallet: u64, rekeyBack: bool, app: u64, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let stakingAppID = get_akita_app_list(self.akitaDAO().get()).staking;
+        let stakingAppID = get_akita_app_list(self.akita_dao().get()).staking;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), stakingAppID, Some(rekeyTo));
         app_selector(STAKING_RELEASE_APP_STAKE);

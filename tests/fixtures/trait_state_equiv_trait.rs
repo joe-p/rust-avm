@@ -19,31 +19,22 @@ use avm_sdk::{
 
 #[contract]
 pub trait EquivBaseState {
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<u64>;
-    #[state(key = "admin")]
     fn admin(&self) -> GlobalState<Address>;
-    #[state(key = "owner")]
     fn owner(&self) -> LocalState<u64>;
-    #[state(key = "flags")]
     fn flags(&self) -> LocalState<Bytes>;
     #[state(key_prefix = "gm:")]
     fn gmap(&self) -> GlobalMap<u64, u64>;
     #[state(key_prefix = "bm:")]
     fn bmap(&self) -> BoxMap<Address, u64>;
-    #[state(key = "stash")]
     fn stash(&self) -> Box<u64>;
-    #[state(key = "rawbox")]
     fn rawbox(&self) -> BoxRef;
-    #[state(key = "vec")]
     fn vec(&self) -> BoxVec<u64>;
-    #[state(key = "mid_counter")]
     fn mid_counter(&self) -> GlobalState<u64>;
 }
 
 #[contract(name = "InheritanceEquiv")]
 pub struct InheritanceEquiv {
-    #[state(key = "derived_counter")]
     pub derived_counter: GlobalState<u64>,
 }
 

@@ -34,8 +34,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "HyperSwap",
 )]
 pub struct HyperSwap {
-    #[state(key = "offer_cursor")]
-    offerCursor: GlobalState<u64>,
+    #[state(name = "offerCursor")]
+    offer_cursor: GlobalState<u64>,
     // The shared Akita base state (`version`, `akitaDAO`) comes from the
     // `AkitaBaseState` trait implemented below.
 
@@ -45,10 +45,10 @@ pub struct HyperSwap {
     participants: BoxMap<ParticipantKey, RefundValue>,
     #[state(key_prefix = "h")]
     hashes: BoxMap<HashKey, RefundValue>,
-    #[state(key_prefix = "f")]
-    offerRefunds: BoxMap<u64, RefundValue>,
-    #[state(key_prefix = "r")]
-    offerRegistry: BoxMap<u64, u64>,
+    #[state(key_prefix = "f", name = "offerRefunds")]
+    offer_refunds: BoxMap<u64, RefundValue>,
+    #[state(key_prefix = "r", name = "offerRegistry")]
+    offer_registry: BoxMap<u64, u64>,
 }
 
 impl AkitaBaseState for HyperSwap {}
@@ -79,8 +79,8 @@ impl HyperSwap {
     }
 
     fn new_offer_id(&self) -> u64 {
-        let id = self.offerCursor.value();
-        self.offerCursor.set(id + 1);
+        let id = self.offer_cursor.value();
+        self.offer_cursor.set(id + 1);
         id
     }
 
@@ -104,7 +104,7 @@ impl HyperSwap {
         leaf: FixedBytes<32>,
         proof: Array<FixedBytes<32>>,
     ) -> bool {
-        let registry = self.offerRegistry.get(id);
+        let registry = self.offer_registry.get(id);
         AbiCall::new(AppId(registry), SEL_META_VERIFY)
             .args((
                 global::current_application_address(),
@@ -172,7 +172,7 @@ impl HyperSwap {
                     "errRnoi"
                 );
 
-                let optin_plugin = get_plugin_app_list(self.akitaDAO().value()).optin;
+                let optin_plugin = get_plugin_app_list(self.akita_dao().value()).optin;
                 let can_opt_in = AbiCall::new(AppId(receiverWallet), SEL_ARC58_CAN_CALL)
                     .args((
                         optin_plugin,
@@ -185,7 +185,7 @@ impl HyperSwap {
                 avm_sdk::logged_assert!(can_opt_in, "errRnoi");
 
                 arc58_opt_in_and_send(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     AppId(receiverWallet),
                     String::empty(),
                     Array::from((asset,)),
@@ -215,8 +215,8 @@ impl HyperSwap {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.offerCursor.set(0);
+        self.akita_dao().set(akitaDAO);
+        self.offer_cursor.set(0);
     }
 
     #[avm_sdk::method]
@@ -252,8 +252,8 @@ impl HyperSwap {
         );
 
         let id = self.new_offer_id();
-        let metaMerklesAppID = get_akita_app_list(self.akitaDAO().value()).metaMerkles;
-        self.offerRegistry.set(id, metaMerklesAppID);
+        let metaMerklesAppID = get_akita_app_list(self.akita_dao().value()).metaMerkles;
+        self.offer_registry.set(id, metaMerklesAppID);
 
         AbiCall::new(AppId(metaMerklesAppID), SEL_META_ADD_ROOT)
             .txns((AbiPayment::new(
@@ -289,7 +289,7 @@ impl HyperSwap {
                 payor,
             },
         );
-        self.offerRefunds.set(
+        self.offer_refunds.set(
             id,
             RefundValue {
                 amount: costs.offers + (metaMerklesCost * 2),
@@ -732,8 +732,8 @@ impl HyperSwap {
         avm_sdk::logged_assert!(is_completed || is_expired, "errIste");
         avm_sdk::logged_assert!(acceptances == 0, "errPncl");
 
-        let refund = self.offerRefunds.get(id);
-        let registry = self.offerRegistry.get(id);
+        let refund = self.offer_refunds.get(id);
+        let registry = self.offer_registry.get(id);
         AbiCall::new(AppId(registry), SEL_META_DELETE_ROOT)
             .args((self.root_name(id, false),))
             .submit();
@@ -741,8 +741,8 @@ impl HyperSwap {
             .args((self.root_name(id, true),))
             .submit();
         self.offers.delete(id);
-        self.offerRefunds.delete(id);
-        self.offerRegistry.delete(id);
+        self.offer_refunds.delete(id);
+        self.offer_registry.delete(id);
         AbiPayment::new(refund.payor, refund.amount).submit();
     }
 

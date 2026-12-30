@@ -59,7 +59,7 @@ impl GuildConsensusFactory {
             "errGfcf"
         );
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     // PROGRAM REGISTRY METHODS ---------------------------------------------------------------------

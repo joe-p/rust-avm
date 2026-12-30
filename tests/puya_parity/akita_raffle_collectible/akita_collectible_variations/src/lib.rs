@@ -52,10 +52,10 @@ struct MetaFlow {
 pub struct CollectibleVariations {
     #[state(key = "r")]
     revision: GlobalState<u64>,
-    #[state(key = "a")]
-    metaApp: GlobalState<u64>,
-    #[state(key = "t")]
-    metaTreeType: GlobalState<u64>,
+    #[state(key = "a", name = "metaApp")]
+    meta_app: GlobalState<u64>,
+    #[state(key = "t", name = "metaTreeType")]
+    meta_tree_type: GlobalState<u64>,
 }
 
 #[avm_sdk::contract(name = "CollectibleVariations")]
@@ -63,8 +63,8 @@ impl CollectibleVariations {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, metaApp: u64, metaTreeType: u64) {
         logged_assert!(metaApp != 0 && metaTreeType != 0, "errCvBa");
-        self.metaApp.set(metaApp);
-        self.metaTreeType.set(metaTreeType);
+        self.meta_app.set(metaApp);
+        self.meta_tree_type.set(metaTreeType);
         avm_sdk::app_params::set_foreign_box_reads(true);
     }
 
@@ -785,7 +785,7 @@ impl CollectibleVariations {
             return false;
         }
         let leaf = intrinsics::sha256(intrinsics::sha256(writer.as_bytes()));
-        AbiCall::new(AppId(self.metaApp.get()), selector!("verify(address,string,byte[32],byte[32][],uint64)bool")).args(( global::current_application_address(), cv_meta_root_name(tag, boxName), FixedBytes::<32>::from_bytes(leaf), proof, self.metaTreeType.get(), )).submit_ret::<bool>()
+        AbiCall::new(AppId(self.meta_app.get()), selector!("verify(address,string,byte[32],byte[32][],uint64)bool")).args(( global::current_application_address(), cv_meta_root_name(tag, boxName), FixedBytes::<32>::from_bytes(leaf), proof, self.meta_tree_type.get(), )).submit_ret::<bool>()
     }
 
     fn admits_by_delegate(
@@ -1038,7 +1038,7 @@ impl CollectibleVariations {
             return MetaFlow { paid: 0, refunded: 0 };
         }
         let name = cv_meta_root_name(tag, boxName);
-        let meta = AppId(self.metaApp.get());
+        let meta = AppId(self.meta_app.get());
         let metaAddr = app_address_of(meta.0);
 
         if wasMeta && isMeta {
@@ -1056,7 +1056,7 @@ impl CollectibleVariations {
                 .args((
                     name,
                     FixedBytes::<32>::from_bytes(after.extract(1, 33)),
-                    self.metaTreeType.get(),
+                    self.meta_tree_type.get(),
                 ))
                 .txns((AbiPayment::new(metaAddr, cost),))
                 .fee(InnerTxnFee::Pooled)

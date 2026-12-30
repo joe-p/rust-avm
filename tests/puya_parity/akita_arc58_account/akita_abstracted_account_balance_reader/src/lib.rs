@@ -20,15 +20,15 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "AbstractedAccountBalanceReader",
 )]
 pub struct AbstractedAccountBalanceReader {
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<AppId>,
 }
 
 #[avm_sdk::contract(name = "AbstractedAccountBalanceReader")]
 impl AbstractedAccountBalanceReader {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, akitaDAO: u64) {
-        self.akitaDAO.set(AppId(akitaDAO));
+        self.akita_dao.set(AppId(akitaDAO));
     }
 
     #[avm_sdk::method(name = "balance", readonly)]
@@ -50,7 +50,7 @@ impl AbstractedAccountBalanceReader {
                 }
             }
 
-            let staking_app = get_akita_app_staking(self.akitaDAO.value().0);
+            let staking_app = get_akita_app_staking(self.akita_dao.value().0);
             let (hard, lock): (u64, u64) =
                 AbiCall::new(AppId(staking_app), SELECTOR_STAKING_GET_ESCROW_INFO)
                     .args((address, asset_id))

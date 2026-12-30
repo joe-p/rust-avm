@@ -39,16 +39,16 @@ impl GateBaseState for AssetGate {}
 impl AssetGate {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.registryCursor().set(1);
-        self.registrationShape()
+        self.registry_cursor().set(1);
+        self.registration_shape()
             .set(String::from_str("(uint64,uint8,uint64)"));
-        self.checkShape().set(String::from_str(""));
+        self.check_shape().set(String::from_str(""));
     }
 
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, version: String, akitaDAO: u64) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     fn asset_gate(&self, user: Address, asset: u64, op: UInt8, value: u64) -> bool {

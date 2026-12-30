@@ -26,10 +26,9 @@ pub type GateArgs = Array<Bytes>;
 
 #[avm_sdk::contract(name = "GatePlugin")]
 pub struct GatePlugin {
-    #[state(key = "version")]
     version: GlobalState<String>,
-    #[state(key = "akita_dao")]
-    akitaDAO: GlobalState<AppId>,
+    #[state(name = "akitaDAO")]
+    akita_dao: GlobalState<AppId>,
 }
 
 #[avm_sdk::contract(name = "GatePlugin")]
@@ -37,7 +36,7 @@ impl GatePlugin {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, akitaDAO: AppId, version: String) {
         self.version.set(version);
-        self.akitaDAO.set(akitaDAO);
+        self.akita_dao.set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -49,7 +48,7 @@ impl GatePlugin {
         args: GateArgs,
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
-        let gate = AppId(akita_app_list_u64(self.akitaDAO.value(), 5));
+        let gate = AppId(akita_app_list_u64(self.akita_dao.value(), 5));
 
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
@@ -85,10 +84,10 @@ impl GatePlugin {
     #[avm_sdk::method]
     pub fn updateAkitaDAO(&self, akitaDAO: AppId) {
         avm_sdk::logged_assert!(
-            tx::sender() == akita_dao_wallet(self.akitaDAO.value()).address(),
+            tx::sender() == akita_dao_wallet(self.akita_dao.value()).address(),
             "errNdao"
         );
-        self.akitaDAO.set(akitaDAO);
+        self.akita_dao.set(akitaDAO);
     }
 
     #[avm_sdk::method]

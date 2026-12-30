@@ -377,7 +377,7 @@ impl StorageMetaCollector {
                         .unwrap_or_else(|| ctx.state_value_type(val_ty));
                     self.push_key(
                         StorageSection::Global,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,
@@ -402,7 +402,7 @@ impl StorageMetaCollector {
                         .unwrap_or_else(|| ctx.state_value_type(val_ty));
                     self.push_key(
                         StorageSection::Local,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,
@@ -423,7 +423,7 @@ impl StorageMetaCollector {
                         .unwrap_or_else(|| ctx.state_value_type(v_ty));
                     self.push_map(
                         StorageSection::Global,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,
@@ -444,7 +444,7 @@ impl StorageMetaCollector {
                         .unwrap_or_else(|| ctx.state_value_type(v_ty));
                     self.push_map(
                         StorageSection::Local,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,
@@ -463,7 +463,7 @@ impl StorageMetaCollector {
                     .unwrap_or_else(|| "AVMBytes".to_string());
                 self.push_key(
                     StorageSection::Box,
-                    s_attr.field_name.clone(),
+                    s_attr.name.clone(),
                     &s_attr.key,
                     key_ty,
                     value_ty,
@@ -482,7 +482,7 @@ impl StorageMetaCollector {
                         .unwrap_or_else(|| ctx.packable_storage_type(val_ty));
                     self.push_key(
                         StorageSection::Box,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,
@@ -503,7 +503,7 @@ impl StorageMetaCollector {
                         .unwrap_or_else(|| ctx.packable_storage_type(v_ty));
                     self.push_map(
                         StorageSection::Box,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,
@@ -523,7 +523,7 @@ impl StorageMetaCollector {
                     });
                     self.push_key(
                         StorageSection::Box,
-                        s_attr.field_name.clone(),
+                        s_attr.name.clone(),
                         &s_attr.key,
                         key_ty,
                         value_ty,

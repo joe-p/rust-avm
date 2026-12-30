@@ -64,10 +64,10 @@ fn call_wallet_one_arg(wallet: u64, selector: &[u8; 4], arg: Bytes, on_completio
     autosalt = "false"
 )]
 pub struct WalletFactorySunsetContract {
-    #[state(key = "child_contract_version")]
-    childContractVersion: GlobalState<String>,
-    #[state(key = "bc")]
-    boxedContract: Box<Bytes>,
+    #[state(name = "childContractVersion")]
+    child_contract_version: GlobalState<String>,
+    #[state(key = "bc", name = "boxedContract")]
+    boxed_contract: Box<Bytes>,
 }
 
 #[avm_sdk::contract(name = "WalletFactorySunsetContract")]
@@ -85,7 +85,7 @@ impl WalletFactorySunsetContract {
         let needed = program_extra_pages(size, clear_program.len() as u64, 0);
         let (current, _) = avm_sdk::intrinsics::app_params_extra_program_pages(AppId(wallet));
         let grow_to = if needed > current { needed } else { 0 };
-        let version = self.childContractVersion.value();
+        let version = self.child_contract_version.value();
         if grow_to > 0 {
             let num_uint = AppId(wallet).global_num_uint();
             let num_bytes = AppId(wallet).global_num_byte_slice();
@@ -161,7 +161,7 @@ impl WalletFactorySunsetContract {
     #[avm_sdk::method(name = "deleteBoxedContract")]
     pub fn delete_boxed_contract(&self) {
         self.auth();
-        self.boxedContract.delete();
+        self.boxed_contract.delete();
     }
 
     #[avm_sdk::method(name = "deleteBoxes")]

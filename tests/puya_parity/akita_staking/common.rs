@@ -429,20 +429,19 @@ pub fn wide_div_mul(a: u64, b: u64, c: u64) -> u64 {
 #[avm_sdk::contract]
 pub trait AkitaBaseState {
     /// the current version of the contract
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<AvmString>;
 
     /// the app ID of the Akita DAO
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<u64>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<u64>;
 }
 
 /// `AkitaFeeGeneratorContract` storage (`akitaDAOEscrow`); extends `AkitaBaseState`.
 #[avm_sdk::contract]
 pub trait FeeGeneratorState: AkitaBaseState {
     /// the Akita DAO escrow configuration
-    #[state(key = "akita_escrow")]
-    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+    #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
+    fn akita_dao_escrow(&self) -> GlobalState<EscrowConfig>;
 }
 
 // ============================================================================
@@ -465,12 +464,12 @@ const ARC58_VERIFY_AUTH_ADDRESS_SELECTOR: &[u8; 4] =
 #[avm_sdk::contract]
 pub trait FactoryState: FeeGeneratorState {
     /// the version of the child contract program
-    #[state(key = "child_contract_version")]
-    fn childContractVersion(&self) -> GlobalState<AvmString>;
+    #[state(name = "childContractVersion")]
+    fn child_contract_version(&self) -> GlobalState<AvmString>;
 
     /// the boxed child contract approval program
-    #[state(key = "bc")]
-    fn boxedContract(&self) -> Box<Bytes>;
+    #[state(key = "bc", name = "boxedContract")]
+    fn boxed_contract(&self) -> Box<Bytes>;
 }
 
 /// Shared factory helpers and ABI methods.
@@ -516,7 +515,7 @@ pub trait FactoryBase: FactoryState {
     }
 
     fn get_escrow(&self, name: AvmString) -> u64 {
-        let wallet = get_akita_dao_wallet(self.akitaDAO().value());
+        let wallet = get_akita_dao_wallet(self.akita_dao().value());
         let mut names = Array::<AvmString>::new();
         names.push(name);
         let escrows: Array<(u64, Address, bool)> =
@@ -530,10 +529,10 @@ pub trait FactoryBase: FactoryState {
     }
 
     fn opt_akita_escrow_in_and_send(&self, asset: AssetId, amount: u64) -> u64 {
-        let wallet = get_akita_dao_wallet(self.akitaDAO().value());
-        let revenueManager = get_plugin_app_list_revenue_manager(self.akitaDAO().value());
+        let wallet = get_akita_dao_wallet(self.akita_dao().value());
+        let revenueManager = get_plugin_app_list_revenue_manager(self.akita_dao().value());
 
-        let escrow = self.akitaDAOEscrow().value();
+        let escrow = self.akita_dao_escrow().value();
         let id = self.get_escrow(escrow.name);
         avm_sdk::logged_assert!(id == escrow.app.0, "errWesc");
 
@@ -596,7 +595,7 @@ pub trait FactoryBase: FactoryState {
     #[avm_sdk::method(name = "initBoxedContract")]
     fn init_boxed_contract(&self, version: AvmString, size: u64) {
         let (daoWalletId, _) = intrinsics::app_global_get_ex_u64(
-            self.akitaDAO().value(),
+            self.akita_dao().value(),
             Bytes::from_slice(AKITA_DAO_GLOBAL_STATE_KEY_WALLET),
         );
         let authorized = if daoWalletId == 0 {
@@ -606,11 +605,11 @@ pub trait FactoryBase: FactoryState {
         };
         avm_sdk::logged_assert!(authorized, "errNdao");
 
-        self.childContractVersion().set(version);
-        if !self.boxedContract().exists() {
-            self.boxedContract().create(size);
+        self.child_contract_version().set(version);
+        if !self.boxed_contract().exists() {
+            self.boxed_contract().create(size);
         } else {
-            self.boxedContract().resize(size);
+            self.boxed_contract().resize(size);
         }
     }
 
@@ -627,23 +626,23 @@ pub trait FactoryBase: FactoryState {
                 && txn.sender() == tx::sender(),
             "errIcor"
         );
-        avm_sdk::logged_assert!(self.boxedContract().exists(), "errCnst");
-        self.boxedContract().replace(offset, data);
+        avm_sdk::logged_assert!(self.boxed_contract().exists(), "errCnst");
+        self.boxed_contract().replace(offset, data);
     }
 
     #[avm_sdk::method(name = "deleteBoxedContract")]
     fn delete_boxed_contract(&self) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet(self.akitaDAO().value()).address(),
+            tx::sender() == get_akita_dao_wallet(self.akita_dao().value()).address(),
             "errNdao"
         );
-        self.boxedContract().delete();
+        self.boxed_contract().delete();
     }
 
     #[avm_sdk::method(name = "optIn")]
     fn opt_in(&self, payment: PaymentTransaction, asset: u64) {
-        let escrow = self.akitaDAOEscrow().value();
-        let _ = self.akitaDAO().value();
+        let escrow = self.akita_dao_escrow().value();
+        let _ = self.akita_dao().value();
         let count = split_opt_in_count(escrow.app.address(), AssetId(asset));
 
         avm_sdk::logged_assert!(
@@ -669,8 +668,8 @@ pub trait FactoryBase: FactoryState {
 
     #[avm_sdk::method(name = "optInCost", readonly)]
     fn opt_in_cost(&self, asset: u64) -> u64 {
-        let _ = self.akitaDAO().value();
-        let escrow = self.akitaDAOEscrow().value();
+        let _ = self.akita_dao().value();
+        let escrow = self.akita_dao_escrow().value();
         let count = split_opt_in_count(escrow.app.address(), AssetId(asset));
         global::asset_opt_in_min_balance() * (1 + count)
     }
@@ -683,10 +682,10 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
         avm_sdk::logged_assert!(
             avm_sdk::tx::sender()
-                == get_akita_dao_wallet(self.akitaDAO().value()).address(),
+                == get_akita_dao_wallet(self.akita_dao().value()).address(),
             "errNdao"
         );
-        self.akitaDAOEscrow().set(config);
+        self.akita_dao_escrow().set(config);
     }
 }
 
@@ -697,10 +696,10 @@ pub trait AkitaBase: AkitaBaseState {
     fn update(&self, newVersion: AvmString) {
         avm_sdk::logged_assert!(
             avm_sdk::tx::sender()
-                == get_akita_dao_wallet(self.akitaDAO().value()).address(),
+                == get_akita_dao_wallet(self.akita_dao().value()).address(),
             "errNdao"
         );
-        let updatePlugin = get_plugin_app_list_update(self.akitaDAO().value());
+        let updatePlugin = get_plugin_app_list_update(self.akita_dao().value());
         avm_sdk::logged_assert!(
             global::caller_application_id().0 == updatePlugin,
             "errIupg"
@@ -712,10 +711,10 @@ pub trait AkitaBase: AkitaBaseState {
     fn updateAkitaDAO(&self, akitaDAO: u64) {
         avm_sdk::logged_assert!(
             avm_sdk::tx::sender()
-                == get_akita_dao_wallet(self.akitaDAO().value()).address(),
+                == get_akita_dao_wallet(self.akita_dao().value()).address(),
             "errNdao"
         );
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]

@@ -20,9 +20,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     key_type = "AVMBytes",
 )]
 pub struct Council {
-    #[state(key = "registry_app_id")]
     registry_app_id: GlobalState<u64>,
-    #[state(key = "member_count")]
     member_count: GlobalState<u64>,
     #[state(key_prefix = "M", value_type = "byte[0]")]
     members: BoxMap<Address, Empty>,

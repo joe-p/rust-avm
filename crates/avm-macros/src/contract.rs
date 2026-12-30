@@ -917,6 +917,7 @@ struct StorageFieldSpec {
     kind: &'static str, // "global" | "local" | "box_map" | "box_vec" | "other"
     ctor_expr: String,
     key: String,
+    name: Option<String>,
     key_type: Option<String>,
     value_type: Option<String>,
 }
@@ -925,11 +926,12 @@ struct StorageFieldSpec {
 #[derive(Clone, Debug, Default)]
 struct StateAttrOptions {
     key: Option<String>,
+    name: Option<String>,
     key_type: Option<String>,
     value_type: Option<String>,
 }
 
-/// Parses `#[state(...)]` key/key_type/value_type options.
+/// Parses `#[state(...)]` key/name/key_type/value_type options.
 ///
 /// `strict` is used for `#[contract]` trait getters: unknown options or options missing a
 /// string value are rejected. Direct contract struct fields keep the lenient behavior (ignoring
@@ -947,6 +949,15 @@ fn parse_state_attr_options(
                 None if strict => {
                     return Err(compile_err(&format!(
                         "`#[state]` option `{k}` on {ctx} requires a string value"
+                    )));
+                }
+                None => {}
+            },
+            "name" => match v {
+                Some(val) => opts.name = Some(val),
+                None if strict => {
+                    return Err(compile_err(&format!(
+                        "`#[state]` option `name` on {ctx} requires a string value"
                     )));
                 }
                 None => {}
@@ -971,7 +982,7 @@ fn parse_state_attr_options(
             },
             other if strict => {
                 return Err(compile_err(&format!(
-                    "unknown option `{other}` in #[state] on {ctx} (expected key, prefix, key_prefix, key_type, or value_type)"
+                    "unknown option `{other}` in #[state] on {ctx} (expected key, prefix, key_prefix, name, key_type, or value_type)"
                 )));
             }
             _ => {}
@@ -1089,6 +1100,7 @@ fn storage_metadata_aliases(
     field_name: &str,
     kind: &str,
     key: &str,
+    name: Option<&str>,
     key_type: Option<&str>,
     value_type: Option<&str>,
 ) -> String {
@@ -1097,6 +1109,12 @@ fn storage_metadata_aliases(
     attrs.push_str(&format!(
         "#[doc(alias = \"__avm_storage:{kind}:{field_name}:{safe_key}\")]\n"
     ));
+    if let Some(n) = name {
+        let safe_name = escape_storage_key_metadata(n);
+        attrs.push_str(&format!(
+            "#[doc(alias = \"__avm_storage_name:{field_name}:{safe_name}\")]\n"
+        ));
+    }
     if let Some(kt) = key_type {
         let safe = escape_attr_string(kt);
         attrs.push_str(&format!(
@@ -1621,10 +1639,40 @@ fn trait_has_object_safe_receiver(param_group: &Group) -> bool {
     matches!(compact.as_str(), "&self" | "&mutself")
 }
 
+/// Returns true when a trait item is a bodyless method declaration whose return type is a
+/// supported storage handle (e.g. `fn version(&self) -> GlobalState<String>;`).
+fn trait_item_looks_like_state_getter(item_tokens: &[TokenTree]) -> bool {
+    let Some(fn_idx) = find_trait_fn_keyword(item_tokens) else {
+        return false;
+    };
+    if !matches!(item_tokens.last(), Some(TokenTree::Punct(p)) if p.as_char() == ';') {
+        return false;
+    }
+    let Some(params_idx) = item_tokens
+        .get(fn_idx + 2)
+        .and_then(|tt| match tt {
+            TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis => Some(fn_idx + 2),
+            _ => None,
+        })
+    else {
+        return false;
+    };
+    let after_params = &item_tokens[params_idx + 1..item_tokens.len() - 1];
+    let Some(arrow_idx) = after_params.windows(2).position(|w| {
+        matches!(&w[0], TokenTree::Punct(p) if p.as_char() == '-')
+            && matches!(&w[1], TokenTree::Punct(p) if p.as_char() == '>')
+    }) else {
+        return false;
+    };
+    let ret_tokens = &after_params[arrow_idx + 2..];
+    classify_storage_type(ret_tokens).is_some()
+}
+
 /// Expands `#[avm_sdk::contract]` on a trait declaration.
 ///
-/// A contract trait may contain storage getters (`#[state]`), ABI methods (`#[method]`, with
-/// or without default bodies), and non-ABI helper defaults. It emits the `__avm_contract_trait`
+/// A contract trait may contain storage getters (inferred from bodyless methods returning a
+/// supported storage handle; `#[state(...)]` supplies key/name/type overrides), ABI methods
+/// (`#[method]`, with or without default bodies), and non-ABI helper defaults. It emits the `__avm_contract_trait`
 /// marker alias, ZST storage key markers + metadata aliases, a hidden
 /// `__avm_contract_trait_dispatch` default method for traits with ABI methods, and a companion
 /// typed call client module (`__avm_client_<Trait>`) for non-generic method-bearing traits.
@@ -1739,7 +1787,13 @@ fn expand_contract_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream 
         }
         let item_tokens = &body_tokens[sig_start..item_end];
 
-        if !state_attrs.is_empty() {
+        // Bodyless trait methods returning a supported storage handle are inferred as state
+        // getters even without an explicit `#[state]` attribute; `#[state(...)]` is only needed
+        // to override the default key/prefix or ARC-56 display name.
+        let implicit_state = state_attrs.is_empty()
+            && method_attr.is_none()
+            && trait_item_looks_like_state_getter(item_tokens);
+        if !state_attrs.is_empty() || implicit_state {
             let Some(fn_idx) = find_trait_fn_keyword(item_tokens) else {
                 return compile_err(&format!(
                     "`#[state]` can only be applied to trait methods (`fn` items) in `{trait_name}`"
@@ -1855,6 +1909,9 @@ fn expand_contract_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream 
                         if let Some(val) = parsed.key {
                             opts.key = Some(val);
                         }
+                        if let Some(val) = parsed.name {
+                            opts.name = Some(val);
+                        }
                         if let Some(val) = parsed.key_type {
                             opts.key_type = Some(val);
                         }
@@ -1877,6 +1934,7 @@ fn expand_contract_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream 
                 &field_name,
                 kind,
                 &key,
+                opts.name.as_deref(),
                 opts.key_type.as_deref(),
                 opts.value_type.as_deref(),
             ));
@@ -2045,7 +2103,7 @@ fn expand_contract_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream 
             };
             if !has_body {
                 return compile_err(&format!(
-                    "contract trait helper method `{trait_name}::{helper_name}` must have a default body; annotate ABI declarations with #[method] or storage getters with #[state]"
+                    "contract trait helper method `{trait_name}::{helper_name}` must have a default body; annotate ABI declarations with #[method] or use a supported storage handle return type for storage getters"
                 ));
             }
             let is_generic = matches!(
@@ -2183,6 +2241,7 @@ fn expand_state_struct(
 
     for chunk in field_chunks {
         let mut custom_key: Option<String> = None;
+        let mut custom_name: Option<String> = None;
         let mut custom_key_type: Option<String> = None;
         let mut custom_value_type: Option<String> = None;
         let mut has_flatten_attr = false;
@@ -2197,6 +2256,9 @@ fn expand_state_struct(
                             Ok(opts) => {
                                 if let Some(val) = opts.key {
                                     custom_key = Some(val);
+                                }
+                                if let Some(val) = opts.name {
+                                    custom_name = Some(val);
                                 }
                                 if let Some(val) = opts.key_type {
                                     custom_key_type = Some(val);
@@ -2279,6 +2341,7 @@ fn expand_state_struct(
             kind: kind_opt.unwrap_or("other"),
             ctor_expr,
             key,
+            name: custom_name,
             key_type: custom_key_type,
             value_type: custom_value_type,
         };
@@ -2296,6 +2359,7 @@ fn expand_state_struct(
                 &spec.field_name,
                 spec.kind,
                 &spec.key,
+                spec.name.as_deref(),
                 spec.key_type.as_deref(),
                 spec.value_type.as_deref(),
             ));

@@ -26,18 +26,18 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 #[allow(non_snake_case)]
 pub struct Gate {
     /// the id cursor for gates
-    #[state(key = "gate_cursor")]
-    gateCursor: GlobalState<u64>,
+    #[state(name = "gateCursor")]
+    gate_cursor: GlobalState<u64>,
     /// v1 gate ids `< legacyCutoff` may be imported until imports are sealed
-    #[state(key = "legacy_cutoff")]
-    legacyCutoff: GlobalState<u64>,
+    #[state(name = "legacyCutoff")]
+    legacy_cutoff: GlobalState<u64>,
     /// 1 once the creator sealed legacy imports and handed allowlist control to the DAO
-    #[state(key = "imports_sealed")]
-    importsSealed: GlobalState<u64>,
-    #[state(key_prefix = "g")]
-    gateRegistry: BoxMap<u64, Array<GateFilterEntry>>,
-    #[state(key_prefix = "s")]
-    subGates: BoxMap<u64, Bytes>,
+    #[state(name = "importsSealed")]
+    imports_sealed: GlobalState<u64>,
+    #[state(key_prefix = "g", name = "gateRegistry")]
+    gate_registry: BoxMap<u64, Array<GateFilterEntry>>,
+    #[state(key_prefix = "s", name = "subGates")]
+    sub_gates: BoxMap<u64, Bytes>,
 }
 
 impl AkitaBaseState for Gate {}
@@ -50,23 +50,23 @@ impl Gate {
     // PRIVATE METHODS --------------------------------------------------------------------------
 
     fn new_gate_id(&self) -> u64 {
-        let id = self.gateCursor.value();
-        self.gateCursor.set(id + 1);
+        let id = self.gate_cursor.value();
+        self.gate_cursor.set(id + 1);
         id
     }
 
     fn assert_migrator(&self) {
         logged_assert!(
-            tx::sender() == global::creator_address() && self.importsSealed.value() == 0,
+            tx::sender() == global::creator_address() && self.imports_sealed.value() == 0,
             "errIcls"
         );
     }
 
     fn is_allowlist_admin(&self) -> bool {
-        if self.importsSealed.value() == 0 {
+        if self.imports_sealed.value() == 0 {
             return tx::sender() == global::creator_address();
         }
-        tx::sender() == dao_wallet_address(self.akitaDAO().value())
+        tx::sender() == dao_wallet_address(self.akita_dao().value())
     }
 
     fn validate_structure(
@@ -95,7 +95,7 @@ impl Gate {
                     "errBopr"
                 );
             }
-            logged_assert!(self.subGates.exists(apps.get(i)), "errIsgt");
+            logged_assert!(self.sub_gates.exists(apps.get(i)), "errIsgt");
             i += 1;
         }
     }
@@ -131,7 +131,7 @@ impl Gate {
     }
 
     fn is_ctx_aware(&self, app: u64) -> bool {
-        let (flag, exists) = self.subGates.maybe(app);
+        let (flag, exists) = self.sub_gates.maybe(app);
         exists && flag.as_u64() != 0
     }
 
@@ -182,8 +182,8 @@ impl Gate {
     }
 
     fn run(&self, ctx: GateCtx, use_ctx: bool, gateID: u64, args: GateArgs) -> bool {
-        logged_assert!(self.gateRegistry.exists(gateID), "errNgat");
-        let filters = self.gateRegistry.get(gateID);
+        logged_assert!(self.gate_registry.exists(gateID), "errNgat");
+        let filters = self.gate_registry.get(gateID);
         logged_assert!(args.len() == filters.len(), "errIarg");
         avm_sdk::ensure_budget(100 * filters.len());
         self.evaluate(ctx, use_ctx, filters, args, 0)
@@ -199,10 +199,10 @@ impl Gate {
     pub fn create(&self, version: String, akitaDAO: u64, legacyCutoff: u64) {
         logged_assert!(legacyCutoff <= FirstGateV2ID, "errIgid");
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.gateCursor.set(FirstGateV2ID);
-        self.legacyCutoff.set(legacyCutoff);
-        self.importsSealed.set(0);
+        self.akita_dao().set(akitaDAO);
+        self.gate_cursor.set(FirstGateV2ID);
+        self.legacy_cutoff.set(legacyCutoff);
+        self.imports_sealed.set(0);
     }
 
     // ADMIN METHODS ----------------------------------------------------------------------------
@@ -210,16 +210,16 @@ impl Gate {
     #[avm_sdk::method(name = "setSubGate")]
     pub fn set_sub_gate(&self, app: u64, allowed: bool, ctxAware: bool) {
         logged_assert!(self.is_allowlist_admin(), "errNdao");
-        let _ = self.subGates.delete(app);
+        let _ = self.sub_gates.delete(app);
         if allowed {
             logged_assert!(
                 app != 0 && app != global::current_application_id().0,
                 "errIsgt"
             );
             if ctxAware {
-                self.subGates.set(app, Bytes::from_slice(&[0x01]));
+                self.sub_gates.set(app, Bytes::from_slice(&[0x01]));
             } else {
-                let _ = self.subGates.box_at(app).create_with_size(0);
+                let _ = self.sub_gates.box_at(app).create_with_size(0);
             }
         }
     }
@@ -227,16 +227,16 @@ impl Gate {
     #[avm_sdk::method(name = "importGate")]
     pub fn import_gate(&self, id: u64, entries: Array<GateFilterEntry>) {
         self.assert_migrator();
-        logged_assert!(id > 0 && id < self.legacyCutoff.value(), "errIgid");
-        logged_assert!(!self.gateRegistry.exists(id), "errIgid");
+        logged_assert!(id > 0 && id < self.legacy_cutoff.value(), "errIgid");
+        logged_assert!(!self.gate_registry.exists(id), "errIgid");
         self.validate_entries(entries);
-        self.gateRegistry.set(id, entries);
+        self.gate_registry.set(id, entries);
     }
 
     #[avm_sdk::method(name = "sealImports")]
     pub fn seal_imports(&self) {
         self.assert_migrator();
-        self.importsSealed.set(1);
+        self.imports_sealed.set(1);
     }
 
     // GATE METHODS -----------------------------------------------------------------------------
@@ -280,7 +280,7 @@ impl Gate {
         logged_assert!(payment.amount() == required_costs, "errIpay");
 
         let id = self.new_gate_id();
-        self.gateRegistry.set(id, entries);
+        self.gate_registry.set(id, entries);
         id
     }
 
@@ -335,7 +335,7 @@ impl Gate {
 
     #[avm_sdk::method(name = "isSubGate", readonly)]
     pub fn is_sub_gate(&self, app: u64) -> bool {
-        self.subGates.exists(app)
+        self.sub_gates.exists(app)
     }
 
     #[avm_sdk::method(name = "isCtxSubGate", readonly)]
@@ -345,14 +345,14 @@ impl Gate {
 
     #[avm_sdk::method(name = "size", readonly)]
     pub fn size(&self, gateID: u64) -> u64 {
-        logged_assert!(self.gateRegistry.exists(gateID), "errNgat");
-        self.gateRegistry.get(gateID).len()
+        logged_assert!(self.gate_registry.exists(gateID), "errNgat");
+        self.gate_registry.get(gateID).len()
     }
 
     #[avm_sdk::method(name = "getGate", readonly)]
     pub fn get_gate(&self, gateID: u64) -> Array<GateFilterEntryWithArgs> {
-        logged_assert!(self.gateRegistry.exists(gateID), "errNgat");
-        let entries = self.gateRegistry.get(gateID);
+        logged_assert!(self.gate_registry.exists(gateID), "errNgat");
+        let entries = self.gate_registry.get(gateID);
         let mut entries_with_args = Array::<GateFilterEntryWithArgs>::new();
         let mut i = 0u64;
         while i < entries.len() {

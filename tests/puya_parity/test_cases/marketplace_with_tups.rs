@@ -13,7 +13,6 @@ pub type ListingValue = (u64, u64, Address, u64, u64);
 
 #[avm_sdk::contract]
 pub struct DigitalMarketplaceWithTups {
-    #[state(key_prefix = "listings")]
     listings: BoxMap<ListingKey, ListingValue>,
 }
 

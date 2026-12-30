@@ -31,14 +31,12 @@ const FINALIZE_TERMS_REFERRER_OFFSET: u64 = 61;
     name = "HaystackRouterPlugin",
 )]
 pub struct HaystackRouterPlugin {
-    #[state(key = "router")]
     router: GlobalState<AppId>,
-    #[state(key = "routerMethod")]
-    routerMethod: GlobalState<FixedBytes<4>>,
-    #[state(key = "referrer")]
+    #[state(key = "routerMethod", name = "routerMethod")]
+    router_method: GlobalState<FixedBytes<4>>,
     referrer: GlobalState<Address>,
-    #[state(key = "referrerTreasury")]
-    referrerTreasury: GlobalState<AppId>,
+    #[state(key = "referrerTreasury", name = "referrerTreasury")]
+    referrer_treasury: GlobalState<AppId>,
 }
 
 #[avm_sdk::contract(name = "HaystackRouterPlugin")]
@@ -52,9 +50,9 @@ impl HaystackRouterPlugin {
         referrerTreasury: AppId,
     ) {
         self.router.set(router);
-        self.routerMethod.set(routerMethod);
+        self.router_method.set(routerMethod);
         self.referrer.set(referrer);
-        self.referrerTreasury.set(referrerTreasury);
+        self.referrer_treasury.set(referrerTreasury);
     }
 
     fn assert_router_call(
@@ -81,7 +79,7 @@ impl HaystackRouterPlugin {
                 "errIhrc"
             );
             avm_sdk::logged_assert!(routerCall.num_app_args() > 0, "errIhrc");
-            if routerCall.app_args(0) != self.routerMethod.get().as_bytes() {
+            if routerCall.app_args(0) != self.router_method.get().as_bytes() {
                 avm_sdk::logged_assert!(i < fundingTxnIndex, "errIhrc");
                 i += 1;
                 continue;

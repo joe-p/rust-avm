@@ -50,10 +50,10 @@ const INBOX_CLAIM_ALGO: &[u8; 4] = selector!("arc59_claimAlgo()void");
 
 #[avm_sdk::contract]
 pub struct RewardsPlugin {
-    #[state(key = "legacy_rewards")]
-    legacyRewards: GlobalState<u64>,
-    #[state(key = "inbox_router")]
-    inboxRouter: GlobalState<u64>,
+    #[state(name = "legacyRewards")]
+    legacy_rewards: GlobalState<u64>,
+    #[state(name = "inboxRouter")]
+    inbox_router: GlobalState<u64>,
 }
 
 impl AkitaBaseState for RewardsPlugin {}
@@ -69,16 +69,16 @@ impl RewardsPlugin {
         inboxRouter: u64,
     ) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
-        self.legacyRewards.set(legacyRewards);
-        self.inboxRouter.set(inboxRouter);
+        self.akita_dao().set(akitaDAO);
+        self.legacy_rewards.set(legacyRewards);
+        self.inbox_router.set(inboxRouter);
     }
 
     fn assert_known_rewards(&self, rewardsApp: u64) {
         avm_sdk::logged_assert!(
             rewardsApp != 0
-                && (rewardsApp == get_akita_app_list(self.akitaDAO().get()).rewards
-                    || rewardsApp == self.legacyRewards.get()),
+                && (rewardsApp == get_akita_app_list(self.akita_dao().get()).rewards
+                    || rewardsApp == self.legacy_rewards.get()),
             "errRwap"
         );
     }
@@ -97,7 +97,7 @@ impl RewardsPlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
         let mbrAmount = rewards_mbr(title, note).disbursements;
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
         begin_payment(
@@ -130,7 +130,7 @@ impl RewardsPlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
         let mbrAmount = rewards_mbr(title, note).disbursements;
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
         begin_payment(
@@ -162,7 +162,7 @@ impl RewardsPlugin {
         note: String,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_EDIT_DISBURSEMENT);
@@ -184,7 +184,7 @@ impl RewardsPlugin {
         sum: u64,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rewardsAddr = AppId(rewardsID).address();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), rewardsAddr, sum, None);
@@ -206,7 +206,7 @@ impl RewardsPlugin {
         sum: u64,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rewardsAddr = AppId(rewardsID).address();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_asset_transfer(Some(sender), assetID, rewardsAddr, sum, None);
@@ -220,7 +220,7 @@ impl RewardsPlugin {
     #[avm_sdk::method]
     pub fn finalizeDisbursement(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_FINALIZE_DISBURSEMENT);
@@ -239,7 +239,7 @@ impl RewardsPlugin {
         sum: u64,
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rewardsAddr = AppId(rewardsID).address();
         let costs = rewards_mbr(String::empty(), String::empty());
         let mbrAmount = costs.disbursements + costs.userAllocations * allocations.len();
@@ -267,7 +267,7 @@ impl RewardsPlugin {
         sum: u64,
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rewardsAddr = AppId(rewardsID).address();
         let costs = rewards_mbr(String::empty(), String::empty());
         let mbrAmount = costs.disbursements + costs.userAllocations * allocations.len();
@@ -292,7 +292,7 @@ impl RewardsPlugin {
         rewards: Array<(u64, u64)>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_CLAIM_REWARDS);
@@ -309,7 +309,7 @@ impl RewardsPlugin {
         reclaims: Array<(Address, u64)>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akitaDAO().get()).rewards;
+        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_RECLAIM_REWARDS);
@@ -326,7 +326,7 @@ impl RewardsPlugin {
         rewards: Array<(u64, u64)>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let legacy = self.legacyRewards.get();
+        let legacy = self.legacy_rewards.get();
         avm_sdk::logged_assert!(legacy != 0, "errRwap");
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), legacy, Some(rekeyTo));
@@ -344,7 +344,7 @@ impl RewardsPlugin {
         reclaims: Array<(Address, u64)>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let legacy = self.legacyRewards.get();
+        let legacy = self.legacy_rewards.get();
         avm_sdk::logged_assert!(legacy != 0, "errRwap");
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), legacy, Some(rekeyTo));
@@ -397,7 +397,7 @@ impl RewardsPlugin {
             begin_asset_transfer(Some(sender), asset, sender, 0, None);
             submit();
         }
-        let inbox = self.inboxRouter.get();
+        let inbox = self.inbox_router.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), inbox, Some(rekeyTo));
         app_selector(INBOX_CLAIM);
@@ -408,7 +408,7 @@ impl RewardsPlugin {
     #[avm_sdk::method]
     pub fn rejectInbox(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let inbox = self.inboxRouter.get();
+        let inbox = self.inbox_router.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), inbox, Some(rekeyTo));
         app_selector(INBOX_REJECT);
@@ -419,7 +419,7 @@ impl RewardsPlugin {
     #[avm_sdk::method]
     pub fn claimInboxAlgo(&self, wallet: u64, rekeyBack: bool) {
         let sender = get_controlled_spending_account(wallet);
-        let inbox = self.inboxRouter.get();
+        let inbox = self.inbox_router.get();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), inbox, Some(rekeyTo));
         app_selector(INBOX_CLAIM_ALGO);

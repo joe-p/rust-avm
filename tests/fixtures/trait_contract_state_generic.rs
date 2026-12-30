@@ -8,7 +8,6 @@ use avm_sdk::{GlobalState, contract};
 
 #[contract]
 pub trait GenericState<T> {
-    #[state(key = "g")]
     fn g(&self) -> GlobalState<T>;
 }
 
@@ -27,7 +26,6 @@ pub trait GenericOps: GenericState<u64> {
 
 #[contract(name = "TraitStateGeneric")]
 pub struct TraitStateGeneric {
-    #[state(key = "own")]
     pub own: GlobalState<u64>,
 }
 

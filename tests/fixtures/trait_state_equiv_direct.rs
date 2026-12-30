@@ -10,27 +10,18 @@ use avm_sdk::{
 
 #[contract(name = "InheritanceEquiv")]
 pub struct InheritanceEquiv {
-    #[state(key = "derived_counter")]
     pub derived_counter: GlobalState<u64>,
-    #[state(key = "version")]
     pub version: GlobalState<u64>,
-    #[state(key = "admin")]
     pub admin: GlobalState<Address>,
-    #[state(key = "owner")]
     pub owner: LocalState<u64>,
-    #[state(key = "flags")]
     pub flags: LocalState<Bytes>,
     #[state(key_prefix = "gm:")]
     pub gmap: GlobalMap<u64, u64>,
     #[state(key_prefix = "bm:")]
     pub bmap: BoxMap<Address, u64>,
-    #[state(key = "stash")]
     pub stash: Box<u64>,
-    #[state(key = "rawbox")]
     pub rawbox: BoxRef,
-    #[state(key = "vec")]
     pub vec: BoxVec<u64>,
-    #[state(key = "mid_counter")]
     pub mid_counter: GlobalState<u64>,
 }
 

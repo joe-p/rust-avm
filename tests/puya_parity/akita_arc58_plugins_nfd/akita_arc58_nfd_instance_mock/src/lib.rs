@@ -27,22 +27,22 @@ pub struct Arc58NfdInstanceMock {
     expiration: GlobalState<Bytes>,
     #[state(key = "test_price")]
     price: GlobalState<u64>,
-    #[state(key = "i.parentAppID")]
-    parentAppId: GlobalState<Bytes>,
-    #[state(key = "renew_count")]
-    renewCount: GlobalState<u64>,
-    #[state(key = "last_payment")]
-    lastPayment: GlobalState<u64>,
-    #[state(key = "ownership_calls")]
-    ownershipCalls: GlobalState<u64>,
-    #[state(key = "fail_price")]
-    failPrice: GlobalState<bool>,
-    #[state(key = "fail_renew")]
-    failRenew: GlobalState<bool>,
-    #[state(key = "i.sellamt")]
-    saleAmount: GlobalState<Bytes>,
-    #[state(key = "purchase_count")]
-    purchaseCount: GlobalState<u64>,
+    #[state(key = "i.parentAppID", name = "parentAppId")]
+    parent_app_id: GlobalState<Bytes>,
+    #[state(name = "renewCount")]
+    renew_count: GlobalState<u64>,
+    #[state(name = "lastPayment")]
+    last_payment: GlobalState<u64>,
+    #[state(name = "ownershipCalls")]
+    ownership_calls: GlobalState<u64>,
+    #[state(name = "failPrice")]
+    fail_price: GlobalState<bool>,
+    #[state(name = "failRenew")]
+    fail_renew: GlobalState<bool>,
+    #[state(key = "i.sellamt", name = "saleAmount")]
+    sale_amount: GlobalState<Bytes>,
+    #[state(name = "purchaseCount")]
+    purchase_count: GlobalState<u64>,
 }
 
 #[avm_sdk::contract(name = "Arc58NfdInstanceMock")]
@@ -53,12 +53,12 @@ impl Arc58NfdInstanceMock {
         self.owner.set(owner);
         self.expiration.set(Bytes::from_u64(expiration));
         self.price.set(price);
-        self.renewCount.set(0);
-        self.lastPayment.set(0);
-        self.ownershipCalls.set(0);
-        self.failPrice.set(false);
-        self.failRenew.set(false);
-        self.purchaseCount.set(0);
+        self.renew_count.set(0);
+        self.last_payment.set(0);
+        self.ownership_calls.set(0);
+        self.fail_price.set(false);
+        self.fail_renew.set(false);
+        self.purchase_count.set(0);
     }
 
     #[avm_sdk::method]
@@ -67,11 +67,11 @@ impl Arc58NfdInstanceMock {
         self.owner.set(owner);
         self.expiration.set(Bytes::from_u64(expiration));
         self.price.set(price);
-        self.renewCount.set(0);
-        self.lastPayment.set(0);
-        self.ownershipCalls.set(0);
-        self.failPrice.set(false);
-        self.failRenew.set(false);
+        self.renew_count.set(0);
+        self.last_payment.set(0);
+        self.ownership_calls.set(0);
+        self.fail_price.set(false);
+        self.fail_renew.set(false);
     }
 
     #[avm_sdk::method(name = "setName")]
@@ -91,7 +91,7 @@ impl Arc58NfdInstanceMock {
 
     #[avm_sdk::method(name = "setParent")]
     pub fn set_parent(&self, parentAppId: u64) {
-        self.parentAppId.set(Bytes::from_u64(parentAppId));
+        self.parent_app_id.set(Bytes::from_u64(parentAppId));
     }
 
     #[avm_sdk::method(name = "setPrice")]
@@ -101,42 +101,42 @@ impl Arc58NfdInstanceMock {
 
     #[avm_sdk::method(name = "setSaleAmount")]
     pub fn set_sale_amount(&self, amount: u64) {
-        self.saleAmount.set(Bytes::from_u64(amount));
+        self.sale_amount.set(Bytes::from_u64(amount));
     }
 
     #[avm_sdk::method(name = "setFailure")]
     pub fn set_failure(&self, failPrice: bool, failRenew: bool) {
-        self.failPrice.set(failPrice);
-        self.failRenew.set(failRenew);
+        self.fail_price.set(failPrice);
+        self.fail_renew.set(failRenew);
     }
 
     #[avm_sdk::method(name = "getRenewPrice")]
     pub fn get_renew_price(&self) -> u64 {
-        assert(!self.failPrice.get());
+        assert(!self.fail_price.get());
         self.price.get()
     }
 
     #[avm_sdk::method]
     pub fn renew(&self, payment: PaymentTxn) {
-        assert(!self.failRenew.get());
+        assert(!self.fail_renew.get());
         assert(payment.sender() == tx::sender());
         assert(payment.receiver() == global::current_application_address());
         assert(payment.amount() == self.price.get());
-        self.lastPayment.set(payment.amount());
-        self.renewCount.set(self.renewCount.get() + 1);
+        self.last_payment.set(payment.amount());
+        self.renew_count.set(self.renew_count.get() + 1);
     }
 
     #[avm_sdk::method(name = "offerForSale")]
     pub fn offer_for_sale(&self, _sellAmount: u64, _reservedFor: Address) {
-        self.ownershipCalls.set(self.ownershipCalls.get() + 1);
+        self.ownership_calls.set(self.ownership_calls.get() + 1);
     }
 
     #[avm_sdk::method]
     pub fn purchase(&self, payment: PaymentTxn) {
         assert(payment.sender() == tx::sender());
         assert(payment.receiver() == global::current_application_address());
-        assert(payment.amount() == self.saleAmount.get().as_u64());
+        assert(payment.amount() == self.sale_amount.get().as_u64());
         self.owner.set(payment.sender());
-        self.purchaseCount.set(self.purchaseCount.get() + 1);
+        self.purchase_count.set(self.purchase_count.get() + 1);
     }
 }

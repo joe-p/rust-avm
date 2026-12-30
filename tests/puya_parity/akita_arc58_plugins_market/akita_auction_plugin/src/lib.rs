@@ -49,7 +49,7 @@ impl AuctionPlugin {
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version().set(version);
         self.factory.set(AppId(factory));
-        self.akitaDAO().set(AppId(akitaDAO));
+        self.akita_dao().set(AppId(akitaDAO));
     }
 
     fn assertAuction(&self, appId: AppId) {
@@ -158,7 +158,7 @@ impl AuctionPlugin {
         let sender = get_controlled_spending_account(AppId(wallet));
 
         avm_sdk::logged_assert!(
-            get_prize_box_owner(self.akitaDAO().value(), AppId(prizeBox)) == sender,
+            get_prize_box_owner(self.akita_dao().value(), AppId(prizeBox)) == sender,
             "errNpbo"
         );
 
@@ -291,11 +291,11 @@ impl AuctionPlugin {
         if bidAsset == 0 {
             if args.len() > 0 {
                 let principalAbi = has_seller_referrer(appId);
-                let gate = akita_app_gate(self.akitaDAO().value());
+                let gate = akita_app_gate(self.akita_dao().value());
                 let gateID =
                     app_global_u64_ignoring_existence(AppId(appId), KEY_AUCTION_GATE_ID);
                 let subject = auction_gate_subject(
-                    self.akitaDAO().value(),
+                    self.akita_dao().value(),
                     AppId(wallet),
                     sender,
                     principalAbi,
@@ -351,10 +351,10 @@ impl AuctionPlugin {
             }
         } else if args.len() > 0 {
             let principalAbi = has_seller_referrer(appId);
-            let gate = akita_app_gate(self.akitaDAO().value());
+            let gate = akita_app_gate(self.akita_dao().value());
             let gateID = app_global_u64_ignoring_existence(AppId(appId), KEY_AUCTION_GATE_ID);
             let subject = auction_gate_subject(
-                self.akitaDAO().value(),
+                self.akita_dao().value(),
                 AppId(wallet),
                 sender,
                 principalAbi,

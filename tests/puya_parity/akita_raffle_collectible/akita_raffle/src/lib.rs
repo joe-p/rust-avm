@@ -51,73 +51,66 @@ struct RoyaltyAmounts {
     avm_version = "11",
 )]
 pub struct Raffle {
-    #[state(key = "ticket_asset")]
-    ticketAsset: GlobalState<u64>,
-    #[state(key = "start_timestamp")]
-    startTimestamp: GlobalState<u64>,
-    #[state(key = "end_timestamp")]
-    endTimestamp: GlobalState<u64>,
-    #[state(key = "seller")]
+    #[state(name = "ticketAsset")]
+    ticket_asset: GlobalState<u64>,
+    #[state(name = "startTimestamp")]
+    start_timestamp: GlobalState<u64>,
+    #[state(name = "endTimestamp")]
+    end_timestamp: GlobalState<u64>,
     seller: GlobalState<Address>,
-    #[state(key = "min_tickets")]
-    minTickets: GlobalState<u64>,
-    #[state(key = "max_tickets")]
-    maxTickets: GlobalState<u64>,
-    #[state(key = "entry_count")]
-    entryCount: GlobalState<u64>,
-    #[state(key = "ticket_count")]
-    ticketCount: GlobalState<u64>,
-    #[state(key = "winning_ticket")]
-    winningTicket: GlobalState<u64>,
-    #[state(key = "winner")]
+    #[state(name = "minTickets")]
+    min_tickets: GlobalState<u64>,
+    #[state(name = "maxTickets")]
+    max_tickets: GlobalState<u64>,
+    #[state(name = "entryCount")]
+    entry_count: GlobalState<u64>,
+    #[state(name = "ticketCount")]
+    ticket_count: GlobalState<u64>,
+    #[state(name = "winningTicket")]
+    winning_ticket: GlobalState<u64>,
     winner: GlobalState<Address>,
-    #[state(key = "prize")]
     prize: GlobalState<u64>,
-    #[state(key = "is_prize_box")]
-    isPrizeBox: GlobalState<u64>,
-    #[state(key = "prize_claimed")]
-    prizeClaimed: GlobalState<u64>,
-    #[state(key = "creator_royalty")]
-    creatorRoyalty: GlobalState<u64>,
-    #[state(key = "gate_id")]
-    gateID: GlobalState<u64>,
-    #[state(key = "marketplace")]
+    #[state(name = "isPrizeBox")]
+    is_prize_box: GlobalState<u64>,
+    #[state(name = "prizeClaimed")]
+    prize_claimed: GlobalState<u64>,
+    #[state(name = "creatorRoyalty")]
+    creator_royalty: GlobalState<u64>,
+    #[state(name = "gateID")]
+    gate_id: GlobalState<u64>,
     marketplace: GlobalState<Address>,
-    #[state(key = "marketplace_royalties")]
-    marketplaceRoyalties: GlobalState<u64>,
-    #[state(key = "akita_royalty")]
-    akitaRoyalty: GlobalState<u64>,
-    #[state(key = "vrf_failure_count")]
-    vrfFailureCount: GlobalState<u64>,
-    #[state(key = "entry_id")]
-    entryID: GlobalState<u64>,
-    #[state(key = "weights_box_count")]
-    weightsBoxCount: GlobalState<u64>,
-    #[state(key = "find_winner_cursors")]
-    findWinnerCursors: GlobalState<FindWinnerCursors>,
-    #[state(key = "refund_mbr_cursor")]
-    refundMBRCursor: GlobalState<u64>,
-    #[state(key = "salt")]
+    #[state(name = "marketplaceRoyalties")]
+    marketplace_royalties: GlobalState<u64>,
+    #[state(name = "akitaRoyalty")]
+    akita_royalty: GlobalState<u64>,
+    #[state(name = "vrfFailureCount")]
+    vrf_failure_count: GlobalState<u64>,
+    #[state(name = "entryID")]
+    entry_id: GlobalState<u64>,
+    #[state(name = "weightsBoxCount")]
+    weights_box_count: GlobalState<u64>,
+    #[state(name = "findWinnerCursors")]
+    find_winner_cursors: GlobalState<FindWinnerCursors>,
+    #[state(name = "refundMBRCursor")]
+    refund_mbr_cursor: GlobalState<u64>,
     salt: GlobalState<Bytes>,
-    #[state(key = "raffle_round")]
-    raffleRound: GlobalState<u64>,
-    #[state(key = "min_entries")]
-    minEntries: GlobalState<u64>,
-    #[state(key = "failed")]
+    #[state(name = "raffleRound")]
+    raffle_round: GlobalState<u64>,
+    #[state(name = "minEntries")]
+    min_entries: GlobalState<u64>,
     failed: GlobalState<u64>,
-    #[state(key = "seller_referrer")]
-    sellerReferrer: GlobalState<Address>,
-    #[state(key = "funder")]
+    #[state(name = "sellerReferrer")]
+    seller_referrer: GlobalState<Address>,
     funder: GlobalState<FunderInfo>,
 
     #[state(key_prefix = "e")]
     entries: BoxMap<u64, EntryData>,
     #[state(key_prefix = "w")]
     weights: BoxMap<u64, Bytes>,
-    #[state(key = "t")]
-    weightTotals: Box<Bytes>,
-    #[state(key_prefix = "a")]
-    entriesByAddress: BoxMap<Address, u64>,
+    #[state(key = "t", name = "weightTotals")]
+    weight_totals: Box<Bytes>,
+    #[state(key_prefix = "a", name = "entriesByAddress")]
+    entries_by_address: BoxMap<Address, u64>,
 }
 
 impl AkitaBaseState for Raffle {}
@@ -130,7 +123,7 @@ impl Raffle {
     // ---- PRIVATE HELPERS ----
 
     fn entry_deposit(&self) -> u64 {
-        if self.ticketAsset.get() == 0 {
+        if self.ticket_asset.get() == 0 {
             ENTRIES_MBR + ENTRIES_BY_ADDRESS_MBR
         } else {
             RAFFLE_REFUND_DISBURSEMENT_MBR
@@ -143,7 +136,7 @@ impl Raffle {
     }
 
     fn box_total(&self, box_idx: u64) -> u64 {
-        self.weightTotals.extract(box_idx * 8, 8).as_u64()
+        self.weight_totals.extract(box_idx * 8, 8).as_u64()
     }
 
     fn add_tickets(&self, loc: u64, amount: u64) {
@@ -152,10 +145,10 @@ impl Raffle {
         let next = self.tickets_of(loc) + amount;
         intrinsics::box_replace(key, (loc % CHUNK_SIZE) * 8, Bytes::from_u64(next));
         let next_total = self.box_total(box_idx) + amount;
-        self.weightTotals
+        self.weight_totals
             .replace(box_idx * 8, Bytes::from_u64(next_total));
-        let tc = self.ticketCount.get() + amount;
-        self.ticketCount.set(tc);
+        let tc = self.ticket_count.get() + amount;
+        self.ticket_count.set(tc);
     }
 
     fn allocate_weight(&self, loc: u64) {
@@ -168,8 +161,8 @@ impl Raffle {
         }
         logged_assert!(box_idx < MAX_WEIGHTS_BOXES, "errRful");
         let _ = intrinsics::box_create(key, 8);
-        self.weightTotals.resize((box_idx + 1) * 8);
-        self.weightsBoxCount.set(box_idx + 1);
+        self.weight_totals.resize((box_idx + 1) * 8);
+        self.weights_box_count.set(box_idx + 1);
     }
 
     fn release_weight(&self, loc: u64) {
@@ -181,8 +174,8 @@ impl Raffle {
             return;
         }
         let _ = intrinsics::box_del(key);
-        self.weightTotals.resize(box_idx * 8);
-        self.weightsBoxCount.set(box_idx);
+        self.weight_totals.resize(box_idx * 8);
+        self.weights_box_count.set(box_idx);
     }
 
     fn can_receive_algo(&self, receiver: Address, amount: u64) -> bool {
@@ -194,12 +187,12 @@ impl Raffle {
         if amount == 0 {
             return;
         }
-        if self.ticketAsset.get() == 0 {
+        if self.ticket_asset.get() == 0 {
             if self.can_receive_algo(receiver, amount) {
                 AbiPayment::new(receiver, amount).submit();
             }
         } else {
-            AbiAssetTransfer::new(AssetId(self.ticketAsset.get()), receiver, amount).submit();
+            AbiAssetTransfer::new(AssetId(self.ticket_asset.get()), receiver, amount).submit();
         }
     }
 
@@ -207,7 +200,7 @@ impl Raffle {
         if amount == 0 {
             return 0;
         }
-        let ticket_asset = self.ticketAsset.get();
+        let ticket_asset = self.ticket_asset.get();
         if ticket_asset == 0 || receiver.is_opted_in_asset(AssetId(ticket_asset)) {
             self.send_tickets(receiver, amount);
             return 0;
@@ -215,7 +208,7 @@ impl Raffle {
         let mut allocations = Array::<(Address, u64)>::new();
         allocations.push((receiver, amount));
         let (_id, cost) = create_instant_disbursement(
-            self.akitaDAO().get(),
+            self.akita_dao().get(),
             ticket_asset,
             0,
             u64::MAX,
@@ -228,7 +221,7 @@ impl Raffle {
     }
 
     fn transfer_prize(&self, receiver: Address) {
-        if self.isPrizeBox.get() != 0 {
+        if self.is_prize_box.get() != 0 {
             AbiCall::new(AppId(self.prize.get()), selector!("transfer(address)void")).args((receiver,)).submit();
             return;
         }
@@ -250,7 +243,7 @@ impl Raffle {
             let mut allocations = Array::<(Address, u64)>::new();
             allocations.push((receiver, prize_amount));
             let _ = create_instant_disbursement(
-                self.akitaDAO().get(),
+                self.akita_dao().get(),
                 prize_asset,
                 0,
                 u64::MAX,
@@ -264,34 +257,34 @@ impl Raffle {
 
     fn get_amounts(&self, amount: u64, is_prize_box: bool) -> RoyaltyAmounts {
         let mut creatorAmount: u64 = 0;
-        if !is_prize_box && self.creatorRoyalty.get() > 0 {
-            creatorAmount = calc_percent(amount, self.creatorRoyalty.get());
-            if creatorAmount == 0 && self.creatorRoyalty.get() > 0 && amount > 0 {
+        if !is_prize_box && self.creator_royalty.get() > 0 {
+            creatorAmount = calc_percent(amount, self.creator_royalty.get());
+            if creatorAmount == 0 && self.creator_royalty.get() > 0 && amount > 0 {
                 creatorAmount = 1;
             }
         }
         let mut akitaAmount: u64 = 0;
-        if self.akitaRoyalty.get() > 0 {
-            akitaAmount = calc_percent(amount, self.akitaRoyalty.get());
+        if self.akita_royalty.get() > 0 {
+            akitaAmount = calc_percent(amount, self.akita_royalty.get());
             if akitaAmount == 0 && amount > 0 {
                 akitaAmount = 1;
             }
         }
         let mut marketplaceAmount: u64 = 0;
-        if self.marketplaceRoyalties.get() > 0 {
-            marketplaceAmount = calc_percent(amount, self.marketplaceRoyalties.get());
-            if marketplaceAmount == 0 && self.marketplaceRoyalties.get() > 0 && amount > 0 {
+        if self.marketplace_royalties.get() > 0 {
+            marketplaceAmount = calc_percent(amount, self.marketplace_royalties.get());
+            if marketplaceAmount == 0 && self.marketplace_royalties.get() > 0 && amount > 0 {
                 marketplaceAmount = 1;
             }
         }
         if creatorAmount + akitaAmount + (2 * marketplaceAmount) > amount {
-            creatorAmount = if !is_prize_box && self.creatorRoyalty.get() > 0 {
-                calc_percent(amount, self.creatorRoyalty.get())
+            creatorAmount = if !is_prize_box && self.creator_royalty.get() > 0 {
+                calc_percent(amount, self.creator_royalty.get())
             } else {
                 0
             };
-            akitaAmount = calc_percent(amount, self.akitaRoyalty.get());
-            marketplaceAmount = calc_percent(amount, self.marketplaceRoyalties.get());
+            akitaAmount = calc_percent(amount, self.akita_royalty.get());
+            marketplaceAmount = calc_percent(amount, self.marketplace_royalties.get());
         }
         let sellerAmount: u64 =
             amount - (creatorAmount + akitaAmount + (2 * marketplaceAmount));
@@ -304,11 +297,11 @@ impl Raffle {
     }
 
     fn get_winner_weight_box_info(&self) -> (u64, u64, u64) {
-        let cursors = self.findWinnerCursors.get();
+        let cursors = self.find_winner_cursors.get();
         let mut startingIndex = cursors.index;
         let mut currentRangeStart = cursors.amountIndex;
-        let boxCount = self.weightsBoxCount.get();
-        let winningTicket = self.winningTicket.get();
+        let boxCount = self.weights_box_count.get();
+        let winningTicket = self.winning_ticket.get();
         let mut skipped: u64 = 0;
 
         let ahead: u64 = boxCount - startingIndex / CHUNK_SIZE;
@@ -337,13 +330,13 @@ impl Raffle {
     }
 
     fn gate_subject(&self) -> Address {
-        let dao = self.akitaDAO().get();
+        let dao = self.akita_dao().get();
         legacy_origin_or_txn_sender(legacy_wallet_of(dao, tx::sender()))
     }
 
     fn assert_gate(&self, gateTxn: AppCallTxn, legacy: bool, wallet: u64) {
-        let dao = self.akitaDAO().get();
-        let gateID = self.gateID.get();
+        let dao = self.akita_dao().get();
+        let gateID = self.gate_id.get();
         let passed = if legacy {
             gate_check(gateTxn.0, dao, self.gate_subject(), gateID)
         } else {
@@ -359,21 +352,21 @@ impl Raffle {
 
     fn enter_impl(&self, payment: PaymentTxn, marketplace: Address, gated: bool) {
         logged_assert!(self.isLive(), "errNliv");
-        logged_assert!(self.ticketAsset.get() == 0, "errTana");
+        logged_assert!(self.ticket_asset.get() == 0, "errTana");
         let mbr = self.entry_storage(payment, gated);
         let amount = payment.amount();
-        let min = self.minTickets.get() + mbr;
-        let max = self.maxTickets.get() + mbr;
+        let min = self.min_tickets.get() + mbr;
+        let max = self.max_tickets.get() + mbr;
         logged_assert!(amount >= min && amount <= max, "errIpay");
         self.record_entry(payment, marketplace, amount - mbr);
     }
 
     fn entry_storage(&self, payment: PaymentTxn, gated: bool) -> u64 {
         if !gated {
-            logged_assert!(self.gateID.get() == 0, "errBmgn");
+            logged_assert!(self.gate_id.get() == 0, "errBmgn");
         }
         logged_assert!(
-            !self.entriesByAddress.exists(tx::sender()),
+            !self.entries_by_address.exists(tx::sender()),
             "errAent"
         );
         assert_plain_payment(payment);
@@ -385,16 +378,16 @@ impl Raffle {
     }
 
     fn record_entry(&self, payment: PaymentTxn, marketplace: Address, amount: u64) {
-        let loc = self.entryCount.get();
+        let loc = self.entry_count.get();
         self.entries.set(
             loc,
             EntryData { account: tx::sender(), marketplace },
         );
-        self.entriesByAddress.set(tx::sender(), loc);
-        let record_key = self.entriesByAddress.box_key(tx::sender());
+        self.entries_by_address.set(tx::sender(), loc);
+        let record_key = self.entries_by_address.box_key(tx::sender());
         record_payer(record_key, payment.sender(), tx::sender());
         self.allocate_weight(loc);
-        self.entryCount.set(loc + 1);
+        self.entry_count.set(loc + 1);
         self.add_tickets(loc, amount);
     }
 
@@ -406,7 +399,7 @@ impl Raffle {
         gated: bool,
     ) {
         logged_assert!(self.isLive(), "errNliv");
-        logged_assert!(self.ticketAsset.get() != 0, "errTaal");
+        logged_assert!(self.ticket_asset.get() != 0, "errTaal");
         logged_assert!(
             payment.amount() == self.entry_storage(payment, gated),
             "errIpay"
@@ -417,12 +410,12 @@ impl Raffle {
             "errIxfr"
         );
         logged_assert!(
-            assetXfer.xfer_asset().0 == self.ticketAsset.get(),
+            assetXfer.xfer_asset().0 == self.ticket_asset.get(),
             "errIxfr"
         );
         logged_assert!(
-            assetXfer.asset_amount() >= self.minTickets.get()
-                && assetXfer.asset_amount() <= self.maxTickets.get(),
+            assetXfer.asset_amount() >= self.min_tickets.get()
+                && assetXfer.asset_amount() <= self.max_tickets.get(),
             "errIxfr"
         );
         self.record_entry(payment, marketplace, assetXfer.asset_amount());
@@ -430,22 +423,22 @@ impl Raffle {
 
     fn add_impl(&self, payment: PaymentTxn, gated: bool) {
         logged_assert!(self.isLive(), "errNliv");
-        logged_assert!(self.ticketAsset.get() == 0, "errTana");
+        logged_assert!(self.ticket_asset.get() == 0, "errTana");
         if !gated {
-            logged_assert!(self.gateID.get() == 0, "errBmgn");
+            logged_assert!(self.gate_id.get() == 0, "errBmgn");
         }
         logged_assert!(
-            self.entriesByAddress.exists(tx::sender()),
+            self.entries_by_address.exists(tx::sender()),
             "errEdne"
         );
-        let loc = self.entriesByAddress.get(tx::sender());
+        let loc = self.entries_by_address.get(tx::sender());
         assert_safe_payment(payment, tx::sender());
         logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
         logged_assert!(
-            payment.amount() <= (self.maxTickets.get() - self.tickets_of(loc)),
+            payment.amount() <= (self.max_tickets.get() - self.tickets_of(loc)),
             "errIpay"
         );
         self.add_tickets(loc, payment.amount());
@@ -453,26 +446,26 @@ impl Raffle {
 
     fn add_asa_impl(&self, assetXfer: AssetTransferTxn, gated: bool) {
         logged_assert!(self.isLive(), "errNliv");
-        logged_assert!(self.ticketAsset.get() != 0, "errTaal");
+        logged_assert!(self.ticket_asset.get() != 0, "errTaal");
         if !gated {
-            logged_assert!(self.gateID.get() == 0, "errBmgn");
+            logged_assert!(self.gate_id.get() == 0, "errBmgn");
         }
         logged_assert!(
-            self.entriesByAddress.exists(tx::sender()),
+            self.entries_by_address.exists(tx::sender()),
             "errEdne"
         );
-        let loc = self.entriesByAddress.get(tx::sender());
+        let loc = self.entries_by_address.get(tx::sender());
         assert_safe_asset_transfer(assetXfer, tx::sender());
         logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
             "errIxfr"
         );
         logged_assert!(
-            assetXfer.xfer_asset().0 == self.ticketAsset.get(),
+            assetXfer.xfer_asset().0 == self.ticket_asset.get(),
             "errIxfr"
         );
         logged_assert!(
-            assetXfer.asset_amount() <= (self.maxTickets.get() - self.tickets_of(loc)),
+            assetXfer.asset_amount() <= (self.max_tickets.get() - self.tickets_of(loc)),
             "errIxfr"
         );
         self.add_tickets(loc, assetXfer.asset_amount());
@@ -483,7 +476,7 @@ impl Raffle {
         let next = (round + DRAW_DELAY_ROUNDS + BEACON_ROUND_INTERVAL - 1)
             / BEACON_ROUND_INTERVAL
             * BEACON_ROUND_INTERVAL;
-        self.raffleRound.set(next);
+        self.raffle_round.set(next);
     }
 
     // ---- LIFE CYCLE METHODS ----
@@ -513,47 +506,47 @@ impl Raffle {
             "errMbff"
         );
         self.prize.set(prize);
-        self.isPrizeBox.set(isPrizeBox as u64);
+        self.is_prize_box.set(isPrizeBox as u64);
         if ticketAsset != 0 {
             logged_assert!(AssetId(ticketAsset).total() > 0, "errIast");
         }
-        self.ticketAsset.set(ticketAsset);
-        self.startTimestamp.set(startTimestamp);
+        self.ticket_asset.set(ticketAsset);
+        self.start_timestamp.set(startTimestamp);
         logged_assert!(
             endTimestamp > startTimestamp
                 && endTimestamp > global::latest_timestamp(),
             "errIenr"
         );
-        self.endTimestamp.set(endTimestamp);
+        self.end_timestamp.set(endTimestamp);
         self.seller.set(seller);
         self.funder.set(funder);
-        self.creatorRoyalty.set(creatorRoyalty);
+        self.creator_royalty.set(creatorRoyalty);
         logged_assert!(
             maxTickets > 0 && maxTickets >= minTickets,
             "errItbd"
         );
         logged_assert!(isPrizeBox || prize != ticketAsset, "errPita");
-        self.minTickets.set(minTickets);
-        self.maxTickets.set(maxTickets);
-        self.minEntries.set(minEntries);
+        self.min_tickets.set(minTickets);
+        self.max_tickets.set(maxTickets);
+        self.min_entries.set(minEntries);
         self.winner.set(global::zero_address());
-        self.gateID.set(gateID);
+        self.gate_id.set(gateID);
         self.marketplace.set(marketplace);
-        self.sellerReferrer.set(sellerReferrer);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.seller_referrer.set(sellerReferrer);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
 
         let fees = get_nft_fees(akitaDAO);
-        self.marketplaceRoyalties
+        self.marketplace_royalties
             .set(fees.raffleComposablePercentage);
         let impact = get_user_impact(akitaDAO, seller);
-        self.akitaRoyalty.set(impact_range(
+        self.akita_royalty.set(impact_range(
             impact,
             fees.raffleSaleImpactTaxMin,
             fees.raffleSaleImpactTaxMax,
         ));
         self.salt.set(tx::tx_id());
-        self.findWinnerCursors.set(FindWinnerCursors { index: 0, amountIndex: 1 });
+        self.find_winner_cursors.set(FindWinnerCursors { index: 0, amountIndex: 1 });
     }
 
     #[avm_sdk::method]
@@ -568,33 +561,33 @@ impl Raffle {
             "errIpay"
         );
         logged_assert!(payment.amount() == WEIGHTS_MBR, "errIpay");
-        let _ = self.weightTotals.create(0);
+        let _ = self.weight_totals.create(0);
     }
 
     #[avm_sdk::method]
     pub fn setMinEntries(&self, minEntries: u64) {
         logged_assert!(tx::sender() == self.seller.get(), "errNslr");
-        logged_assert!(self.entryCount.get() == 0, "errAent");
+        logged_assert!(self.entry_count.get() == 0, "errAent");
         logged_assert!(
-            global::latest_timestamp() <= self.endTimestamp.get(),
+            global::latest_timestamp() <= self.end_timestamp.get(),
             "errNliv"
         );
-        self.minEntries.set(minEntries);
+        self.min_entries.set(minEntries);
     }
 
     #[avm_sdk::method]
     pub fn refundMBR(&self, iterationAmount: u64) {
-        logged_assert!(self.prizeClaimed.get() != 0, "errPncl");
+        logged_assert!(self.prize_claimed.get() != 0, "errPncl");
         logged_assert!(
             self.winner.get() != global::zero_address(),
             "errWnfd"
         );
         logged_assert!(
-            self.entryCount.get() != self.refundMBRCursor.get(),
+            self.entry_count.get() != self.refund_mbr_cursor.get(),
             "errArfc"
         );
 
-        let remainder: u64 = self.entryCount.get() - self.refundMBRCursor.get();
+        let remainder: u64 = self.entry_count.get() - self.refund_mbr_cursor.get();
         let iteration_amount = if remainder > iterationAmount {
             iterationAmount
         } else {
@@ -613,9 +606,9 @@ impl Raffle {
                 disbursementCost = self.send_tickets_or_disburse(account, self.tickets_of(i));
             }
             let _ = self.entries.delete(i);
-            let _ = self.entriesByAddress.delete(account);
+            let _ = self.entries_by_address.delete(account);
             self.release_weight(i);
-            let record_key = self.entriesByAddress.box_key(account);
+            let record_key = self.entries_by_address.box_key(account);
             let (receiver, refund) =
                 release_deposit(record_key, account, entryTotalMBR);
             if refund > disbursementCost
@@ -625,21 +618,21 @@ impl Raffle {
             }
             n += 1;
         }
-        self.refundMBRCursor
-            .set(self.refundMBRCursor.get() + iteration_amount);
+        self.refund_mbr_cursor
+            .set(self.refund_mbr_cursor.get() + iteration_amount);
     }
 
     #[avm_sdk::method]
     pub fn clearWeightsBoxes(&self) -> u64 {
-        logged_assert!(self.prizeClaimed.get() != 0, "errPncl");
+        logged_assert!(self.prize_claimed.get() != 0, "errPncl");
         logged_assert!(
-            self.entryCount.get() == self.refundMBRCursor.get(),
+            self.entry_count.get() == self.refund_mbr_cursor.get(),
             "errRfnc"
         );
-        if !self.weightTotals.exists() {
+        if !self.weight_totals.exists() {
             return 0;
         }
-        let _ = self.weightTotals.delete();
+        let _ = self.weight_totals.delete();
         let returnAmount: u64 = WEIGHTS_MBR;
         let funder = self.funder.get();
         if self.can_receive_algo(funder.account, returnAmount) {
@@ -654,17 +647,17 @@ impl Raffle {
             tx::sender() == global::creator_address(),
             "errMbff"
         );
-        logged_assert!(self.prizeClaimed.get() != 0, "errPncl");
+        logged_assert!(self.prize_claimed.get() != 0, "errPncl");
         logged_assert!(
-            self.entryCount.get() == self.refundMBRCursor.get(),
+            self.entry_count.get() == self.refund_mbr_cursor.get(),
             "errRfnc"
         );
-        logged_assert!(self.weightsBoxCount.get() == 0, "errShwb");
-        let _ = self.weightTotals.delete();
+        logged_assert!(self.weights_box_count.get() == 0, "errShwb");
+        let _ = self.weight_totals.delete();
 
         let current = global::current_application_address();
         let creator = global::creator_address();
-        let ticket_asset = self.ticketAsset.get();
+        let ticket_asset = self.ticket_asset.get();
         if ticket_asset != 0 && current.is_opted_in_asset(AssetId(ticket_asset)) {
             let ticketCloseTo = if creator.is_opted_in_asset(AssetId(ticket_asset)) {
                 creator
@@ -681,7 +674,7 @@ impl Raffle {
             itxn::submit();
         }
         let prize = self.prize.get();
-        if self.isPrizeBox.get() == 0 && current.is_opted_in_asset(AssetId(prize)) {
+        if self.is_prize_box.get() == 0 && current.is_opted_in_asset(AssetId(prize)) {
             let prizeCreator = AssetId(prize).creator();
             itxn::begin();
             itxn::field_type_enum(TxnType::AssetTransfer);
@@ -808,28 +801,28 @@ impl Raffle {
     #[avm_sdk::method]
     pub fn raffle(&self) {
         logged_assert!(
-            global::latest_timestamp() > self.endTimestamp.get(),
+            global::latest_timestamp() > self.end_timestamp.get(),
             "errRhne"
         );
-        logged_assert!(self.winningTicket.get() == 0, "errWadr");
+        logged_assert!(self.winning_ticket.get() == 0, "errWadr");
         logged_assert!(
             self.winner.get() == global::zero_address(),
             "errWafd"
         );
 
-        if self.raffleRound.get() == 0 {
-            let min_entries = if self.minEntries.get() > 0 {
-                self.minEntries.get()
+        if self.raffle_round.get() == 0 {
+            let min_entries = if self.min_entries.get() > 0 {
+                self.min_entries.get()
             } else {
                 1
             };
-            if self.entryCount.get() < min_entries || self.ticketCount.get() == 0 {
+            if self.entry_count.get() < min_entries || self.ticket_count.get() == 0 {
                 self.failed.set(1);
                 self.winner.set(self.seller.get());
                 return;
             }
-            if self.ticketCount.get() == 1 {
-                self.winningTicket.set(1);
+            if self.ticket_count.get() == 1 {
+                self.winning_ticket.set(1);
                 return;
             }
             self.commit_draw_round();
@@ -837,37 +830,37 @@ impl Raffle {
         }
 
         logged_assert!(
-            global::round() >= self.raffleRound.get() + BEACON_LAG_ROUNDS,
+            global::round() >= self.raffle_round.get() + BEACON_LAG_ROUNDS,
             "errNetm"
         );
-        let vrf_beacon = get_other_app_list(self.akitaDAO().get()).vrfBeacon;
-        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), selector!("get(uint64,byte[])byte[]")).args((self.raffleRound.get(), self.salt.get())).submit_ret();
+        let vrf_beacon = get_other_app_list(self.akita_dao().get()).vrfBeacon;
+        let seed: Bytes = AbiCall::new(AppId(vrf_beacon), selector!("get(uint64,byte[])byte[]")).args((self.raffle_round.get(), self.salt.get())).submit_ret();
         if seed.len() == 0 {
             logged_assert!(
-                global::round() >= self.raffleRound.get() + BEACON_MAX_WAIT_ROUNDS,
+                global::round() >= self.raffle_round.get() + BEACON_MAX_WAIT_ROUNDS,
                 "errBnrd"
             );
-            self.vrfFailureCount.set(self.vrfFailureCount.get() + 1);
+            self.vrf_failure_count.set(self.vrf_failure_count.get() + 1);
             self.commit_draw_round();
             return;
         }
 
         let rngState = pcg64_init(seed.extract(0, 16));
-        let mut upperBound = self.ticketCount.get();
+        let mut upperBound = self.ticket_count.get();
         if upperBound < u64::MAX {
             upperBound += 1;
         }
         let (_state, rngResult) = pcg64_random_one(rngState, 1, upperBound);
-        self.winningTicket.set(rngResult);
+        self.winning_ticket.set(rngResult);
     }
 
     #[avm_sdk::method]
     pub fn findWinner(&self, iterationAmount: u64) {
         logged_assert!(
-            global::latest_timestamp() > self.endTimestamp.get(),
+            global::latest_timestamp() > self.end_timestamp.get(),
             "errRhne"
         );
-        logged_assert!(self.winningTicket.get() != 0, "errNwty");
+        logged_assert!(self.winning_ticket.get() != 0, "errNwty");
         logged_assert!(
             self.winner.get() == global::zero_address(),
             "errWafd"
@@ -879,7 +872,7 @@ impl Raffle {
         let mut currentRangeEnd: u64 = 0;
 
         if winningBoxInfo.2 == MAX_BOX_SKIPS_PER_CALL {
-            self.findWinnerCursors.set(FindWinnerCursors {
+            self.find_winner_cursors.set(FindWinnerCursors {
                 index: startingIndex,
                 amountIndex: currentRangeStart,
             });
@@ -887,10 +880,10 @@ impl Raffle {
         }
 
         logged_assert!(
-            startingIndex < self.entryCount.get(),
+            startingIndex < self.entry_count.get(),
             "errWnfd"
         );
-        let remainder: u64 = self.entryCount.get() - startingIndex;
+        let remainder: u64 = self.entry_count.get() - startingIndex;
         let mut iteration_amount = if remainder > iterationAmount {
             iterationAmount
         } else {
@@ -904,7 +897,7 @@ impl Raffle {
         }
         avm_sdk::ensure_budget(iteration_amount * 40);
 
-        let winningTicket = self.winningTicket.get();
+        let winningTicket = self.winning_ticket.get();
         let key = self.weights.box_key(startingIndex / CHUNK_SIZE);
         let mut i: u64 = 0;
         while i < iteration_amount {
@@ -918,7 +911,7 @@ impl Raffle {
             i += 1;
         }
 
-        self.findWinnerCursors.set(FindWinnerCursors {
+        self.find_winner_cursors.set(FindWinnerCursors {
             index: startingIndex + iteration_amount,
             amountIndex: currentRangeStart,
         });
@@ -928,35 +921,35 @@ impl Raffle {
     pub fn claimRafflePrize(&self) {
         let winner = self.winner.get();
         logged_assert!(winner != global::zero_address(), "errWnfd");
-        logged_assert!(self.prizeClaimed.get() == 0, "errPacl");
+        logged_assert!(self.prize_claimed.get() == 0, "errPacl");
 
         if self.failed.get() != 0 {
             self.transfer_prize(self.seller.get());
-            self.prizeClaimed.set(1);
+            self.prize_claimed.set(1);
             return;
         }
 
         self.transfer_prize(winner);
-        let amounts = self.get_amounts(self.ticketCount.get(), self.isPrizeBox.get() != 0);
-        let loc = self.entriesByAddress.get(winner);
+        let amounts = self.get_amounts(self.ticket_count.get(), self.is_prize_box.get() != 0);
+        let loc = self.entries_by_address.get(winner);
         let entryMarketplace = self.entries.get(loc).marketplace;
 
         let mut leftover: u64 = amounts.akita;
         if amounts.akita > 0 {
-            let escrow_app = self.akitaDAOEscrow().get().app;
+            let escrow_app = self.akita_dao_escrow().get().app;
             let info = send_referral_payment_to(
-                self.akitaDAO().get(),
-                self.sellerReferrer.get(),
-                self.ticketAsset.get(),
+                self.akita_dao().get(),
+                self.seller_referrer.get(),
+                self.ticket_asset.get(),
                 amounts.akita,
                 app_address_of(escrow_app),
             );
             leftover = info.leftover;
         }
 
-        let ticket_asset = self.ticketAsset.get();
-        let dao = self.akitaDAO().get();
-        let escrow_conf = self.akitaDAOEscrow().get();
+        let ticket_asset = self.ticket_asset.get();
+        let dao = self.akita_dao().get();
+        let escrow_conf = self.akita_dao_escrow().get();
         if ticket_asset == 0 {
             if amounts.creator > 0 {
                 self.send_tickets(AssetId(self.prize.get()).creator(), amounts.creator);
@@ -977,7 +970,7 @@ impl Raffle {
             let _ = self.send_tickets_or_disburse(entryMarketplace, amounts.marketplace);
             let _ = self.send_tickets_or_disburse(self.seller.get(), amounts.seller);
         }
-        self.prizeClaimed.set(1);
+        self.prize_claimed.set(1);
     }
 
     // ---- READ ONLY METHODS ----
@@ -993,32 +986,32 @@ impl Raffle {
 
     #[avm_sdk::method(name = "isLive", readonly = true)]
     pub fn isLive(&self) -> bool {
-        global::latest_timestamp() >= self.startTimestamp.get()
-            && global::latest_timestamp() <= self.endTimestamp.get()
+        global::latest_timestamp() >= self.start_timestamp.get()
+            && global::latest_timestamp() <= self.end_timestamp.get()
     }
 
     #[avm_sdk::method(name = "getState")]
     pub fn getState(&self) -> RaffleState {
         RaffleState {
-            ticketAsset: self.ticketAsset.get(),
-            startTimestamp: self.startTimestamp.get(),
-            endTimestamp: self.endTimestamp.get(),
+            ticketAsset: self.ticket_asset.get(),
+            startTimestamp: self.start_timestamp.get(),
+            endTimestamp: self.end_timestamp.get(),
             seller: self.seller.get(),
-            minTickets: self.minTickets.get(),
-            maxTickets: self.maxTickets.get(),
-            entryCount: self.entryCount.get(),
-            ticketCount: self.ticketCount.get(),
-            winningTicket: self.winningTicket.get(),
+            minTickets: self.min_tickets.get(),
+            maxTickets: self.max_tickets.get(),
+            entryCount: self.entry_count.get(),
+            ticketCount: self.ticket_count.get(),
+            winningTicket: self.winning_ticket.get(),
             winner: self.winner.get(),
             prize: self.prize.get(),
-            prizeClaimed: self.prizeClaimed.get() != 0,
-            gateID: self.gateID.get(),
-            vrfFailureCount: self.vrfFailureCount.get(),
-            entryID: self.entryID.get(),
-            refundMBRCursor: self.refundMBRCursor.get(),
-            minEntries: self.minEntries.get(),
+            prizeClaimed: self.prize_claimed.get() != 0,
+            gateID: self.gate_id.get(),
+            vrfFailureCount: self.vrf_failure_count.get(),
+            entryID: self.entry_id.get(),
+            refundMBRCursor: self.refund_mbr_cursor.get(),
+            minEntries: self.min_entries.get(),
             failed: self.failed.get() != 0,
-            raffleRound: self.raffleRound.get(),
+            raffleRound: self.raffle_round.get(),
         }
     }
 }

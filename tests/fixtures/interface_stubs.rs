@@ -31,7 +31,6 @@ pub trait ExtraInterface {
 
 #[contract]
 pub struct ViaStub {
-    #[state(key = "counter")]
     counter: GlobalState<u64>,
 }
 

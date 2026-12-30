@@ -40,8 +40,8 @@ pub struct AkitaSocialImpact {
     // `AkitaBaseState` trait implemented below.
     #[state(key_prefix = "m")]
     meta: BoxMap<Address, ImpactMetaValue>,
-    #[state(key_prefix = "s")]
-    subscriptionStateModifier: BoxMap<u64, u64>,
+    #[state(key_prefix = "s", name = "subscriptionStateModifier")]
+    subscription_state_modifier: BoxMap<u64, u64>,
 }
 
 impl AkitaBaseState for AkitaSocialImpact {}
@@ -55,7 +55,7 @@ impl AkitaSocialImpact {
     }
 
     fn is_subscribed(&self, address: Address, id: u64) -> SubscriptionState {
-        let subscriptions = get_akita_app_list(self.akitaDAO().value()).subscriptions;
+        let subscriptions = get_akita_app_list(self.akita_dao().value()).subscriptions;
         let info: SubscriptionInfoWithExistence =
             AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION)
                 .args((SubscriptionKey { address, id },))
@@ -70,7 +70,7 @@ impl AkitaSocialImpact {
         }
 
         let to_akita =
-            info.recipient == get_akita_dao_wallet_address(self.akitaDAO().value());
+            info.recipient == get_akita_dao_wallet_address(self.akita_dao().value());
         let not_donating = info.serviceID != 0;
         let not_stale = subscription_paid_up(info.startDate, info.interval, info.lastPayment);
 
@@ -84,7 +84,7 @@ impl AkitaSocialImpact {
     fn is_nfd(&self, nfd_app: AppId) -> bool {
         let (nfd_name_bytes, _) =
             intrinsics::app_global_get_ex_bytes(nfd_app.0, Bytes::from_slice(NFD_GLOBAL_STATE_KEY_NAME));
-        let registry = get_other_app_list(self.akitaDAO().value()).nfdRegistry;
+        let registry = get_other_app_list(self.akita_dao().value()).nfdRegistry;
         AbiCall::new(AppId(registry), SEL_NFD_REGISTRY_IS_VALID_NFD_APP_ID)
             .args((String::from_bytes_unchecked(nfd_name_bytes), nfd_app.0))
             .submit_ret::<bool>()
@@ -212,11 +212,11 @@ impl AkitaSocialImpact {
     }
 
     fn get_staking_impact_score(&self, account: Address) -> u64 {
-        let akta = get_akita_assets(self.akitaDAO().value()).akta;
+        let akta = get_akita_assets(self.akita_dao().value()).akta;
         if akta == 0 {
             return 0;
         }
-        let staking = get_akita_app_list(self.akitaDAO().value()).staking;
+        let staking = get_akita_app_list(self.akita_dao().value()).staking;
         let weighted_stake: WeightedStake =
             AbiCall::new(AppId(staking), SEL_STAKING_GET_APP_WEIGHTED_STAKE)
                 .args((global::current_application_id().0, account, akta, true))
@@ -225,7 +225,7 @@ impl AkitaSocialImpact {
     }
 
     fn get_held_akta_impact_score(&self, account: Address) -> u64 {
-        let akta = get_akita_assets(self.akitaDAO().value()).akta;
+        let akta = get_akita_assets(self.akita_dao().value()).akta;
         if akta == 0 {
             return 0;
         }
@@ -247,14 +247,14 @@ impl AkitaSocialImpact {
 
         if !subscription_state.active
             || !self
-                .subscriptionStateModifier
+                .subscription_state_modifier
                 .exists(subscription_state.serviceID)
         {
             return subscriber_impact;
         }
 
         let modifier = self
-            .subscriptionStateModifier
+            .subscription_state_modifier
             .get(subscription_state.serviceID);
 
         if subscription_state.streak >= 12 {
@@ -267,7 +267,7 @@ impl AkitaSocialImpact {
     }
 
     fn get_social_impact_score(&self, address: Address) -> u64 {
-        let social = get_akita_social_app_list(self.akitaDAO().value()).social;
+        let social = get_akita_social_app_list(self.akita_dao().value()).social;
         let inputs: SocialImpactInputs =
             AbiCall::new(AppId(social), SEL_SOCIAL_GET_SOCIAL_IMPACT_INPUTS)
                 .args((address,))
@@ -290,7 +290,7 @@ impl AkitaSocialImpact {
         );
         if parent_exists
             && intrinsics::btoi(parent_bytes)
-                == get_other_app_list(self.akitaDAO().value()).akitaNfd
+                == get_other_app_list(self.akita_dao().value()).akitaNfd
         {
             nfd_impact += 50;
         }
@@ -354,7 +354,7 @@ impl AkitaSocialImpact {
     #[avm_sdk::method(create = "require")]
     pub fn create(&self, akitaDAO: u64, version: String) {
         self.version().set(version);
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]
@@ -367,7 +367,7 @@ impl AkitaSocialImpact {
     ) -> u64 {
         avm_sdk::logged_assert!(
             tx::sender()
-                == AppId(get_akita_social_app_list(self.akitaDAO().value()).social).address(),
+                == AppId(get_akita_social_app_list(self.akita_dao().value()).social).address(),
             "errNsoc"
         );
 
@@ -446,12 +446,12 @@ impl AkitaSocialImpact {
         newModifier: u64,
     ) {
         avm_sdk::logged_assert!(
-            tx::sender() == get_akita_dao_wallet_address(self.akitaDAO().value()),
+            tx::sender() == get_akita_dao_wallet_address(self.akita_dao().value()),
             "errNdao"
         );
         avm_sdk::logged_assert!(newModifier > 0, "errImod");
 
-        self.subscriptionStateModifier
+        self.subscription_state_modifier
             .set(subscriptionIndex, newModifier);
 
         assert_exact_payment(
@@ -468,8 +468,8 @@ impl AkitaSocialImpact {
         amount: u64,
         inheritRoot: bool,
     ) {
-        let staking = AppId(get_akita_app_list(self.akitaDAO().value()).staking);
-        let akta = get_akita_assets(self.akitaDAO().value()).akta;
+        let staking = AppId(get_akita_app_list(self.akita_dao().value()).staking);
+        let akta = get_akita_assets(self.akita_dao().value()).akta;
         let cost = AbiCall::new(staking, SEL_STAKING_APP_STAKE_COST)
             .args((tx::sender(), akta))
             .submit_ret::<u64>();
@@ -484,8 +484,8 @@ impl AkitaSocialImpact {
 
     #[avm_sdk::method]
     pub fn checkpointStakingImpact(&self, address: Address) -> StakeCheck {
-        let staking = get_akita_app_list(self.akitaDAO().value()).staking;
-        let akta = get_akita_assets(self.akitaDAO().value()).akta;
+        let staking = get_akita_app_list(self.akita_dao().value()).staking;
+        let akta = get_akita_assets(self.akita_dao().value()).akta;
         AbiCall::new(AppId(staking), SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE)
             .args((global::current_application_id().0, address, akta))
             .submit_ret::<StakeCheck>()
@@ -493,8 +493,8 @@ impl AkitaSocialImpact {
 
     #[avm_sdk::method(readonly)]
     pub fn stakingImpactCost(&self, address: Address) -> u64 {
-        let staking = get_akita_app_list(self.akitaDAO().value()).staking;
-        let akta = get_akita_assets(self.akitaDAO().value()).akta;
+        let staking = get_akita_app_list(self.akita_dao().value()).staking;
+        let akta = get_akita_assets(self.akita_dao().value()).akta;
         AbiCall::new(AppId(staking), SEL_STAKING_APP_STAKE_COST)
             .args((address, akta))
             .submit_ret::<u64>()
@@ -518,7 +518,7 @@ impl AkitaSocialImpact {
     ) -> u64 {
         avm_sdk::logged_assert!(
             tx::sender()
-                == AppId(get_akita_social_app_list(self.akitaDAO().value()).social).address(),
+                == AppId(get_akita_social_app_list(self.akita_dao().value()).social).address(),
             "errNsoc"
         );
         let social_impact = self.calculate_social_impact(inputs);
@@ -529,7 +529,7 @@ impl AkitaSocialImpact {
     pub fn calculateSocialImpactScore(&self, inputs: SocialImpactInputs) -> u64 {
         avm_sdk::logged_assert!(
             tx::sender()
-                == AppId(get_akita_social_app_list(self.akitaDAO().value()).social).address(),
+                == AppId(get_akita_social_app_list(self.akita_dao().value()).social).address(),
             "errNsoc"
         );
         self.calculate_social_impact(inputs)

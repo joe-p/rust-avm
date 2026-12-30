@@ -1182,31 +1182,30 @@ pub fn send_to_akita_escrow(dao: u64, escrow: EscrowConfig, asset: u64, amount: 
 
 #[avm_sdk::contract]
 pub trait FeeGeneratorState {
-    #[state(key = "akita_escrow")]
-    fn akitaDAOEscrow(&self) -> GlobalState<EscrowConfig>;
+    #[state(key = "akita_escrow", name = "akitaDAOEscrow")]
+    fn akita_dao_escrow(&self) -> GlobalState<EscrowConfig>;
 
-    #[state(key = "version")]
     fn version(&self) -> GlobalState<String>;
 
-    #[state(key = "akita_dao")]
-    fn akitaDAO(&self) -> GlobalState<u64>;
+    #[state(name = "akitaDAO")]
+    fn akita_dao(&self) -> GlobalState<u64>;
 }
 
 #[avm_sdk::contract]
 pub trait FeeGeneratorBase: FeeGeneratorState {
     #[avm_sdk::method]
     fn updateAkitaDAOEscrow(&self, config: EscrowConfig) {
-        let wallet_id = get_akita_dao_wallet_id(self.akitaDAO().value());
+        let wallet_id = get_akita_dao_wallet_id(self.akita_dao().value());
         avm_sdk::logged_assert!(
             tx::sender() == AppId(wallet_id).address(),
             "errNdao"
         );
-        self.akitaDAOEscrow().set(config);
+        self.akita_dao_escrow().set(config);
     }
 
     #[avm_sdk::method(allow_actions = ["UpdateApplication"])]
     fn update(&self, newVersion: String) {
-        let dao = self.akitaDAO().value();
+        let dao = self.akita_dao().value();
         let wallet_id = get_akita_dao_wallet_id(dao);
         avm_sdk::logged_assert!(
             tx::sender() == AppId(wallet_id).address(),
@@ -1222,12 +1221,12 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
 
     #[avm_sdk::method]
     fn updateAkitaDAO(&self, akitaDAO: u64) {
-        let wallet_id = get_akita_dao_wallet_id(self.akitaDAO().value());
+        let wallet_id = get_akita_dao_wallet_id(self.akita_dao().value());
         avm_sdk::logged_assert!(
             tx::sender() == AppId(wallet_id).address(),
             "errNdao"
         );
-        self.akitaDAO().set(akitaDAO);
+        self.akita_dao().set(akitaDAO);
     }
 
     #[avm_sdk::method]

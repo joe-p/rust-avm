@@ -18,7 +18,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "Escrow",
 )]
 pub struct Escrow {
-    #[state(key = "creator")]
     creator: GlobalState<Bytes>,
 }
 

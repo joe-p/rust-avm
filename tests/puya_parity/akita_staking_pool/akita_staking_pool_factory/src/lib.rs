@@ -48,18 +48,18 @@ impl StakingPoolFactory {
         if tx::sender() == self.daoWalletAddress() {
             return 0;
         }
-        get_staking_fees(self.akitaDAO().value()).0
+        get_staking_fees(self.akita_dao().value()).0
     }
 
     fn poolRoyalty(&self) -> u64 {
         if tx::sender() == self.daoWalletAddress() {
             return 0;
         }
-        let fees = get_staking_fees(self.akitaDAO().value());
-        let impact_app = get_akita_social_app_list(self.akitaDAO().value()).impact;
+        let fees = get_staking_fees(self.akita_dao().value());
+        let impact_app = get_akita_social_app_list(self.akita_dao().value()).impact;
         let mut impact = 0u64;
         if impact_app != 0 {
-            impact = get_user_impact(self.akitaDAO().value(), tx::sender());
+            impact = get_user_impact(self.akita_dao().value(), tx::sender());
         }
         impact_range(impact, fees.1, fees.2)
     }
@@ -86,8 +86,8 @@ impl StakingPoolFactory {
         referrer: Address,
         legacy: bool,
     ) -> u64 {
-        let dao = self.akitaDAO().value();
-        logged_assert!(self.boxedContract().exists(), "errCnst");
+        let dao = self.akita_dao().value();
+        logged_assert!(self.boxed_contract().exists(), "errCnst");
         logged_assert!(
             r#type == POOL_STAKING_TYPE_NONE
                 || r#type == POOL_STAKING_TYPE_HEARTBEAT
@@ -109,7 +109,7 @@ impl StakingPoolFactory {
         let creationFee = self.poolCreationFee();
         let mut leftover = creationFee;
         let mut referralMbr = 0u64;
-        let escrow_config = self.akitaDAOEscrow().value();
+        let escrow_config = self.akita_dao_escrow().value();
         if creationFee > 0 {
             let escrow_addr = AppId(escrow_config.app).address();
             let (l, m) = if legacy {
@@ -196,9 +196,9 @@ impl StakingPoolFactory {
         akitaDAOEscrow: EscrowConfig,
     ) {
         self.version().set(version);
-        self.childContractVersion().set(childVersion);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.child_contract_version().set(childVersion);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     // ========================================================================
@@ -219,7 +219,7 @@ impl StakingPoolFactory {
         maxEntries: u64,
         wallet: u64,
     ) -> u64 {
-        let p = principal_of(self.akitaDAO().value(), wallet);
+        let p = principal_of(self.akita_dao().value(), wallet);
         self.createPool(
             payment,
             title,
@@ -296,8 +296,8 @@ impl StakingPoolFactory {
     pub fn hintedNewPoolCost(&self, wallet: u64) -> u64 {
         let mut referral_mbr = 0u64;
         if self.poolCreationFee() > 0 {
-            let referrer = quote_referrer_of(self.akitaDAO().value(), wallet);
-            referral_mbr = referral_fee_to(self.akitaDAO().value(), referrer, 0);
+            let referrer = quote_referrer_of(self.akita_dao().value(), wallet);
+            referral_mbr = referral_fee_to(self.akita_dao().value(), referrer, 0);
         }
         self.poolCost(referral_mbr)
     }
@@ -306,7 +306,7 @@ impl StakingPoolFactory {
     pub fn legacyNewPoolCost(&self) -> u64 {
         let mut referral_mbr = 0u64;
         if self.poolCreationFee() > 0 {
-            referral_mbr = legacy_referral_fee(self.akitaDAO().value(), 0);
+            referral_mbr = legacy_referral_fee(self.akita_dao().value(), 0);
         }
         self.poolCost(referral_mbr)
     }

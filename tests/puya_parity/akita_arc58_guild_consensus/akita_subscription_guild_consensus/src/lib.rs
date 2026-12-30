@@ -50,24 +50,24 @@ pub struct SubscriptionGuildConsensus {
     // GLOBAL STATE
     #[state(key = "subscriptions_app")]
     subscriptions: GlobalState<AppId>,
-    #[state(key = "sub_approvals")]
-    minimumApprovals: GlobalState<u64>,
-    #[state(key = "offering_count")]
-    offeringCount: GlobalState<u64>,
-    #[state(key = "offering_epoch")]
-    offeringEpoch: GlobalState<u64>,
-    #[state(key = "max_offering_weight")]
-    maximumWeight: GlobalState<u64>,
+    #[state(key = "sub_approvals", name = "minimumApprovals")]
+    minimum_approvals: GlobalState<u64>,
+    #[state(name = "offeringCount")]
+    offering_count: GlobalState<u64>,
+    #[state(name = "offeringEpoch")]
+    offering_epoch: GlobalState<u64>,
+    #[state(key = "max_offering_weight", name = "maximumWeight")]
+    maximum_weight: GlobalState<u64>,
 
     // BOXES
     #[state(key_prefix = "o")]
     offerings: BoxMap<u64, SubscriptionOfferingState>,
-    #[state(key_prefix = "h")]
-    offeringHistory: BoxMap<SubscriptionOfferingHistoryKey, SubscriptionOfferingCheckpoint>,
+    #[state(key_prefix = "h", name = "offeringHistory")]
+    offering_history: BoxMap<SubscriptionOfferingHistoryKey, SubscriptionOfferingCheckpoint>,
     #[state(key_prefix = "s")]
     snapshots: BoxMap<u64, SubscriptionBallotSnapshot>,
-    #[state(key = "w")]
-    offeringWeights: Box<Bytes>,
+    #[state(key = "w", name = "offeringWeights")]
+    offering_weights: Box<Bytes>,
 }
 
 impl GuildConsensusState for SubscriptionGuildConsensus {}
@@ -78,11 +78,11 @@ impl GuildConsensusState for SubscriptionGuildConsensus {}
 impl SubscriptionGuildConsensus {
     #[avm_sdk::init]
     pub fn init(&mut self) {
-        self.activeBallots().set(0);
+        self.active_ballots().set(0);
         self.activated().set(false);
-        self.offeringCount.set(0);
-        self.offeringEpoch.set(0);
-        self.maximumWeight.set(0);
+        self.offering_count.set(0);
+        self.offering_epoch.set(0);
+        self.maximum_weight.set(0);
     }
 
     // PRIVATE METHODS ------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ impl SubscriptionGuildConsensus {
 
     fn offerings_mbr(&self, count: u64) -> u64 {
         (self.service_cost() + SUBSCRIPTION_OFFERING_MBR + SUBSCRIPTION_WEIGHT_SLOT_MBR) * count
-            + (if self.offeringWeights.exists() {
+            + (if self.offering_weights.exists() {
                 0
             } else {
                 SUBSCRIPTION_WEIGHTS_BOX_MBR
@@ -112,11 +112,11 @@ impl SubscriptionGuildConsensus {
     }
 
     fn weight_slot(&self, weight: u64) -> u64 {
-        let slots = self.offeringWeights.length() / 8;
+        let slots = self.offering_weights.length() / 8;
         let mut slot = 0u64;
         while slot < slots {
             avm_sdk::ensure_budget(300);
-            if intrinsics::btoi(self.offeringWeights.extract(slot * 8, 8)) == weight {
+            if intrinsics::btoi(self.offering_weights.extract(slot * 8, 8)) == weight {
                 return slot;
             }
             slot += 1;
@@ -125,40 +125,40 @@ impl SubscriptionGuildConsensus {
     }
 
     fn insert_weight(&self, weight: u64) {
-        if !self.offeringWeights.exists() {
-            let _ = self.offeringWeights.create(8);
+        if !self.offering_weights.exists() {
+            let _ = self.offering_weights.create(8);
         }
         let slot = self.weight_slot(0);
-        if slot == self.offeringWeights.length() / 8 {
-            self.offeringWeights
-                .resize(self.offeringWeights.length() + 8);
+        if slot == self.offering_weights.length() / 8 {
+            self.offering_weights
+                .resize(self.offering_weights.length() + 8);
         }
-        self.offeringWeights
+        self.offering_weights
             .replace(slot * 8, intrinsics::itob(weight));
-        if weight > self.maximumWeight.value() {
-            self.maximumWeight.set(weight);
+        if weight > self.maximum_weight.value() {
+            self.maximum_weight.set(weight);
         }
     }
 
     fn replace_weight(&self, previous: u64, next: u64) {
         let slot = self.weight_slot(previous);
         avm_sdk::logged_assert!(
-            slot < self.offeringWeights.length() / 8,
+            slot < self.offering_weights.length() / 8,
             "errGomi"
         );
-        self.offeringWeights.replace(slot * 8, intrinsics::itob(next));
+        self.offering_weights.replace(slot * 8, intrinsics::itob(next));
         let mut maximum = 0u64;
-        let size = self.offeringWeights.length();
+        let size = self.offering_weights.length();
         let mut offset = 0u64;
         while offset < size {
             avm_sdk::ensure_budget(300);
-            let weight = intrinsics::btoi(self.offeringWeights.extract(offset, 8));
+            let weight = intrinsics::btoi(self.offering_weights.extract(offset, 8));
             if weight > maximum {
                 maximum = weight;
             }
             offset += 8;
         }
-        self.maximumWeight.set(maximum);
+        self.maximum_weight.set(maximum);
     }
 
     fn create_service(&self, offering: SubscriptionOffering) -> u64 {
@@ -225,8 +225,8 @@ impl SubscriptionGuildConsensus {
             return self.offerings.get(serviceID).weight;
         }
         let key = SubscriptionOfferingHistoryKey { serviceID, since };
-        if since <= epoch && self.offeringHistory.exists(key) {
-            let checkpoint = self.offeringHistory.get(key);
+        if since <= epoch && self.offering_history.exists(key) {
+            let checkpoint = self.offering_history.get(key);
             if epoch < checkpoint.until {
                 return checkpoint.weight;
             }
@@ -313,15 +313,15 @@ impl SubscriptionGuildConsensus {
             result.participation == 0,
             "errGset"
         );
-        if self.minimumApprovals.value() > result.minimumApprovals {
-            result.minimumApprovals = self.minimumApprovals.value();
+        if self.minimum_approvals.value() > result.minimumApprovals {
+            result.minimumApprovals = self.minimum_approvals.value();
         }
         result
     }
 
     fn validate_configuration(&self) {
         avm_sdk::logged_assert!(
-            self.offeringCount.value() > 0 && self.minimumApprovals.value() > 0,
+            self.offering_count.value() > 0 && self.minimum_approvals.value() > 0,
             "errGsub"
         );
         self.validate_guild_settings();
@@ -330,7 +330,7 @@ impl SubscriptionGuildConsensus {
     fn validate_offerings(&self, offerings: Array<SubscriptionOffering>) {
         avm_sdk::logged_assert!(
             offerings.len() > 0
-                && self.offeringCount.value() + offerings.len() <= MAX_SUBSCRIPTION_OFFERINGS,
+                && self.offering_count.value() + offerings.len() <= MAX_SUBSCRIPTION_OFFERINGS,
             "errGsub"
         );
         let mut i = 0u64;
@@ -370,7 +370,7 @@ impl SubscriptionGuildConsensus {
                 "errGomi"
             );
             avm_sdk::logged_assert!(
-                self.offeringCount.value() > 1,
+                self.offering_count.value() > 1,
                 "errGlko"
             );
             return SUBSCRIPTION_OFFERING_HISTORY_MBR - SUBSCRIPTION_OFFERING_MBR;
@@ -392,8 +392,8 @@ impl SubscriptionGuildConsensus {
         while i < offerings.len() {
             let offering = offerings.get(i);
             let serviceID = self.create_service(offering);
-            let epoch = self.offeringEpoch.value() + 1;
-            self.offeringEpoch.set(epoch);
+            let epoch = self.offering_epoch.value() + 1;
+            self.offering_epoch.set(epoch);
             self.offerings.set(
                 serviceID,
                 SubscriptionOfferingState {
@@ -402,16 +402,16 @@ impl SubscriptionGuildConsensus {
                 },
             );
             self.insert_weight(offering.weight);
-            self.offeringCount.set(self.offeringCount.value() + 1);
+            self.offering_count.set(self.offering_count.value() + 1);
             i += 1;
         }
     }
 
     fn checkpoint_offering(&self, serviceID: u64) {
         let offering = self.offerings.get(serviceID);
-        let epoch = self.offeringEpoch.value() + 1;
-        self.offeringEpoch.set(epoch);
-        self.offeringHistory.set(
+        let epoch = self.offering_epoch.value() + 1;
+        self.offering_epoch.set(epoch);
+        self.offering_history.set(
             SubscriptionOfferingHistoryKey {
                 serviceID,
                 since: offering.since,
@@ -426,7 +426,7 @@ impl SubscriptionGuildConsensus {
     fn set_offering_weight(&self, serviceID: u64, weight: u64) {
         self.replace_weight(self.offerings.get(serviceID).weight, weight);
         self.checkpoint_offering(serviceID);
-        let epoch = self.offeringEpoch.value();
+        let epoch = self.offering_epoch.value();
         self.offerings.set(
             serviceID,
             SubscriptionOfferingState {
@@ -443,9 +443,9 @@ impl SubscriptionGuildConsensus {
         let offering = self.offerings.get(serviceID);
         self.replace_weight(offering.weight, 0);
         let _ = self.offerings.delete(serviceID);
-        let epoch = self.offeringEpoch.value() + 1;
-        self.offeringEpoch.set(epoch);
-        self.offeringHistory.set(
+        let epoch = self.offering_epoch.value() + 1;
+        self.offering_epoch.set(epoch);
+        self.offering_history.set(
             SubscriptionOfferingHistoryKey {
                 serviceID,
                 since: offering.since,
@@ -455,7 +455,7 @@ impl SubscriptionGuildConsensus {
                 until: epoch,
             },
         );
-        self.offeringCount.set(self.offeringCount.value() - 1);
+        self.offering_count.set(self.offering_count.value() - 1);
         AbiCall::new(
             self.subscriptions.value(),
             SUBSCRIPTIONS_SHUTDOWN_SERVICE,
@@ -476,9 +476,9 @@ impl SubscriptionGuildConsensus {
             settings.participation == 0,
             "errGset"
         );
-        if self.offeringCount.value() > 0 {
+        if self.offering_count.value() > 0 {
             avm_sdk::logged_assert!(
-                settings.power <= self.maximumWeight.value(),
+                settings.power <= self.maximum_weight.value(),
                 "errGset"
             );
         }
@@ -565,18 +565,18 @@ impl SubscriptionGuildConsensus {
         self.snapshots.set(
             proposalID,
             SubscriptionBallotSnapshot {
-                epoch: self.offeringEpoch.value(),
+                epoch: self.offering_epoch.value(),
                 openedAt: global::latest_timestamp(),
             },
         );
-        self.activeBallots().set(self.activeBallots().value() + 1);
+        self.active_ballots().set(self.active_ballots().value() + 1);
     }
 
     #[avm_sdk::method(name = "resolveProposal")]
     pub fn resolve_proposal(&self, proposalID: u64) -> GuildConsensusResult {
         self.require_guild();
         let result = resolve_ballot_impl(self.ballots(), proposalID);
-        self.activeBallots().set(self.activeBallots().value() - 1);
+        self.active_ballots().set(self.active_ballots().value() - 1);
         result
     }
 
@@ -626,7 +626,7 @@ impl SubscriptionGuildConsensus {
         );
         self.initialize_consensus();
         self.subscriptions.set(AppId(config.subscriptions));
-        self.minimumApprovals.set(config.minimumApprovals);
+        self.minimum_approvals.set(config.minimumApprovals);
     }
 
     // DRAFT CONFIGURATION --------------------------------------------------------------------------
@@ -693,7 +693,7 @@ impl SubscriptionGuildConsensus {
                 minimumApprovals <= self.demonstrated_approvals(proposalID),
                 "errGlko"
             );
-            self.minimumApprovals.set(minimumApprovals);
+            self.minimum_approvals.set(minimumApprovals);
             return;
         }
         if code == SUBSCRIPTION_ACTION_ADD_OFFERINGS {

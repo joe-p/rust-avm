@@ -107,24 +107,24 @@ impl RaffleFactory {
         let mut disbursementMBR: u64 = 0;
         if !isPrizeBox {
             disbursementMBR +=
-                disbursement_cost(1) + rewards_opt_in_cost(self.akitaDAO().get(), prizeID);
+                disbursement_cost(1) + rewards_opt_in_cost(self.akita_dao().get(), prizeID);
             if isAlgoTicket {
                 disbursementMBR += disbursement_cost(1);
             } else {
                 disbursementMBR +=
-                    disbursement_cost(5) + rewards_opt_in_cost(self.akitaDAO().get(), ticketAsset);
+                    disbursement_cost(5) + rewards_opt_in_cost(self.akita_dao().get(), ticketAsset);
             }
         } else if isAlgoTicket {
             disbursementMBR = disbursement_cost(1);
         } else {
             disbursementMBR =
-                disbursement_cost(4) + rewards_opt_in_cost(self.akitaDAO().get(), ticketAsset);
+                disbursement_cost(4) + rewards_opt_in_cost(self.akita_dao().get(), ticketAsset);
         }
 
         let childAppMBR: u64 =
             global::min_balance() + optinMBR + disbursementMBR;
         let weightsMBR: u64 = WEIGHTS_MBR;
-        let fees = get_nft_fees(self.akitaDAO().get());
+        let fees = get_nft_fees(self.akita_dao().get());
 
         let clear_len = RaffleChild::CLEAR_STATE_PROGRAM_LEN;
         let totalMBR: u64 = fees.raffleCreationFee
@@ -153,7 +153,7 @@ impl RaffleFactory {
         weightsListCount: u64,
         sellerReferrer: Address,
     ) -> AppId {
-        logged_assert!(self.boxedContract().exists(), "errCnst");
+        logged_assert!(self.boxed_contract().exists(), "errCnst");
         logged_assert!(
             endTimestamp > startTimestamp
                 && endTimestamp > global::latest_timestamp(),
@@ -175,7 +175,7 @@ impl RaffleFactory {
         let disbursementMBR = costs.0;
         let weightsMBR = costs.1;
         let totalMBR = costs.2;
-        let fees = get_nft_fees(self.akitaDAO().get());
+        let fees = get_nft_fees(self.akita_dao().get());
 
         logged_assert!(
             payment.receiver() == global::current_application_address(),
@@ -183,7 +183,7 @@ impl RaffleFactory {
         );
         logged_assert!(payment.amount() == totalMBR, "errIpay");
 
-        let escrow_app = self.akitaDAOEscrow().get().app;
+        let escrow_app = self.akita_dao_escrow().get().app;
         AbiPayment::new(app_address_of(escrow_app), fees.raffleCreationFee).submit();
 
         let clearProgram = Bytes::from_slice(RaffleChild::CLEAR_STATE_PROGRAM);
@@ -209,8 +209,8 @@ impl RaffleFactory {
         itxn::field_application_args(minEntries.arc4_encode());
         itxn::field_application_args(gateID.arc4_encode());
         itxn::field_application_args(marketplace.arc4_encode());
-        itxn::field_application_args(self.akitaDAO().get().arc4_encode());
-        itxn::field_application_args(self.akitaDAOEscrow().get().arc4_encode());
+        itxn::field_application_args(self.akita_dao().get().arc4_encode());
+        itxn::field_application_args(self.akita_dao_escrow().get().arc4_encode());
         itxn::field_application_args(sellerReferrer.arc4_encode());
         let mut chunk_i: u64 = 0;
         while chunk_i < 4 {
@@ -252,9 +252,9 @@ impl RaffleFactory {
         akitaDAOEscrow: EscrowConfig,
     ) {
         self.version().set(version);
-        self.childContractVersion().set(childVersion);
-        self.akitaDAO().set(akitaDAO);
-        self.akitaDAOEscrow().set(akitaDAOEscrow);
+        self.child_contract_version().set(childVersion);
+        self.akita_dao().set(akitaDAO);
+        self.akita_dao_escrow().set(akitaDAOEscrow);
     }
 
     // ---- RAFFLE FACTORY METHODS ----
@@ -277,7 +277,7 @@ impl RaffleFactory {
         weightsListCount: u64,
         wallet: u64,
     ) -> u64 {
-        let dao = self.akitaDAO().get();
+        let dao = self.akita_dao().get();
         let sellerReferrer = principal_of(dao, wallet).referrer;
         assert_safe_asset_transfer(assetXfer, tx::sender());
         logged_assert!(
@@ -333,7 +333,7 @@ impl RaffleFactory {
         weightsListCount: u64,
         wallet: u64,
     ) -> u64 {
-        let dao = self.akitaDAO().get();
+        let dao = self.akita_dao().get();
         let sellerReferrer = principal_of(dao, wallet).referrer;
         logged_assert!(
             prizeBoxTransferTxn.app_args(0) == Bytes::from_slice(selector!("transfer(address)void"))

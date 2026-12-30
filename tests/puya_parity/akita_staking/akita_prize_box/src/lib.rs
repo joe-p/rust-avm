@@ -23,11 +23,9 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     name = "PrizeBox",
 )]
 pub struct PrizeBox {
-    #[state(key = "owner")]
     owner: GlobalState<Address>,
-    #[state(key = "optin_count")]
-    optinCount: GlobalState<u64>,
-    #[state(key = "funder")]
+    #[state(name = "optinCount")]
+    optin_count: GlobalState<u64>,
     funder: GlobalState<FunderInfo>,
 }
 
@@ -36,7 +34,7 @@ impl PrizeBox {
     #[avm_sdk::method(name = "create", create = "require")]
     pub fn create(&self, owner: Address, funder: FunderInfo) {
         self.owner.set(owner);
-        self.optinCount.set(0);
+        self.optin_count.set(0);
         self.funder.set(funder);
     }
 
@@ -44,7 +42,7 @@ impl PrizeBox {
     pub fn delete_application(&self, caller: Address) {
         logged_assert!(tx::sender() == global::creator_address(), "errMbff");
         logged_assert!(caller == self.owner.value(), "errNown");
-        logged_assert!(self.optinCount.value() == 0, "errNemt");
+        logged_assert!(self.optin_count.value() == 0, "errNemt");
         itxn::begin();
         itxn::field_type_enum(TxnType::Payment);
         itxn::field_close_remainder_to(self.owner.value());
@@ -79,7 +77,7 @@ impl PrizeBox {
         )
         .submit();
 
-        self.optinCount.set(self.optinCount.value() + 1);
+        self.optin_count.set(self.optin_count.value() + 1);
     }
 
     #[avm_sdk::method(name = "transfer")]
@@ -106,7 +104,7 @@ impl PrizeBox {
 
                 let close_out = asset_holding == amount;
                 if close_out {
-                    self.optinCount.set(self.optinCount.value() - 1);
+                    self.optin_count.set(self.optin_count.value() - 1);
                     itxn::begin();
                     itxn::field_type_enum(TxnType::AssetTransfer);
                     itxn::field_xfer_asset(AssetId(asset));
