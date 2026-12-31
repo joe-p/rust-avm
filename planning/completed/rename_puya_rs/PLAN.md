@@ -1,6 +1,6 @@
 # Rename `rust-avm` to `puya-rs` Plan
 
-**Status:** proposed — awaiting go-ahead  
+**Status:** completed (2026-12-30) — rename landed in commit `26ab8bb`; workspace builds, Cargo metadata validates, and the active-tree sweep for old crate/env/marker/target names is clean (only intentional AVM-domain names from §2.5 remain).  
 **Scope:** workspace crates/binaries, target spec, manifest metadata, environment variables,
 generated/internal identifiers, active tests/fixtures/parity corpus, and active documentation.  
 **Non-goal:** no compiler behavior, ABI, artifact schema, or bytecode changes.
