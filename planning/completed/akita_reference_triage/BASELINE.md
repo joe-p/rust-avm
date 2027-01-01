@@ -58,10 +58,10 @@ balances/state and deploy apps; concurrent processes can therefore interfere.
 
 ## Useful paths
 
-- Baseline failures (138 blocks): `planning/akita_reference_triage/AKITA_TEST_FAILS.txt`
-- Lane assignments: `planning/akita_reference_triage/lanes/<lane>.md`
-- Matrix skeleton: `planning/akita_reference_triage/CAUSE_MATRIX.tsv`
-- Evidence dir: `planning/akita_reference_triage/EVIDENCE/<RC-or-lane>/`
+- Baseline failures (138 blocks): `planning/completed/akita_reference_triage/AKITA_TEST_FAILS.txt`
+- Lane assignments: `planning/completed/akita_reference_triage/lanes/<lane>.md`
+- Matrix skeleton: `planning/completed/akita_reference_triage/CAUSE_MATRIX.tsv`
+- Evidence dir: `planning/completed/akita_reference_triage/EVIDENCE/<RC-or-lane>/`
 - puya-rs artifacts: `target/test-out/puya_parity/<contract_id>/`
 - frozen overlaid artifacts: `target/akita-ref-tests/projects/akita-sc/smart_contracts/artifacts/`
 - reference Puya-TS artifacts: `tests/references/puya/<rel>` (paths from

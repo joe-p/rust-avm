@@ -2,7 +2,7 @@
 
 Status: **COMPLETE** (read-only artifact/ARC-56/TEAL diff analysis; no compiler/SDK/macro/fixture/artifact changes made).
 
-Inputs: `target/test-out/puya_parity/` (puya-rs), `tests/references/akita-sc/projects/akita-sc/smart_contracts/artifacts/` (reference via manifest paths `../akita-sc/...` resolved from `tests/references/puya`), `tests/puya_parity/manifest.tsv` (95 Akita rows), `planning/akita_reference_triage/AKITA_TEST_FAILS.txt` (138 entries / 136 shared blocks), and frozen `target/akita-ref-tests` only for reading enriched compiled bytecode sizes. Compiled puya-rs sizes/PC maps were generated statelessly via algod `/v2/teal/compile?sourcemap=true` (serialized under `flock /tmp/akita-localnet.lock`) into `target/triage/l7/compiled/`.
+Inputs: `target/test-out/puya_parity/` (puya-rs), `tests/references/akita-sc/projects/akita-sc/smart_contracts/artifacts/` (reference via manifest paths `../akita-sc/...` resolved from `tests/references/puya`), `tests/puya_parity/manifest.tsv` (95 Akita rows), `planning/completed/akita_reference_triage/AKITA_TEST_FAILS.txt` (138 entries / 136 shared blocks), and frozen `target/akita-ref-tests` only for reading enriched compiled bytecode sizes. Compiled puya-rs sizes/PC maps were generated statelessly via algod `/v2/teal/compile?sourcemap=true` (serialized under `flock /tmp/akita-localnet.lock`) into `target/triage/l7/compiled/`.
 
 ## Method & artifacts produced
 

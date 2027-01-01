@@ -1,6 +1,6 @@
 # Implementation Proposal — Akita Reference Parity Fix Bundles
 
-**Status:** proposal only; no fixes were applied under the investigation plan.  
+**Status:** implemented — all bundles (A–F) landed; see `IMPLEMENTATION_NOTES.md` for the as-implemented changes, validation results, and remaining expected pins.  
 **Inputs:** `FINDINGS.md`, `CAUSE_MATRIX.tsv`, `MINIMAL_REPROS.md`, and `EVIDENCE/RC-###/`.
 
 ## Recommended fix ordering and parallel bundles

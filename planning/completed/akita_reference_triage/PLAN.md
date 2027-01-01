@@ -1,10 +1,10 @@
 # Akita Reference Test Failure Investigation Plan (`puya-rs`)
 
-**Status:** active (investigation not started)  
+**Status:** completed (2027-01-01) — investigation and the follow-up parity fix bundles (A–F) landed; see `FINDINGS.md`, `IMPLEMENTATION_PROPOSAL.md`, `IMPLEMENTATION_NOTES.md`, and the `run_akita_reference_tests.py` harness patch.  
 **Started:** 2027-01-01  
 **Scope:** investigation and root-cause attribution only — no compiler, SDK, macro, artifact,
 or test fixes are made under this plan.  
-**Inputs:** `planning/akita_reference_triage/AKITA_TEST_FAILS.txt` (138 failing Vitest test entries / 136 report blocks from
+**Inputs:** `planning/completed/akita_reference_triage/AKITA_TEST_FAILS.txt` (138 failing Vitest test entries / 136 report blocks from
 the full Akita reference suite run against puya-rs artifacts), `tests/puya_parity/run_akita_reference_tests.py`,
 `tests/puya_parity/manifest.tsv`, `target/test-out/puya_parity/`, `target/akita-ref-tests/`,
 and the read-only reference sources/artifacts in `tests/references/akita-sc/` and
@@ -46,7 +46,7 @@ The goals of this plan are:
 
 ---
 
-## 2. Baseline Failure Inventory (`planning/akita_reference_triage/AKITA_TEST_FAILS.txt`)
+## 2. Baseline Failure Inventory (`planning/completed/akita_reference_triage/AKITA_TEST_FAILS.txt`)
 
 All 138 entries were categorized by the primary error signature in the Vitest output:
 
@@ -131,17 +131,17 @@ Deliverables:
    pin, LocalNet URL/health, artifact timestamps.
 2. Rebuild the puya-rs parity artifacts from the current tree and re-run the harness if
    possible so the baseline is known-stale-or-fresh (or explicitly record "using prebuilt
-   artifacts from the provided `planning/akita_reference_triage/AKITA_TEST_FAILS.txt` run" if a fresh full run is too
+   artifacts from the provided `planning/completed/akita_reference_triage/AKITA_TEST_FAILS.txt` run" if a fresh full run is too
    expensive; use targeted re-runs for repros).
 3. Prepare a frozen `target/akita-ref-tests` overlay/client build once; record the exact
    prep command and make subsequent lane runs use `--skip-overlay --skip-build`.
-4. Create lane report files under `planning/akita_reference_triage/lanes/`:
+4. Create lane report files under `planning/completed/akita_reference_triage/lanes/`:
    - `L1a-marketplace-args.md`, `L1b-raffle-args.md`, `L1c-other-args.md`,
    - `L2-dao-oncompletion.md`, `L3a-meta-box.md`, `L3b-collectible-extract.md`,
    - `L3c-misc-logic-eval.md`, `L4-resource-limits.md`, `L5a-state-undefined.md`,
    - `L5b-metadata-abi-pins.md`, `L6-tooling.md`, `L7-cross-cutting-teal-diff.md`.
 5. Create the shared dossier schema / ID convention (e.g. `RC-001`) and the running
-   `CAUSE_MATRIX` skeleton listing all 138 test entries from `planning/akita_reference_triage/AKITA_TEST_FAILS.txt`.
+   `CAUSE_MATRIX` skeleton listing all 138 test entries from `planning/completed/akita_reference_triage/AKITA_TEST_FAILS.txt`.
 6. Confirm LocalNet isolation/parallel-run behavior: can multiple specs run simultaneously
    against the same LocalNet and frozen workdir, or do they need per-lane workdirs /
    serialization? Record the answer so parallel lanes know the safe execution mode.
@@ -413,14 +413,22 @@ Phase 0 (serial setup, frozen workdir + tracker skeleton)
 
 ## 7. Definition of Done
 
-- [ ] Phase 0 frozen baseline, lane files, and matrix skeleton committed.
-- [ ] All 12 parallel lanes (L1a/L1b/L1c/L2/L3a/L3b/L3c/L4/L5a/L5b/L5c/L6 + L7) complete
+- [x] Phase 0 frozen baseline, lane files, and matrix skeleton committed.
+- [x] All 12 parallel lanes (L1a/L1b/L1c/L2/L3a/L3b/L3c/L4/L5a/L5b/L5c/L6 + L7) complete
       with evidence-backed dossiers.
-- [ ] All 138 test entries mapped to a root-cause ID or explicit expected/environment
+- [x] All 138 test entries mapped to a root-cause ID or explicit expected/environment
       classification in `CAUSE_MATRIX.tsv`.
-- [ ] Unique root causes deduplicated, prioritized, and attributed to owning components,
+- [x] Unique root causes deduplicated, prioritized, and attributed to owning components,
       with expected-vs-bug status and confidence.
-- [ ] Deterministic minimal reproduction commands documented and verified.
-- [ ] `IMPLEMENTATION_PROPOSAL.md` lists fix bundles, dependencies, and parallelizable
+- [x] Deterministic minimal reproduction commands documented and verified.
+- [x] `IMPLEMENTATION_PROPOSAL.md` lists fix bundles, dependencies, and parallelizable
       work for the implementation phase.
-- [ ] Review gate passed; no source or test changes made under this plan.
+- [x] Review gate passed; no source or test changes made under this plan.
+
+## 8. Completion Record
+
+- Investigation completed in commit `1c63670` (`FINDINGS.md`, `CAUSE_MATRIX.tsv`,
+  `MINIMAL_REPROS.md`, `IMPLEMENTATION_PROPOSAL.md`, lane reports, and evidence).
+- Follow-up implementation bundled in `d8bd1ca` and finalized by the reference-harness
+  patch in `65ffb46`; see `IMPLEMENTATION_NOTES.md` for bundle-by-bundle notes,
+  validation results, and the pinned `puya/` submodule commit.

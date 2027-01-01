@@ -49,7 +49,7 @@ field with `too many application args`.
   `pushbytes 0x0022; ...; concat` before the selector; reference TEAL lines
   3245-3265, 3365-3400).
 - **Comparison evidence:**
-  - `planning/akita_reference_triage/EVIDENCE/L1c-other-args/block11-raffle-child-appargs.md`
+  - `planning/completed/akita_reference_triage/EVIDENCE/L1c-other-args/block11-raffle-child-appargs.md`
     contains the full TEAL/source/ref excerpts and counts (ours 17 vs reference 16).
   - puya-rs source `tests/puya_parity/akita_raffle_collectible/akita_raffle_factory/src/lib.rs:189-214`
     has 17 `field_application_args` calls (selector + 16), bypassing `AbiCall` /
