@@ -16,6 +16,11 @@ use rustc_middle::ty::{self, Ty, TyCtxt, TypingEnv, UintTy};
 use crate::attrs;
 use crate::contract_traits;
 
+/// ARC-56 `compilerInfo` emitted for every artifact, matching the reference consumer
+/// (`release-manifest.mjs`) and the pinned Puya release.
+const COMPILER_NAME: &str = "puya";
+const COMPILER_VERSION: (u32, u32, u32) = (5, 10, 1);
+
 /// Structured ARC-56 type reference.
 ///
 /// `abi_type` is always the fully expanded canonical ARC-4 ABI type (structs nested inside
@@ -185,6 +190,7 @@ struct StorageKeyMeta {
     key_b64: String,
     key_ty: String,
     value_ty: String,
+    desc: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -193,6 +199,7 @@ struct StorageMapMeta {
     prefix_b64: String,
     key_ty: String,
     value_ty: String,
+    desc: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -281,6 +288,7 @@ impl StorageMetaCollector {
         key_ty: String,
         value_ty: String,
         state_path: &str,
+        desc: Option<String>,
     ) {
         self.check_unique_field_name(&field_name, state_path);
         let seen = match section {
@@ -301,6 +309,7 @@ impl StorageMetaCollector {
             key_b64: base64_encode(raw_key.as_bytes()),
             key_ty,
             value_ty,
+            desc: desc.filter(|d| !d.trim().is_empty()),
         };
         match section {
             StorageSection::Global => self.global_keys.push(meta),
@@ -318,6 +327,7 @@ impl StorageMetaCollector {
         key_ty: String,
         value_ty: String,
         state_path: &str,
+        desc: Option<String>,
     ) {
         self.check_unique_field_name(&field_name, state_path);
         let seen = match section {
@@ -338,6 +348,7 @@ impl StorageMetaCollector {
             prefix_b64: base64_encode(raw_prefix.as_bytes()),
             key_ty,
             value_ty,
+            desc: desc.filter(|d| !d.trim().is_empty()),
         };
         match section {
             StorageSection::Global => self.global_maps.push(meta),
@@ -346,6 +357,7 @@ impl StorageMetaCollector {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn record_storage_attr<'tcx>(
         &mut self,
         tcx: TyCtxt<'tcx>,
@@ -354,6 +366,7 @@ impl StorageMetaCollector {
         field_ty: Ty<'tcx>,
         default_key_type: &str,
         state_path: &str,
+        doc: Option<String>,
     ) {
         let ty::Adt(_, gen_args) = field_ty.kind() else {
             return;
@@ -382,6 +395,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -407,6 +421,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -428,6 +443,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -449,6 +465,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -468,6 +485,7 @@ impl StorageMetaCollector {
                     key_ty,
                     value_ty,
                     state_path,
+                    doc.clone(),
                 );
             }
             "box" => {
@@ -487,6 +505,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -508,6 +527,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -528,6 +548,7 @@ impl StorageMetaCollector {
                         key_ty,
                         value_ty,
                         state_path,
+                        doc.clone(),
                     );
                 }
             }
@@ -567,6 +588,7 @@ impl StorageMetaCollector {
                 typing_env,
                 tcx.type_of(field.did).instantiate_identity(),
             );
+            let field_doc = attrs::doc_comment(tcx, field.did);
             for s_attr in field_storage_attrs {
                 self.record_storage_attr(
                     tcx,
@@ -575,6 +597,7 @@ impl StorageMetaCollector {
                     field_ty,
                     default_key_type,
                     &struct_path,
+                    field_doc.clone(),
                 );
             }
         }
@@ -799,6 +822,7 @@ pub fn emit_arc56_json<'tcx>(
         if let Some(discovered) = &discovered_traits {
             for record in discovered.state_records() {
                 for entry in &record.storage {
+                    let doc = attrs::doc_comment(tcx, entry.getter_def_id);
                     collector.record_storage_attr(
                         tcx,
                         &mut ctx,
@@ -806,6 +830,7 @@ pub fn emit_arc56_json<'tcx>(
                         entry.field_ty,
                         &default_key_type,
                         &entry.trait_path,
+                        doc,
                     );
                 }
             }
@@ -1032,6 +1057,14 @@ pub fn emit_arc56_json<'tcx>(
         json_string_array(&bare_call)
     )
     .unwrap();
+    writeln!(out, "  \"compilerInfo\": {{").unwrap();
+    writeln!(out, "    \"compiler\": \"{}\",", COMPILER_NAME).unwrap();
+    writeln!(out, "    \"compilerVersion\": {{").unwrap();
+    writeln!(out, "      \"major\": {},", COMPILER_VERSION.0).unwrap();
+    writeln!(out, "      \"minor\": {},", COMPILER_VERSION.1).unwrap();
+    writeln!(out, "      \"patch\": {}", COMPILER_VERSION.2).unwrap();
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "  }},").unwrap();
     write_events_array(&mut out, "  ", &contract_events, true);
     if let Some(ss) = scratch_slots {
         writeln!(
@@ -1105,15 +1138,19 @@ fn write_storage_keys(out: &mut String, section: &str, keys: &[StorageKeyMeta], 
     writeln!(out, "      \"{section}\": {{").unwrap();
     for (i, k) in keys.iter().enumerate() {
         let item_comma = if i + 1 < keys.len() { "," } else { "" };
-        writeln!(
+        write!(
             out,
-            "        \"{}\": {{ \"key\": \"{}\", \"keyType\": \"{}\", \"valueType\": \"{}\" }}{item_comma}",
+            "        \"{}\": {{ \"key\": \"{}\", \"keyType\": \"{}\", \"valueType\": \"{}\"",
             json_escape(&k.name),
             json_escape(&k.key_b64),
             json_escape(&k.key_ty),
             json_escape(&k.value_ty)
         )
         .unwrap();
+        if let Some(desc) = &k.desc {
+            write!(out, ", \"desc\": \"{}\"", json_escape(desc)).unwrap();
+        }
+        writeln!(out, " }}{item_comma}").unwrap();
     }
     writeln!(out, "      }}{comma}").unwrap();
 }
@@ -1127,15 +1164,19 @@ fn write_storage_maps(out: &mut String, section: &str, maps: &[StorageMapMeta], 
     writeln!(out, "      \"{section}\": {{").unwrap();
     for (i, m) in maps.iter().enumerate() {
         let item_comma = if i + 1 < maps.len() { "," } else { "" };
-        writeln!(
+        write!(
             out,
-            "        \"{}\": {{ \"prefix\": \"{}\", \"keyType\": \"{}\", \"valueType\": \"{}\" }}{item_comma}",
+            "        \"{}\": {{ \"prefix\": \"{}\", \"keyType\": \"{}\", \"valueType\": \"{}\"",
             json_escape(&m.name),
             json_escape(&m.prefix_b64),
             json_escape(&m.key_ty),
             json_escape(&m.value_ty)
         )
         .unwrap();
+        if let Some(desc) = &m.desc {
+            write!(out, ", \"desc\": \"{}\"", json_escape(desc)).unwrap();
+        }
+        writeln!(out, " }}{item_comma}").unwrap();
     }
     writeln!(out, "      }}{comma}").unwrap();
 }

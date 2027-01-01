@@ -614,6 +614,30 @@ impl<P: puya_sdk::BoxResizeHook> puya_sdk::BoxResizeHook for {hook_name}<P> {{
         ));
     }
 
+    // Six-field structs are commonly reused configuration/tuple payloads where the
+    // generated ARC-4 head/tail layout validation + encode/decode bodies expand to a
+    // large amount of repeated instruction sequences. Keep those codec methods as real
+    // subroutines instead of `#[inline(always)]` so Rust MIR does not clone the whole
+    // codec into every call site. Smaller structs stay inline to avoid call-frame
+    // overhead, and larger/complex structs stay inline because outlining them adds
+    // runtime call/argument overhead that can push large deployment/action paths over
+    // their opcode budget.
+    let outline_codec = n == 6;
+    let enc_attr = if outline_codec {
+        "#[inline(never)]"
+    } else {
+        "#[inline(always)]"
+    };
+    let dec_attr = if outline_codec {
+        "#[inline(never)]"
+    } else {
+        "#[inline(always)]"
+    };
+    let val_attr = if outline_codec {
+        "#[inline(never)]"
+    } else {
+        "#[inline(always)]"
+    };
     let impls = format!(
         r#"
 impl {name_str} {{
@@ -655,7 +679,7 @@ impl puya_sdk::Arc4Codec for {name_str} {{
     const FIXED_LEN: u64 = if Self::IS_DYNAMIC {{ 0 }} else {{ {name_str}::HEAD_LEN }};
     const IS_BOOL: bool = false;
 
-    #[inline(always)]
+    {enc_attr}
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_encode(self) -> puya_sdk::Bytes {{
         puya_sdk::intrinsics::arc4_encode_bridge(self)
@@ -668,7 +692,7 @@ impl puya_sdk::Arc4Codec for {name_str} {{
         <Self as puya_sdk::Arc4Codec>::arc4_decode_unchecked(bytes)
     }}
 
-    #[inline(always)]
+    {dec_attr}
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_decode_unchecked(bytes: puya_sdk::Bytes) -> Self {{
         puya_sdk::intrinsics::arc4_decode_bridge::<Self>(bytes)
@@ -680,7 +704,7 @@ impl puya_sdk::Arc4Codec for {name_str} {{
 {default_struct_fields}        }}
     }}
 
-    #[inline(always)]
+    {val_attr}
     #[allow(unused_assignments, unused_mut, unused_variables)]
     fn arc4_validate(bytes: puya_sdk::Bytes) {{
         let __total_len = bytes.len();
@@ -3306,10 +3330,15 @@ fn emit_single_method_route_inner(
     emit_never_return(code, m, return_bool, add_never_return, indent);
 }
 
-fn emit_standard_trait_fallback(code: &mut String, contract_name: &str, indent: &str) {
+fn emit_standard_trait_dispatch_check(code: &mut String, contract_name: &str, indent: &str) {
     code.push_str(&format!(
-        "{indent}{{ let mut __puya_traits_self = {contract_name}::__puya_init(); if puya_sdk::intrinsics::__puya_contract_traits_dispatch::<{contract_name}>(&mut __puya_traits_self, puya_sdk::tx::app_arg(0)) {{ return 1; }} puya_sdk::abort(); }}\n"
+        "{indent}{{ let mut __puya_traits_self = {contract_name}::__puya_init(); if puya_sdk::intrinsics::__puya_contract_traits_dispatch::<{contract_name}>(&mut __puya_traits_self, puya_sdk::tx::app_arg(0)) {{ return 1; }} }}\n"
     ));
+}
+
+fn emit_standard_trait_fallback(code: &mut String, contract_name: &str, indent: &str) {
+    emit_standard_trait_dispatch_check(code, contract_name, indent);
+    code.push_str(&format!("{indent}puya_sdk::abort();\n"));
 }
 
 fn emit_bool_trait_fallback(code: &mut String, contract_name: &str, indent: &str) {
@@ -3408,6 +3437,7 @@ fn emit_oc_group_dispatch(
     use_self_ref: bool,
     return_bool: bool,
     add_never_return: bool,
+    emit_fail: bool,
     indent: &str,
     selector: DispatchSelector<'_>,
 ) {
@@ -3436,7 +3466,7 @@ fn emit_oc_group_dispatch(
             use_self_ref,
             return_bool,
             add_never_return,
-            only_allow,
+            only_allow && emit_fail,
             indent,
             selector,
         );
@@ -3455,22 +3485,38 @@ fn emit_oc_group_dispatch(
                 use_self_ref,
                 return_bool,
                 add_never_return,
-                true,
+                emit_fail,
                 &inner_indent,
                 selector,
             );
-            code.push_str(&format!("{indent}}}\n"));
-            emit_bucket_dispatch(
-                code,
-                contract_name,
-                &disallow,
-                use_self_ref,
-                return_bool,
-                add_never_return,
-                true,
-                indent,
-                selector,
-            );
+            if emit_fail {
+                code.push_str(&format!("{indent}}}\n"));
+                emit_bucket_dispatch(
+                    code,
+                    contract_name,
+                    &disallow,
+                    use_self_ref,
+                    return_bool,
+                    add_never_return,
+                    true,
+                    indent,
+                    selector,
+                );
+            } else {
+                code.push_str(&format!("{indent}}} else {{\n"));
+                emit_bucket_dispatch(
+                    code,
+                    contract_name,
+                    &disallow,
+                    use_self_ref,
+                    return_bool,
+                    add_never_return,
+                    false,
+                    &inner_indent,
+                    selector,
+                );
+                code.push_str(&format!("{indent}}}\n"));
+            }
         }
         (false, true) => {
             if return_bool {
@@ -3489,7 +3535,7 @@ fn emit_oc_group_dispatch(
                 use_self_ref,
                 return_bool,
                 add_never_return,
-                true,
+                emit_fail,
                 indent,
                 selector,
             );
@@ -3511,13 +3557,13 @@ fn emit_oc_group_dispatch(
                 use_self_ref,
                 return_bool,
                 add_never_return,
-                true,
+                emit_fail,
                 indent,
                 selector,
             );
         }
         (true, true) => {
-            if allow.is_empty() {
+            if allow.is_empty() && emit_fail {
                 emit_router_dispatch_fail(code, contract_name, return_bool, indent);
             }
         }
@@ -3557,8 +3603,10 @@ fn emit_special_oc_group_route(
 /// Emits grouped ARC-4 ABI selector dispatch for non-bool standard contract routers.
 ///
 /// Methods are grouped by allowed `OnCompletion` actions. Non-default OC groups are routed
-/// explicitly by selector before the shared default `NoOp` guard; the default group hoists
-/// one `OnCompletion` check and splits create/call dispatch once.
+/// explicitly by selector before the shared default `NoOp` guard. The default group's
+/// explicit methods dispatch only when the default OC matches, then trait dispatch runs
+/// once before the default OC assertion/abort so trait-contributed non-default
+/// `OnCompletion` routes are reachable while explicit default overrides still win.
 #[allow(clippy::too_many_arguments)]
 fn emit_grouped_abi_dispatch(
     code: &mut String,
@@ -3593,11 +3641,23 @@ fn emit_grouped_abi_dispatch(
     }
 
     let Some(default_idx) = default_idx else {
+        emit_standard_trait_dispatch_check(code, contract_name, indent);
         code.push_str(&format!("{indent}puya_sdk::abort();\n"));
         return;
     };
     let default_group = &groups[default_idx];
-    emit_oc_assert(code, &default_group.on_completions, indent);
+    // Keep explicit default (NoOp) selector dispatch ahead of trait dispatch for default
+    // calls so explicit overrides win, but let trait-contributed non-default `OnCompletion`
+    // routes run before the default `NoOp` assertion traps.
+    code.push_str(&format!(
+        "{indent}let __puya_default_oc = puya_sdk::tx::on_completion();\n"
+    ));
+    let default_oc_cond = generate_oc_condition_with_expr(
+        "__puya_default_oc",
+        &default_group.on_completions,
+    );
+    code.push_str(&format!("{indent}if {default_oc_cond} {{\n"));
+    let inner_indent = format!("{indent}    ");
     emit_oc_group_dispatch(
         code,
         contract_name,
@@ -3605,9 +3665,14 @@ fn emit_grouped_abi_dispatch(
         use_self_ref,
         false,
         false,
-        indent,
+        false,
+        &inner_indent,
         selector,
     );
+    code.push_str(&format!("{indent}}}\n"));
+    emit_standard_trait_dispatch_check(code, contract_name, indent);
+    code.push_str(&format!("{indent}puya_sdk::assert({default_oc_cond});\n"));
+    code.push_str(&format!("{indent}puya_sdk::abort();\n"));
 }
 
 /// Emits grouped dispatch for a contract trait's default dispatcher.
@@ -3675,6 +3740,7 @@ pub(crate) fn emit_interface_abi_dispatch(
         code,
         contract_name,
         &default_group.methods,
+        true,
         true,
         true,
         true,

@@ -393,9 +393,8 @@ impl RafflePlugin {
                     sender,
                     principalAbi,
                 );
-                emit_payment(true, sender, receiver, amount + mbr);
                 emit_gate_call(
-                    false,
+                    true,
                     true,
                     sender,
                     gate,
@@ -404,6 +403,7 @@ impl RafflePlugin {
                     self.gateID(AppId(appId)),
                     args.arc4_encode(),
                 );
+                emit_payment(false, sender, receiver, amount + mbr);
                 if principalAbi {
                     emit_app_call(
                         false,
@@ -532,9 +532,8 @@ impl RafflePlugin {
                     sender,
                     principalAbi,
                 );
-                emit_payment(true, sender, receiver, amount);
                 emit_gate_call(
-                    false,
+                    true,
                     true,
                     sender,
                     gate,
@@ -543,6 +542,7 @@ impl RafflePlugin {
                     self.gateID(AppId(appId)),
                     args.arc4_encode(),
                 );
+                emit_payment(false, sender, receiver, amount);
                 if principalAbi {
                     emit_app_call(
                         false,

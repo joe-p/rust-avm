@@ -265,6 +265,7 @@ impl Marketplace {
         let childVersion = self.child_contract_version().value();
         let dao = self.akita_dao().value();
         let escrow = self.akita_dao_escrow().value();
+        let tail = (prizeAmount, sellerReferrer, float);
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_global_num_uint(13);
@@ -291,9 +292,7 @@ impl Marketplace {
         itxn::field_application_args(childVersion.arc4_encode());
         itxn::field_application_args(dao.arc4_encode());
         itxn::field_application_args(escrow.arc4_encode());
-        itxn::field_application_args(prizeAmount.arc4_encode());
-        itxn::field_application_args(sellerReferrer.as_bytes());
-        itxn::field_application_args(float.arc4_encode());
+        itxn::field_application_args(tail.arc4_encode());
         itxn::field_fee(0);
         itxn::submit();
         itxn::created_application_id().0

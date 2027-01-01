@@ -1016,7 +1016,7 @@ impl Staking {
         logged_assert!(self.app_stakes.exists(key), "errSnex");
 
         self.app_stakes.delete(key);
-        AbiPayment::new(global::current_application_address(), APP_STAKES_MBR).submit();
+        AbiPayment::new(global::caller_application_address(), APP_STAKES_MBR).submit();
     }
 
     // READ ONLY METHODS --------------------------------------------------------------------

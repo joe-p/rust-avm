@@ -813,6 +813,7 @@ pub fn lower_intrinsic<'tcx>(
 
         // --- High-level ARC-4 array aggregate bridge ---
         "arc4_array_extract_bridge"
+        | "arc4_array_body_extract_bridge"
         | "arc4_bool_array_extract_bridge"
         | "arc4_array_replace_bridge"
         | "arc4_bool_array_replace_bridge"
@@ -845,7 +846,9 @@ pub fn lower_intrinsic<'tcx>(
             };
             let element_encoding = (**element_encoding).clone();
             match name {
-                "arc4_array_extract_bridge" | "arc4_bool_array_extract_bridge" => {
+                "arc4_array_extract_bridge"
+                | "arc4_array_body_extract_bridge"
+                | "arc4_bool_array_extract_bridge" => {
                     let is_bool = name == "arc4_bool_array_extract_bridge";
                     let mut args = resolved_args.into_iter();
                     let data = args.next().ok_or_else(|| {
@@ -865,9 +868,21 @@ pub fn lower_intrinsic<'tcx>(
                     } else {
                         IrType::encoded(element_encoding)
                     };
+                    let base_encoding = if name == "arc4_array_body_extract_bridge" {
+                        match array_encoding.clone() {
+                            Encoding::Array { element, size, .. } => Encoding::Array {
+                                element,
+                                size,
+                                length_header: false,
+                            },
+                            other => other,
+                        }
+                    } else {
+                        array_encoding
+                    };
                     let kind = IrNodeKind::ExtractValue {
                         base: Box::new(data),
-                        base_type: IrType::encoded(array_encoding),
+                        base_type: IrType::encoded(base_encoding),
                         indexes: vec![IndexValue::Value(Box::new(idx))],
                         check_bounds: false,
                         ir_type: extracted_type,

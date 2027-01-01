@@ -60,6 +60,11 @@ pub struct CollectibleVariations {
 
 #[puya_sdk::contract(name = "CollectibleVariations")]
 impl CollectibleVariations {
+    #[puya_sdk::init]
+    pub fn init(&mut self) {
+        self.revision.set(0);
+    }
+
     #[puya_sdk::method(create = "require")]
     pub fn create(&self, metaApp: u64, metaTreeType: u64) {
         logged_assert!(metaApp != 0 && metaTreeType != 0, "errCvBa");
@@ -1012,7 +1017,7 @@ impl CollectibleVariations {
         }
         if mode == CV_WRITER_SET_META {
             logged_assert!(
-                set.extract(1, 33) != Bytes::bzero(32),
+                set.extract(1, 32) != Bytes::bzero(32),
                 "errCvBa"
             );
         }
@@ -1039,7 +1044,7 @@ impl CollectibleVariations {
 
         if wasMeta && isMeta {
             if before != after {
-                __puya_client_AkitaCollectibleVariationsAbi::update_root(meta, name, FixedBytes::<32>::from_bytes(after.extract(1, 33)))
+                __puya_client_AkitaCollectibleVariationsAbi::update_root(meta, name, FixedBytes::<32>::from_bytes(after.extract(1, 32)))
                     .fee(InnerTxnFee::Pooled)
                     .submit();
             }
@@ -1050,7 +1055,7 @@ impl CollectibleVariations {
             AbiCall::new(meta, puya_sdk::arc4::method_selector(<AkitaCollectibleVariationsAbiMarker as AkitaCollectibleVariationsAbi>::add_root))
                 .args((
                     name,
-                    FixedBytes::<32>::from_bytes(after.extract(1, 33)),
+                    FixedBytes::<32>::from_bytes(after.extract(1, 32)),
                     self.meta_tree_type.get(),
                 ))
                 .txns((AbiPayment::new(metaAddr, cost),))
@@ -1425,8 +1430,8 @@ impl CollectibleVariations {
 #[allow(dead_code, non_snake_case)]
 #[puya_sdk::contract]
 pub trait AkitaCollectibleVariationsAbi {
-    #[puya_sdk::method(name = "get_asset_config")]
-    fn get_asset_config(&self, arg0: u64) -> (u64, u32, bool, puya_sdk::String, puya_sdk::String, puya_sdk::String, puya_sdk::Bytes, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address);
+    #[puya_sdk::method(name = "get_asset_config", resource_encoding = "index")]
+    fn get_asset_config(&self, asset: puya_sdk::AssetId) -> (u64, u32, bool, puya_sdk::String, puya_sdk::String, puya_sdk::String, puya_sdk::Bytes, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address);
     #[puya_sdk::method(name = "verify")]
     fn verify(&self, arg0: puya_sdk::Address, arg1: puya_sdk::String, arg2: puya_sdk::FixedBytes<32>, arg3: puya_sdk::DynamicArray<puya_sdk::FixedBytes<32>>, arg4: u64) -> bool;
     #[puya_sdk::method(name = "admit")]

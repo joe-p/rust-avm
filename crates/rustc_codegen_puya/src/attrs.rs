@@ -20,6 +20,65 @@ pub fn doc_aliases<'tcx>(tcx: TyCtxt<'tcx>, def_id: DefId) -> Vec<String> {
     out
 }
 
+/// Extracts the text of Rust doc comments attached to `def_id`.
+///
+/// Consecutive `///` / `#[doc = "..."]` fragments are joined with newlines, common leading
+/// indentation is stripped, and surrounding blank lines are trimmed. Returns `None` when there
+/// is no non-empty documentation.
+pub fn doc_comment(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
+    let attrs = rustc_attr_ir::HasAttrs::get_attrs(def_id, &tcx);
+    let mut fragments: Vec<&str> = Vec::new();
+    for attr in attrs {
+        if let rustc_attr_ir::Attribute::Parsed(rustc_attr_ir::AttributeKind::DocComment {
+            comment,
+            ..
+        }) = attr
+        {
+            fragments.push(comment.as_str());
+        }
+    }
+    if fragments.is_empty() {
+        return None;
+    }
+    let joined = fragments.join("\n");
+    let lines: Vec<&str> = joined.lines().map(str::trim_end).collect();
+    let mut start = 0;
+    let mut end = lines.len();
+    while start < end && lines[start].trim().is_empty() {
+        start += 1;
+    }
+    while end > start && lines[end - 1].trim().is_empty() {
+        end -= 1;
+    }
+    let lines = &lines[start..end];
+    if lines.is_empty() {
+        return None;
+    }
+    let min_indent = lines
+        .iter()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.len() - line.trim_start_matches([' ', '\t']).len())
+        .min()
+        .unwrap_or(0);
+    let normalized: Vec<&str> = lines
+        .iter()
+        .map(|line| {
+            if line.trim().is_empty() {
+                ""
+            } else {
+                &line[min_indent.min(line.len())..]
+            }
+        })
+        .collect();
+    let text = normalized.join("\n");
+    let text = text.trim();
+    if text.is_empty() {
+        None
+    } else {
+        Some(text.to_string())
+    }
+}
+
 /// Returns the intrinsic name if `def_id` is marked with `#[puya_macros::intrinsic("...")]`.
 pub fn intrinsic_name(tcx: TyCtxt<'_>, def_id: DefId) -> Option<String> {
     doc_aliases(tcx, def_id)

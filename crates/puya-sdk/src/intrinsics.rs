@@ -134,6 +134,11 @@ pub fn arc4_array_extract_bridge<A>(_data: Bytes, _idx: u64) -> Bytes {
     unreachable!()
 }
 
+#[puya_macros::intrinsic("arc4_array_body_extract_bridge")]
+pub fn arc4_array_body_extract_bridge<A>(_body: Bytes, _idx: u64) -> Bytes {
+    unreachable!()
+}
+
 #[puya_macros::intrinsic("arc4_bool_array_extract_bridge")]
 pub fn arc4_bool_array_extract_bridge<A>(_data: Bytes, _idx: u64) -> bool {
     unreachable!()

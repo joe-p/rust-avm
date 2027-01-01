@@ -45,6 +45,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from reference_harness_patches import apply_reference_harness_patches
+
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "tests/puya_parity/manifest.tsv"
 EMIT_ROOT = ROOT / "target/test-out/puya_parity"
@@ -91,10 +93,50 @@ def substitute_template_vars(teal: str, template_variables: dict) -> str:
     return teal
 
 
+def _reference_git_dir() -> Path:
+    """Resolve the pinned reference submodule's gitdir without modifying it."""
+    dotgit = REF_REPO / ".git"
+    if dotgit.is_dir():
+        return dotgit
+    if not dotgit.is_file():
+        raise SystemExit(f"reference repo has no git metadata: {dotgit}")
+    raw = dotgit.read_text().strip()
+    prefix = "gitdir:"
+    if not raw.startswith(prefix):
+        raise SystemExit(f"unexpected git pointer in {dotgit}: {raw!r}")
+    gitdir = Path(raw[len(prefix):].strip())
+    if not gitdir.is_absolute():
+        gitdir = (REF_REPO / gitdir).resolve()
+    return gitdir
+
+
+def ensure_workdir_git() -> None:
+    """Give the copied reference repo valid git metadata for ``git ls-files``.
+
+    The reference repo is a submodule whose ``.git`` pointer resolves relative to
+    the submodule checkout, which is invalid in the copied workdir. Recreate a
+    minimal git repo in the workdir and copy only the reference index so tracked
+    paths (e.g. ``projects/akita-plugin/*.ts``) are reported without touching the
+    read-only submodule.
+    """
+    ref_index = _reference_git_dir() / "index"
+    if not ref_index.is_file():
+        raise SystemExit(f"reference gitdir has no index: {ref_index}")
+    work_git = WORKDIR / ".git"
+    if work_git.is_file() or work_git.is_symlink():
+        work_git.unlink()
+    subprocess.run(["git", "init", "-q"], cwd=WORKDIR, check=True)
+    dst_index = WORKDIR / ".git/index"
+    if not dst_index.exists() or dst_index.read_bytes() != ref_index.read_bytes():
+        shutil.copyfile(ref_index, dst_index)
+
+
 def ensure_workdir() -> None:
     if not WORKDIR.exists():
         print(f"Copying reference repo to {WORKDIR} ...")
         shutil.copytree(REF_REPO, WORKDIR, ignore=shutil.ignore_patterns("node_modules", ".git"))
+    ensure_workdir_git()
+    apply_reference_harness_patches(WORKDIR)
     if not (WORKDIR / "node_modules").exists():
         print("Installing reference npm dependencies ...")
         subprocess.run(

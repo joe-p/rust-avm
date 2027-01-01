@@ -120,6 +120,21 @@ impl FeeGeneratorState for Raffle {}
     name = "Raffle",
 )]
 impl Raffle {
+    #[puya_sdk::init]
+    pub fn init_state(&mut self) {
+        self.entry_count.set(0);
+        self.ticket_count.set(0);
+        self.winning_ticket.set(0);
+        self.prize_claimed.set(0);
+        self.vrf_failure_count.set(0);
+        self.entry_id.set(0);
+        self.weights_box_count.set(0);
+        self.refund_mbr_cursor.set(0);
+        self.raffle_round.set(0);
+        self.min_entries.set(0);
+        self.failed.set(0);
+    }
+
     // ---- PRIVATE HELPERS ----
 
     fn entry_deposit(&self) -> u64 {

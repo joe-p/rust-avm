@@ -187,6 +187,7 @@ impl RaffleFactory {
         AbiPayment::new(app_address_of(escrow_app), fees.raffleCreationFee).submit();
 
         let clearProgram = Bytes::from_slice(RaffleChild::CLEAR_STATE_PROGRAM);
+        let tail = (self.akita_dao_escrow().get(), sellerReferrer);
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_application_args(Bytes::from_slice(RaffleChild::METHOD_CREATE));
@@ -210,8 +211,7 @@ impl RaffleFactory {
         itxn::field_application_args(gateID.arc4_encode());
         itxn::field_application_args(marketplace.arc4_encode());
         itxn::field_application_args(self.akita_dao().get().arc4_encode());
-        itxn::field_application_args(self.akita_dao_escrow().get().arc4_encode());
-        itxn::field_application_args(sellerReferrer.arc4_encode());
+        itxn::field_application_args(tail.arc4_encode());
         let mut chunk_i: u64 = 0;
         while chunk_i < 4 {
             itxn::field_approval_program_pages(self.child_approval_chunk(chunk_i));
@@ -376,7 +376,7 @@ impl RaffleFactory {
         let balanceBefore: u64 = current.balance();
         let minBefore: u64 = current.min_balance();
         let funder = get_funder(appId);
-        AbiCall::new(AppId(appId), RaffleChild::METHOD_DELETEAPPLICATION).submit();
+        AbiCall::new(AppId(appId), RaffleChild::METHOD_DELETEAPPLICATION).on_delete().submit();
         let _ = self.refund_released(
             funder.account,
             funder.amount,

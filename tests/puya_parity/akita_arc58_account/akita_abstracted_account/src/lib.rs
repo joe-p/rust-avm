@@ -87,6 +87,11 @@ fn is_on_cooldown(epochRef: u64, lastCalled: u64, cooldown: u64) -> bool {
 
 #[puya_sdk::contract(name = "AbstractedAccount")]
 impl AbstractedAccount {
+    #[puya_sdk::init]
+    pub fn init_state(&mut self) {
+        self.rekey_index.set(0);
+    }
+
     // ------------------------------------------------------------------------
     // Private helpers
     // ------------------------------------------------------------------------

@@ -71,6 +71,14 @@ expression: arc56
     }
   },
   "bareActions": { "create": ["NoOp"], "call": [] },
+  "compilerInfo": {
+    "compiler": "puya",
+    "compilerVersion": {
+      "major": 5,
+      "minor": 10,
+      "patch": 1
+    }
+  },
   "events": [],
   "templateVariables": {}
 }

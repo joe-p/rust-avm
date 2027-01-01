@@ -27,10 +27,13 @@ pub struct Meta {
     policy_writer: GlobalState<u64>,
     // The shared fee-generator base state (`version`, `akitaDAO`, `akitaDAOEscrow`)
     // comes from the `FeeGeneratorState` trait implemented below.
+    /// the types (intents) of merkle trees that exist
     #[state(key_prefix = "t")]
     types: BoxMap<u64, TypesValue>,
+    /// the merkle roots we want to attach data to
     #[state(key_prefix = "r")]
     roots: BoxMap<Bytes, RootValue>,
+    /// One value store for arbitrary keys and Merkle-attached metadata.
     #[state(key_prefix = "m")]
     records: BoxMap<Bytes, MetaRecordValue>,
 }
@@ -111,7 +114,9 @@ impl Meta {
 
     fn currentRecordRevision(&self, id: Bytes) -> u64 {
         if self.records.exists(id) {
-            self.records.get(id).revision
+            // Records may be larger than the 4096-byte box_get limit; only the 8-byte
+            // revision prefix is needed (matches reference box_extract 0 8).
+            self.records.read_at::<u64>(id, 0)
         } else {
             0
         }

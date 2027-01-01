@@ -542,7 +542,8 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
         } else if N > 0 && T::IS_DYNAMIC {
             T::arc4_decode_unchecked(dyn_body_get(self.data, N as u64, idx))
         } else {
-            intrinsics::assert(idx < N as u64);
+            // `arc4_array_extract_bridge` lowers to `extract3`, which traps on an
+            // out-of-bounds element index, so no separate bounds assertion is needed.
             intrinsics::arc4_decode_bridge::<T>(
                 intrinsics::arc4_array_extract_bridge::<Self>(self.data, idx),
             )
@@ -1131,9 +1132,14 @@ impl<T: Arc4Codec> Array<T> {
         } else if T::IS_DYNAMIC {
             T::arc4_decode_unchecked(dyn_array_get(self.data, idx))
         } else {
-            intrinsics::assert(idx < self.len());
+            // `arc4_array_body_extract_bridge` lowers to `extract3` on the body after
+            // the 2-byte length header, which traps on out-of-bounds element indexes
+            // and avoids recomputing the `+ 2` header offset at every access.
             intrinsics::arc4_decode_bridge::<T>(
-                intrinsics::arc4_array_extract_bridge::<Self>(self.data, idx),
+                intrinsics::arc4_array_body_extract_bridge::<Self>(
+                    self.data.extract_from(2),
+                    idx,
+                ),
             )
         }
     }
