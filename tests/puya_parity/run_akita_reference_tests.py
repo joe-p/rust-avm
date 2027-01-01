@@ -45,7 +45,6 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from reference_harness_patches import apply_reference_harness_patches
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "tests/puya_parity/manifest.tsv"
@@ -55,6 +54,8 @@ REF_PUYA = ROOT / "tests/references/puya"
 ORIG_ARTIFACTS = REF_REPO / "projects/akita-sc/smart_contracts/artifacts"
 WORKDIR = ROOT / "target/akita-ref-tests"
 COPY_ARTIFACTS = WORKDIR / "projects/akita-sc/smart_contracts/artifacts"
+
+REFERENCE_TESTS_PATCH = ROOT / "tests/puya_parity/akita_reference_tests.patch"
 
 ALGOD_URL = os.environ.get("ALGOD_URL", "http://localhost:4001").rstrip("/")
 ALGOD_TOKEN = os.environ.get(
@@ -131,12 +132,70 @@ def ensure_workdir_git() -> None:
         shutil.copyfile(ref_index, dst_index)
 
 
+def _patch_targets() -> list[str]:
+    """Return the workdir-relative file paths modified by the reference tests patch."""
+    targets: list[str] = []
+    for line in REFERENCE_TESTS_PATCH.read_text().splitlines():
+        if line.startswith("+++ b/"):
+            rel = line[len("+++ b/"):].strip()
+            if rel and rel not in targets:
+                targets.append(rel)
+    if not targets:
+        raise SystemExit(f"reference tests patch has no target files: {REFERENCE_TESTS_PATCH}")
+    return targets
+
+
+def _git_apply(patch_args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "apply", "-p1", "--whitespace=nowarn", *patch_args],
+        cwd=WORKDIR,
+        text=True,
+        capture_output=True,
+    )
+
+
+def _reset_patch_targets(targets: list[str]) -> None:
+    """Restore patch targets from the read-only reference checkout before applying."""
+    for rel in targets:
+        src = REF_REPO / rel
+        dst = WORKDIR / rel
+        if not src.is_file():
+            raise SystemExit(f"reference tests patch target missing from reference repo: {src}")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+
+
+def apply_reference_tests_patch() -> None:
+    """Apply the committed unified diff patch to the throwaway workdir copy."""
+    if not REFERENCE_TESTS_PATCH.is_file():
+        raise SystemExit(f"missing reference tests patch: {REFERENCE_TESTS_PATCH}")
+    targets = _patch_targets()
+    # Already applied (common when reusing an existing workdir): reverse-check succeeds.
+    if _git_apply(["--reverse", "--check", str(REFERENCE_TESTS_PATCH)]).returncode == 0:
+        print(
+            f"Reference tests patch already applied to {WORKDIR} "
+            f"({len(targets)} files)"
+        )
+        return
+    # If the workdir carries an older/partial harness patch, restore only the patch targets from
+    # the pinned reference checkout first; generated artifacts/build outputs are left untouched.
+    if _git_apply(["--check", str(REFERENCE_TESTS_PATCH)]).returncode != 0:
+        _reset_patch_targets(targets)
+    result = _git_apply([str(REFERENCE_TESTS_PATCH)])
+    if result.returncode != 0:
+        raise SystemExit(
+            f"failed to apply reference tests patch {REFERENCE_TESTS_PATCH}: "
+            f"{result.stderr.strip() or result.stdout.strip()}"
+        )
+    print(f"Applied reference tests patch to {WORKDIR} ({len(targets)} files)")
+
+
 def ensure_workdir() -> None:
     if not WORKDIR.exists():
         print(f"Copying reference repo to {WORKDIR} ...")
         shutil.copytree(REF_REPO, WORKDIR, ignore=shutil.ignore_patterns("node_modules", ".git"))
     ensure_workdir_git()
-    apply_reference_harness_patches(WORKDIR)
+    apply_reference_tests_patch()
     if not (WORKDIR / "node_modules").exists():
         print("Installing reference npm dependencies ...")
         subprocess.run(

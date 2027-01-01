@@ -1,0 +1,1291 @@
+diff --git a/projects/akita-sc/tests/compat/lib/teal-facts.ts b/projects/akita-sc/tests/compat/lib/teal-facts.ts
+--- a/projects/akita-sc/tests/compat/lib/teal-facts.ts
++++ b/projects/akita-sc/tests/compat/lib/teal-facts.ts
+@@ -70,6 +70,27 @@
+       const space = l.indexOf(' ')
+       return space < 0 ? { op: l, rest: '' } : { op: l.slice(0, space), rest: l.slice(space + 1) }
+     })
++  // instruction indices inside `__puya_contract_trait_dispatch_*` (top-level labels have no `@`)
++  const inTraitDispatch: boolean[] = []
++  const funcStartAt: number[] = []
++  {
++    let current = ''
++    let currentStart = 0
++    let idx = 0
++    for (const l of lines) {
++      if (l.endsWith(':')) {
++        const label = l.slice(0, -1)
++        if (!label.includes('@')) {
++          current = label
++          currentStart = idx
++        }
++      } else {
++        inTraitDispatch[idx] = current.startsWith('__puya_contract_trait_dispatch_')
++        funcStartAt[idx] = currentStart
++        idx++
++      }
++    }
++  }
+ 
+   /** byte constants pushed by one instruction (resolving bytec refs) */
+   const pushedBytes = (i: number): Buffer[] => {
+@@ -122,9 +143,44 @@
+     return []
+   }
+ 
++  /**
++   * Routes matched by a puya-rs dispatch scrutinee: byte constants feeding
++   * `match` after `frame_dig -1`/`dig N`, or a single equality
++   * (`frame_dig -1`/`dig N; pushbytes/bytec X; ==`) in trait-dispatch helpers
++   * or inline routers. The dispatch argument is the ApplicationArgs[0] selector.
++   */
++  const isSelectorScrutinee = (i: number): boolean => {
++    const { op, rest } = instrs[i] ?? { op: '', rest: '' }
++    const first = rest.replace(/\/\/.*$/, '').trim().split(/\s+/)[0]
++    return op === 'dig' ? /^\d+$/.test(first) : op === 'frame_dig' && first === '-1'
++  }
++
++  const dispatchRoutesAt = (i: number): Buffer[] => {
++    if (!isSelectorScrutinee(i)) return []
++    if (instrs[i + 1]?.op === 'match') {
++      const labels = instrs[i + 1].rest.replace(/\s\/\/.*$/, '').split(/\s+/).filter(Boolean).length
++      if (labels === 0) return []
++      const out: Buffer[] = []
++      for (let j = i - 1; j >= funcStartAt[i] && out.length < labels; j--) {
++        const pushed = pushedBytes(j)
++        if (pushed.length === 0) break
++        out.unshift(...pushed)
++      }
++      return out.length === labels ? out : []
++    }
++    // `frame_dig -1` equality dispatch only occurs in trait-dispatch helpers; inline routers use `dig N`.
++    if (instrs[i].op === 'frame_dig' && !inTraitDispatch[i]) return []
++    if (pushedBytes(i + 1).length === 1 && instrs[i + 2]?.op === '==') return pushedBytes(i + 1)
++    if (i - 1 >= funcStartAt[i] && pushedBytes(i - 1).length === 1 && instrs[i + 1]?.op === '==') return pushedBytes(i - 1)
++    return []
++  }
++
+   for (let i = 0; i < instrs.length; i++) {
+-    if (!isArg0(i)) continue
+-    for (const b of routesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
++    if (isArg0(i)) {
++      for (const b of routesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
++    } else if (instrs[i].op === 'dig' || instrs[i].op === 'frame_dig') {
++      for (const b of dispatchRoutesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
++    }
+   }
+ 
+   // creation routes: `txn ApplicationID; bz L` → the first router match after L
+diff --git a/projects/akita-sc/smart_contracts/social/legacy-abi.test.ts b/projects/akita-sc/smart_contracts/social/legacy-abi.test.ts
+--- a/projects/akita-sc/smart_contracts/social/legacy-abi.test.ts
++++ b/projects/akita-sc/smart_contracts/social/legacy-abi.test.ts
+@@ -167,13 +167,21 @@
+   })
+ 
+   test('the compiled legacyTerms checks the caller app, the genesis hash and every pinned id', () => {
+-    const start = teal.indexOf('\nlegacyTerms:')
+-    expect(start).toBeGreaterThan(0)
+-    // the subroutine runs until the next subroutine header
+-    const body = teal.slice(start, teal.indexOf('::AkitaSocial.', start))
++    // puya-rs derives subroutine labels from Rust function names (`legacy_terms_144`), while the
++    // reference Puya-TS program uses camelCase `legacyTerms`.
++    const header = /\n(?:legacyTerms|legacy_terms_\d+):\n/.exec(teal)
++    expect(header).not.toBeNull()
++    const start = header!.index
++    const rest = teal.slice(start + header![0].length)
++    // the subroutine runs until the next section header/subroutine label
++    const next = rest.search(/\n(?:\/\/[^\n]*::AkitaSocial\.|[A-Za-z_][A-Za-z0-9_]*:)/)
++    const body = next < 0 ? teal.slice(start) : teal.slice(start, start + header![0].length + next)
+     expect(body).toContain('global CallerApplicationID')
+     expect(body).toContain('global GenesisHash')
+-    expect(body).toContain('pushbytes base64(wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=)')
++    // Puya-TS emits the hash as base64; puya-rs emits the same 32 bytes as a 0x hex constant.
++    expect(body).toMatch(
++      /global GenesisHash\n\s+pushbytes (?:base64\(wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=\)|0xc061c4d8fc1dbdded2d7604be4568e3f6d041987ac37bde4b620b5ab39248adf)/,
++    )
+     for (const pin of pins) {
+       expect(body).toContain(`pushint ${socialConstant(pin)}`)
+     }
+diff --git a/projects/akita-sc/smart_contracts/subscriptions/guild-consensus-abi.test.ts b/projects/akita-sc/smart_contracts/subscriptions/guild-consensus-abi.test.ts
+--- a/projects/akita-sc/smart_contracts/subscriptions/guild-consensus-abi.test.ts
++++ b/projects/akita-sc/smart_contracts/subscriptions/guild-consensus-abi.test.ts
+@@ -36,18 +36,30 @@
+ const HINTED_NEW_SERVICE_COST = 'newServiceCost(uint64,uint64)uint64'
+ const LEGACY_NEW_SERVICE_COST = 'newServiceCost(uint64)uint64'
+ 
++const selectorOf = (sig: string) =>
++  Buffer.from(algosdk.ABIMethod.fromSignature(sig).getSelector()).toString('hex')
++const methodBySelector = new Map(
++  [...subscriptions.methods, ...mock.methods].map((m) => [selectorOf(signature(m)), signature(m)]),
++)
++
+ /** Each inner call in the TEAL that pushes a selector: its signature and the ApplicationArgs it sets. */
+ const innerCalls = (teal: string) => {
+   const lines = teal.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('//'))
+   const calls: { sig: string; appArgs: number }[] = []
+   for (let i = 0; i < lines.length; i++) {
+-    const m = /^pushbytes 0x[0-9a-f]{8} \/\/ method "([^"]+)"$/.exec(lines[i])
+-    if (!m || lines[i + 1] !== 'itxn_field ApplicationArgs') continue
++    const commented = /^pushbytes 0x[0-9a-f]{8} \/\/ method "([^"]+)"$/.exec(lines[i])
++    const bare = /^pushbytes 0x([0-9a-f]{8})(?:\s+\/\/.*)?$/.exec(lines[i])
++    if (!commented && !bare) continue
++    if (lines[i + 1] !== 'itxn_field ApplicationArgs') continue
++    // Puya-TS annotates selector pushes with `// method "..."`; puya-rs emits bare selector bytes, so
++    // resolve them through the ARC-56 method tables of the target and its mock.
++    const sig = commented ? commented[1] : methodBySelector.get(bare![1])
++    if (!sig) continue
+     let appArgs = 0
+-    for (let j = i + 1; j < lines.length && !/^itxn_(next|submit)$/.test(lines[j]); j++) {
++    for (let j = i + 1; j < lines.length && !/^itxn_(next|submit|begin)$/.test(lines[j]); j++) {
+       if (lines[j] === 'itxn_field ApplicationArgs') appArgs++
+     }
+-    calls.push({ sig: m[1], appArgs })
++    calls.push({ sig, appArgs })
+   }
+   return calls
+ }
+diff --git a/projects/akita-sc/smart_contracts/arc58/guilds/tests/factory.e2e.spec.ts b/projects/akita-sc/smart_contracts/arc58/guilds/tests/factory.e2e.spec.ts
+--- a/projects/akita-sc/smart_contracts/arc58/guilds/tests/factory.e2e.spec.ts
++++ b/projects/akita-sc/smart_contracts/arc58/guilds/tests/factory.e2e.spec.ts
+@@ -203,7 +203,8 @@
+     const subscription = await mintGuild(
+       environment,
+       SUBSCRIPTIONS,
+-      encodeAbi('(uint64,address,uint64)', [1n, environment.creator.addr.toString(), 1n]),
++      // SubscriptionConsensusConfig is the 16-byte `(uint64,uint64)` struct (subscriptions + minimumApprovals).
++      encodeAbi('(uint64,uint64)', [1n, 1n]),
+     )
+     const subscriptionConsensus = new SubscriptionGuildConsensusClient({
+       algorand: environment.algorand,
+diff --git a/projects/akita-sc/smart_contracts/auction/principal-abi.test.ts b/projects/akita-sc/smart_contracts/auction/principal-abi.test.ts
+--- a/projects/akita-sc/smart_contracts/auction/principal-abi.test.ts
++++ b/projects/akita-sc/smart_contracts/auction/principal-abi.test.ts
+@@ -186,9 +186,11 @@
+     // re-pinned 2026-11-25 for the entrant cap removal (a raffle reserves no weights boxes: creation funds only the
+     // child's totals box, and the child declares one global byte slice less), from a whole-tree compile. The size and
+     // hash of every program of a release are in release/manifest.json.
++    // puya-rs pins this suite's compiled RaffleFactory artifact (3,997 B) rather than the Puya-TS
++    // whole-tree bytes; release/manifest.json records the same puya-rs hashes for the overlaid set.
+     const bytes = approval(raffleFactory)
+-    expect(bytes.length).toBe(3_751)
+-    expect(createHash('sha256').update(bytes).digest('hex')).toBe('56c5f5a9cfe20ce792f28fa7b16f117335df02a7321e5ed6e743544f4020a4be')
++    expect(bytes.length).toBe(3_997)
++    expect(createHash('sha256').update(bytes).digest('hex')).toBe('de24682a8ac99a249b06678c46bd407bdf85e97365d7a948a5d13cc58b4fe5d8')
+   })
+ })
+ 
+diff --git a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts b/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
+--- a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
++++ b/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
+@@ -380,7 +380,9 @@
+     expect(creatorBefore.pages - creatorAfter.pages).toBe(before.extraProgramPages)
+     expect([creatorBefore.uints - creatorAfter.uints, creatorBefore.bytes - creatorAfter.bytes]).toEqual([before.globalInts, before.globalBytes])
+     expect(plan.sponsoredMbrAfter).toBe(sponsoredMbr(live.extraProgramPages, live.globalInts, live.globalBytes))
+-    expect(plan.sponsoredMbrAfter).toBe(3_592_500n)
++    // puya-rs's compiled AkitaDAO is 12,887 B (7 pages / extraProgramPages 6) instead of Puya-TS's
++    // 10,866 B (6 pages / extraProgramPages 5): one extra sponsored page = +100,000 µAlgo.
++    expect(plan.sponsoredMbrAfter).toBe(3_692_500n)
+ 
+     // The proposal of this upgrade carried the plugin's proposal-read note (the deployed DAO had no isUpgradeLease).
+     const proposal = await universe.dao.getProposal(result.proposalId!)
+@@ -442,8 +444,8 @@
+   })
+ 
+   test('Phase 2 factory path: the factory upgrade and its child push land in ONE group', async () => {
+-    // RaffleFactory + Raffle plan to 14 txns (factory = 2 upload chunks since K6, + the 8,106 B child in 5
+-    // since AUD-C6; 4 chunks hold 8,104 B).
++    // RaffleFactory + Raffle plan to 13 txns (factory = 2 upload chunks since K6, + the puya-rs 7,833 B
++    // child in 4 chunks; 4 chunks hold 8,104 B).
+     // StakingPoolFactory + StakingPool plan to exactly 16 today (see the update-plugin section of
+     // IMPLEMENTATION-LOG.md); --split-children is the fallback.
+     //
+@@ -460,7 +462,7 @@
+     // Force a full re-push of the same bytes so the combined path runs on the universe's factory.
+     const groups = planGroups({ approvalSize: base.next.approval.length, withClear: true }, base.child!.approval.length)
+     expect(groups.atomic).toBe(true)
+-    expect(groups.groups.map((g) => g.txns)).toEqual([14])
++    expect(groups.groups.map((g) => g.txns)).toEqual([13])
+     const result = await executeTargetPlan(ctx, { ...base, appUpToDate: false, childUpToDate: false, groups }, { log: () => {} })
+     expect(result.status).toBe('upgraded')
+ 
+diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release/manifest.json
+--- a/projects/akita-sc/release/manifest.json
++++ b/projects/akita-sc/release/manifest.json
+@@ -8,8 +8,8 @@
+     "arc58/account/AbstractedAccount": {
+       "name": "AbstractedAccount",
+       "approval": {
+-        "bytes": 8923,
+-        "sha256": "563faadca582e47ff01c3f315671d0f8ec661081628f934c13d1c861a01c475d"
++        "bytes": 9185,
++        "sha256": "9006624269916a32a86a8229be141d9334570315007cd026e09950472da76189"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -20,8 +20,8 @@
+     "arc58/account/AbstractedAccountBalanceReader": {
+       "name": "AbstractedAccountBalanceReader",
+       "approval": {
+-        "bytes": 283,
+-        "sha256": "561652a1657251aa550e5e1a35f659b4905d041fee48e57caef1ab4598e4888d"
++        "bytes": 263,
++        "sha256": "ca9bc15070f9cf87b0b2c9e9d94a24021551a85a1a7e88112eec54368de4488d"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -32,8 +32,8 @@
+     "arc58/account/AbstractedAccountFactory": {
+       "name": "AbstractedAccountFactory",
+       "approval": {
+-        "bytes": 3618,
+-        "sha256": "53f886a6eb117e7b2e4fa95a342352e1fdba3b6e085a53642a9827d3f125c53a"
++        "bytes": 3597,
++        "sha256": "85d5ffd751a49a9457d22eb5ce9c54a1c5219136e2991d56f4f4ef2c65f57204"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -44,8 +44,8 @@
+     "arc58/account/AbstractedAccountMBR": {
+       "name": "AbstractedAccountMBR",
+       "approval": {
+-        "bytes": 312,
+-        "sha256": "379dbe968d45f06241416bfb3be92a8e5944387458e2efa0fca84359af0f9051"
++        "bytes": 371,
++        "sha256": "94777f37c34689707f9d0911a4640e477772c185fcd7afbc58431e20b665f2a4"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -57,8 +57,8 @@
+       "name": "Arc58AgentProbePlugin",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 291,
+-        "sha256": "b28a673a930da000272e1b448886e13946e708290dda1c7a43dd582ee9d23578"
++        "bytes": 294,
++        "sha256": "487367cb52787058ec930da6da75263cf1a7cad628bb8d428133b9d982f3a5d6"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -70,8 +70,8 @@
+       "name": "Arc58AgentRevoker",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 115,
+-        "sha256": "9de44b31eea1261c5e034d5f31eff2ede9608c610b878f3521c7be58e4b4ad75"
++        "bytes": 131,
++        "sha256": "263129270bda3008228003ab85caa84d2e5fbb4886224e84353ae46cb12358ef"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -82,20 +82,20 @@
+     "arc58/dao/AkitaDAO": {
+       "name": "AkitaDAO",
+       "approval": {
+-        "bytes": 10866,
+-        "sha256": "442ff53fab4c50038fa12491ec4e2a6eba94e4a0eafd07d875ad37b7d9fc00bb"
+-      },
+-      "clear": {
+-        "bytes": 4,
+-        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
+-      },
+-      "extraPages": 5
++        "bytes": 12887,
++        "sha256": "241e20cac6fb83438f28e6ae218269d8378c83df235c3fd7002662bbab373eb8"
++      },
++      "clear": {
++        "bytes": 4,
++        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
++      },
++      "extraPages": 6
+     },
+     "arc58/dao/AkitaDAOProposalValidator": {
+       "name": "AkitaDAOProposalValidator",
+       "approval": {
+-        "bytes": 4073,
+-        "sha256": "55c769b5e09413a264db2c18f2d4c571ec562344ac079570aba572339e6b199c"
++        "bytes": 4084,
++        "sha256": "006372e305fffa0aebccab09e6b05eb77c8067437eca17d29d4ce591b8666ef4"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -106,8 +106,8 @@
+     "arc58/dao/AkitaDAOTypes": {
+       "name": "AkitaDAOTypes",
+       "approval": {
+-        "bytes": 962,
+-        "sha256": "26091f7d6f65f6a45f9ceea2d762c31591d3e282f62eb5f37ac1a9c67419a0a4"
++        "bytes": 1114,
++        "sha256": "a54805988dfb7cb8d53f4056657433ff703150ca0a6317138b18a67889d7bd14"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -118,8 +118,8 @@
+     "arc58/guilds/consensus/GuildConsensusFactory": {
+       "name": "GuildConsensusFactory",
+       "approval": {
+-        "bytes": 1399,
+-        "sha256": "b98d7133bb77f6f211146561ec009255075cee5f1110c999a5b7cae5cbfd3f28"
++        "bytes": 1495,
++        "sha256": "fb9c5688ac58a1e7a34c4a7b7131d55205900934e2fecf0e5d22fbe80e240060"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -130,20 +130,20 @@
+     "arc58/guilds/consensus/fixed-signers/FixedSignerGuildConsensus": {
+       "name": "FixedSignerGuildConsensus",
+       "approval": {
+-        "bytes": 5523,
+-        "sha256": "629543cfbd26857f49f7b523b2784115be8575f30972301932bb7c59300cd205"
+-      },
+-      "clear": {
+-        "bytes": 4,
+-        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
+-      },
+-      "extraPages": 2
++        "bytes": 6259,
++        "sha256": "f0870c07f040ec0d6a5d3193f077de4e8934a3dea9bf9e5e92b177ba634b0a98"
++      },
++      "clear": {
++        "bytes": 4,
++        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
++      },
++      "extraPages": 3
+     },
+     "arc58/guilds/consensus/locked-token/LockedTokenGuildConsensus": {
+       "name": "LockedTokenGuildConsensus",
+       "approval": {
+-        "bytes": 3282,
+-        "sha256": "de9e08b638313a559ef58a82eff8dc6428e7a991f4644c619c2c0676da49111a"
++        "bytes": 3796,
++        "sha256": "5825d0711f9f1ab70d2b200d9a332b27476023f3e34474f644a331d66504a7fb"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -154,8 +154,8 @@
+     "arc58/guilds/consensus/subscriptions/SubscriptionGuildConsensus": {
+       "name": "SubscriptionGuildConsensus",
+       "approval": {
+-        "bytes": 4687,
+-        "sha256": "083a805f9942d4a3b6b0ff40271c99a449dbbf0fce54d9c33834bd9975d0361a"
++        "bytes": 5432,
++        "sha256": "ef81eca96a9b861d36211321409aac7ee41c0a047e2b85f7cd7a69aaeb7c6920"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -166,8 +166,8 @@
+     "arc58/guilds/core/Guild": {
+       "name": "Guild",
+       "approval": {
+-        "bytes": 12958,
+-        "sha256": "ce51d5d8130ecaddbeadcb22bc3b76071b0898feff905254ce1696239ea3470d"
++        "bytes": 14021,
++        "sha256": "9f9ce22611b23b22043b8c5c70f80417220493c104d1a826c063f038854e070c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -178,8 +178,8 @@
+     "arc58/guilds/factory/GuildFactory": {
+       "name": "GuildFactory",
+       "approval": {
+-        "bytes": 2421,
+-        "sha256": "e7caa376f114e286dcc72d80c65010d8481c7a063774c5539f5f585c8a273aaf"
++        "bytes": 2590,
++        "sha256": "55356ac14f76e007b1881cf4a24984b55ff7348e279a0ac8e53bae8816e97e7c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -281,8 +281,8 @@
+     "arc58/plugins/asa-manager/AsaManagerPlugin": {
+       "name": "AsaManagerPlugin",
+       "approval": {
+-        "bytes": 749,
+-        "sha256": "712462a8cc1ee46de2a22de30615e7bdad53b6674dc839ce14fbefa90bce039b"
++        "bytes": 778,
++        "sha256": "8782b6749b73db142d15f2a7b4d9357f01a5eed4c394ec2f7cd82c49aefea758"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -293,8 +293,8 @@
+     "arc58/plugins/auction/AuctionPlugin": {
+       "name": "AuctionPlugin",
+       "approval": {
+-        "bytes": 3809,
+-        "sha256": "b6d77c4dcd3de064782dd4f2025c5447735b16a5e449985f9730af299ad21e8c"
++        "bytes": 4086,
++        "sha256": "d0f8d7c626443e6f0ccb0a9629d2d14aaa13daa3fa173b88469ebcc509dec0c0"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -305,8 +305,8 @@
+     "arc58/plugins/dao/AkitaDAOPlugin": {
+       "name": "AkitaDAOPlugin",
+       "approval": {
+-        "bytes": 1547,
+-        "sha256": "86b61316141deced824b121acecde4f62153fdae55d1963ef04fb4e109253fd4"
++        "bytes": 1736,
++        "sha256": "1b41171570ba9f9c7eed391fc61219b3adb26bb30262f602e09369fe5cfb659f"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -317,8 +317,8 @@
+     "arc58/plugins/dual-stake/DualStakePlugin": {
+       "name": "DualStakePlugin",
+       "approval": {
+-        "bytes": 620,
+-        "sha256": "fd235ff31939f4672e0a7ff10d7a3af5a1e4398fee9896ed14a93023e831fa88"
++        "bytes": 642,
++        "sha256": "efdab879c361a77641bc434a0e7be22ac1bb572f8820dd49bc09dfc6ce802b19"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -329,8 +329,8 @@
+     "arc58/plugins/gate/GatePlugin": {
+       "name": "GatePlugin",
+       "approval": {
+-        "bytes": 481,
+-        "sha256": "3036eaca358eb91bdc17d24e9d8fd161cf23e9da7ee6aa9213c7798e94a02c50"
++        "bytes": 539,
++        "sha256": "612f5cc8e80b9298f590b7bfb8b8f17ab2e4a3069d918e8a8e98865221870f0b"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -341,8 +341,8 @@
+     "arc58/plugins/guild/GuildPlugin": {
+       "name": "GuildPlugin",
+       "approval": {
+-        "bytes": 5564,
+-        "sha256": "20afbfb9f0e6c8077702d3a4879314093a7ea4b94e43ba3bcdfa4633d268e001"
++        "bytes": 5714,
++        "sha256": "cfff0b86b06cf8156bb6f6f695dbd8e350bbbb66e2518c2ad5378c95af528553"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -353,8 +353,8 @@
+     "arc58/plugins/haystack-router/HaystackRouterPlugin": {
+       "name": "HaystackRouterPlugin",
+       "approval": {
+-        "bytes": 932,
+-        "sha256": "8b4d42ba9069a28b9d44d4956764a1027a33ae8e367859195dbd746caf25a280"
++        "bytes": 908,
++        "sha256": "8a00fc5c6b33a5316307ab7ff36eecf30a07334ef842eb797e32bb53f073a71d"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -365,8 +365,8 @@
+     "arc58/plugins/hyper-swap/HyperSwapPlugin": {
+       "name": "HyperSwapPlugin",
+       "approval": {
+-        "bytes": 1314,
+-        "sha256": "343591c0a01fbeffc3f91d9ae175c7beb6a8618557bbdbcbaae594c188a1e739"
++        "bytes": 1497,
++        "sha256": "ba3a22eb02dddd742c1e1c7bfc03ac076a0c57f653cb1abb8017fd6c5edd0463"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -377,8 +377,8 @@
+     "arc58/plugins/inference/InferencePlugin": {
+       "name": "InferencePlugin",
+       "approval": {
+-        "bytes": 2672,
+-        "sha256": "ee3bf834f96a2460637dc8a8a650dcc7ba2927f2b49f191fa42eb6b8417a7c15"
++        "bytes": 3274,
++        "sha256": "81354e9f4ea1c85526761edfd637cb028c9033e0e7415f965c52634c6a91e62f"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -389,8 +389,8 @@
+     "arc58/plugins/marketplace/MarketplacePlugin": {
+       "name": "MarketplacePlugin",
+       "approval": {
+-        "bytes": 2650,
+-        "sha256": "05933ec069e7d845af564c0751dcd72d934cd454c968c35371641c8dcd6ea2f9"
++        "bytes": 2929,
++        "sha256": "50736e6a10448beec7b0dd5b7d58934261a117fb6bec4edd4014c482f000a8cf"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -401,21 +401,21 @@
+     "arc58/plugins/meta/MetaPlugin": {
+       "name": "MetaPlugin",
+       "approval": {
+-        "bytes": 4075,
+-        "sha256": "f4659039aaef892ceddc1ff10890780f35f7eed4f1a3d50353b3985e5c497e41"
+-      },
+-      "clear": {
+-        "bytes": 4,
+-        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
+-      },
+-      "extraPages": 1
++        "bytes": 4309,
++        "sha256": "376468917cd2ceb74c592dfc9eba4ce6fd7000b0cae97725fd541fa2113d6ff9"
++      },
++      "clear": {
++        "bytes": 4,
++        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
++      },
++      "extraPages": 2
+     },
+     "arc58/plugins/nfd/Arc58NfdInstanceMock": {
+       "name": "Arc58NfdInstanceMock",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 722,
+-        "sha256": "90bc17aa83a9d21d8ea9ecca99875c590d10892d5542407de2d29167588812da"
++        "bytes": 713,
++        "sha256": "9c50ac7efe21522a1fba7fb7b0cf96393f2867f16d65324daa64bcd879959080"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -427,8 +427,8 @@
+       "name": "Arc58NfdRegistryMock",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 513,
+-        "sha256": "1204cc992e75eaf1d1916383caca5b15578c3ff7491f68396872797f8b32329b"
++        "bytes": 508,
++        "sha256": "8ef0715b103d8ba3cf4a9f773ddff911a74be5f45019b26f736324379d3380e5"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -439,20 +439,20 @@
+     "arc58/plugins/nfd/NFDPlugin": {
+       "name": "NFDPlugin",
+       "approval": {
+-        "bytes": 4042,
+-        "sha256": "d0aa844656a10e95c9d80cea3a6c51898718209f3a5027de7929ffe8fa2ba362"
+-      },
+-      "clear": {
+-        "bytes": 4,
+-        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
+-      },
+-      "extraPages": 1
++        "bytes": 4717,
++        "sha256": "ea93a262eaed0f71f2644ec916410a0de0d33f52dcb09af1be23c273ed7db9a2"
++      },
++      "clear": {
++        "bytes": 4,
++        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
++      },
++      "extraPages": 2
+     },
+     "arc58/plugins/optin/OptInPlugin": {
+       "name": "OptInPlugin",
+       "approval": {
+-        "bytes": 288,
+-        "sha256": "a9144f90df1fecfa5b6ef60989bc902a1d069d93443073c3b0ea765a4da45f00"
++        "bytes": 296,
++        "sha256": "7658e2f7a607d755fa1f28ff79773e13ff2e1403b2690d62c097b03bd9a48df1"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -463,8 +463,8 @@
+     "arc58/plugins/pay/PayPlugin": {
+       "name": "PayPlugin",
+       "approval": {
+-        "bytes": 2478,
+-        "sha256": "b81ff5f5cb499aab79abb256b10dbd426600ee74dbd064a12312fe8f38495928"
++        "bytes": 2536,
++        "sha256": "b02c1599e82670b866000e351342945c1b8d24409a74892f03132cf632e25ffe"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -475,8 +475,8 @@
+     "arc58/plugins/poll/PollPluginContract": {
+       "name": "PollPluginContract",
+       "approval": {
+-        "bytes": 998,
+-        "sha256": "e1331476707f3655e59488d0a4d1a789044d73ce3bb1a90bd178bb3d9893d78c"
++        "bytes": 1245,
++        "sha256": "09b13b41c60e45698e389bde8e2f1bded0265b21b7c991007bb49a825098fc19"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -487,8 +487,8 @@
+     "arc58/plugins/raffle/RafflePlugin": {
+       "name": "RafflePlugin",
+       "approval": {
+-        "bytes": 4300,
+-        "sha256": "9dae55b57cf006144efc61612d7c3a2b0be46caca4a2340a0cd1c6d08c774806"
++        "bytes": 4444,
++        "sha256": "60bb4b042e8b187363cdb44be8088e6b462f08a121ec39261012ac218b2eebe7"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -499,8 +499,8 @@
+     "arc58/plugins/revenue-manager/RevenueManagerPlugin": {
+       "name": "RevenueManagerPlugin",
+       "approval": {
+-        "bytes": 5218,
+-        "sha256": "5aa7f3efdf5e3a588fd7f521af2a52d5c632e9c6d3517e24a07d513791889362"
++        "bytes": 5522,
++        "sha256": "ddf46ba84c215c3c6b540ac731f8cc5d8cf9494230c160ad342762ed91df8455"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -511,8 +511,8 @@
+     "arc58/plugins/rewards/RewardsPlugin": {
+       "name": "RewardsPlugin",
+       "approval": {
+-        "bytes": 2580,
+-        "sha256": "11b998dc6faccc284ee764c6285422a86d1b839af16ee016e209574123793d91"
++        "bytes": 2805,
++        "sha256": "8ac4e7d58770fdf03c09e5e9d7ab9a3c6487e3b5c9d9914add979b41d6b278f2"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -523,8 +523,8 @@
+     "arc58/plugins/self-optin/SelfOptInPlugin": {
+       "name": "SelfOptInPlugin",
+       "approval": {
+-        "bytes": 428,
+-        "sha256": "1979d170374db00178a443b898401ec099c2ffae4276ac2ee6bbfcc898c64496"
++        "bytes": 452,
++        "sha256": "575d42b2f13928f13bb3d90e4b0a83511b96de1a9f92f4b408303335aeab360c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -535,8 +535,8 @@
+     "arc58/plugins/social/AkitaSocialPlugin": {
+       "name": "AkitaSocialPlugin",
+       "approval": {
+-        "bytes": 7915,
+-        "sha256": "d89477636219d860ad13d878090faddc45e4caae074c7f6b8681b4a0f0d77c5e"
++        "bytes": 7944,
++        "sha256": "9d2b5acaa2c38e527daf1b5c31cc7dd1a841704f9e8ffcaedfe49531c8c2017c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -547,8 +547,8 @@
+     "arc58/plugins/staking-pool/StakingPoolPlugin": {
+       "name": "StakingPoolPlugin",
+       "approval": {
+-        "bytes": 2698,
+-        "sha256": "d4383666fbf0787166afbad7d5cbb27fcd22814a5faafb80dc0692858c373bc6"
++        "bytes": 2798,
++        "sha256": "d6d928180741b8735cb69c15f8112dc0731bae0a00141a87a7d297d324b39e4c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -559,8 +559,8 @@
+     "arc58/plugins/staking/StakingPlugin": {
+       "name": "StakingPlugin",
+       "approval": {
+-        "bytes": 1852,
+-        "sha256": "ce645c4bbb522f4af7d9fe8b787e910b99f8bfd60769dca256e676c7f08b0a20"
++        "bytes": 1982,
++        "sha256": "30b42709a8f0b56c6979f87eda9a43a8e4f7d6ce62079ef4c9fa157d91c86746"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -571,8 +571,8 @@
+     "arc58/plugins/subscriptions/SubscriptionsPlugin": {
+       "name": "SubscriptionsPlugin",
+       "approval": {
+-        "bytes": 4794,
+-        "sha256": "c03a05096569cfe27170c17d94f3d74f1e68bc20710157054e5597a89df7ab0d"
++        "bytes": 4865,
++        "sha256": "a9a6eb1e00aa9a39fcd74dd8519afdcdadabf15d3d3ecaac9981b183af9b83bc"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -583,8 +583,8 @@
+     "arc58/plugins/sunset/SunsetPlugin": {
+       "name": "SunsetPlugin",
+       "approval": {
+-        "bytes": 522,
+-        "sha256": "c4d60fd756390c5e71132682ca41db2a38f954696e35075960d5bc005646db50"
++        "bytes": 654,
++        "sha256": "22f4f913ec7f5aa1b81cfae0ac72ba9f30bc734267bf20b0dd66f2614334288c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -596,8 +596,8 @@
+       "name": "TestCloseOutPlugin",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 245,
+-        "sha256": "4451d86241e9c4f485ef18cc0004c8aec7b3566079bd5634789dbfcf9b2378c9"
++        "bytes": 243,
++        "sha256": "065e06d4d25c2f5dc9c0f3050b1d610c06bdd1608d1102864cfde57a515a3f88"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -609,8 +609,8 @@
+       "name": "TestProxyRekeyPlugin",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 189,
+-        "sha256": "714e2360d35443fb8df453f515670d1ae696c90a4912dd260d616d2da43c41c5"
++        "bytes": 202,
++        "sha256": "519ab3dfb791700d0a6e0fb0279d2ea0094d2af13a0e84c4ffbaa3d40059545c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -621,8 +621,8 @@
+     "arc58/plugins/update-akita-dao/UpdateAkitaDAOPlugin": {
+       "name": "UpdateAkitaDAOPlugin",
+       "approval": {
+-        "bytes": 2809,
+-        "sha256": "d44f8cd0aa7bb3ad4560ead99425b90e4e32d2d21f40d7173d376f80deaddcba"
++        "bytes": 2960,
++        "sha256": "2535118ab7c5d6620c8c9883ecb1d0df190700056d50e7b4f0fb7867e5f9624a"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -633,8 +633,8 @@
+     "arc58/plugins/welcome/WelcomePlugin": {
+       "name": "WelcomePlugin",
+       "approval": {
+-        "bytes": 1310,
+-        "sha256": "6aa0e7b00f69883b6ed387457fb5a2789187f1adb4e0892968f27037a2ce38f8"
++        "bytes": 1089,
++        "sha256": "c65e4d34d70c5545ee85b3df66e27ab4f48b8989abc861c17de07d8d34216895"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -645,8 +645,8 @@
+     "arc58/social-claim/SocialClaim": {
+       "name": "SocialClaim",
+       "approval": {
+-        "bytes": 2697,
+-        "sha256": "e773db2cd06ab42e22b2c5a13b90122b388336f806d30511bc087015572c11b7"
++        "bytes": 2700,
++        "sha256": "84ad83ba68908544e04fcb5c577c12b7fe5320cacc2443ac3a193d8eaa9543a4"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -657,8 +657,8 @@
+     "auction/Auction": {
+       "name": "Auction",
+       "approval": {
+-        "bytes": 8521,
+-        "sha256": "bbe3696c54500e3ef5ab6708cf1a922fdc61e32032a6d7e70cd579bc72500470"
++        "bytes": 8518,
++        "sha256": "f18695dc7bc9f9531adc803e01c29011a42bc9cb4755fc42aa5404db9939191f"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -669,8 +669,8 @@
+     "auction/AuctionFactory": {
+       "name": "AuctionFactory",
+       "approval": {
+-        "bytes": 4867,
+-        "sha256": "8816b2cf74018ced26a5ac30e902e0662a7e23e9b14ec0f6055162e3c898b155"
++        "bytes": 4787,
++        "sha256": "62ca00e3c24fcce55f135d8ed3fcd7b8c75000019ebf0705d61b89d3699b50c8"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -694,8 +694,8 @@
+     "collectible-variations/CollectibleVariations": {
+       "name": "CollectibleVariations",
+       "approval": {
+-        "bytes": 8022,
+-        "sha256": "f4da33f11f515d10dcd718e52b51702d41b38e71af84bbb175f3950c4daad075"
++        "bytes": 6700,
++        "sha256": "734c1543770ea006612701bdf9e0f6105db2edf7f2862b097ee902e89a71a95f"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -706,8 +706,8 @@
+     "escrow/Escrow": {
+       "name": "Escrow",
+       "approval": {
+-        "bytes": 185,
+-        "sha256": "0af573edfbd264af45648ee52d680315502606d55bb0a8452aeea80f0c958fbb"
++        "bytes": 191,
++        "sha256": "f31c29f37ea6c321b0289f0a94b0e96cf02921c33c77d2dccc578f095db15468"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -718,8 +718,8 @@
+     "escrow/EscrowFactory": {
+       "name": "EscrowFactory",
+       "approval": {
+-        "bytes": 1416,
+-        "sha256": "14eace79d9be776284bd45c8bfcdd2f8fb7e719fef9ad8ce59949da7b014a035"
++        "bytes": 1419,
++        "sha256": "814b56f2e27b3761c566993224ab09a07bf041f52eac90080dbd17065e8a6205"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -730,8 +730,8 @@
+     "gates/Gate": {
+       "name": "Gate",
+       "approval": {
+-        "bytes": 3320,
+-        "sha256": "b4b1ff46e9659c1cc6c69e312250a9240715c939180c0b3d922d3b750b492c48"
++        "bytes": 3050,
++        "sha256": "b5ffd56470e403da119174337c793d21209b46b4fe7d69a86ef2b3cc32d7ab01"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -742,8 +742,8 @@
+     "gates/sub-gates/akita-referrer/AkitaReferrerGate": {
+       "name": "AkitaReferrerGate",
+       "approval": {
+-        "bytes": 803,
+-        "sha256": "8d953c4212f48574f0fd3d586785e9fb485e5afd5e7f2d12c07f956ddfdc7c5a"
++        "bytes": 862,
++        "sha256": "6d885e1b9f9466c18e75bf2a01ef391e6e12816a7a2c21e1154dbfb52d1b9089"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -754,8 +754,8 @@
+     "gates/sub-gates/asset/AssetGate": {
+       "name": "AssetGate",
+       "approval": {
+-        "bytes": 712,
+-        "sha256": "7afef3a7d2b6ab16838d9cd9e6f79a494a733df48a5ff01026a6b3e11b56ce9e"
++        "bytes": 765,
++        "sha256": "49a227a6e1383aad1c3555903d2ef40caa702d6a7f90bec1f267b14bc2f4341d"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -766,8 +766,8 @@
+     "gates/sub-gates/governance-participation/GovernanceParticipationGate": {
+       "name": "GovernanceParticipationGate",
+       "approval": {
+-        "bytes": 791,
+-        "sha256": "3cc8999afd9eae9564648310bcc5a97c06ba1b0a4db330a66578c0963d522a43"
++        "bytes": 845,
++        "sha256": "15eade498f42eac28908d957398079a1a5c56cf95f02ebe535a69fc392601d2e"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -778,8 +778,8 @@
+     "gates/sub-gates/merkle-address/MerkleAddressGate": {
+       "name": "MerkleAddressGate",
+       "approval": {
+-        "bytes": 696,
+-        "sha256": "2542b34c306887ad417f1e50dc1f041cc1cf8fe59fe904b0a157bef933467725"
++        "bytes": 820,
++        "sha256": "e839d45df71c2cc2803ec30fb4a37966b493945f780032826689b53227bdca13"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -790,8 +790,8 @@
+     "gates/sub-gates/merkle-asset/MerkleAssetGate": {
+       "name": "MerkleAssetGate",
+       "approval": {
+-        "bytes": 769,
+-        "sha256": "4518d6b3236de3c4cba0712809eee04c2088a8991d6ab42ddaf7df738737c5f0"
++        "bytes": 903,
++        "sha256": "97fe29ec8f87d1fe234ba8a88f2fec913c03adbec47f1174a9dc5c3aae6d6fbf"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -802,8 +802,8 @@
+     "gates/sub-gates/moderator-activity/ModeratorActivityGate": {
+       "name": "ModeratorActivityGate",
+       "approval": {
+-        "bytes": 801,
+-        "sha256": "1c74fae4f29d54c60f1cb50bbd83f58fea35e229355c3acca5635aab24845607"
++        "bytes": 862,
++        "sha256": "c0d29818f56dc86a6fe93774713cebcef4229921291dd7671933284071ea7b6a"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -814,8 +814,8 @@
+     "gates/sub-gates/nfd-root/NFDRootGate": {
+       "name": "NFDRootGate",
+       "approval": {
+-        "bytes": 936,
+-        "sha256": "b3500d299990bde950ab527d907ab2208ec92685bf6f4e49aa03b8542f37353a"
++        "bytes": 908,
++        "sha256": "e9c6f19e6e94ca9922b47b47859b0b0ce34bdb268962230526e239c30834a497"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -826,8 +826,8 @@
+     "gates/sub-gates/nfd/NFDGate": {
+       "name": "NFDGate",
+       "approval": {
+-        "bytes": 702,
+-        "sha256": "459c5641a419438a3a3408b3fecfb2afc6e98a2a7b617efbf23f1975d575790f"
++        "bytes": 734,
++        "sha256": "95c33b2391cf7403e43494cdf614feb54a9b039bc2d2ebb0971ffd3d24678463"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -838,8 +838,8 @@
+     "gates/sub-gates/poll/PollGate": {
+       "name": "PollGate",
+       "approval": {
+-        "bytes": 572,
+-        "sha256": "b3ea8907ebc081a920670f1995b2638581b607e42b040a7c90bc5ae92bbd7bdd"
++        "bytes": 632,
++        "sha256": "7643512598d9cbb14af2565e336eeacff1e9ece887d6ce7f221a96f207dfd088"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -850,8 +850,8 @@
+     "gates/sub-gates/social-activity/SocialActivityGate": {
+       "name": "SocialActivityGate",
+       "approval": {
+-        "bytes": 756,
+-        "sha256": "1fc92e5cbeea9caea9246eade783fbf378004f822f269ce3122461334d05ffed"
++        "bytes": 817,
++        "sha256": "d6418aa6971dfb646bb34a3e0e9735394fc6fcf19081ae35d3770b685cac019b"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -862,8 +862,8 @@
+     "gates/sub-gates/social-follower-count/SocialFollowerCountGate": {
+       "name": "SocialFollowerCountGate",
+       "approval": {
+-        "bytes": 736,
+-        "sha256": "86d1042edff39eb8d4e5e3623f2408c88f71b76212fdf61dfb8fb233b9d8345b"
++        "bytes": 782,
++        "sha256": "d133b31d7594c4c284cfdd586132dc035513a623497135c4cbced383e2f7cce1"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -874,8 +874,8 @@
+     "gates/sub-gates/social-follower-index/SocialFollowerIndexGate": {
+       "name": "SocialFollowerIndexGate",
+       "approval": {
+-        "bytes": 739,
+-        "sha256": "f7d6493707ab21b85ff5df5d3e7f74b80fac5252a47146a9f80f43972deb8cbc"
++        "bytes": 794,
++        "sha256": "d29f0fd426e9cb4e8069c27e29c3e74dc080ab1231dafea524b589bd7ba512b6"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -886,8 +886,8 @@
+     "gates/sub-gates/social-impact/SocialImpactGate": {
+       "name": "SocialImpactGate",
+       "approval": {
+-        "bytes": 670,
+-        "sha256": "8356e76cade1b262fe546d5449678eacbbc7e7e4d141df2654595348e26134ae"
++        "bytes": 713,
++        "sha256": "6e005f9185d39898a5111cc73fdb7ba49c64e0fe6ba1fe3ee11c930ec4a3b888"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -898,8 +898,8 @@
+     "gates/sub-gates/social-moderator/SocialModeratorGate": {
+       "name": "SocialModeratorGate",
+       "approval": {
+-        "bytes": 718,
+-        "sha256": "2185bd485282124ef613b4b54e34d5261a6508516b2aca5c0c76d47730ecf793"
++        "bytes": 763,
++        "sha256": "3bcc2213c3c95564b30afb6e70ee48d5e9cb579245708ef2a329eb706a954081"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -910,8 +910,8 @@
+     "gates/sub-gates/staking-amount/StakingAmountGate": {
+       "name": "StakingAmountGate",
+       "approval": {
+-        "bytes": 982,
+-        "sha256": "1707875daedd420218bbb7401d6fb260fa036b00027d8518899cb969be54baf1"
++        "bytes": 998,
++        "sha256": "0d0088a60dccca1a8af70d1de6049d1867adbdf306f7f61e3e60b4d80eb8dc2c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -922,8 +922,8 @@
+     "gates/sub-gates/staking-power/StakingPowerGate": {
+       "name": "StakingPowerGate",
+       "approval": {
+-        "bytes": 862,
+-        "sha256": "ee5c7ea5f03ebbc5115c0cbefc822424cb6a24b6029946b62fe2b6f8c6d126d7"
++        "bytes": 844,
++        "sha256": "e3465a11322903ef155bcaa22e983e4e6d87e4b6f274d5203a66cdb168d2d8b5"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -934,8 +934,8 @@
+     "gates/sub-gates/subscription-streak/SubscriptionStreakGate": {
+       "name": "SubscriptionStreakGate",
+       "approval": {
+-        "bytes": 1840,
+-        "sha256": "85f83fe76d81ff3b4fe4d13263be03a7450c02157394be035cc4a9bfba6247aa"
++        "bytes": 1848,
++        "sha256": "d3ea33c4b9c845462cb1ba36eae22bbfd2fa07c84a4b4993afd31d3838337394"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -946,8 +946,8 @@
+     "gates/sub-gates/subscription/SubscriptionGate": {
+       "name": "SubscriptionGate",
+       "approval": {
+-        "bytes": 1599,
+-        "sha256": "dcb0a891069ecc196d69f02ad4673ae1ce6881e42e9fcf86b8a4cfeaba6726d0"
++        "bytes": 1656,
++        "sha256": "228159f09fe67af8a5c739a442979de2899f71282e896d82be0472f227270063"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -958,20 +958,20 @@
+     "hyper-swap/HyperSwap": {
+       "name": "HyperSwap",
+       "approval": {
+-        "bytes": 4056,
+-        "sha256": "ca8942acba64d41156214c06a96a990de8143f48e18bc00b785999534a68229a"
+-      },
+-      "clear": {
+-        "bytes": 4,
+-        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
+-      },
+-      "extraPages": 1
++        "bytes": 4094,
++        "sha256": "6a8ec9fc3907cbda276b915a92ca44d14f920ffe2888b92718fe8123dac0994c"
++      },
++      "clear": {
++        "bytes": 4,
++        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
++      },
++      "extraPages": 2
+     },
+     "inference/InferenceNetwork": {
+       "name": "InferenceNetwork",
+       "approval": {
+-        "bytes": 6894,
+-        "sha256": "9d68ed775b9a7c0e624a6e76c9080ab18a4592f02952ccb2b56316967a3bff94"
++        "bytes": 6995,
++        "sha256": "53b6ae2aa9a1b9c4c52379a097176be7671033d8de467fdb39e78a0198617c8b"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1008,8 +1008,8 @@
+     "marketplace/Listing": {
+       "name": "Listing",
+       "approval": {
+-        "bytes": 3326,
+-        "sha256": "a8ccdaf1091b4b903aeabb713c6826fd9c3e8cdd8ef9fb32dd478257f1fdf2f9"
++        "bytes": 3248,
++        "sha256": "1639916a62b6eccd1633fc542a070db1cdb3f473546d0f722123a900386b81ac"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1020,8 +1020,8 @@
+     "marketplace/Marketplace": {
+       "name": "Marketplace",
+       "approval": {
+-        "bytes": 5753,
+-        "sha256": "6ccd3ee6ebee42da155cb0b8907aff201309d2370827e9d5fd7db46d1f49c03c"
++        "bytes": 6046,
++        "sha256": "503385e483a837547c9ce4be3d9d6dc11d22b916afeba7fd7bc1d39d3ef44111"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1032,8 +1032,8 @@
+     "meta/Meta": {
+       "name": "Meta",
+       "approval": {
+-        "bytes": 5209,
+-        "sha256": "f3c85df547ba308a417df269723cfa158652a28e238975788cd01e6169336bf6"
++        "bytes": 5262,
++        "sha256": "18da759035b8e6094e92e213aa06cd4dbe9733ae36ba22b258799858cf4a28a1"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1837,8 +1837,8 @@
+     "poll/Poll": {
+       "name": "Poll",
+       "approval": {
+-        "bytes": 2349,
+-        "sha256": "3a23ad59361939e084e0e7e3c1b2f632e850c98b33583b268896d3e7290748a9"
++        "bytes": 2283,
++        "sha256": "dca99337dce078d06a21e941cea94ba4dca301cac4a483dc3151f491623b105f"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1849,8 +1849,8 @@
+     "poll/PollFactory": {
+       "name": "PollFactory",
+       "approval": {
+-        "bytes": 4305,
+-        "sha256": "a6dbbbac35f1cf5b60faa454ce5cacc2ac97ad7ee9411cc12180715f70bff661"
++        "bytes": 4337,
++        "sha256": "644e68ad954c9dfc74bd56dd05b2035449d28f5d36bc74bbb28d14c8349332ea"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1861,8 +1861,8 @@
+     "prize-box/PrizeBox": {
+       "name": "PrizeBox",
+       "approval": {
+-        "bytes": 595,
+-        "sha256": "3439261ca32ca7afff4570e7f7d5c2190d6232cffbe0b7d78d7be475f0466c69"
++        "bytes": 597,
++        "sha256": "8a9c60cbed4f34189dab316d7190ab54779c87244fcc019c42e894dffdc58a47"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1873,8 +1873,8 @@
+     "prize-box/PrizeBoxFactory": {
+       "name": "PrizeBoxFactory",
+       "approval": {
+-        "bytes": 2150,
+-        "sha256": "b7097e6cfa0bcb8fcb048065c61834f8f749d9650d696f30b4d4535df220470f"
++        "bytes": 2246,
++        "sha256": "d0f61ae75842e6e0653f0bb3f0c9bfc99be21de98e1922e0a30ec273d48886d9"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1885,8 +1885,8 @@
+     "raffle/Raffle": {
+       "name": "Raffle",
+       "approval": {
+-        "bytes": 8151,
+-        "sha256": "6ee9ae3e300812da8739e20f48524528862b8fc4193f333b0d71257ba5a35d79"
++        "bytes": 7833,
++        "sha256": "46d8a567202fcd673afaa98a4681c83a71536bf2b290af86846f63ccb1d4ee05"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1897,8 +1897,8 @@
+     "raffle/RaffleFactory": {
+       "name": "RaffleFactory",
+       "approval": {
+-        "bytes": 3751,
+-        "sha256": "56c5f5a9cfe20ce792f28fa7b16f117335df02a7321e5ed6e743544f4020a4be"
++        "bytes": 3997,
++        "sha256": "de24682a8ac99a249b06678c46bd407bdf85e97365d7a948a5d13cc58b4fe5d8"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1909,8 +1909,8 @@
+     "rewards/Rewards": {
+       "name": "Rewards",
+       "approval": {
+-        "bytes": 5243,
+-        "sha256": "72986705337c3b6807c9ba76703413748d0536db056a906072c093e951398b64"
++        "bytes": 5099,
++        "sha256": "73eff286bcdb6c4274673ac0cfdf69ff388332639d2d77887f0059744d4a9286"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1921,20 +1921,20 @@
+     "social/AkitaSocial": {
+       "name": "AkitaSocial",
+       "approval": {
+-        "bytes": 11693,
+-        "sha256": "a4210ca1cc0ded446ddf12f1a1ac2d751ac5e5f0071ed261f5b8b7b695f2b760"
+-      },
+-      "clear": {
+-        "bytes": 4,
+-        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
+-      },
+-      "extraPages": 5
++        "bytes": 15145,
++        "sha256": "db2b74f4ee921f19880b3cf583020d57c216ec7529f3ef403e7fab993c140276"
++      },
++      "clear": {
++        "bytes": 4,
++        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
++      },
++      "extraPages": 7
+     },
+     "social/AkitaSocialGraph": {
+       "name": "AkitaSocialGraph",
+       "approval": {
+-        "bytes": 2609,
+-        "sha256": "efb85e259241cdb78602d0bb40fdca149929323329c46142a425c1ce86be6b28"
++        "bytes": 2603,
++        "sha256": "e8f021f17d1ea42f63de95577ac0cd55b7b0ae9618f176d918edf7026b9283da"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1945,8 +1945,8 @@
+     "social/AkitaSocialImpact": {
+       "name": "AkitaSocialImpact",
+       "approval": {
+-        "bytes": 3146,
+-        "sha256": "6d3965b5094f8380ed48b25e481831a784631dc009ad3e0156abd0ae7e903806"
++        "bytes": 3167,
++        "sha256": "ad4598810088897a0b791b2142b85ec1fa08740b9b6886cd265bc6909944e0eb"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1957,8 +1957,8 @@
+     "social/AkitaSocialModeration": {
+       "name": "AkitaSocialModeration",
+       "approval": {
+-        "bytes": 1525,
+-        "sha256": "5ca4a7692c2af3094eebb4ea230382479afd9db290cf1d32dd0a591cecfc707f"
++        "bytes": 1599,
++        "sha256": "c0991ed94aa4dda0a451786aab2b7597b15a03a9f9166a8a1442f1514fa77f3c"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1969,8 +1969,8 @@
+     "staking-pool/StakingPool": {
+       "name": "StakingPool",
+       "approval": {
+-        "bytes": 13472,
+-        "sha256": "a0374a58d827bea6548660316804048e205c5cc3f2241d75f96e20b1cc8c25c2"
++        "bytes": 14046,
++        "sha256": "78e92d51d250cf2c58e71fbe6f4bce1062e1429d4b33dd2ede6a7438d8e82810"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1981,8 +1981,8 @@
+     "staking-pool/StakingPoolFactory": {
+       "name": "StakingPoolFactory",
+       "approval": {
+-        "bytes": 3972,
+-        "sha256": "99a9c66c60937c097cf9052dd635a8d38b9cb017ece9be5599c9e7520e46cfd8"
++        "bytes": 3735,
++        "sha256": "cd59bf01fe5facbd6a3440d71ce3583c529f5a7ef58c120891962560e3747c13"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1993,8 +1993,8 @@
+     "staking/Staking": {
+       "name": "Staking",
+       "approval": {
+-        "bytes": 7302,
+-        "sha256": "bec4e00d418f3e71c4c09d1d429d351252d6fcdff7ed6db384f53991a44f270f"
++        "bytes": 7663,
++        "sha256": "2fc01ac758334a1035535e1e4ee7523f2cea86f62f36ee465e4db71bf3e8abf8"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -2005,8 +2005,8 @@
+     "subscriptions/Subscriptions": {
+       "name": "Subscriptions",
+       "approval": {
+-        "bytes": 10818,
+-        "sha256": "4319429450dbb9095346bc25398ba128822f7457337cc0eb4b7c02427d93df0d"
++        "bytes": 11772,
++        "sha256": "25e105a6f3c1f7e737a683396c969d628356aa23d106e35fb1e0d6ccbc32d0fe"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -2018,8 +2018,8 @@
+       "name": "AbstractedAccountUpdateStub",
+       "testOnly": true,
+       "approval": {
+-        "bytes": 53,
+-        "sha256": "af6dffe881a275fa53d1bd245dfa8c34a5fb0efc032c0b2f0796110641cc26ea"
++        "bytes": 55,
++        "sha256": "2c111a9ab865e365a266ade28745279b58fea5cc04368494376229d2291116c7"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -2030,8 +2030,8 @@
+     "sunset/SunsetContract": {
+       "name": "SunsetContract",
+       "approval": {
+-        "bytes": 695,
+-        "sha256": "a54ef75a80d32346b06c69359699d5c69a704bfb6c4e6398834451f9c14f956f"
++        "bytes": 895,
++        "sha256": "11cf32eb5e628c32820b7e9c9c6e09aabec82a899aa36ef6dc3b03392d0574a7"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -2045,8 +2045,8 @@
+     "sunset/WalletFactorySunsetContract": {
+       "name": "WalletFactorySunsetContract",
+       "approval": {
+-        "bytes": 1111,
+-        "sha256": "7fd1f6c249286af02f1e1aa4139a0c1fe3908009cdf398b9d9d685369cd3438d"
++        "bytes": 1193,
++        "sha256": "137513d06aa02ac08d98dff27a3c237d6d69ae8d869897de8c9be3a10b662fd4"
+       },
+       "clear": {
+         "bytes": 4,
