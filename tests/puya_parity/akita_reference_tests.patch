@@ -208,6 +208,23 @@ diff --git a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/ro
      const result = await executeTargetPlan(ctx, { ...base, appUpToDate: false, childUpToDate: false, groups }, { log: () => {} })
      expect(result.status).toBe('upgraded')
  
+diff --git a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.test.ts b/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.test.ts
+--- a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.test.ts
++++ b/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.test.ts
+@@ -232,10 +232,10 @@
+       if (child) expect(child.name).toBe(target.child!.name)
+       const plan = planGroups({ approvalSize: next.approval.length, withClear: true }, child?.approval.length)
+       expect(plan.groups.length).toBeGreaterThan(0)
+-      // K6 shrank RaffleFactory to 2 upload chunks. AUD-C6 took the Raffle child to 8,106 B, two bytes past
+-      // 4 chunks (4 x 2,026 = 8,104), so it uploads in 5: factory 5 + Raffle child 7 + wrap 2 = 14 txns, atomic
++      // K6 shrank RaffleFactory to 2 upload chunks. The puya-rs Raffle child is 7,833 B, which fits the
++      // 4 upload chunks (4 x 2,026 = 8,104): factory 5 + Raffle child 6 + wrap 2 = 13 txns, atomic
+       // (rollout.e2e.spec.ts asserts the same number on LocalNet)
+-      if (target.name === 'RaffleFactory') expect(plan).toEqual({ groups: [{ app: true, child: true, txns: 14 }], atomic: true })
++      if (target.name === 'RaffleFactory') expect(plan).toEqual({ groups: [{ app: true, child: true, txns: 13 }], atomic: true })
+     }
+     expect(PHASE2_TARGETS.map((t) => t.name)).toContain('RaffleFactory')
+     expect(selectPhase2Targets(['akitasocial', 'walletFactory']).map((t) => t.name)).toEqual(['AkitaSocial', 'AbstractedAccountFactory'])
 diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release/manifest.json
 --- a/projects/akita-sc/release/manifest.json
 +++ b/projects/akita-sc/release/manifest.json
