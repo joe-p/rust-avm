@@ -1,0 +1,2460 @@
+ FAIL  tests/release-manifest.test.ts [ tests/release-manifest.test.ts ]
+Error: the artifacts were built by more than one compiler: undefined undefined.undefined.undefined, puya 5.10.1
+ ❯ Module.buildManifest scripts/release-manifest.mjs:62:35
+     60|     }
+     61|   }
+     62|   if (compilers.size !== 1) throw new Error(`the artifacts were built by more than one compiler: ${[...compilers].join(', ')}`)
+       |                                   ^
+     63|   const pkg = JSON.parse(fs.readFileSync(path.join(project, 'package.json'), 'utf8'))
+     64|   const sorted = Object.fromEntries(Object.keys(programs).sort().map((key) => [key, programs[key]]))
+ ❯ tests/release-manifest.test.ts:14:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/138]⎯
+
+ FAIL  smart_contracts/marketplace/compat.e2e.spec.ts > Marketplace compatibility with the deployed generation (P2-CMP-01, P2-REF-01/02)
+Error: Resource discovery failed: transaction HREW6XTHWCZR3ZA7YP4MYDY2I5JFZTSUJWSJMO67DN4LMZQGBFQQ: logic eval error: too many application args. Details: app=57220, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/compat.e2e.spec.ts:242:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > ListingSDK
+Error: Resource discovery failed: transaction OTIYNW2TS55SKSPQ75A56CSNFICYVLNJYPGH4MZ63VIWEIZQLUHA: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.listPayAxferUint64Uint64Uint64AddressUint64AddressStringByte_32Uint64Uint64Uint64 ../akita-sdk/src/generated/MarketplaceClient.ts:1696:22
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:277:30
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:245:28
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/138]⎯
+
+ FAIL  smart_contracts/marketplace/principal.e2e.spec.ts > Marketplace principal resolution (§6.7)
+Error: Resource discovery failed: transaction ZRVX5V2FCHZEREWMLLKADXMFWI6HXUXZRR7PHG6EOY4SIHGUNZSQ: logic eval error: too many application args. Details: app=61248, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ warmUp smart_contracts/marketplace/principal.e2e.spec.ts:202:21
+ ❯ smart_contracts/marketplace/principal.e2e.spec.ts:261:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > RaffleSDK
+Error: Resource discovery failed: transaction 5WMBEJPZTAENOSPZUJKKURXJ6TOHD3JL4D3MSV7T7OYQFVJQC4XQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:229:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/138]⎯
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Tests 133 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/meta-audit.e2e.spec.ts > Meta audit reproductions (LocalNet) > ALG-03: response loss after an atomic write leaves a published value and no draft
+Error: Resource discovery failed: transaction 444CPRVZAFDNZGELIO6J2QI3YPCZSC3S2TL4JHNZWGKQUHSBPISA: logic eval error: box_get produced a too big (16360) byte-array. Details: app=118934, pc=4038, opcodes=bury 1; bz label143; box_get
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.setRecord ../akita-sdk/src/generated/MetaClient.ts:2086:22
+ ❯ tests/meta-audit.e2e.spec.ts:167:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/138]⎯
+
+ FAIL  tests/meta-audit.e2e.spec.ts > Meta audit reproductions (LocalNet) > ALG-03: an invalid deposit rolls back the entire write
+Error: Resource discovery failed: transaction 36TFPHC5H3SVVLBQTPUEFGCGPQPHH4BNM3YZRCKOKTYUXEYOY7ZQ: logic eval error: box_get produced a too big (16355) byte-array. Details: app=118934, pc=4038, opcodes=bury 1; bz label143; box_get
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.removeRecord ../akita-sdk/src/generated/MetaClient.ts:2097:22
+ ❯ tests/meta-audit.e2e.spec.ts:201:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/138]⎯
+
+ FAIL  tests/meta-consumers.e2e.spec.ts > Meta retains legacy operations and adds an upgradeable constructor
+AssertionError: expected { prefix: 'dA==', …(2) } to deeply equal { keyType: 'uint64', …(3) }
+
+- Expected
++ Received
+
+  Object {
+-   "desc": "the types (intents) of merkle trees that exist",
+    "keyType": "uint64",
+    "prefix": "dA==",
+    "valueType": "TypesValue",
+  }
+
+ ❯ tests/meta-consumers.e2e.spec.ts:33:37
+     31|   expect(methods).toContain('create(string,uint64)void')
+     32|   expect(spec.methods.find((method: any) => method.name === 'update').actions.call).toEqual(['UpdateApplication'])
+     33|   expect(spec.state.maps.box.types).toEqual(oldSpec.state.maps.box.types)
+       |                                     ^
+     34|   expect(spec.state.maps.box.data).toBeUndefined()
+     35|   expect(spec.state.maps.box.records).toBeDefined()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/138]⎯
+
+ FAIL  tests/migration-scripts.e2e.spec.ts > migration deployment and update scripts > updates an existing pool through DAO governance and preserves state
+Error: Resource discovery failed: transaction SNLOEQ4RZO7UPUFT2BLTO7ORUNT4PR3UZ4AZJFF2YNVBUEXZY4YQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=761. Details: app=122702, pc=761, opcodes=txn OnCompletion; !; assert. Details: app=121656, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ Module.runUpdate scripts/script-base.ts:689:19
+ ❯ tests/migration-scripts.e2e.spec.ts:106:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/138]⎯
+
+ FAIL  tests/migration-scripts.e2e.spec.ts > migration deployment and update scripts > updates an existing auction and preserves its sale state
+Error: Resource discovery failed: transaction 5ZD44SEQY7DAN7WVD2BPPDLL27G4MLMOOZFAA3U2AOKZU4XRNU6A: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=1111. Details: app=122722, pc=1111, opcodes=txn OnCompletion; !; assert. Details: app=121656, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ Module.runUpdate scripts/script-base.ts:689:19
+ ❯ tests/migration-scripts.e2e.spec.ts:131:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/138]⎯
+
+ FAIL  tests/migration-scripts.e2e.spec.ts > migration deployment and update scripts > updates an existing raffle and preserves its sale state
+Error: Resource discovery failed: transaction UFJYIJT4TIK6WKT3ALMMHAQYPJB6EWXDPFYJ6TT35BQBQRZCA3JA: logic eval error: too many application args. Details: app=121539, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ tests/migration-scripts.e2e.spec.ts:129:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/138]⎯
+
+ FAIL  tests/plugin-index.test.ts > @akita-protocol/plugin root module > the package directory has no module the bundle leaves out
+Error: Command failed: git ls-files *.ts
+fatal: not a git repository: /home/joe.guest/git/joe-p/puya-rs/target/akita-ref-tests/../../../.git/modules/tests/references/akita-sc
+
+ ❯ tests/plugin-index.test.ts:21:21
+     19|
+     20|   test('the package directory has no module the bundle leaves out', () => {
+     21|     const modules = execFileSync('git', ['ls-files', '*.ts'], { cwd: PLUGIN_DIR, encoding: 'utf8' })
+       |                     ^
+     22|       .split('\n')
+     23|       .filter((f) => f && f !== 'index.ts')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/138]⎯
+
+ FAIL  tests/update-resume.e2e.spec.ts > runUpdate --proposal-id resumes a real UpgradeApp proposal > executed proposal (status 50): the rebuild matches the recorded group ids and the update confirms
+AssertionError: expected [Function] to throw error including 'test interruption' but got 'Resource discovery failed: transactio…'
+
+Expected: "test interruption"
+Received: "Resource discovery failed: transaction CHVRZYCEHVFJQB4N6O6YILQCZQKD5E5ZCECQFGD6AP2LRJQUU6BQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=761. Details: app=142835, pc=761, opcodes=txn OnCompletion; !; assert. Details: app=141881, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit"
+
+ ❯ interruptedRun tests/update-resume.e2e.spec.ts:49:5
+     47|     const create = vi.spyOn(context.dao, 'newProposal')
+     48|     interrupt()
+     49|     await expect(updateChildren(context, 'staking-pool', boot.stakingPoolFactory!.appId, [poolId], false)).rejects.toThrow('test inter…
+       |     ^
+     50|     expect(create).toHaveBeenCalledTimes(1)
+     51|     const proposalId = (await create.mock.results[0].value).return as bigint
+ ❯ tests/update-resume.e2e.spec.ts:78:45
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/138]⎯
+
+ FAIL  tests/update-resume.e2e.spec.ts > runUpdate --proposal-id resumes a real UpgradeApp proposal > approved proposal not yet executed (status 40): the resume executes it, then the rebuild matches and the update confirms
+AssertionError: expected [Function] to throw error including 'test interruption' but got 'Resource discovery failed: transactio…'
+
+Expected: "test interruption"
+Received: "Resource discovery failed: transaction K5CY7V4Q46XJZNMODWLVB54PQSM54Q4NS7NBH3M6ATUPICZ2CFWQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=761. Details: app=142848, pc=761, opcodes=txn OnCompletion; !; assert. Details: app=141881, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit"
+
+ ❯ interruptedRun tests/update-resume.e2e.spec.ts:49:5
+     47|     const create = vi.spyOn(context.dao, 'newProposal')
+     48|     interrupt()
+     49|     await expect(updateChildren(context, 'staking-pool', boot.stakingPoolFactory!.appId, [poolId], false)).rejects.toThrow('test inter…
+       |     ^
+     50|     expect(create).toHaveBeenCalledTimes(1)
+     51|     const proposalId = (await create.mock.results[0].value).return as bigint
+ ❯ tests/update-resume.e2e.spec.ts:103:45
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/138]⎯
+
+ FAIL  tests/compat/compat-static.test.ts > CMP-S7 new plugins on LIVE wallets (deployed AbstractedAccount program) and no dangling calls > the working-tree TEAL facts describe the artifact byte code (same program)
+AssertionError: expected [ '0d8b6771', '14704b86', …(30) ] to deeply equal [ '0d8b6771', '14324fb7', …(35) ]
+
+- Expected
++ Received
+
+  Array [
+    "0d8b6771",
+-   "14324fb7",
+    "14704b86",
+    "1b2d08e2",
+    "2095d63d",
+    "25498229",
+    "32ff16b6",
+-   "33e92c94",
+-   "344175f0",
+    "3fd85f4d",
+    "47d70808",
+    "493e908f",
+    "563cf0df",
+    "5b532e5a",
+    "5cf7e0a5",
+    "6794c95e",
+    "68e8db78",
+    "7623ef33",
+    "7fd4cab7",
+-   "854dede0",
+    "8ed2e9ad",
+    "9091dca5",
+    "9c30aced",
+    "9f59a970",
+-   "a134a278",
+    "aa29048b",
+    "aa765601",
+    "b439c3f6",
+    "b46549fa",
+    "b8dc4178",
+    "bd19e324",
+    "bec86c34",
+    "c44d46c0",
+    "cd9ad67e",
+    "ec5bceb1",
+    "feb461af",
+    "ff6cf6ab",
+  ]
+
+ ❯ tests/compat/compat-static.test.ts:349:52
+    347|       const spec = readArtifact(t.newPlugin)
+    348|       expect(treeFacts(t.newPlugin).fromSha256).toBe(sha256Hex(b64(spec.byteCode!.approval)))
+    349|       expect(treeFacts(t.newPlugin).routes.sort()).toEqual(spec.methods.map((m) => selectorOf(methodSignature(m))).sort())
+       |                                                    ^
+    350|     }
+    351|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/138]⎯
+
+ FAIL  tests/compat/compat.e2e.spec.ts > Compatibility suite: deployed MainNet programs against the Phase 2/3 tree (P2-CMP-01) > B5. raffle: the May plugin's enter is broken on every child, MainNet's included (pre-existing); its creation path is the accepted K6 break > the May plugin's enter panics on its btoi of the uint64 ticket_asset, on a NEW child and on a child of the MainNet factory + child programs alike (pre-existing)
+Error: Resource discovery failed: transaction 6E6VKWVOV37T2YPGQKYUESJKQACBXQTERS4W7LBHS2JGBMP2QV3A: logic eval error: too many application args. Details: app=28825, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ tests/compat/compat.e2e.spec.ts:578:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/138]⎯
+
+ FAIL  tests/compat/compat.e2e.spec.ts > Compatibility suite: deployed MainNet programs against the Phase 2/3 tree (P2-CMP-01) > B5. raffle: the May plugin's enter is broken on every child, MainNet's included (pre-existing); its creation path is the accepted K6 break > K6 (accepted break): the May plugin's newRaffle has no route on the upgraded RaffleFactory (err opcode), and nothing is created
+AssertionError: expected [Function] to throw error matching /err opcode executed/ but got 'Resource discovery failed: transactio…'
+
+- Expected:
+/err opcode executed/
+
++ Received:
+"Resource discovery failed: transaction BQIOZ5QCZBOW7KSCXGVCK5LJWNHYK54U2C2BO65RCNMEECPPICZQ: logic eval error: inner tx 2 failed: logic eval error: assert failed pc=189. Details: app=28825, pc=189, opcodes=bz label7; label9:; intc_1 // 1; label12:; assert; label14:. Details: app=30838, pc=879, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit"
+
+ ❯ tests/compat/compat.e2e.spec.ts:650:7
+    648|       const before = await createdBy(factory.appAddress)
+    649|       const now = await blockTimestamp()
+    650|       await expect(inWindow(W, pluginId, [rawCall(
+       |       ^
+    651|         pluginId,
+    652|         'newRaffle(uint64,bool,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,address,string,byte[32][],uint64)uint64',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/138]⎯
+
+ FAIL  tests/compat/compat.e2e.spec.ts > Compatibility suite: deployed MainNet programs against the Phase 2/3 tree (P2-CMP-01) > B6. marketplace: the May plugin on the upgraded singleton and a rev-3 child > list pays the pre-audit 756,500 Listing MBR and v1 disbursement MBR; the factory floats 189,600 and gets it back exactly on delist
+Error: Resource discovery failed: transaction XBBI6IS6NYJD567YTOTN5UTN64ZAXOY5PO6OUGIWZDE4HW2HU2UQ: logic eval error: too many application args. Details: app=28820, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ tests/compat/compat.e2e.spec.ts:670:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/138]⎯
+
+ FAIL  smart_contracts/auction/principal-abi.test.ts > K6 (Kyle, 2026-10-04): the RaffleFactory has no legacy creation shims > the installed RaffleFactory approval is the logged whole-tree build (Phase 2 proposes these exact bytes)
+AssertionError: expected 4070 to be 3751 // Object.is equality
+
+- Expected
++ Received
+
+- 3751
++ 4070
+
+ ❯ smart_contracts/auction/principal-abi.test.ts:190:26
+    188|     // hash of every program of a release are in release/manifest.json.
+    189|     const bytes = approval(raffleFactory)
+    190|     expect(bytes.length).toBe(3_751)
+       |                          ^
+    191|     expect(createHash('sha256').update(bytes).digest('hex')).toBe('56c5f5a9cfe20ce792f28fa7b16f117335df02a7321e5ed6e743544f4020a4be')
+    192|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/138]⎯
+
+ FAIL  smart_contracts/auction/principal.e2e.spec.ts > Auction principal resolution (§6.6) > P2-REF-02: mixed generations > the v3 plugin bids on a DEPLOYED child (no seller_referrer) through the legacy ABI
+Error: Resource discovery failed: approval program too long. (4118 > 4096)
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:135:22
+ ❯ AlgorandClientTransactionSender.appCreateMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:154:22
+ ❯ AppFactory.parseMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-factory.ts:723:25
+ ❯ AppFactory.handleCallErrors ../../node_modules/@algorandfoundation/src/types/app-factory.ts:599:14
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > creator policy > only the creator sets an asset policy, and the writer sets are validated
+AssertionError: expected [Function] to throw error including 'errCvBa' but got 'Resource discovery failed: transactio…'
+
+Expected: "errCvBa"
+Received: "Resource discovery failed: transaction 6BEARLLH3PTFYREO5GKPJLYYEDALMXQ4LBXBCVHNZNPWSCZMXXKA: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33"
+
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:434:9
+    432|         metaSet(new Uint8Array(32)),
+    433|       ]) {
+    434|         await expect(call(creator, 'setAssetPolicy', policyArgs(asset, { collectible: bad }))).rejects.toThrow(errBadArgument)
+       |         ^
+    435|       }
+    436|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > Meta writer sets > a meta collectible set stores a registry-owned root and admits writers by proof
+Error: Resource discovery failed: transaction UZGW2HYNXIWR4CFPPGV2LZE3PLV7GQ3JFN4GN6KOJCVDB74FHEWA: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:581:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > Meta writer sets > switching away from meta deletes the root and refunds its cost
+Error: Resource discovery failed: transaction 7L22X5NBYIIZYQZYEN4NMHVK2GXJPMNJDWXNVHYCEHA7DXWH32YA: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:610:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > Meta writer sets > a meta grant admits holder-scope writers by proof
+Error: Resource discovery failed: transaction DHTMZCXZSKADP55DZW46MLD7FJQXQWT32KN73OMNWQGQZHOI62JA: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:620:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > Meta writer sets > a meta manager policy uses the manager policy box name
+Error: Resource discovery failed: transaction WENM6UPCYBYZLSLONSV5HBA7FZHI2TSJXCJZ2YTGZ3V7IOBCEHHA: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:635:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > purge after destroy > anyone purges the boxes of a destroyed asset, refunding their owners
+Error: Resource discovery failed: transaction RCP77BZFRLAILV5MVJOVLX7F32HGHMK55O4IAWSGP2ECZRUJB64Q: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:829:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > largest write > the largest value, written with a 24-level Meta proof, stays within budget and references
+Error: Resource discovery failed: transaction ASGW2NZB6MAB6ZC2DLCXVREWPGJBYUOJ44WFUZ4NPCORPTZ7MJ6A: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:967:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > ARC-20 Smart ASA creator > the controlling app names the creator
+Error: Resource discovery failed: transaction ZQZSLMDF5SEZ2QR4ND2Y5XCWGF4TA7TGFT7SQXZCDOB2HU47NWDA: logic eval error: inner tx 0 failed: logic eval error: err opcode executed. Details: app=31905, pc=64, opcodes=txna ApplicationArgs 0; match label2 label3 label4 label5; err; label1:. Details: app=31627, pc=4344, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/collectible-variations/CollectibleVariationsClient.ts:1526:24
+ ❯ call smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:168:20
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:993:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/138]⎯
+
+ FAIL  smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts > Collectible Variations registry > SDK > measures deposits, sends, decodes and cleans up
+Error: Resource discovery failed: transaction GGIFTLW3BWYX64YQUGUWK3QVZDKZMVRU43TKG2MTWEV2YKNZLD6Q: logic eval error: extraction end 34 is beyond length: 33. Details: app=31627, pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/CollectibleVariationsClient.ts:1526:24
+ ❯ CollectibleVariationsSDK.call ../akita-sdk/src/collectible-variations/index.ts:347:18
+ ❯ smart_contracts/collectible-variations/collectible-variations.e2e.spec.ts:1048:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/138]⎯
+
+ FAIL  smart_contracts/inference/inference-dao.e2e.spec.ts > InferenceNetwork under the Akita DAO > the DAO upgrades the network with providers and tickets in place
+Error: Resource discovery failed: transaction GST3ZMF7K6O7QGALJZHH6PNRYRAHJ5ULH2YYVSQKHEB7ST2TCCNQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=216. Details: app=108366, pc=216, opcodes=txn OnCompletion; !; assert. Details: app=107423, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ daoExecute smart_contracts/inference/inference-dao.e2e.spec.ts:56:23
+ ❯ smart_contracts/inference/inference-dao.e2e.spec.ts:215:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/138]⎯
+
+ FAIL  smart_contracts/inference/inference.e2e.spec.ts > InferenceNetwork > providers > the owner can publish an attestation and change metadata, nobody else can
+Error: Resource discovery failed: transaction B2PSMMFQO2SE34XIFZBGDE3XAR2JHQY7IBM3V4TGVSRIGJPPJVOA: logic eval error: err opcode executed. Details: app=43915, pc=4920, opcodes=bytec 21 // "ERR:errInbp"; log; err; label45:
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.setAttestation smart_contracts/artifacts/inference/InferenceNetworkClient.ts:2622:22
+ ❯ smart_contracts/inference/inference.e2e.spec.ts:231:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/138]⎯
+
+ FAIL  smart_contracts/marketplace/audit-09.e2e.spec.ts > Marketplace: audit 09 fixes > MKT-03: a royalty raised above what the seller accepted reverts the listing; at the agreed royalty it goes through
+Error: Resource discovery failed: transaction 3LOTDFKZYIH2PIWNA2IOENCUOCB3DXKE4PRUXJF6ZPX2KZVP3UUA: logic eval error: too many application args. Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/audit-09.e2e.spec.ts:147:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/138]⎯
+
+ FAIL  smart_contracts/marketplace/audit-09.e2e.spec.ts > Marketplace: audit 09 fixes > MKT-05: a price whose shares cannot fit inside it is refused at list and at changePrice
+AssertionError: expected 'Resource discovery failed: transactio…' to contain 'errPrlo'
+
+Expected: "errPrlo"
+Received: "Resource discovery failed: transaction 5PW4ECPHO4VPJMT4GZI74BTHQJFOWO7SFDZFUYELM4MPETKJWKGA: logic eval error: too many application args. Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs"
+
+ ❯ Module.expectContractError tests/utils/errors.ts:16:33
+     14|       current = (current as Error & { cause?: unknown }).cause
+     15|     }
+     16|     expect(messages.join('\n')).toContain(expected)
+       |                                 ^
+     17|     return
+     18|   }
+ ❯ smart_contracts/marketplace/audit-09.e2e.spec.ts:169:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/138]⎯
+
+ FAIL  smart_contracts/marketplace/audit-09.e2e.spec.ts > Marketplace: audit 09 fixes > MKT-06: a unit of the payment asset sent to a listing does not block its delist
+Error: Resource discovery failed: transaction 37ATXUL4A723NRXTBGY4CXKMI5YHKK2GQ5DENO6CP7GMEV3N5C2Q: logic eval error: too many application args. Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/audit-09.e2e.spec.ts:190:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/138]⎯
+
+ FAIL  smart_contracts/marketplace/audit-09.e2e.spec.ts > Marketplace: audit 09 fixes > MKT-07: a fee an unfunded marketplace address cannot receive goes to the DAO escrow, and the sale settles
+Error: Resource discovery failed: transaction KICJFMDLRXNCAXMIGNVIUHJ36AVZZH3GFZHELPK5TNCPI6MOG57Q: logic eval error: too many application args. Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/audit-09.e2e.spec.ts:207:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/138]⎯
+
+ FAIL  smart_contracts/marketplace/audit-09.e2e.spec.ts > Marketplace: audit 09 fixes > MKT-01: with the payout cycle open, a new NFT is still opted in and listed, for one opt-in
+Error: Resource discovery failed: transaction ZG3A7BX5DNPEAMZOX2T6MBHZ6446DP3JLQEQJUYJS7MAYXDMSOAQ: logic eval error: too many application args. Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/audit-09.e2e.spec.ts:258:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/138]⎯
+
+ FAIL  smart_contracts/marketplace/audit-09.e2e.spec.ts > Marketplace: audit 09 fixes > audit 13 XSY-03: a sale pays the escrow the Marketplace names when it settles, not the one of the listing's creation
+Error: Resource discovery failed: transaction F4WIDE6Q7HIJZCL7JZEHSDLVZPJXW5QU7NY6LHMNGGZRCCVT7BTA: logic eval error: too many application args. Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/audit-09.e2e.spec.ts:280:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > MarketplaceSDK > list() > should create a new ASA listing
+Error: Resource discovery failed: transaction GQSMGIWPLLZNGXVEJBTGJQRFKBPNSXM5SH4A6KZFQS6DPHLJBXXQ: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.listPayAxferUint64Uint64Uint64AddressUint64AddressStringByte_32Uint64Uint64Uint64 ../akita-sdk/src/generated/MarketplaceClient.ts:1696:22
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:277:30
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:152:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > MarketplaceSDK > getListing() > should return ListingSDK for existing listing
+TypeError: Cannot read properties of undefined (reading 'client')
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:179:90
+    177|     describe('getListing()', () => {
+    178|       test('should return ListingSDK for existing listing', () => {
+    179|         const existingListing = akitaUniverse.marketplace.getListing({ appId: listingSDK.client.appId })
+       |                                                                                          ^
+    180|         expect(existingListing).toBeInstanceOf(ListingSDK)
+    181|         expect(existingListing.client.appId).toBe(listingSDK.client.appId)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > MarketplaceSDK > purchase() > should allow purchasing with ALGO
+TypeError: Cannot read properties of undefined (reading 'client')
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:196:36
+    194|           sender: buyer.addr,
+    195|           signer: buyer.signer,
+    196|           listingAppId: listingSDK.client.appId,
+       |                                    ^
+    197|           marketplace: seller.addr.toString(),
+    198|         })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[40/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > MarketplaceSDK > delist() > should allow seller to delist before purchase
+Error: Resource discovery failed: transaction HEBDJIGURIATS7NXSJTEB5U42ETGA5JF5XCAXH5LFHSQADBYU5XA: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.listPayAxferUint64Uint64Uint64AddressUint64AddressStringByte_32Uint64Uint64Uint64 ../akita-sdk/src/generated/MarketplaceClient.ts:1696:22
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:277:30
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:211:28
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[41/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-05/01/03: ASA-priced listing can be created, is deleted on purchaseAsa, and leaves the factory whole
+Error: Resource discovery failed: transaction HRBFIITMC5LDPVS7ETIPQ3MUO56P756MQ74ENJO6LDF3KZPDMVFQ: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:429:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[42/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-04: purchaseAsa paying with the prize asset instead of the payment asset is rejected
+Error: Resource discovery failed: transaction NOZ3OHUR3G2GVLUCH4FRXL2HNKQCJ2IXAVE6OTSPFWRJDXZUACUQ: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:455:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[43/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-04: purchaseAsa with a transfer from someone other than the caller is rejected
+Error: Resource discovery failed: transaction R5GAKOEB5IPDVKQYT3DMJIF2YHCX474LAZJUMOXG4677RSOFWI4A: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:469:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[44/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-06: a clawed-back listing cannot be sold
+Error: Resource discovery failed: transaction 6LZRKIGZYFCBXINZUCAKYGPKAOKVNWL7LKTLLML5NNQ74NTPRXBA: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:494:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[45/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > TRADE-6: a donated unit does not make a fungible listing unsellable; the buyer receives it
+Error: Resource discovery failed: transaction UPLA3JASRBT5LNLO2YVE6L2ULWEBIVRLOQKT6QUSLDDP75YT3SIQ: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:514:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[46/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-07: changePrice below the minimum is rejected
+Error: Resource discovery failed: transaction WWX2SPKNIZOUDJ62AH7J3POJRHYASOUXYDYY2FRKKPB5N7NHLUTQ: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.listPayAxferUint64Uint64Uint64AddressUint64AddressStringByte_32Uint64Uint64Uint64 ../akita-sdk/src/generated/MarketplaceClient.ts:1696:22
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:277:30
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:529:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[47/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-02: a purchase in the same round as a price change is rejected; it succeeds after the cooldown
+Error: Resource discovery failed: transaction BSXXOJK7YGRDDZFPBH7UVVSQL35LQA3K2BVCVV6WH6EAGFE2YMJA: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.listPayAxferUint64Uint64Uint64AddressUint64AddressStringByte_32Uint64Uint64Uint64 ../akita-sdk/src/generated/MarketplaceClient.ts:1696:22
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:277:30
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:535:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[48/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-03: a buyer who is not opted into the prize does not drain the factory
+Error: Resource discovery failed: transaction HXVUY5CSYV2TSPUR7WA5LVR6F5LHBOEVXRIJDEWIZZ3EVFAXLOTA: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.listPayAxferUint64Uint64Uint64AddressUint64AddressStringByte_32Uint64Uint64Uint64 ../akita-sdk/src/generated/MarketplaceClient.ts:1696:22
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:277:30
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:570:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[49/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > I-2: an ASA sale settles even when the seller is not opted into the payment asset
+Error: Resource discovery failed: transaction 5RZ2P6YJHXE5I424BRYTTMXZ6Y2ZDHCDU46ZA2UUIL6VRB26L5WA: logic eval error: too many application args. Details: app=76264, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/MarketplaceClient.ts:2126:24
+ ❯ MarketplaceSDK.list ../akita-sdk/src/marketplace/index.ts:285:22
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:587:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[50/138]⎯
+
+ FAIL  smart_contracts/marketplace/marketplace.e2e.spec.ts > Marketplace SDK > Audit regressions > MKT-09: on-chain listCost matches the SDK quote for ALGO and ASA listings
+AssertionError: expected 1380100n to be 1280100n // Object.is equality
+
+- Expected
++ Received
+
+- 1280100n
++ 1380100n
+
+ ❯ smart_contracts/marketplace/marketplace.e2e.spec.ts:635:27
+    633|       const onChainAlgo = await akitaUniverse.marketplace.client.listCost({ args: { prize: testAssetId, paymentAsset: 0n, isPrizeBox: …
+    634|       const sdkAlgo = akitaUniverse.marketplace.listCost({ isAlgoPayment: true, prizeRewardsOptInCost: 0n })
+    635|       expect(onChainAlgo).toBe(sdkAlgo)
+       |                           ^
+    636|     })
+    637|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[51/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > contract write utilities preserve ownership, exact deposits, refunds and revisions
+AssertionError: expected [Function] to throw error matching /errMrev/ but got 'Resource discovery failed: transactio…'
+
+- Expected:
+/errMrev/
+
++ Received:
+"Resource discovery failed: transaction QUSQQTCWMT26ET6HFGQXUM4TKZKM7A476JESBKZ36M3P6ZECVZIQ: logic eval error: inner tx 1 failed: logic eval error: box_get produced a too big (4106) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get. Details: app=61081, pc=435, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit"
+
+ ❯ smart_contracts/meta/records.e2e.spec.ts:149:5
+    147|     expect(before.balance.microAlgos - (await fixture.algorand.account.getInformation(reader.appAddress)).balance.microAlgos)
+    148|       .toBe(metadataStorageCost(4094, metadataDataKey(namespace, key)))
+    149|     await expect(reader.send.setOwned({
+       |     ^
+    150|       args: { ...args, data: new Uint8Array([1]), expectedRevision: 0n }, staticFee: microAlgo(5000),
+    151|     })).rejects.toThrow(new RegExp(errRecordRevisionMismatch))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[52/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > another contract writes a multipart ARC-4 record through the shared utility
+Error: Resource discovery failed: transaction F6TSWKAFQY67JJOCTJXBXGLJKB5M2BZ6A4NDWKBFCDSECTBNQPOA: logic eval error: inner tx 0 failed: logic eval error: box_get produced a too big (15012) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get. Details: app=61081, pc=1252, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.removeOwned smart_contracts/artifacts/mocks/meta-reader/MockMetaReaderClient.ts:1153:22
+ ❯ smart_contracts/meta/records.e2e.spec.ts:176:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[53/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > stores payload lengths 4094/0/0/0 without ABI prefixes or reordered parts
+Error: Resource discovery failed: transaction 7LIX4D7NEZA7TUFV7I44A4IR4KNNVTO7CG6YZYQVSWCZ2R5MMIRQ: logic eval error: box_get produced a too big (4106) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.removeRecord ../akita-sdk/src/generated/MetaClient.ts:2097:22
+ ❯ smart_contracts/meta/records.e2e.spec.ts:337:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[54/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > stores payload lengths 0/4094/0/0 without ABI prefixes or reordered parts
+Error: Resource discovery failed: transaction J5F4CT6YUZQD4VI5DW6O365T62P3GYWJGO45T3CZCNIMYXBDVOHQ: logic eval error: box_get produced a too big (4106) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.removeRecord ../akita-sdk/src/generated/MetaClient.ts:2097:22
+ ❯ smart_contracts/meta/records.e2e.spec.ts:337:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[55/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > stores payload lengths 0/0/4094/0 without ABI prefixes or reordered parts
+Error: Resource discovery failed: transaction URC2SDQ4FMRZLI5NWCYOLLDIINZMN2CZYSE5HTQISSLWN5PUXEYQ: logic eval error: box_get produced a too big (4106) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.removeRecord ../akita-sdk/src/generated/MetaClient.ts:2097:22
+ ❯ smart_contracts/meta/records.e2e.spec.ts:337:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[56/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > fills the complete argument budget with a 1-byte key and refunds its storage
+AssertionError: expected [Function] to throw error matching /errMrsl/ but got 'box_get produced a too big (16373) by…'
+
+- Expected:
+/errMrsl/
+
++ Received:
+"box_get produced a too big (16373) byte-array. at:undefined. box_get produced a too big (16373) byte-array. at:undefined. box_get produced a too big (16373) byte-array. at:2358. Transaction failed at transaction(s) 0 in the group. transaction HLLXZIHZ2ODKXB5TRFFPZTNVAAIKIXRI75FONF2QUFGAYNYC5VDA: logic eval error: box_get produced a too big (16373) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get"
+
+ ❯ smart_contracts/meta/records.e2e.spec.ts:507:5
+    505|       }
+    506|     }
+    507|     await expect(metadata.client.readRecord({ args: { account: owner, key: key } })).rejects.toThrow(
+       |     ^
+    508|       new RegExp(errRecordRequiresSlice),
+    509|     )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[57/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > fills the complete argument budget with a 31-byte key and refunds its storage
+AssertionError: expected [Function] to throw error matching /errMrsl/ but got 'box_get produced a too big (16343) by…'
+
+- Expected:
+/errMrsl/
+
++ Received:
+"box_get produced a too big (16343) byte-array. at:undefined. box_get produced a too big (16343) byte-array. at:undefined. box_get produced a too big (16343) byte-array. at:2358. Transaction failed at transaction(s) 0 in the group. transaction XLJLYZ76UVG6RZYR6ZFH6OFRBONY2EGBKSFGXODJ4U3PX4WTDVAQ: logic eval error: box_get produced a too big (16343) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get"
+
+ ❯ smart_contracts/meta/records.e2e.spec.ts:507:5
+    505|       }
+    506|     }
+    507|     await expect(metadata.client.readRecord({ args: { account: owner, key: key } })).rejects.toThrow(
+       |     ^
+    508|       new RegExp(errRecordRequiresSlice),
+    509|     )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[58/138]⎯
+
+ FAIL  smart_contracts/meta/records.e2e.spec.ts > Account metadata registry (LocalNet) > rejects oversized values on-chain, and permits maximum-size replacement then shrinking
+Error: Resource discovery failed: transaction ZGG4ILDIWXPV5FZKRRYEUYRY2JR2TJ5PUOIJAH3PCYR55AEAYITA: logic eval error: box_get produced a too big (16357) byte-array. Details: app=61079, pc=4038, opcodes=bury 1; bz label143; box_get
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.setRecord ../akita-sdk/src/generated/MetaClient.ts:2086:22
+ ❯ smart_contracts/meta/records.e2e.spec.ts:556:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[59/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > creation: seller_referrer > §6.8: the v3 plugin hints its window; the factory stores the verified referrer (no registry anywhere)
+Error: Resource discovery failed: transaction X2QKVLCNVA3REWLNPKTT6UKWYM2FFO2XOJUZS5QFY4U2HL7O2CLQ: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs. Details: app=48870, pc=3422, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ prepareAndSend ../akita-sdk/src/wallet/index.ts:626:26
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:667:18
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:196:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[60/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > creation: seller_referrer > a direct (EOA) creation stores the zero address; a wallet hint at top level reverts (errHtop)
+Error: Resource discovery failed: transaction ASR356MTSVSLYUT3JCJD7SCA6KSOTBQ2FNTAPFFAE5MOARLKHZTA: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:214:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[61/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > creation: seller_referrer > K6: the DEPLOYED creation selectors have no route on the new factory (err opcode); nothing is created
+AssertionError: expected [Function] to throw error matching /err opcode executed/ but got 'Resource discovery failed: transactio…'
+
+- Expected:
+/err opcode executed/
+
++ Received:
+"Resource discovery failed: transaction TJTDPORC3VA4JKIHHKLUZQ7CMDID6BN2O2TLL5XGPU6UJKVCU3YA: logic eval error: assert failed pc=189. Details: app=48680, pc=189, opcodes=bz label7; label9:; intc_1 // 1; label12:; assert; label14:"
+
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:234:7
+    232|       const cost = await universe.raffleFactory.cost({ prizeId: prize, weightsListCount: 4n })
+    233|       const now = await blockTimestamp()
+    234|       await expect(algorand.send.appCallMethodCall({
+       |       ^
+    235|         ...send(deployer),
+    236|         appId: universe.raffleFactory.appId,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[62/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > P2-RAF-01: old-ABI gated methods on a new child > legacy gatedEnter and gatedAdd pass (no errBmgn); the subject is the registry origin (an EOA: itself)
+Error: Resource discovery failed: transaction GYFRX62ATU3XQXLARORYPAINXZRK7GBLVFW46LPKREFU5LEIQR5A: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:257:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[63/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > P2-RAF-01: old-ABI gated methods on a new child > legacy gatedEnterAsa and gatedAddAsa pass on an ASA-ticket child
+Error: Resource discovery failed: transaction 63LJUY5FHQTTLBHZF52PPY2YBIUSLUK7YLVNSH3RCDFDYJPKQVAA: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:283:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[64/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > P2-RAF-01: old-ABI gated methods on a new child > the ungated methods still refuse a gated raffle (errBmgn)
+Error: Resource discovery failed: transaction G5BM7KE5FFJOTMR3ZPC3JQPY7ZCCTXN6HCYPQXDNOGY2362IB5TQ: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:306:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[65/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > hinted gated methods (principal ABI) > the v3 plugin enters and adds with Gate.mustCheckFor(window ctx): referred by R1 passes, others fail
+Error: Resource discovery failed: transaction 3CZGYIONBZLXMNU7ZZPCZLHYAURME6ACV44RNEA3D67T4JFUQL6Q: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:314:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[66/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > hinted gated methods (principal ABI) > direct hinted entry: only the verified context passes the target (P2-GATE-03 at the target)
+Error: Resource discovery failed: transaction 2HIILGVMTLOH3KSISVPQQM6NKFKTMW4DXXAIN7F6Y4UPAOIZMMOA: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:327:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[67/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > S != C: gated entries from escrow windows and external controlled addresses (v3 plugin) > E4: a named-escrow window enters and adds; the gate saw principal Wb.address (the escrow holds no badge)
+Error: Resource discovery failed: transaction K6UJ6JYF62WS37WBUHDBZFRRQKBYKVAWILMO7N3YZG5AJXIWJVWA: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:428:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[68/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > S != C: gated entries from escrow windows and external controlled addresses (v3 plugin) > E4 + ASA tickets: hinted gatedEnterAsa / gatedAddAsa from the escrow window
+Error: Resource discovery failed: transaction Q4ET5GGMNNI3ZQQVBKRZYLXUJ5ZZMBG4QYPJ5KWH3S6DNGNX5NIQ: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:438:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[69/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > S != C: gated entries from escrow windows and external controlled addresses (v3 plugin) > external C: the default window (S = C) and the escrow window (S = Ex, principal C) both pass the badge gate
+Error: Resource discovery failed: transaction 63TA442CXTN6NI4V7E52E5UMCJ2ZOAUFUNS4ZDINXN24DDEPIY5Q: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:447:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[70/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > S != C: gated entries from escrow windows and external controlled addresses (v3 plugin) > the gate never sees the spender: Wn's escrow holds the badge, Wn.address does not → errFgte
+Error: Resource discovery failed: transaction 46TW3ZEP6UR5MXA2P6UPXFXRZQ54AE67CID7GKE3WRK5PYPYO2UA: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:456:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[71/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > P2-GATE-03 at the target: every ctx field is pinned > a ctx with the right principal but a different wallet, or a different spender, fails (errFgte)
+Error: Resource discovery failed: transaction FXQ7SQ2DTP5RMVC3VXRJUX527DQYQU6MGK7YQKSAE4LGQKKMZGOA: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:463:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[72/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > §6.11 / §7.3: a grant restricted to the DEPLOYED newRaffle selector carries over to the v3 plugin > the deployed 14-argument newRaffle passes the restriction (minEntries = 0); the minEntries overload does not
+Error: Resource discovery failed: transaction FRNX2HEOZ74SJWNP6EA6WYPMM5R6O5Q6CKHXH4MANPN42EPB5QUQ: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs. Details: app=48870, pc=3422, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ prepareAndSend ../akita-sdk/src/wallet/index.ts:626:26
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:667:18
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:501:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[73/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > settlement pays seller_referrer > claimRafflePrize pays the creation-time referrer of the seller, whoever settles
+Error: Resource discovery failed: transaction VVL4EFE4IKPBXHKA3CDJZXVW7UCY6JZXJEHV4KYPR427GDJFCVHA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=48680, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs. Details: app=48870, pc=3422, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ prepareAndSend ../akita-sdk/src/wallet/index.ts:626:26
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:667:18
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:515:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[74/138]⎯
+
+ FAIL  smart_contracts/raffle/principal.e2e.spec.ts > Raffle principal resolution (§6.8) > P2-REF-02: the v3 plugin on a DEPLOYED child > a deployed raffle (no seller_referrer, gates on Txn.sender) is entered through the legacy ABI
+Error: Resource discovery failed: transaction DVFRJEJKGWTDVP4C2TSYINUDTF3G75HHO7ZIHU4AITKRZK6ETVVA: logic eval error: inner tx 2 failed: logic eval error: assert failed pc=2634. Details: app=50123, pc=2634, opcodes=pushint 6; ==; assert. Details: app=50101, pc=1262, opcodes=intc_0 // 0; itxn_field Fee; label43:; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ inWindow smart_contracts/raffle/principal.e2e.spec.ts:93:5
+ ❯ smart_contracts/raffle/principal.e2e.spec.ts:578:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[75/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > RaffleFactorySDK > newRaffle() > should create a new ALGO ticket raffle
+Error: Resource discovery failed: transaction 5WMBEJPZTAENOSPZUJKKURXJ6TOHD3JL4D3MSV7T7OYQFVJQC4XQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:170:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[76/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > RaffleFactorySDK > get() > should return RaffleSDK for existing raffle
+Error: Resource discovery failed: transaction UT3FOBHOQRCDZYG22EF7ND76KOVJBCQ6T5EPP36YO7QGASSMZ6FQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:200:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[77/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AR-01/08/09: commit-reveal draw, winner search, settlement and exact factory refund
+Error: Resource discovery failed: transaction OODTWWFM32OLXL56J2PEAIV2SVRUTWBGDGDFH6PE4VF3VOR2NFTA: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:525:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[78/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > anyone can pay for an entry; the tickets belong to the entrant and the entry storage returns to the payer
+Error: Resource discovery failed: transaction 52L74ZKO5EDGTNSALFULK6Y6UUOFYCYFQ36ZEKAOFNVYO7EXUFSA: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:562:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[79/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > eight sponsored entries are refunded in one call, the batch size the desktop app uses
+Error: Resource discovery failed: transaction NVQNL5DG3JRVGSEAUDJ7DSHS2MZ7QSZFQIVK6C5EOOOI3SR7WOLQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:618:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[80/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > no entrant cap: a raffle reserves no weights boxes, each entry funds its own slot, and refunds from the last entry down free them
+Error: Resource discovery failed: transaction TYJEWNMS5QBA5OBMMAM7NW6QD75XEGSPK2MGO6XMKJKMWOPRSU2Q: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:674:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[81/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AR-07: a raffle with no entries returns the prize to the seller and can be deleted
+Error: Resource discovery failed: transaction 7BNALDH4RRY5FQG7O36UMJSTUJO4IC5JGWSZQGYAEMV3EGAEOIHA: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:745:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[82/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AR-C: below the minimum entries the raffle fails, the prize returns and entrants are refunded
+Error: Resource discovery failed: transaction ELAYYTH6VHB6KRXFD7ZT54UAWYBXQKVTQMN3S2VTJ4QSRD5B3KOQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:763:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[83/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AR-07: a single one-unit ticket wins without a beacon draw
+Error: Resource discovery failed: transaction 47LOHSWF2UISFYI3HLVBUMTO5AVBVKMUHZVGWFYMGXNPA4O5GHVA: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:790:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[84/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AR-C: only the seller can set the minimum entries, and only before the first entry
+Error: Resource discovery failed: transaction OGAVYY32G334B4K4LZUVKC6GY5RDK72XKVC6JUT62W7GXXQ6QBKQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:808:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[85/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > TRADE-3: the draw commits to a stored beacon round, completes at the first allowed reveal, and an early empty read changes nothing
+Error: Resource discovery failed: transaction TYL3IBRZCEU4LW6EOWJEEB3Q3WULAKXX5QYVAC62Z3Y7IMRTEOXQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:855:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[86/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > TRADE-3: with the MainNet beacon timing a reveal in the first allowed round succeeds
+Error: Resource discovery failed: transaction QBP6IQUNKZHHRHSODZ3DPKGMJ5JOSQGUPBFILUFI3KUEESIQFFUA: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:896:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[87/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > TRADE-5: in a failed ASA-ticket raffle an entrant that opted out of the ticket asset blocks neither refunds nor deletion
+Error: Resource discovery failed: transaction 6IRU2CP7YUJLXIVF7F32AGNAJILJGUZDPE3VLC2DPVWFZSRXN53Q: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:933:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[88/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AUD-C6: after a settled raffle an entrant who closed their account blocks neither the refunds nor the delete
+Error: Resource discovery failed: transaction ZAAOFE254IKSVOUJQOP5VF6WNHJ4XDFBB5B42DQX534B32SMVPOQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:983:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[89/138]⎯
+
+ FAIL  smart_contracts/raffle/raffle.e2e.spec.ts > Raffle SDK > Audit 2026-10 regressions > AUD-C6: in a failed raffle a closed account owed less than the minimum balance is skipped and the others are refunded
+Error: Resource discovery failed: transaction H24SS24H26JANUTICE4KREOS4MUKSHTXPRD75I3GXCT62FYFCCNQ: logic eval error: too many application args. Details: app=35677, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.newRaffle ../akita-sdk/src/generated/RaffleFactoryClient.ts:1341:22
+ ❯ RaffleFactorySDK.newRaffle ../akita-sdk/src/raffle/factory.ts:118:28
+ ❯ smart_contracts/raffle/raffle.e2e.spec.ts:1020:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[90/138]⎯
+
+ FAIL  smart_contracts/social/legacy-abi.test.ts > legacy payment terms are pinned to the deployed MainNet social plugins > the compiled legacyTerms checks the caller app, the genesis hash and every pinned id
+AssertionError: expected -1 to be greater than 0
+ ❯ smart_contracts/social/legacy-abi.test.ts:171:19
+    169|   test('the compiled legacyTerms checks the caller app, the genesis hash and every pinned id', () => {
+    170|     const start = teal.indexOf('\nlegacyTerms:')
+    171|     expect(start).toBeGreaterThan(0)
+       |                   ^
+    172|     // the subroutine runs until the next subroutine header
+    173|     const body = teal.slice(start, teal.indexOf('::AkitaSocial.', start))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[91/138]⎯
+
+ FAIL  smart_contracts/staking-pool/staking-pool.e2e.spec.ts > Staking Pool Contract > 2026-10 audit regressions > sponsored storage (2026-11-15) > a sponsored SOFT pool entry returns the pool storage and the Staking commitment's storage to the sponsor
+Error: Resource discovery failed: transaction LPTIWN45MOFVD4HL3AWVFOM4V36XYSYMAH3XJS35QBZDD7VV4DGA: account JR5AZG7GN5U6C4RZQFTYSR3ZX25O2U43KMNL6RP2WAL2XYBOSOD5WBROVA balance 65100 below min 100000 (0 assets)
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/StakingPoolClient.ts:3924:24
+ ❯ StakingPoolSDK.removeEntry ../akita-sdk/src/staking-pool/index.ts:579:5
+ ❯ smart_contracts/staking-pool/staking-pool.e2e.spec.ts:4184:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[92/138]⎯
+
+ FAIL  smart_contracts/subscriptions/guild-consensus-abi.test.ts > Guild subscription consensus → Subscriptions ABI (principal-resolution overloads) > the guild calls the hinted newService and newServiceCost, never the legacy selectors
+AssertionError: expected [] to include 'newService(pay,uint64,uint64,uint64,u…'
+ ❯ smart_contracts/subscriptions/guild-consensus-abi.test.ts:60:18
+     58|   test('the guild calls the hinted newService and newServiceCost, never the legacy selectors', () => {
+     59|     const sigs = calls.map((c) => c.sig)
+     60|     expect(sigs).toContain(HINTED_NEW_SERVICE)
+       |                  ^
+     61|     expect(sigs).toContain(HINTED_NEW_SERVICE_COST)
+     62|     expect(sigs).not.toContain(LEGACY_NEW_SERVICE)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[93/138]⎯
+
+ FAIL  smart_contracts/subscriptions/guild-consensus-abi.test.ts > Guild subscription consensus → Subscriptions ABI (principal-resolution overloads) > every inner call sets exactly 1 + (ABI arg count) ApplicationArgs
+AssertionError: expected 0 to be greater than 0
+ ❯ smart_contracts/subscriptions/guild-consensus-abi.test.ts:67:26
+     65|
+     66|   test('every inner call sets exactly 1 + (ABI arg count) ApplicationArgs', () => {
+     67|     expect(calls.length).toBeGreaterThan(0)
+       |                          ^
+     68|     for (const call of calls) {
+     69|       expect(call.appArgs, call.sig).toBe(1 + abiArgCount(call.sig))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[94/138]⎯
+
+ FAIL  smart_contracts/subscriptions/guild-consensus-abi.test.ts > Guild subscription consensus → Subscriptions ABI (principal-resolution overloads) > newService sets 12 ApplicationArgs: selector + 10 offering fields + hint 0 (the payment is a group txn)
+AssertionError: expected 0 to be greater than 0
+ ❯ smart_contracts/subscriptions/guild-consensus-abi.test.ts:76:27
+     74|     expect(abiArgCount(HINTED_NEW_SERVICE)).toBe(abiArgCount(LEGACY_NEW_SERVICE) + 1)
+     75|     const create = calls.filter((c) => c.sig === HINTED_NEW_SERVICE)
+     76|     expect(create.length).toBeGreaterThan(0)
+       |                           ^
+     77|     for (const c of create) expect(c.appArgs).toBe(12)
+     78|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[95/138]⎯
+
+ FAIL  smart_contracts/subscriptions/guild-consensus-abi.test.ts > Guild subscription consensus → Subscriptions ABI (principal-resolution overloads) > every Subscriptions method the guild calls is routed by Subscriptions and by MockGuildSubscriptions
+AssertionError: expected [] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   "newService(pay,uint64,uint64,uint64,uint64,uint64,address,string,byte[36],uint8,byte[3],uint64)uint64",
+-   "newServiceCost(uint64,uint64)uint64",
+-   "activateService()void",
+- ]
++ Array []
+
+ ❯ smart_contracts/subscriptions/guild-consensus-abi.test.ts:85:18
+     83|     const subscriptionNames = new Set(subscriptions.methods.map((m) => m.name))
+     84|     const used = calls.map((c) => c.sig).filter((sig) => subscriptionNames.has(sig.slice(0, sig.indexOf('('))))
+     85|     expect(used).toEqual(expect.arrayContaining([HINTED_NEW_SERVICE, HINTED_NEW_SERVICE_COST, 'activateService()void']))
+       |                  ^
+     86|     for (const sig of used) {
+     87|       expect(real, sig).toContain(sig)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[96/138]⎯
+
+ FAIL  smart_contracts/sunset/sunset-integration.e2e.spec.ts > Sunset lifecycle (DAO upgrade → SunsetContract → delete) > DAO updates AuctionFactory to SunsetContract and then deletes it
+Error: Resource discovery failed: transaction WF5WH3UU2XL6EFHV6YHIX344YYIAYCEHXVFEAUWXQLF7I7XM5WPA: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=218. Details: app=138235, pc=218, opcodes=txn OnCompletion; !; assert. Details: app=138365, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/sunset/sunset-integration.e2e.spec.ts:90:23
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[97/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 caller types and lifecycle > safe-denies expiry in both preflight and execution
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:494:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[98/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 caller types and lifecycle > rejects a different app inserted inside an otherwise granted rekey sandwich
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:525:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[99/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 removal and emergency revocation > configured emergency app removes a Global grant for every caller
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:734:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[100/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 execution-key and auth-address invariants > rolls back an approved plugin call that leaves the main account rekeyed
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 execution-key and auth-address invariants > rolls back an approved plugin call that leaves the named escrow rekeyed
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:761:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[101/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 execution-key and auth-address invariants > safe-denies an unlisted group, consumes all listed alternatives once, and restores authority
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:794:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[102/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 direct-call bypass resistance > a direct PayPlugin call cannot spend from the wallet
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:877:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[103/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 direct-call bypass resistance > an agent signature cannot directly spend from the main account
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 direct-call bypass resistance > an agent signature cannot directly spend from the named escrow
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:913:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[104/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 direct-call bypass resistance > an EOA cannot directly rekey a wallet-created escrow
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:950:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[105/138]⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 invalid caller enum regression > unknown caller types cannot alias an Other grant
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.getAll()
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:973:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[106/138]⎯
+
+ FAIL  smart_contracts/arc58/guilds/tests/audit-remediation.e2e.spec.ts > Guild audit remediation (2026-10-02) > L-2: a committed self-upgrade still applies after its proposer closes their account
+URLTokenBaseHTTPError: Network request error. Received status 400 (Bad Request): TransactionPool.Remember: transaction RN73MS3BZYBAGNFGUXX7NNJLKZQ64TCMED6BV2OHAGBMLUQX2JGQ: read budget exceeded (6709 > 6144)
+ ❯ URLTokenBaseHTTPClient.checkHttpError ../../node_modules/algosdk/src/client/urlTokenBaseHTTPClient.ts:139:11
+ ❯ URLTokenBaseHTTPClient.formatFetchResponse ../../node_modules/algosdk/src/client/urlTokenBaseHTTPClient.ts:149:5
+ ❯ AlgoHttpClientWithRetry.callWithRetry ../../node_modules/@algorandfoundation/src/types/algo-http-client-with-retry.ts:30:20
+ ❯ AlgoHttpClientWithRetry.post ../../node_modules/@algorandfoundation/src/types/algo-http-client-with-retry.ts:97:12
+ ❯ HTTPClient.post ../../node_modules/algosdk/src/client/client.ts:327:19
+ ❯ SendRawTransaction.do ../../node_modules/algosdk/src/client/v2/jsonrequest.ts:65:17
+ ❯ smart_contracts/arc58/guilds/tests/audit-remediation.e2e.spec.ts:371:5
+    369|
+    370|     const treasuryBefore = await balanceOf(environment, wallet.appAddress)
+    371|     await algorand.client.algod.sendRawTransaction(await creator.signer(transactions, transactions.map((_, index) => index))).do()
+       |     ^
+    372|     expect((await guild.state.global.getAll()).version).toBe('closed-proposer-update')
+    373|     expect((await guild.state.box.executions.getMap()).size).toBe(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[107/138]⎯
+
+ FAIL  smart_contracts/arc58/guilds/tests/factory.e2e.spec.ts > Guild factory > deploys and permanently binds fixed-signer and subscription consensus programs
+Error: Resource discovery failed: transaction Y4U7LLZJ26SPWNQDUD75F77PPSBKIP674NKWE2CS5B4DCJAJ3KLA: logic eval error: inner tx 1 failed: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=2613. Details: app=97138, pc=2613, opcodes=pushint 16; ==; assert. Details: app=97063, pc=377, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit. Details: app=97065, pc=542, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send smart_contracts/artifacts/arc58/guilds/factory/GuildFactoryClient.ts:1696:24
+ ❯ Module.mintGuild smart_contracts/arc58/guilds/tests/test-helpers.ts:640:18
+ ❯ smart_contracts/arc58/guilds/tests/factory.e2e.spec.ts:203:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[108/138]⎯
+
+ FAIL  smart_contracts/arc58/guilds/tests/maximum-members.e2e.spec.ts > Fixed-signer capacity > recalculates maximum weight at 256 members and reuses a removed slot
+AccessListCapacityError: Access capacity requires 18 additional safe resource-carrier call(s) (current encoded entries by eligible app call: 16; max 16 each).
+ ❯ populateAccessListResources ../akita-sdk/src/simulate/access-list.ts:942:11
+    940|     const used = plans.map((plan) => accessListEntryCount(plan.transaction, plan.references)).join(", ") || "none";
+    941|     const reason = requiredResourceCarriers > 0 ? "Access capacity" : "pooled opcode budget";
+    942|     throw new AccessListCapacityError(
+       |           ^
+    943|       `${reason} requires ${requiredCarrierCount} additional safe resource-carrier call(s) ` +
+    944|         `(current encoded entries by eligible app call: ${used}; max ${MAX_ACCESS_LIST_ENTRIES} each).`,
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1316:35
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:86:25
+ ❯ ../akita-sdk/src/simulate/access-list.ts:131:22
+ ❯ AlgorandClientTransactionSender.appCallMethodCall ../../node_modules/@algorandfoundation/src/types/algorand-client-transaction-sender.ts:121:22
+ ❯ AppClient.processMethodCallReturn ../../node_modules/@algorandfoundation/src/types/app-client.ts:934:25
+ ❯ Object.consensusAction smart_contracts/artifacts/arc58/guilds/tests/MockGuildConsensusHostClient.ts:1213:22
+ ❯ smart_contracts/arc58/guilds/tests/maximum-members.e2e.spec.ts:31:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[109/138]⎯
+
+ FAIL  smart_contracts/arc58/guilds/tests/real-wallet.e2e.spec.ts > Guild production ARC-58 wallet integration > executes only the exact voted Guild update group, consumes its authorization, and refunds its storage
+URLTokenBaseHTTPError: Network request error. Received status 400 (Bad Request): TransactionPool.Remember: transaction YQBTTJGMSOQXPX47MCTCVQL5LBRUBW2BI2B4LJTVZ64MYZNNWODA: read budget exceeded (6709 > 6144)
+ ❯ URLTokenBaseHTTPClient.checkHttpError ../../node_modules/algosdk/src/client/urlTokenBaseHTTPClient.ts:139:11
+ ❯ URLTokenBaseHTTPClient.formatFetchResponse ../../node_modules/algosdk/src/client/urlTokenBaseHTTPClient.ts:149:5
+ ❯ AlgoHttpClientWithRetry.callWithRetry ../../node_modules/@algorandfoundation/src/types/algo-http-client-with-retry.ts:30:20
+ ❯ AlgoHttpClientWithRetry.post ../../node_modules/@algorandfoundation/src/types/algo-http-client-with-retry.ts:97:12
+ ❯ HTTPClient.post ../../node_modules/algosdk/src/client/client.ts:327:19
+ ❯ SendRawTransaction.do ../../node_modules/algosdk/src/client/v2/jsonrequest.ts:65:17
+ ❯ smart_contracts/arc58/guilds/tests/real-wallet.e2e.spec.ts:296:5
+    294|     const guildBalanceBefore = await balanceOf(environment, guild.appAddress)
+    295|     const guildMinimumBefore = await minBalanceOf(environment, guild.appAddress)
+    296|     await submit()
+       |     ^
+    297|     expect((await guild.state.global.getAll()).version).toBe('governed-update')
+    298|     expect((await guild.state.box.executions.getMap()).size).toBe(0)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[110/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > lists an ASA and changes its price through the plugin path
+Error: Resource discovery failed: transaction 7CBFQGJCW7ISZQAHXLWYJ3H4VXGH4BQ4FWQXDGYZ73RKLGQJB2CA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:357:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:183:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[111/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > delists an ASA listing through the plugin path
+Error: Resource discovery failed: transaction 7ZPCQZADVPSJ6DYWTWQOAG6EIBJJZHPW6WA7JSLZ7QJZY73BK5ZA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:357:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:203:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[112/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > purchases an ASA listing through the plugin path
+Error: Resource discovery failed: transaction EWF4N4S4E74KSG42NZU57VTCOY6W7GFQRGZLNU4O4LIEZ4WZT7JQ: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:357:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:218:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[113/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > MKT-02: purchase reverts when the listing price is above the buyer maxPrice
+Error: Resource discovery failed: transaction 5R6GSP742TC2IFT7RJLZ35G42HY4DUTRGJP3YSHKWOYEIKRT5MCA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:357:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:241:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[114/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > MKT-09: lists an ASA priced in a new ASA using the factory quote
+Error: Resource discovery failed: transaction Q6A2MBG3INAYYLRJEDF2OZRRMMWRXEPH46DL44F45GXKGHKWNNZA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:275:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[115/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > audit 09 MKT-01: the plugin opts the factory into a prize without the DAO revenue escrow
+Error: Resource discovery failed: transaction D4YILHBKIU7TI2FH6PIXT7QPBGBPLCZ3G5MBOQFKPFAGE7GVV65A: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:357:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:304:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[116/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > audit 09 MKT-03: the plugin passes on the highest creator royalty the seller accepts
+Error: Resource discovery failed: transaction OEG5O4MT6BBJLMWKAWIEZFVQHQLASON7XUZ3QLCMLEIFJV4E7OZA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:357:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:328:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[117/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts > Marketplace plugin contract > MarketplacePlugin SDK > lists a prize box through the plugin path
+Error: Resource discovery failed: transaction 4CI5RIDZ3IWTRWQC3DUYEVO4452XYJVEOM24EMH3KABDJMPQU3GA: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs. Details: app=97490, pc=1964, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ createPrizeBoxListing smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:393:20
+ ❯ smart_contracts/arc58/plugins/marketplace/marketplace.e2e.spec.ts:340:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[118/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/meta/meta.e2e.spec.ts > MetaPlugin per-wallet grant policies (LocalNet) > ALG-03: atomic wallet publication handles response failure
+Error: Resource discovery failed: transaction BF42IZ3PO37KVL5A5LR573U3GPI6YDY3G45JMIIXGOFUNIBEX2ZA: logic eval error: inner tx 1 failed: logic eval error: box_get produced a too big (16345) byte-array. Details: app=40241, pc=4038, opcodes=bury 1; bz label143; box_get. Details: app=40249, pc=1768, opcodes=itob; itxn_field ApplicationArgs; itxn_submit
+ ❯ buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ TransactionComposer.prototype.send ../akita-sdk/src/simulate/access-list.ts:1420:51
+ ❯ Object.send ../akita-sdk/src/generated/AbstractedAccountClient.ts:3805:24
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:673:16
+ ❯ smart_contracts/arc58/plugins/meta/meta.e2e.spec.ts:785:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[119/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/nfd/auto-renew.e2e.spec.ts > NFD plugin caller price bounds (MISC-1, MISC-S1) > purchase rejects a seller price raised above maxPrice and pays exactly the listed price at the bound
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected:
+0n
+
++ Received:
+undefined
+
+ ❯ expectAuthorityRestored smart_contracts/arc58/plugins/nfd/auto-renew.e2e.spec.ts:364:29
+    362|   const global = await context.scenario.wallet.client.state.global.getAll()
+    363|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    364|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    365|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    366| }
+ ❯ expectRejectedWithoutMutation smart_contracts/arc58/plugins/nfd/auto-renew.e2e.spec.ts:380:3
+ ❯ smart_contracts/arc58/plugins/nfd/auto-renew.e2e.spec.ts:777:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[120/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/raffle/raffle.e2e.spec.ts > Raffle plugin contract > RafflePlugin SDK > AR-14/AR-C: creates a raffle through the plugin (factory-quoted cost incl. creation fee, min entries) and enters it
+Error: Resource discovery failed: transaction ZA4GX3RDQGXIKX7ZAXYYX4CTTJX5X7UA6K4MJWYU66HGBKMKL64Q: logic eval error: inner tx 2 failed: logic eval error: too many application args. Details: app=146565, pc=2929, opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs. Details: app=146754, pc=3422, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ prepareAndSend ../akita-sdk/src/wallet/index.ts:626:26
+ ❯ WalletSDK.usePlugin ../akita-sdk/src/wallet/index.ts:667:18
+ ❯ smart_contracts/arc58/plugins/raffle/raffle.e2e.spec.ts:105:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[121/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/guild-factory-push.e2e.spec.ts > GuildFactory: the first Guild program push on the deployed factory > plans the factory upgrade and the Guild push in one group, with one more program page
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- Array []
++ Array [
++   "GuildFactory: the factory and its Guild child must land in one group (ACCT-3); do not split them",
++ ]
+
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/guild-factory-push.e2e.spec.ts:84:27
+     82|     expect(plan.appUpToDate).toBe(false)
+     83|     expect(plan.childUpToDate).toBe(false)
+     84|     expect(plan.blockers).toEqual([])
+       |                           ^
+     85|     expect(plan.groups?.atomic).toBe(true)
+     86|     expect(plan.groups?.groups).toHaveLength(1)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[122/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/guild-factory-push.e2e.spec.ts > GuildFactory: the first Guild program push on the deployed factory > one UpgradeApp proposal upgrades the factory and stages the tree Guild program
+Error: Phase 2 refused:
+  GuildFactory: the factory and its Guild child must land in one group (ACCT-3); do not split them
+ ❯ Module.runPhase2 scripts/lib/principal-rollout-run.ts:845:34
+    843|   }
+    844|   for (const line of describeAbiAcknowledgment(assertAbiAcknowledged(plans, { removed: options.acceptRemoved, unknownAbi: options.acce…
+    845|   if (blockers.length > 0) throw new Error(`Phase 2 refused:\n  ${blockers.join('\n  ')}`)
+       |                                  ^
+    846|   await requirePhase2aDone(ctx)
+    847|   const results: Phase2Result[] = []
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/guild-factory-push.e2e.spec.ts:91:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[123/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts > P2-UPD-01: Phase 2a rehearsal from the deployed Update plugin and AkitaSocial bytecode > the DAO upgrades itself through the Phase 2a plugin (UpgradeApp bound by the deployed DAO's proposal read)
+AssertionError: expected 3692500n to be 3592500n // Object.is equality
+
+- Expected
++ Received
+
+- 3592500n
++ 3692500n
+
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts:383:36
+    381|     expect([creatorBefore.uints - creatorAfter.uints, creatorBefore.bytes - creatorAfter.bytes]).toEqual([before.globalInts, before.gl…
+    382|     expect(plan.sponsoredMbrAfter).toBe(sponsoredMbr(live.extraProgramPages, live.globalInts, live.globalBytes))
+    383|     expect(plan.sponsoredMbrAfter).toBe(3_592_500n)
+       |                                    ^
+    384|
+    385|     // The proposal of this upgrade carried the plugin's proposal-read note (the deployed DAO had no isUpgradeLease).
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[124/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts > P2-UPD-01: Phase 2a rehearsal from the deployed Update plugin and AkitaSocial bytecode > Phase 2 factory path: the factory upgrade and its child push land in ONE group
+Error: Resource discovery failed: transaction U36HC6JTEKGQMT45LDL63YA7JLKDXWEZK6QU6WK3DH7GL6VMYXPQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=135. Details: app=59719, pc=135, opcodes=txn OnCompletion; !; assert. Details: app=60837, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ buildTargetExecutions scripts/lib/principal-rollout-run.ts:651:21
+ ❯ Module.executeTargetPlan scripts/lib/principal-rollout-run.ts:760:18
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts:464:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[125/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts > P2-UPD-01: Phase 2a rehearsal from the deployed Update plugin and AkitaSocial bytecode > Phase 2 factory path, split: the factory group goes first, then the child group, in one proposal
+Error: Resource discovery failed: transaction WUP6UTCRS4XBIF3ZP5KPHVBKEH253IEESQNKWTFFF5CINNVVJZBQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=135. Details: app=59719, pc=135, opcodes=txn OnCompletion; !; assert. Details: app=60837, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ buildTargetExecutions scripts/lib/principal-rollout-run.ts:651:21
+ ❯ Module.executeTargetPlan scripts/lib/principal-rollout-run.ts:760:18
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts:481:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[126/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts > P2-UPD-01: Phase 2a rehearsal from the deployed Update plugin and AkitaSocial bytecode > Phase 2 window that opens later: the proposal is executed, the target is scheduled, and the resume sends it
+Error: Resource discovery failed: transaction 6WIFNZT5QVIF4RIWERIMFYVA5HVBMFO727TD4MUBYUS67W2HOLSA: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=135. Details: app=59719, pc=135, opcodes=txn OnCompletion; !; assert. Details: app=60837, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ buildTargetExecutions scripts/lib/principal-rollout-run.ts:651:21
+ ❯ Module.executeTargetPlan scripts/lib/principal-rollout-run.ts:760:18
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts:494:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[127/138]⎯
+
+ FAIL  smart_contracts/arc58/plugins/update-akita-dao/update-akita-dao.e2e.spec.ts > UpdateAkitaDAO plugin contract > Meta upgrades require DAO authorization and preserve records, roots, and types
+AssertionError: expected [Function] to throw error matching /errNdao/ but got 'Resource discovery failed: transactio…'
+
+- Expected:
+/errNdao/
+
++ Received:
+"Resource discovery failed: transaction CT7PB46FW2BJQCSUIS7NGZF3ZMO5QY64P46CEJCITY35HUZEWFSA: logic eval error: assert failed pc=242. Details: app=37014, pc=242, opcodes=txn OnCompletion; !; assert"
+
+ ❯ smart_contracts/arc58/plugins/update-akita-dao/update-akita-dao.e2e.spec.ts:137:5
+    135|     const factory = algorand.client.getTypedAppFactory(MetaFactory, { defaultSender: sender, defaultSigner: signer });
+    136|     const compiled = await factory.appFactory.compile();
+    137|     await expect(meta.client.send.update.update({ args: { newVersion: 'unauthorized' } }))
+       |     ^
+    138|       .rejects.toThrow(new RegExp(errNotAkitaDao));
+    139|     expect(await meta.client.state.global.version()).toBe('0.0.1');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[128/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade AuctionFactory to MockAuctionFactory
+Error: Resource discovery failed: transaction JOV5NSNCKD7OOHGIMIK7ITZ3EVVN65Y64WPZKACTMNBZ3AGCONGA: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=218. Details: app=41163, pc=218, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:299:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[129/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade Marketplace to MockMarketplace
+Error: Resource discovery failed: transaction 5KWE75SEQMZ3K7QJY2TJWSO2DTUXOOYTZ6GPYXDTCJLGXODRLULQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=357. Details: app=41171, pc=357, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:381:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[130/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade RaffleFactory to MockRaffleFactory
+Error: Resource discovery failed: transaction KBDGU7NF2MM55DFL4BEJVO5G5HLILI367LJB3USBUINNSTEFK4RQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=135. Details: app=41176, pc=135, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:463:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[131/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade PollFactory to MockPollFactory
+Error: Resource discovery failed: transaction RW4V37CHHQ5IUL72OPQTHQ3RUYBHNSL4WRCUTHSCVZJF2764LQDQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=97. Details: app=41183, pc=97, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:545:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[132/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade PrizeBoxFactory to MockPrizeBoxFactory
+Error: Resource discovery failed: transaction ZHA6TXFIA7WE7E7UPQXED5K4VCH5VHGM56J257LMANUHTEFZOAVQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=110. Details: app=41184, pc=110, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:627:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[133/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade StakingPoolFactory to MockStakingPoolFactory
+Error: Resource discovery failed: transaction 6ZX7SVQYMIJZIZPPLRQK3QUEORW3USI42H6TYH7L2JL5SXFMF3ZQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=172. Details: app=41143, pc=172, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:709:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[134/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade Subscriptions to MockSubscriptions
+Error: Resource discovery failed: transaction D7XASJDMRVOOGE6FYO6QAVE6G4JIOPUZ4H4KGOYSVXIHSXXVMNZQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=392. Details: app=41142, pc=392, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:791:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[135/138]⎯
+
+ FAIL  smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts > ARC58 DAO Upgrade > External Contract Upgrades > should upgrade AkitaSocial to MockAkitaSocial
+Error: Resource discovery failed: transaction JGKWB2UFD6BWDWUC2O5I2OR5FNMWT3DJEZRK4ZH4VHEGF6JOZIMQ: logic eval error: inner tx 0 failed: logic eval error: assert failed pc=484. Details: app=41158, pc=484, opcodes=txn OnCompletion; !; assert. Details: app=41294, pc=2526, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+ ❯ Module.buildAccessListGroup ../akita-sdk/src/simulate/access-list.ts:1302:37
+    1300|     const { discovery, extraBudget } = discovered;
+    1301|     const group = discovery.txnGroups[0];
+    1302|     if (group.failureMessage) throw new Error(`Resource discovery failed: ${group.failureMessage}`);
+       |                                     ^
+    1303|     const normalized = normalizedGroup(group);
+    1304|     const candidates = compose(original, methods).buildGroup();
+ ❯ prepareGroup ../akita-sdk/src/simulate/prepare.ts:74:17
+ ❯ Object.usePlugin ../akita-sdk/src/wallet/index.ts:1398:24
+ ❯ smart_contracts/arc58/dao/tests/upgrade/dao.upgrade.e2e.spec.ts:873:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[136/138]⎯
+
+ Test Files  37 failed | 149 passed | 2 skipped (188)
+      Tests  133 failed | 2508 passed | 48 skipped | 5 todo (2694)
+   Start at  08:47:32
+   Duration  1822.29s (transform 4.45s, setup 127ms, collect 32.23s, tests 1788.80s, environment 0ms, prepare 28ms)
