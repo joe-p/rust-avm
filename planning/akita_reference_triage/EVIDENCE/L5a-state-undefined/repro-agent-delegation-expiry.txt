@@ -1,0 +1,51 @@
+=== Reproduction command ===
+flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py --skip-overlay --skip-build smart_contracts/arc58/account/agent-delegation.e2e.spec.ts -t "safe-denies expiry in both preflight and execution"
+
+=== Output ===
+
+ RUN  v2.1.9 /home/joe.guest/git/joe-p/puya-rs/target/akita-ref-tests/projects/akita-sc
+
+[38;2;120;120;120m[1][0m 📦 [1m[38;2;255;255;255mAkita DAO[0m
+    [38;2;148;57;230m↳[0m [38;2;120;120;120mid:[0m [38;2;243;95;242m163253[0m
+    [38;2;148;57;230m↳[0m [38;2;120;120;120maddr:[0m [38;2;148;57;230mIDZASDGOZHSDWKCHMXFFIUU4PLKW4NKRBI57654V7G65OLKXPGVZ6FVPT4[0m
+stdout | smart_contracts/arc58/account/agent-delegation.e2e.spec.ts
+SelfOptInPlugin deployed with appId: 163268n
+
+stdout | smart_contracts/arc58/account/agent-delegation.e2e.spec.ts
+Created asset ARC58 Agent Delegation Test (ADP) with 1000000000000 units and 6 decimals created by INH5A2GCWKZ5ZEGCOWUTE7NTSVFNYHC3PBMWA4ZBDB52CPKJCOCY4H6K7M with ID 163269 via transaction 3QRDPHMSOENLBJPBV5NADCNMLPW2LN2U5SSUJ65KTZKL7RRDJ2XA
+
+stdout | smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 caller types and lifecycle > safe-denies expiry in both preflight and execution
+Opting in H7VYIJKCZJT6RGZW4BJJTORTQNI3JQIVSEBXMN4AJ3TNZILFECXCDARPXU to asset with ID 163269 via transaction XXBBCCPSWCVV333ZLEHSGD4FYJV3B2SRVBYGOV7TDCZCYH4AQJFA
+
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts (28 tests | 1 failed | 27 skipped) 1623ms
+   × ARC-58 caller types and lifecycle > safe-denies expiry in both preflight and execution 517ms
+     → expected undefined to be 0n // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  smart_contracts/arc58/account/agent-delegation.e2e.spec.ts > ARC-58 caller types and lifecycle > safe-denies expiry in both preflight and execution
+AssertionError: expected undefined to be 0n // Object.is equality
+
+- Expected: 
+0n
+
++ Received: 
+undefined
+
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+    333|   const global = await context.scenario.wallet.client.state.global.get…
+    334|   expect(global.spendingAddress).toBe(ALGORAND_ZERO_ADDRESS_STRING)
+    335|   expect(global.rekeyIndex).toBe(0n)
+       |                             ^
+    336|   expect(global.currentPlugin?.plugin ?? 0n).toBe(0n)
+    337| }
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:494:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 27 skipped (28)
+   Start at  09:40:53
+   Duration  4.97s (transform 2.08s, setup 7ms, collect 2.78s, tests 1.62s, environment 0ms, prepare 21ms)
+
+Running in /home/joe.guest/git/joe-p/puya-rs/target/akita-ref-tests/projects/akita-sc: /home/joe.guest/git/joe-p/puya-rs/target/akita-ref-tests/node_modules/.bin/vitest run smart_contracts/arc58/account/agent-delegation.e2e.spec.ts -t safe-denies expiry in both preflight and execution

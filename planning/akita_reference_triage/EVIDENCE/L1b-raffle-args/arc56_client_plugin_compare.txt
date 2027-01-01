@@ -1,0 +1,32 @@
+# L1b evidence: ABI/ARC-56/client/plugin comparison (no signature or plugin-encoding defect)
+
+## ARC-56 methods (puya-rs target/test-out vs reference tests/references/akita-sc artifacts)
+Raffle.create:
+  both argc=16, same canonical types in same order:
+  uint64,bool,uint64,uint64,uint64,address,(address,uint64),uint64,uint64,uint64,
+  uint64,uint64,address,uint64,(string,uint64),address
+  both TEAL use selector pushbytes 0xfde2777e
+  (only empty desc fields / JSON key ordering differ; structs FunderInfo/EscrowConfig same)
+RaffleFactory.newRaffle / RafflePlugin.newRaffle / newRaffle(minEntries overload):
+  both argc=14 (2 txn args + 12 ABI args), identical types/order; only desc text differs.
+Factory/plugin method selectors and generated client method signatures therefore match.
+External `RaffleFactorySDK.newRaffle` sends selector + 12 app args (<=16) and reaches the
+factory; the failure occurs inside the factory when it builds the child `create` itxn.
+
+## Generated clients in frozen workdir (overlaid vs reference)
+Diff of RaffleClient.ts / RaffleFactoryClient.ts vs reference artifacts shows only
+struct/type declaration ordering and metadata; no method arg-type/count encoding difference
+for create/newRaffle.
+
+## Plugin path is downstream propagation, not a second arg bug
+RafflePlugin.newRaffleImpl (tests/puya_parity/akita_arc58_plugins_market/akita_raffle_plugin/src/lib.rs:87-160)
+calls factory newRaffle with 12 ABI args (+selector = 13 fields) via emit_app_call, then
+submit_inner(). Blocks 60/73/74/123 report:
+  outer app (plugin) pc=3422 `intc_0 // 0; itxn_field Fee; itxn_submit`
+  -> plugin source map PC 3422 = common.rs:928 `intrinsics::itxn_submit();` in submit_inner()
+  -> inner tx 2 failed at factory app pc=2929 `itxn_field ApplicationArgs`
+So plugin PC 3422 is merely where the failed inner tx to the factory is submitted.
+
+## Block 16 compat context
+compat.e2e.spec.ts:578 calls `universe.raffleFactory.newRaffle(...)` in the B5 May-plugin
+test setup; it fails at app=28825 pc=2929 before the May plugin enter assertion runs.

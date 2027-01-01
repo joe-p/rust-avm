@@ -1,0 +1,33 @@
+Blocks 39 & 40 — smart_contracts/marketplace/marketplace.e2e.spec.ts
+====================================================================
+Tests:
+  39: Marketplace SDK > MarketplaceSDK > getListing() > should return ListingSDK for existing listing
+  40: Marketplace SDK > MarketplaceSDK > purchase() > should allow purchasing with ALGO
+
+Failures:
+  marketplace.e2e.spec.ts:179  listingSDK.client.appId
+    TypeError: Cannot read properties of undefined (reading 'client')
+  marketplace.e2e.spec.ts:196  listingAppId: listingSDK.client.appId
+    TypeError: Cannot read properties of undefined (reading 'client')
+
+Cause: `listingSDK` is module-scope `let listingSDK: ListingSDK` (line 42) assigned only in the
+earlier test:
+  marketplace.e2e.spec.ts:148-175  describe('list()') test 'should create a new ASA listing':
+    listingSDK = await akitaUniverse.marketplace.list({...})
+That test is baseline block 38 and fails before assignment with C1:
+  Error: Resource discovery failed: transaction GQSMGIWPLLZNGXVEJBTGJQRFKBPNSXM5SH4A6KZFQS6DPHLJBXXQ:
+  logic eval error: too many application args. Details: app=76264, pc=5797,
+  opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs
+  (from target/test-out/puya_parity and AKITA_TEST_FAILS block 38).
+Because list() rejects, `listingSDK` stays undefined; subsequent tests in the same file read
+`listingSDK.client` and raise the TypeError. The same spec's ListingSDK describe (block 3) and all
+Audit-regressions listing tests (blocks 42..50) also fail with the same C1 error.
+
+Attribution
+  Downstream test-state consequence of the L1a C1 `too many application args` codegen failure
+  (marketplace list inner transaction), not a generated-client/scenario construction defect.
+  Expected vs bug: DOWNSTREAM OF L1a/C1. Confidence: high.
+  Cross-lane link: L1a-marketplace-args block 38 (and blocks 3, 41-50); also shares the same C1
+  root with L5b block 51 (MKT-09).
+  Candidate validation: after L1a fixes block 38, listingSDK is assigned and both 39/40 execute
+  (no separate client-generation change needed).

@@ -1,0 +1,89 @@
+=== reference: tests/references/akita-sc/projects/akita-sc/smart_contracts/artifacts/arc58/account/AbstractedAccount.arc56.json
+schema={"global": {"bytes": 30, "ints": 12}, "local": {"bytes": 0, "ints": 0}}
+  version: key=dmVyc2lvbg== keyType=AVMString valueType=AVMString
+  akitaDAO: key=YWtpdGFfZGFv keyType=AVMString valueType=AVMUint64
+  admin: key=YWRtaW4= keyType=AVMString valueType=address
+  domain: key=ZG9tYWlu keyType=AVMString valueType=AVMString
+  controlledAddress: key=Y29udHJvbGxlZF9hZGRyZXNz keyType=AVMString valueType=address
+  nickname: key=bmlja25hbWU= keyType=AVMString valueType=AVMString
+  avatar: key=YXZhdGFy keyType=AVMString valueType=AVMUint64
+  banner: key=YmFubmVy keyType=AVMString valueType=AVMUint64
+  bio: key=Ymlv keyType=AVMString valueType=AVMString
+  lastUserInteraction: key=bGFzdF91c2VyX2ludGVyYWN0aW9u keyType=AVMString valueType=AVMUint64
+  lastChange: key=bGFzdF9jaGFuZ2U= keyType=AVMString valueType=AVMUint64
+  spendingAddress: key=c3BlbmRpbmdfYWRkcmVzcw== keyType=AVMString valueType=address
+  currentPlugin: key=Y3VycmVudF9wbHVnaW4= keyType=AVMString valueType=PluginKey
+  rekeyIndex: key=cmVrZXlfaW5kZXg= keyType=AVMString valueType=AVMUint64
+  escrowFactory: key=ZXNjcm93X2ZhY3Rvcnk= keyType=AVMString valueType=AVMUint64
+  factoryApp: key=ZmFjdG9yeV9hcHA= keyType=AVMString valueType=AVMUint64
+  revocation: key=cmV2b2NhdGlvbg== keyType=AVMString valueType=AVMUint64
+  referrer: key=cmVmZXJyZXI= keyType=AVMString valueType=address
+  factoryUpdateSettings: key=dXBkYXRlX3NldHRpbmdz keyType=AVMString valueType=FactoryUpdateSettings
+  salt: key=c2FsdA== keyType=AVMString valueType=AVMBytes
+=== overlay: target/akita-ref-tests/projects/akita-sc/smart_contracts/artifacts/arc58/account/AbstractedAccount.arc56.json
+schema={"global": {"bytes": 30, "ints": 12}, "local": {"bytes": 0, "ints": 0}}
+  version: key=dmVyc2lvbg== keyType=AVMString valueType=AVMString
+  akitaDAO: key=YWtpdGFfZGFv keyType=AVMString valueType=AVMUint64
+  admin: key=YWRtaW4= keyType=AVMString valueType=address
+  domain: key=ZG9tYWlu keyType=AVMString valueType=AVMString
+  controlledAddress: key=Y29udHJvbGxlZF9hZGRyZXNz keyType=AVMString valueType=address
+  nickname: key=bmlja25hbWU= keyType=AVMString valueType=AVMString
+  avatar: key=YXZhdGFy keyType=AVMString valueType=AVMUint64
+  banner: key=YmFubmVy keyType=AVMString valueType=AVMUint64
+  bio: key=Ymlv keyType=AVMString valueType=AVMString
+  lastUserInteraction: key=bGFzdF91c2VyX2ludGVyYWN0aW9u keyType=AVMString valueType=AVMUint64
+  lastChange: key=bGFzdF9jaGFuZ2U= keyType=AVMString valueType=AVMUint64
+  spendingAddress: key=c3BlbmRpbmdfYWRkcmVzcw== keyType=AVMString valueType=address
+  currentPlugin: key=Y3VycmVudF9wbHVnaW4= keyType=AVMString valueType=PluginKey
+  rekeyIndex: key=cmVrZXlfaW5kZXg= keyType=AVMString valueType=AVMUint64
+  escrowFactory: key=ZXNjcm93X2ZhY3Rvcnk= keyType=AVMString valueType=AVMUint64
+  factoryApp: key=ZmFjdG9yeV9hcHA= keyType=AVMString valueType=AVMUint64
+  revocation: key=cmV2b2NhdGlvbg== keyType=AVMString valueType=AVMUint64
+  referrer: key=cmVmZXJyZXI= keyType=AVMString valueType=address
+  factoryUpdateSettings: key=dXBkYXRlX3NldHRpbmdz keyType=AVMString valueType=FactoryUpdateSettings
+  salt: key=c2FsdA== keyType=AVMString valueType=AVMBytes
+=== puya_rs_emit: target/test-out/puya_parity/akita_abstracted_account/akita_abstracted_account.arc56.json
+schema={"global": {"bytes": 30, "ints": 12}, "local": {"bytes": 0, "ints": 0}}
+  version: key=dmVyc2lvbg== keyType=AVMString valueType=AVMString
+  akitaDAO: key=YWtpdGFfZGFv keyType=AVMString valueType=AVMUint64
+  admin: key=YWRtaW4= keyType=AVMString valueType=address
+  domain: key=ZG9tYWlu keyType=AVMString valueType=AVMString
+  controlledAddress: key=Y29udHJvbGxlZF9hZGRyZXNz keyType=AVMString valueType=address
+  nickname: key=bmlja25hbWU= keyType=AVMString valueType=AVMString
+  avatar: key=YXZhdGFy keyType=AVMString valueType=AVMUint64
+  banner: key=YmFubmVy keyType=AVMString valueType=AVMUint64
+  bio: key=Ymlv keyType=AVMString valueType=AVMString
+  lastUserInteraction: key=bGFzdF91c2VyX2ludGVyYWN0aW9u keyType=AVMString valueType=AVMUint64
+  lastChange: key=bGFzdF9jaGFuZ2U= keyType=AVMString valueType=AVMUint64
+  spendingAddress: key=c3BlbmRpbmdfYWRkcmVzcw== keyType=AVMString valueType=address
+  currentPlugin: key=Y3VycmVudF9wbHVnaW4= keyType=AVMString valueType=PluginKey
+  rekeyIndex: key=cmVrZXlfaW5kZXg= keyType=AVMString valueType=AVMUint64
+  escrowFactory: key=ZXNjcm93X2ZhY3Rvcnk= keyType=AVMString valueType=AVMUint64
+  factoryApp: key=ZmFjdG9yeV9hcHA= keyType=AVMString valueType=AVMUint64
+  revocation: key=cmV2b2NhdGlvbg== keyType=AVMString valueType=AVMUint64
+  referrer: key=cmVmZXJyZXI= keyType=AVMString valueType=address
+  factoryUpdateSettings: key=dXBkYXRlX3NldHRpbmdz keyType=AVMString valueType=FactoryUpdateSettings
+  salt: key=c2FsdA== keyType=AVMString valueType=AVMBytes
+=== comparisons ===
+schema reference==overlay: True
+schema overlay==puya_rs_emit: True
+admin: ref=('YWRtaW4=', 'AVMString', 'address') overlay=('YWRtaW4=', 'AVMString', 'address') emit=('YWRtaW4=', 'AVMString', 'address') all_equal=True
+akitaDAO: ref=('YWtpdGFfZGFv', 'AVMString', 'AVMUint64') overlay=('YWtpdGFfZGFv', 'AVMString', 'AVMUint64') emit=('YWtpdGFfZGFv', 'AVMString', 'AVMUint64') all_equal=True
+avatar: ref=('YXZhdGFy', 'AVMString', 'AVMUint64') overlay=('YXZhdGFy', 'AVMString', 'AVMUint64') emit=('YXZhdGFy', 'AVMString', 'AVMUint64') all_equal=True
+banner: ref=('YmFubmVy', 'AVMString', 'AVMUint64') overlay=('YmFubmVy', 'AVMString', 'AVMUint64') emit=('YmFubmVy', 'AVMString', 'AVMUint64') all_equal=True
+bio: ref=('Ymlv', 'AVMString', 'AVMString') overlay=('Ymlv', 'AVMString', 'AVMString') emit=('Ymlv', 'AVMString', 'AVMString') all_equal=True
+controlledAddress: ref=('Y29udHJvbGxlZF9hZGRyZXNz', 'AVMString', 'address') overlay=('Y29udHJvbGxlZF9hZGRyZXNz', 'AVMString', 'address') emit=('Y29udHJvbGxlZF9hZGRyZXNz', 'AVMString', 'address') all_equal=True
+currentPlugin: ref=('Y3VycmVudF9wbHVnaW4=', 'AVMString', 'PluginKey') overlay=('Y3VycmVudF9wbHVnaW4=', 'AVMString', 'PluginKey') emit=('Y3VycmVudF9wbHVnaW4=', 'AVMString', 'PluginKey') all_equal=True
+domain: ref=('ZG9tYWlu', 'AVMString', 'AVMString') overlay=('ZG9tYWlu', 'AVMString', 'AVMString') emit=('ZG9tYWlu', 'AVMString', 'AVMString') all_equal=True
+escrowFactory: ref=('ZXNjcm93X2ZhY3Rvcnk=', 'AVMString', 'AVMUint64') overlay=('ZXNjcm93X2ZhY3Rvcnk=', 'AVMString', 'AVMUint64') emit=('ZXNjcm93X2ZhY3Rvcnk=', 'AVMString', 'AVMUint64') all_equal=True
+factoryApp: ref=('ZmFjdG9yeV9hcHA=', 'AVMString', 'AVMUint64') overlay=('ZmFjdG9yeV9hcHA=', 'AVMString', 'AVMUint64') emit=('ZmFjdG9yeV9hcHA=', 'AVMString', 'AVMUint64') all_equal=True
+factoryUpdateSettings: ref=('dXBkYXRlX3NldHRpbmdz', 'AVMString', 'FactoryUpdateSettings') overlay=('dXBkYXRlX3NldHRpbmdz', 'AVMString', 'FactoryUpdateSettings') emit=('dXBkYXRlX3NldHRpbmdz', 'AVMString', 'FactoryUpdateSettings') all_equal=True
+lastChange: ref=('bGFzdF9jaGFuZ2U=', 'AVMString', 'AVMUint64') overlay=('bGFzdF9jaGFuZ2U=', 'AVMString', 'AVMUint64') emit=('bGFzdF9jaGFuZ2U=', 'AVMString', 'AVMUint64') all_equal=True
+lastUserInteraction: ref=('bGFzdF91c2VyX2ludGVyYWN0aW9u', 'AVMString', 'AVMUint64') overlay=('bGFzdF91c2VyX2ludGVyYWN0aW9u', 'AVMString', 'AVMUint64') emit=('bGFzdF91c2VyX2ludGVyYWN0aW9u', 'AVMString', 'AVMUint64') all_equal=True
+nickname: ref=('bmlja25hbWU=', 'AVMString', 'AVMString') overlay=('bmlja25hbWU=', 'AVMString', 'AVMString') emit=('bmlja25hbWU=', 'AVMString', 'AVMString') all_equal=True
+referrer: ref=('cmVmZXJyZXI=', 'AVMString', 'address') overlay=('cmVmZXJyZXI=', 'AVMString', 'address') emit=('cmVmZXJyZXI=', 'AVMString', 'address') all_equal=True
+rekeyIndex: ref=('cmVrZXlfaW5kZXg=', 'AVMString', 'AVMUint64') overlay=('cmVrZXlfaW5kZXg=', 'AVMString', 'AVMUint64') emit=('cmVrZXlfaW5kZXg=', 'AVMString', 'AVMUint64') all_equal=True
+revocation: ref=('cmV2b2NhdGlvbg==', 'AVMString', 'AVMUint64') overlay=('cmV2b2NhdGlvbg==', 'AVMString', 'AVMUint64') emit=('cmV2b2NhdGlvbg==', 'AVMString', 'AVMUint64') all_equal=True
+salt: ref=('c2FsdA==', 'AVMString', 'AVMBytes') overlay=('c2FsdA==', 'AVMString', 'AVMBytes') emit=('c2FsdA==', 'AVMString', 'AVMBytes') all_equal=True
+spendingAddress: ref=('c3BlbmRpbmdfYWRkcmVzcw==', 'AVMString', 'address') overlay=('c3BlbmRpbmdfYWRkcmVzcw==', 'AVMString', 'address') emit=('c3BlbmRpbmdfYWRkcmVzcw==', 'AVMString', 'address') all_equal=True
+version: ref=('dmVyc2lvbg==', 'AVMString', 'AVMString') overlay=('dmVyc2lvbg==', 'AVMString', 'AVMString') emit=('dmVyc2lvbg==', 'AVMString', 'AVMString') all_equal=True

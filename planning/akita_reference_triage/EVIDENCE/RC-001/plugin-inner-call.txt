@@ -1,0 +1,27 @@
+Plugin failure propagation (blocks 113-120)
+
+Error chain (example block 113):
+  transaction 7CBF...: logic eval error: inner tx 2 failed: logic eval error:
+  too many application args.
+  Details: app=97299, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs.
+  Details: app=97490, pc=2569, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+
+App 97299 = Marketplace (pc 5797 = createListingChild_61 17th ApplicationArgs field).
+App 97490 = MarketplacePlugin (pc 2569 = plugin's final submit_inner after staging inner group).
+
+puya-rs akita_marketplace_plugin.approval.teal (PC -> TEAL line via algod sourcemap; .puya.map PC):
+  plugin list():       PC 2569 -> TEAL line 1492 `itxn_submit`; .puya.map -> common.rs:928 `submit_inner`.
+                       TEAL lines 1458-1489: selector 0x0ecd158b + 10 args = 11 ApplicationArgs fields (<=16).
+  plugin listPrizeBox: PC 1964 -> TEAL line 1109 `itxn_submit`; .puya.map -> common.rs:928 `submit_inner`.
+                       TEAL lines 1087-1106: selector 0xe66ad92e + 7 args = 8 ApplicationArgs fields (<=16).
+
+Reference MarketplacePlugin.approval.teal (tests/references/akita-sc/.../arc58/plugins/marketplace/):
+  list selector 0x0ecd158b (TEAL line 1188): 11 ApplicationArgs fields.
+  listPrizeBox selector 0xe66ad92e (TEAL line 1761): 8 ApplicationArgs fields.
+Plugin call shape/arg count matches the reference exactly; excess args arise only when
+Marketplace.list/listPrizeBox enters createListingChild_61 and emits Listing.create's 18 fields.
+
+Relevant plugin source:
+  tests/puya_parity/akita_arc58_plugins_market/akita_marketplace_plugin/src/lib.rs:123-144 (list)
+  ...:listPrizeBox lines 182-... (emit_app_call to Marketplace with its 7 ABI args)
+  .../common.rs:926-929 submit_inner -> intrinsics::itxn_submit()

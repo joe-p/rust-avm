@@ -1,0 +1,53 @@
+# L1b evidence: Puya-TS reference packs create() tail; puya-rs factory does not
+
+## Reference Puya-TS RaffleFactory TEAL (tests/references/akita-sc/.../raffle/RaffleFactory.approval.teal)
+Reference factory createChildApp constructs the tail tuple at lines 3255-3262:
+3255 // smart_contracts/raffle/factory.algo.ts:158-159
+3256 // this.akitaDAOEscrow.value,
+3257 // sellerReferrer,
+3258 pushbytes 0x0022        # ARC-4 tuple head offset = 2 + 32 (address)
+3259 frame_dig -1           # sellerReferrer (address, 32 bytes)
+3260 concat                 # 0x0022 || sellerReferrer
+3261 uncover 14             # encoded akitaDAOEscrow ((string,uint64), dynamic)
+3262 concat                 # 0x0022 || sellerReferrer || escrow_body
+Then it fields exactly 16 ApplicationArgs (lines 3365-3395):
+3365 pushbytes 0xfde2777e  # method create(uint64,bool,uint64,uint64,uint64,address,(address,uint64),uint64,uint64,uint64,uint64,uint64,address,uint64,(string,uint64),address)void
+3366 itxn_field ApplicationArgs   # selector
+3368..3394 itxn_field ApplicationArgs  # args 0..13 individually (14 fields)
+3395 itxn_field ApplicationArgs   # field 16 = packed tail tuple (args 14 = escrow, 15 = sellerReferrer)
+Total: 16 ApplicationArgs fields.
+
+## Reference Raffle child router expects packed ApplicationArgs[15]
+Reference Raffle.approval.teal lines 810-842:
+810 txna ApplicationArgs 15
+...
+815 extract_uint16
+817 pushint 34
+818 ==
+819 assert // invalid tail pointer at index 0 of (((len+utf8[]),uint64),uint8[32])
+...
+832 pushint 10
+833 ==
+834 assert // invalid tail pointer at index 0 of ((len+utf8[]),uint64)
+
+## puya-rs Raffle child router already implements the same packed-tail decode
+target/test-out/puya_parity/akita_raffle/akita_raffle.approval.teal lines 2077-2134:
+2077 txna ApplicationArgs 14  # 14th individual ABI arg (akitaDAO)
+2085 txna ApplicationArgs 15  # packed tuple
+2087..2098 len>=34, extract_uint16 == 34 (tail offset for (EscrowConfig,address))
+2102 substring3 / decode inner tuple with offset 10
+2133 extract 2 32             # sellerReferrer at tuple bytes [2..34]
+2134 bury 38
+Also lines 2046-2085 read 14 individual args from ApplicationArgs 1..14.
+So the child expects exactly the reference layout: selector + args[0..13] individually
++ args[14..15] packed into ApplicationArgs[15].
+
+## puya-rs factory (hand-written port) omitted the tail packing
+tests/puya_parity/akita_raffle_collectible/akita_raffle_factory/src/lib.rs:189-214
+emits selector + prizeID..akitaDAO + akitaDAOEscrow + sellerReferrer as 17 separate
+`itxn::field_application_args(...)` calls. Reference source factory.algo.ts:141-160
+uses `raffle.call.create({ args: [...16 args...] })`, whose compiler auto-packs >15 args.
+For comparison, the sibling auction factory port already packs its tail:
+tests/puya_parity/akita_auction_poll/akita_auction_factory/src/lib.rs:171
+  let tail = (akita_config, seller_referrer);
+...:184-199 fields selector + 14 individual args + tail.arc4_encode() (16 fields).

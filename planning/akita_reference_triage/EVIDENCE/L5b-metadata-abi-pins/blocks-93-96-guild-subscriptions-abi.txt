@@ -1,0 +1,45 @@
+Blocks 93,94,95,96 — smart_contracts/subscriptions/guild-consensus-abi.test.ts
+==============================================================================
+Repro (targeted, frozen workdir):
+  flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py \
+    --skip-overlay --skip-build smart_contracts/subscriptions/guild-consensus-abi.test.ts
+Result: 4 failed tests, matching baseline block IDs:
+  93: sigs [] does not contain HINTED_NEW_SERVICE
+  94: calls.length expected > 0, received 0
+  95: create.length expected > 0, received 0
+  96: used expected ArrayContaining [...] received []
+
+Root cause of empty `calls`: test harness parser expects Puya-TS TEAL selector comments
+  guild-consensus-abi.test.ts:34-54 innerCalls():
+    const m = /^pushbytes 0x[0-9a-f]{8} \/\/ method "([^"]+)"$/.exec(lines[i])
+    if (!m || lines[i + 1] !== 'itxn_field ApplicationArgs') continue
+  puya-rs TEAL never emits `// method "<signature>"` comments (`grep -c '// method'` on the
+  artifact = 0). It emits bare `pushbytes 0x<selector>` lines, so innerCalls() returns [].
+
+Actual ABI/arguments present in SubscriptionGuildConsensus.approval.teal
+  Scanning bare `pushbytes 0xXXXXXXXX` immediately followed by `itxn_field ApplicationArgs`:
+    selector 468ebe63 = HINTED_NEW_SERVICE
+      newService(pay,uint64,uint64,uint64,uint64,uint64,address,string,byte[36],uint8,byte[3],uint64)uint64
+      -> 12 itxn_field ApplicationArgs (1 selector + 10 non-txn ABI args + hint 0)
+    selector 2207078e = newServiceCost(uint64,uint64)uint64
+      -> 3 itxn_field ApplicationArgs (selector + 2 args)
+    selector c8835130 = activateService()void
+      -> 1 itxn_field ApplicationArgs (selector only)
+    selector 8e79358d = shutdownService()void
+      -> 5 ApplicationArgs (other call)
+    selector 25b812a7 = getSubscription(...) -> 2 ApplicationArgs
+  Legacy selectors 9b0f89d6 (LEGACY_NEW_SERVICE) and 1dc78371 (LEGACY_NEW_SERVICE_COST) are absent.
+  Routing tables:
+    Subscriptions.arc56.json: contains hinted newService, newServiceCost, activateService
+    MockGuildSubscriptions.arc56.json: contains the same three hinted signatures
+  Rust port defines selectors via method_selector::<SubscriptionsAbiMarker ...> at
+  tests/puya_parity/akita_arc58_guild_consensus/akita_subscription_guild_consensus/src/lib.rs:36-49
+  and the ABI trait signatures at lines 744-749 (matching hinted overloads).
+
+Attribution
+  Harness TEAL textual-comment parser assumption (`// method "..."`) vs puya-rs TEAL emission
+  lacking method comments. Actual selectors, hinted overloads and ApplicationArgs counts match the
+  test's intent. Expected vs bug: EXPECTED TEAL TEXT FORMAT PIN / harness parser limitation
+  (optionally: puya-rs TEAL comment emission parity). Confidence: high.
+  Candidate validation: parse bare 8-hex pushbytes + ApplicationArgs counts as above; all asserted
+  selector/arg-count assertions pass. Only the comment marker prevents the test from observing them.

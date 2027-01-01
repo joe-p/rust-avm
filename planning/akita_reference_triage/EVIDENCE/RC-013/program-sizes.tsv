@@ -1,0 +1,9 @@
+contract_id	puya_rs_approval_bytes	reference_approval_bytes	delta_bytes	delta_pct	baseline_source
+akita_auction_plugin	4118	3809	+309	+8.1%	target/puya-parity-target/.../akita_auction_plugin.approval.bin vs tests/references/akita-sc/.../AuctionPlugin.arc56.json byteCode.approval
+akita_auction	8562	8521	+41	+0.5%	target/puya-parity-target/.../akita_auction.approval.bin vs Auction.arc56.json
+akita_arc58_guild	14605	12958	+1647	+12.7%	target/puya-parity-target/.../akita_arc58_guild.approval.bin vs Guild.arc56.json
+akita_arc58_guild_factory	2637	2421	+216	+8.9%	target/puya-parity-target/.../akita_arc58_guild_factory.approval.bin vs GuildFactory.arc56.json
+akita_fixed_signer_guild_consensus	6327	5523	+804	+14.6%	target/puya-parity-target/.../akita_fixed_signer_guild_consensus.approval.bin vs FixedSignerGuildConsensus.arc56.json
+akita_staking_pool	14096	13472	+624	+4.6%	target/puya-parity-target/.../akita_staking_pool.approval.bin vs StakingPool.arc56.json
+akita_staking	7708	7302	+406	+5.6%	target/puya-parity-target/.../akita_staking.approval.bin vs Staking.arc56.json
+akita_arc58_dao	12875	10866	+2009	+18.5%	cross-lane L5b/block126 (page threshold)

@@ -1,0 +1,121 @@
+# L3b Collectible Variations extraction failure: PC 5968 localization (puya-rs artifact)
+
+## TEAL excerpt (target/test-out/puya_parity/akita_collectible_variations/akita_collectible_variations.approval.teal)
+ 3764: // check_writer_set_53(l2_s0: bytes) -> bytes:
+ 3765: check_writer_set_53:
+ 3766:     proto 1 1
+ 3767:     bytec_2 // ""
+ 3768:     dup
+ 3769:     frame_dig -1
+ 3770:     len
+ 3771:     dup
+ 3772:     bz check_writer_set_53_block@12
+ 3773:     frame_dig -1
+ 3774:     intc_0 // 0
+ 3775:     getbyte
+ 3776:     dup
+ 3777:     frame_bury 1
+ 3778:     pushint 4
+ 3779:     <=
+ 3780:     bz check_writer_set_53_block@12
+ 3781:     frame_dig 1
+ 3782:     intc_3 // 2
+ 3783:     ==
+ 3784:     bz check_writer_set_53_block@13
+ 3785:     frame_dig 2
+ 3786:     intc_3 // 2
+ 3787:     >=
+ 3788:     bz check_writer_set_53_block@12
+ 3789:     frame_dig -1
+ 3790:     intc_1 // 1
+ 3791:     getbyte
+ 3792:     dup
+ 3793:     frame_bury 0
+ 3794:     bz check_writer_set_53_block@12
+ 3795:     frame_dig 0
+ 3796:     intc_2 // 8
+ 3797:     <=
+ 3798:     bnz check_writer_set_53_block@13
+ 3799: 
+ 3800: check_writer_set_53_block@12:
+ 3801:     bytec 18 // 0x4552523a65727243764261
+ 3802:     log
+ 3803:     err
+ 3804: 
+ 3805: check_writer_set_53_block@13:
+ 3806:     frame_dig -1
+ 3807:     callsub writer_set_length_73
+ 3808:     frame_dig 2
+ 3809:     ==
+ 3810:     bz check_writer_set_53_block@12
+ 3811:     frame_dig 1
+ 3812:     pushint 3
+ 3813:     ==
+ 3814:     bz check_writer_set_53_block@20
+ 3815:     frame_dig -1
+ 3816:     intc_1 // 1
+ 3817:     extract_uint64
+ 3818:     bz check_writer_set_53_block@12
+ 3819: 
+ 3820: check_writer_set_53_block@20:
+ 3821:     frame_dig 1
+ 3822:     pushint 4
+ 3823:     ==
+ 3824:     bz check_writer_set_53_block@24
+ 3825:     frame_dig -1
+ 3826:     extract 1 33
+ 3827:     pushint 32
+ 3828:     bzero
+ 3829:     !=
+ 3830:     bz check_writer_set_53_block@12
+ 3831: 
+ 3832: check_writer_set_53_block@24:
+ 3833:     frame_dig -1
+ 3834:     frame_bury 0
+
+## Computed PCs (target/triage/l3ab/pc_calc.py, AVM v13)
+pc 5964 = bz check_writer_set_53_block@24
+pc 5966 = frame_dig -1
+pc 5968 = extract 1 33   <-- matches baseline "pc=5968, opcodes=bz label201; frame_dig -1; extract 1 33"
+pc 5971 = pushint 32
+pc 5973 = bzero
+pc 5974 = !=
+
+## Source map rows (target/test-out/.../akita_collectible_variations.approval.teal.map)
+row 5965 -> crates/akita_raffle_collectible/akita_collectible_variations/src/lib.rs:1013 (mode == CV_WRITER_SET_META check)
+row 5969 -> crates/puya-sdk/src/types.rs:451 (Bytes::extract -> bytes_extract3)
+row 5975 -> crates/puya-sdk/src/types.rs:610 (Bytes::ne)
+=> pins the trap to lib.rs:1015 `set.extract(1, 33) != Bytes::bzero(32)`.
+
+## Port source (tests/puya_parity/akita_raffle_collectible/akita_collectible_variations/src/lib.rs)
+  997:     fn check_writer_set(&self, set: Bytes) -> Bytes {
+  998:         logged_assert!(set.len() >= 1, "errCvBa");
+  999:         let mode = set.get_byte(0) as u64;
+ 1000:         logged_assert!(mode <= CV_WRITER_SET_META, "errCvBa");
+ 1001:         if mode == CV_WRITER_SET_ALLOW {
+ 1002:             logged_assert!(
+ 1003:                 set.len() >= 2
+ 1004:                     && set.get_byte(1) >= 1
+ 1005:                     && set.get_byte(1) as u64 <= CV_MAX_ALLOW_WRITERS,
+ 1006:                 "errCvBa"
+ 1007:             );
+ 1008:         }
+ 1009:         logged_assert!(set.len() == self.writer_set_length(set), "errCvBa");
+ 1010:         if mode == CV_WRITER_SET_DELEGATE {
+ 1011:             logged_assert!(set.extract(1, 8).as_u64() != 0, "errCvBa");
+ 1012:         }
+ 1013:         if mode == CV_WRITER_SET_META {
+ 1014:             logged_assert!(
+ 1015:                 set.extract(1, 33) != Bytes::bzero(32),
+ 1016:                 "errCvBa"
+ 1017:             );
+ 1018:         }
+ 1019:         set
+ 1020:     }
+
+## SDK extract semantics (crates/puya-sdk/src/types.rs)
+  449:     #[inline(always)]
+  450:     pub fn extract(self, start: u64, len: u64) -> Self {
+  451:         intrinsics::bytes_extract3(self, start, len)
+  452:     }
+pub fn extract(self, start: u64, len: u64) -> Self  // second arg is LENGTH, not end index

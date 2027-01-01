@@ -1,0 +1,17 @@
+Cross-lane candidate (L1b / L1c): same missing packed-tail pattern in RaffleFactory.
+
+tests/puya_parity/akita_raffle_collectible/akita_raffle_factory/src/lib.rs:190-214 emits selector
++ 16 args individually (17 ApplicationArgs fields) for Raffle.create (16 ABI args).
+puya-rs akita_raffle_factory.approval.teal TEAL lines 1642-1692 contain 17 itxn_field ApplicationArgs;
+17th is at lines 1691-1692 (`frame_dig -1; itxn_field ApplicationArgs`, sellerReferrer region),
+matching baseline block 5 error pc=2929 `opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs`.
+Reference RaffleFactory.approval.teal TEAL lines 3365-3400 contain 16 ApplicationArgs fields
+(selector + 14 head args + 1 packed tail for args 14..15) for the same 16-arg Raffle.create.
+By contrast AuctionFactory already packs its >15-arg child create tail:
+tests/puya_parity/akita_auction_poll/akita_auction_factory/src/lib.rs:181-199 uses
+`let tail = (akita_config, seller_referrer); ... field_application_args(tail.arc4_encode());`
+(Auction.create has 16 args; reference also packs tail).
+Suggested shared RC mechanism: manual inner txns calling ARC-4 methods with >15 ABI args must
+emit head args 0..13 individually and pack args 14.. into one ARC-4 tuple in ApplicationArgs[15]
+(AbiPackedTailArgs / generated client), matching the router. Affected port files so far:
+Marketplace (L1a, 18 fields for 17 args) and RaffleFactory (L1b, 17 fields for 16 args).

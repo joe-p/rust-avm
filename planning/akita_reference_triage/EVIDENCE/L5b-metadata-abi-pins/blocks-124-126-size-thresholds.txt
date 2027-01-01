@@ -1,0 +1,56 @@
+Blocks 124 and 126 — update-akita-dao size-threshold pin failures
+==================================================================
+Block 124 — smart_contracts/arc58/plugins/update-akita-dao/guild-factory-push.e2e.spec.ts
+  Test: "GuildFactory: the first Guild program push on the deployed factory >
+         plans the factory upgrade and the Guild push in one group, with one more program page"
+  Failure at line 84:
+    expect(plan.blockers).toEqual([])
+    received ["GuildFactory: the factory and its Guild child must land in one group (ACCT-3); do not split them"]
+
+  Planner code:
+    scripts/lib/principal-rollout-run.ts:379 adds that blocker when
+      target.child.atomic && groups && !groups.atomic
+    scripts/lib/principal-rollout.ts:281-297 planGroups():
+      wrap=2, PLUGIN_UPLOAD_CHUNK=2026, MAX_GROUP_SIZE=16
+      appTxns = (withClear?1:0)+1+ceil(approvalSize/2026)+1
+      childTxns = 1+ceil(childSize/2026)+1
+      atomic iff wrap + appTxns + childTxns <= 16
+    scripts/lib/principal-rollout.ts:618-621 configures GuildFactory with child Guild atomic:true.
+
+  Sizes (ARC-56 byteCode approval):
+    reference Puya-TS: GuildFactory 2421 B, Guild 12958 B
+      appTxns=5, childTxns=9, wrap+sum=16 <=16 -> atomic (matches expected)
+    puya-rs: GuildFactory 2637 B (+216), Guild 14605 B (+1647)
+      appTxns=5, childTxns=1+ceil(14605/2026)+1 = 1+8+1=10, wrap+sum=17 >16 -> planGroups splits
+      -> atomic=false -> blocker (even though ABI/schema identical: methods 39/39 same,
+         schema global ints 12 / bytes 24 same; both Guild pair pages: ref 7 extra 6, rs 8 extra 7).
+  This is a codegen-size consequence: Guild child exceeds 7 upload chunks (7*2026=14182 B) and
+  requires an 8th top-level txn, pushing the combined atomic group from 16 to 17 txns.
+
+Block 126 — smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
+  Test: "P2-UPD-01 ... > the DAO upgrades itself through the Phase 2a plugin
+         (UpgradeApp bound by the deployed DAO's proposal read)"
+  Failure at line 383:
+    expect(plan.sponsoredMbrAfter).toBe(3_592_500n) -> received 3692500n
+  Line 382 passed: plan.sponsoredMbrAfter == sponsoredMbr(live.extraProgramPages, live.globalInts, live.globalBytes).
+
+  Artifact sizes/schema:
+    reference Puya-TS AkitaDAO: approval 10866 + clear 4 = 10870 B -> 6 pages -> extraPages 5
+      methods 24, global schema ints 5 / bytes 59
+    puya-rs AkitaDAO: approval 12875 + clear 4 = 12879 B -> 7 pages -> extraPages 6
+      methods 24 (same signature set), schema ints 5 / bytes 59
+    sponsoredMbr(extra,int=5,bytes=59) = 100000*extra + 28500*5 + 50000*59
+      reference extra 5 -> 3_592_500
+      puya-rs   extra 6 -> 3_692_500
+  The extra page is caused by AkitaDAO approval being 2009 B larger than reference and crossing
+  the 12288 B (6-page) boundary to 7 pages. Plan execution, page growth, schema growth and state
+  preservation all match; only the hard-coded reference MBR pin differs.
+
+Attribution
+  Both blocks: puya-rs bytecode-size divergence from Puya-TS reference crossing hard thresholds.
+  - 124: size-induced planner group split (would also block Phase 2 refusal test block 125 / L4).
+  - 126: size-induced extra program page and sponsored-MBR pin mismatch.
+  Expected vs bug: EXPECTED BYTECODE-SIZE/PIN CONSEQUENCE (no ABI/schema/behavior mismatch); fixing
+  requires codegen size reduction or updating reference pins/limits. Confidence: high.
+  Candidate validation: substitute reference-sized artifacts in a private scratch workdir (not
+  frozen) -> planner is atomic with 16 txns and sponsoredMbrAfter=3_592_500.

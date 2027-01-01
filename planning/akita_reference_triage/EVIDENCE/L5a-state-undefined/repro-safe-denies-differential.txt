@@ -1,0 +1,28 @@
+=== Differential reproduction command ===
+flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py --skip-overlay --skip-build smart_contracts/arc58/account/agent-delegation.e2e.spec.ts -t "safe-denies"
+
+=== Relevant summary from run ===
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies a changed caller identity 504ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies changing caller type from Other to Global 492ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies changing caller type from Other to Admin 475ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies an invalid caller type 550ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies a changed plugin 444ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies a changed method 447ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies changing main-account authority to a named subaccount 469ms
+   ✓ Akita ARC-58 agent permission dimensions > safe-denies changing named-subaccount authority to the main account 489ms
+   × ARC-58 caller types and lifecycle > safe-denies expiry in both preflight and execution 443ms
+   ✓ ARC-58 caller types and lifecycle > safe-denies plugin cooldown in both preflight and execution 482ms
+   ✓ ARC-58 caller types and lifecycle > safe-denies method cooldown in both preflight and execution 478ms
+   × ARC-58 execution-key and auth-address invariants > safe-denies an unlisted group, consumes all listed alternatives once, and restores authority 510ms
+AssertionError: expected undefined to be 0n // Object.is equality
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:494:7
+AssertionError: expected undefined to be 0n // Object.is equality
+ ❯ expectAuthorityAndTransientStateRestored smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:335:29
+ ❯ smart_contracts/arc58/account/agent-delegation.e2e.spec.ts:794:7
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed | 16 skipped (28)
+
+Note: plugin cooldown and method cooldown variants PASS because at agent-delegation.e2e.spec.ts:489 they call
+invokeRaw() successfully before the assertion; invokeRaw ends with arc58VerifyAuthAddress which writes rekey_index=0.
+The expiry variant skips that initial successful invokeRaw (kind === "expiry"), so rekey_index is never written.

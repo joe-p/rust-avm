@@ -1,0 +1,69 @@
+# L3b comparison: Puya-TS writer-set meta extract is slice(1,33) = 32 bytes
+
+## Reference source (tests/references/akita-sc/projects/akita-sc/smart_contracts/collectible-variations/contract.algo.ts)
+  855:    * A writer set arrives in its stored encoding. It must be exactly one well-formed set:
+  856:    * 00, 01, 02 n(1..8) writers, 03 app(nonzero), 04 root(nonzero).
+  857:    */
+  858:   private checkWriterSet(set: bytes): bytes {
+  859:     loggedAssert(set.length >= 1, errBadArgument)
+  860:     const mode = getByte(set, 0)
+  861:     loggedAssert(mode <= WriterSetMeta, errBadArgument)
+  862:     if (mode === WriterSetAllow) {
+  863:       loggedAssert(set.length >= 2 && getByte(set, 1) >= 1 && getByte(set, 1) <= MaxAllowWriters, errBadArgument)
+  864:     }
+  865:     loggedAssert(set.length === this.writerSetLength(set), errBadArgument)
+  866:     if (mode === WriterSetDelegate) loggedAssert(btoi(set.slice(1, 9)) !== 0, errBadArgument)
+  867:     if (mode === WriterSetMeta) loggedAssert(set.slice(1, 33) !== op.bzero(32), errBadArgument)
+  868:     return set
+
+## Reference artifact (CollectibleVariations.approval.teal) checkWriterSet mode-meta branch
+ 4828: checkWriterSet_after_if_else@19:
+ 4829:     // smart_contracts/collectible-variations/contract.algo.ts:867
+ 4830:     // if (mode === WriterSetMeta) loggedAssert(set.slice(1, 33) !== op.bzero(32), errBadArgument)
+ 4831:     pushint 4
+ 4832:     ==
+ 4833:     bz checkWriterSet_after_if_else@23
+ 4834:     intc_1 // 1
+ 4835:     frame_dig 1
+ 4836:     dup
+ 4837:     cover 2
+ 4838:     >=
+ 4839:     intc_1 // 1
+ 4840:     dig 2
+ 4841:     uncover 2
+ 4842:     select
+ 4843:     pushint 33
+ 4844:     dig 2
+ 4845:     >=
+ 4846:     pushint 33
+ 4847:     uncover 3
+ 4848:     uncover 2
+ 4849:     select
+ 4850:     frame_dig -1
+ 4851:     cover 2
+ 4852:     substring3
+ 4853:     pushint 32
+ 4854:     bzero
+ 4855:     !=
+ 4856:     bnz checkWriterSet_after_if_else@23
+ 4857:     bytec 6 // "ERR:errCvBa"
+ 4858:     log
+ 4859:     err // ERR:errCvBa
+ 4860: 
+ 4861: checkWriterSet_after_if_else@23:
+ 4862:     // smart_contracts/collectible-variations/contract.algo.ts:868
+ 4863:     // return set
+ 4864:     frame_dig -1
+ 4865:     frame_bury 0
+ 4866:     retsub
+Reference emits bounded `substring3` (end-exclusive slice(1,33) => length 32) and compares to bzero(32).
+puya-rs emits `extract 1 33` (start=1, length=33) on a 33-byte writer set (0x04 || 32-byte root),
+so extraction end=1+33=34 exceeds length 33 and traps before the zero-root check can return errCvBa.
+
+## All three wrong extract sites in port source
+lib.rs:1015  set.extract(1, 33) != Bytes::bzero(32)                  (check_writer_set, pc 5968)
+lib.rs:1042 after.extract(1, 33) -> FixedBytes<32>::from_bytes(...)  (sync_meta_root update_root)
+lib.rs:1053 after.extract(1, 33) -> FixedBytes<32>::from_bytes(...)  (sync_meta_root add_root)
+Reference equivalents (contract.algo.ts lines 867,902,915) all use slice(1, 33) (= 32 bytes) / toFixed({length:32}).
+All 8 extract-error blocks (21-27,29) first hit lib.rs:1015 at PC 5968 because every scenario submits a
+mode-4 writer set (metaSet(root) = 0x04 || 32 bytes) to check_writer_set.

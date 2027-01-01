@@ -1,0 +1,15 @@
+Block 33 (audit-09 MKT-05) is a downstream AssertionError masking the same Marketplace PC 5797 failure.
+
+Observed test assertion (AKITA_TEST_FAILS block 33):
+  AssertionError: expected 'Resource discovery failed: transaction 5PW4E...: logic eval error: too many application args.
+  Details: app=94578, pc=5797, opcodes=itxn_field ApplicationArgs; frame_dig -2; itxn_field ApplicationArgs' to contain 'errPrlo'
+
+Expected behavior:
+  audit-09.e2e.spec.ts:169 calls list(nft, 4n, { ..., maxCreatorRoyalty: 50_000n }) expecting 'errPrlo'.
+  In puya-rs Marketplace.listImpl, LISTING_MINIMUM_PRICE == 4 (common.rs:110), so price 4 passes the
+  Marketplace-side `if price < LISTING_MINIMUM_PRICE` check (lib.rs:334-336) and reaches
+  createListingChild (lib.rs:366). The intended errPrlo is raised by Listing.create ->
+  assertPriceSettles(price) -> amountsAt -> logged_err!("errPrlo") (akita_listing/src/lib.rs:71-91,336).
+  Because the child-creation inner call aborts while fielding its 17th ApplicationArgs at PC 5797
+  (before invoking Listing.create), the expected errPrlo is never reached and the runtime returns
+  "too many application args".

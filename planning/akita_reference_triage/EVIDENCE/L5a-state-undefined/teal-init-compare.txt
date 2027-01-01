@@ -1,0 +1,186 @@
+=== Reference TEAL (puya-ts) head (create-time GlobalState initialValue emission) ===
+     1	#pragma version 13
+     2	#pragma typetrack false
+     3	#pragma autosalt false
+     4	
+     5	// @algorandfoundation/algorand-typescript/arc4/index.d.ts::Contract.approvalProgram() -> uint64:
+     6	main:
+     7	    intcblock 0 1 2 8 400 23700 320 12800 20500 19300 150000 27700
+     8	    bytecblock "controlled_address" "" "e" "p" "last_user_interaction" "last_change" 0x151f7c75 0x0000 "spending_address" 0x00 0x002a "n" "x" "admin" "a" 0x0002 "domain" "escrow_factory" 0x01 "d" 0x000a "rekey_index" "ERR:errAcbc" "revocation" "update_settings" "current_plugin" "ERR:errNplg" "r" "ERR:errForb" 0x6cc3f606 "version" "akita_dao" "nickname" "factory_app" 0x607e7046 "ERR:errAuam" "ERR:errNrkb" "ERR:errExnr" "ERR:errAdmn" "ERR:errPexp" "ERR:errEplg"
+     9	    txn ApplicationID
+    10	    bnz main_after_if_else@2
+    11	    // smart_contracts/arc58/account/contract.algo.ts:161
+    12	    // rekeyIndex = GlobalState<uint64>({ initialValue: 0, key: AbstractAccountGlobalStateKeysRekeyIndex })
+    13	    bytec 21 // "rekey_index"
+    14	    intc_0 // 0
+    15	    app_global_put
+    16	
+    17	main_after_if_else@2:
+    18	    // smart_contracts/arc58/account/contract.algo.ts:123-130
+    19	    // @contract({
+    20	    //   avmVersion: 13,
+    21	    //   stateTotals: {
+    22	    //     globalBytes: AbstractAccountNumGlobalBytes,
+    23	    //     globalUints: AbstractAccountNumGlobalUints
+    24	    //   }
+
+=== Overlay/puya-rs TEAL head (no create-time rekey_index initialization) ===
+     1	#pragma version 13
+     2	#pragma typetrack false
+     3	#pragma autosalt false
+     4	
+     5	// main() -> uint64:
+     6	main:
+     7	    intcblock 0 1 2 8 400 23700 20500 217 12800 320 38900 218 27700 19300 150000
+     8	    bytecblock 0x 0x636f6e74726f6c6c65645f61646472657373 0x65 0x6c6173745f757365725f696e746572616374696f6e 0x70 0x6c6173745f6368616e6765 0x151f7c75 0x00 0x002a 0x7370656e64696e675f61646472657373 0x78 0x6e 0x000a 0x61 0x61646d696e 0x657363726f775f666163746f7279 0x646f6d61696e 0x7570646174655f73657474696e6773 0x64 0x4552523a657272466f7262 0x72 0x63757272656e745f706c7567696e 0x7265766f636174696f6e 0x666163746f72795f617070 0x76657273696f6e 0x6cc3f606 0x4552523a6572724e706c67 0x00000000000000000000000000000000000000000000000000002c00000000000000000000000000000000000000 0x4552523a65727241646d6e 0x0012 0x4552523a65727245786e72 0x607e7046 0x4552523a6572724e726b62 0x72656b65795f696e646578 0x4552523a6572724175616d 0x6e69636b6e616d65 0x616b6974615f64616f 0x002c 0x4552523a65727250657870
+     9	    intc_0 // 0
+    10	    dupn 21
+    11	    bytec_0 // ""
+    12	    dupn 27
+    13	    txna ApplicationArgs 0
+    14	    pushbytes 0xea9180dd
+    15	    ==
+    16	    bz main_block@5
+    17	    txn OnCompletion
+    18	    pushint 4
+    19	    ==
+    20	    assert
+
+=== Overlay/puya-rs all rekey_index writes (only verifyAuthAddress and rekeyToPlugin) ===
+4-
+5-// main() -> uint64:
+6-main:
+7-    intcblock 0 1 2 8 400 23700 20500 217 12800 320 38900 218 27700 19300 150000
+8:    bytecblock 0x 0x636f6e74726f6c6c65645f61646472657373 0x65 0x6c6173745f757365725f696e746572616374696f6e 0x70 0x6c6173745f6368616e6765 0x151f7c75 0x00 0x002a 0x7370656e64696e675f61646472657373 0x78 0x6e 0x000a 0x61 0x61646d696e 0x657363726f775f666163746f7279 0x646f6d61696e 0x7570646174655f73657474696e6773 0x64 0x4552523a657272466f7262 0x72 0x63757272656e745f706c7567696e 0x7265766f636174696f6e 0x666163746f72795f617070 0x76657273696f6e 0x6cc3f606 0x4552523a6572724e706c67 0x00000000000000000000000000000000000000000000000000002c00000000000000000000000000000000000000 0x4552523a65727241646d6e 0x0012 0x4552523a65727245786e72 0x607e7046 0x4552523a6572724e726b62 0x72656b65795f696e646578 0x4552523a6572724175616d 0x6e69636b6e616d65 0x616b6974615f64616f 0x002c 0x4552523a65727250657870
+9-    intc_0 // 0
+10-    dupn 21
+11-    bytec_0 // ""
+12-    dupn 27
+13-    txna ApplicationArgs 0
+14-    pushbytes 0xea9180dd
+--
+2545-    concat
+2546-    pushbytes 0x002a0000
+2547-    concat
+2548-    app_global_put
+2549:    bytec 33 // 0x72656b65795f696e646578
+2550-    intc_0 // 0
+2551-    app_global_put
+2552-    b main_block@239
+2553-
+2554-main_block@1636:
+2555-    bytec 34 // 0x4552523a6572724175616d
+--
+3684-    itxn_field Fee
+3685-    itxn_submit
+3686-
+3687-arc58_rekey_to_plugin_18_block@23:
+3688:    bytec 33 // 0x72656b65795f696e646578
+3689-    txn GroupIndex
+3690-    app_global_put
+3691-    box_get
+3692-    assert
+3693-    intc_3 // 8
+3694-    getbyte
+
+=== Reference all rekey_index accesses (line 13 = create-time init; 1389/7809 = methods) ===
+8-    bytecblock "controlled_address" "" "e" "p" "last_user_interaction" "last_change" 0x151f7c75 0x0000 "spending_address" 0x00 0x002a "n" "x" "admin" "a" 0x0002 "domain" "escrow_factory" 0x01 "d" 0x000a "rekey_index" "ERR:errAcbc" "revocation" "update_settings" "current_plugin" "ERR:errNplg" "r" "ERR:errForb" 0x6cc3f606 "version" "akita_dao" "nickname" "factory_app" 0x607e7046 "ERR:errAuam" "ERR:errNrkb" "ERR:errExnr" "ERR:errAdmn" "ERR:errPexp" "ERR:errEplg"
+9-    txn ApplicationID
+10-    bnz main_after_if_else@2
+11-    // smart_contracts/arc58/account/contract.algo.ts:161
+12-    // rekeyIndex = GlobalState<uint64>({ initialValue: 0, key: AbstractAccountGlobalStateKeysRekeyIndex })
+13:    bytec 21 // "rekey_index"
+14-    intc_0 // 0
+15-    app_global_put
+16-
+17-main_after_if_else@2:
+--
+1384-    // this.currentPlugin.value = { plugin: 0, caller: Global.currentApplicationAddress, escrow: '' }
+1385-    swap
+1386-    app_global_put
+1387-    // smart_contracts/arc58/account/contract.algo.ts:161
+1388-    // rekeyIndex = GlobalState<uint64>({ initialValue: 0, key: AbstractAccountGlobalStateKeysRekeyIndex })
+1389:    bytec 21 // "rekey_index"
+1390-    // smart_contracts/arc58/account/contract.algo.ts:1081
+1391-    // this.rekeyIndex.value = 0
+1392-    intc_0 // 0
+1393-    app_global_put
+--
+7804-    itxn_submit
+7805-
+7806-smart_contracts/arc58/account/contract.algo.ts::AbstractedAccount.arc58_rekeyToPlugin_after_if_else@20:
+7807-    // smart_contracts/arc58/account/contract.algo.ts:161
+7808-    // rekeyIndex = GlobalState<uint64>({ initialValue: 0, key: AbstractAccountGlobalStateKeysRekeyIndex })
+7809:    bytec 21 // "rekey_index"
+7810-    // smart_contracts/arc58/account/contract.algo.ts:1191
+7811-    // this.rekeyIndex.value = Txn.groupIndex
+7812-    txn GroupIndex
+7813-    app_global_put
+
+=== Puya-rs create method state puts (no rekey_index) ===
+  3030	    dig 41
+  3031	    global ZeroAddress
+  3032	    ==
+  3033	    bz main_block@689
+  3034	    global CurrentApplicationAddress
+  3035	    bury 30
+  3036	
+  3037	main_block@690:
+  3038	    bytec_1 // 0x636f6e74726f6c6c65645f61646472657373
+  3039	    dig 30
+  3040	    app_global_put
+  3041	    bytec 15 // 0x657363726f775f666163746f7279
+  3042	    dig 13
+  3043	    app_global_put
+  3044	    bytec 9 // 0x7370656e64696e675f61646472657373
+  3045	    global ZeroAddress
+  3046	    app_global_put
+  3047	    bytec 22 // 0x7265766f636174696f6e
+  3048	    dig 11
+  3049	    app_global_put
+  3050	    bytec 35 // 0x6e69636b6e616d65
+  3051	    dig 48
+  3052	    app_global_put
+  3053	    bytec 23 // 0x666163746f72795f617070
+  3054	    global CallerApplicationID
+  3055	    app_global_put
+  3056	    pushbytes 0x7265666572726572
+  3057	    dig 37
+  3058	    app_global_put
+  3059	    pushbytes 0x80
+  3060	    intc_1 // 1
+  3061	    dig 7
+  3062	    setbit
+  3063	    bytec 17 // 0x7570646174655f73657474696e6773
+  3064	    swap
+  3065	    app_global_put
+  3066	    pushbytes 0x73616c74
+  3067	    dig 34
+  3068	    app_global_put
+  3069	    bytec_3 // 0x6c6173745f757365725f696e746572616374696f6e
+  3070	    global LatestTimestamp
+  3071	    app_global_put
+  3072	    bytec 5 // 0x6c6173745f6368616e6765
+  3073	    global LatestTimestamp
+  3074	    app_global_put
+  3075	    b main_block@239
+  3076	
+  3077	main_block@689:
+  3078	    dig 41
+  3079	    bury 30
+  3080	    b main_block@690
+  3081	
+  3082	main_block@721:
+  3083	    pushbytes 0x4552523a65727242646570
+  3084	    log
+  3085	    err
+  3086	
+  3087	
+  3088	// arc58_rekey_to_plugin_18(l2_s0: uint64, l3_s0: uint64, l4_s0: bytes, l5_s0: bytes, l6_s0: bytes) -> void:
+  3089	arc58_rekey_to_plugin_18:
+  3090	    proto 5 0
+  3091	    intc_0 // 0
+  3092	    dupn 9
+  3093	    bytec_0 // ""
+  3094	    dupn 14
+  3095	    frame_dig -4

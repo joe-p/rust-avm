@@ -1,0 +1,15 @@
+# L3a block inventory and observed box_get PC/length
+
+All blocks fail in the Meta approval artifact at PC 4038 (`box_get` in currentRecordRevision_56):
+- 6  tests/meta-audit.e2e.spec.ts ALG-03 response loss: app=118934 pc=4038 box length 16360
+- 7  tests/meta-audit.e2e.spec.ts ALG-03 invalid deposit rollback: app=118934 pc=4038 box length 16355
+- 52 records.e2e.spec.ts write utilities preserve ownership/revisions: app=61079 pc=4038 (embedded expected errMrev; box len 4106)
+- 53 records.e2e.spec.ts another contract multipart ARC-4 record: app=61079 pc=4038 box length 15012 (inner tx 0 from app 61081 pc 1252)
+- 54 records.e2e.spec.ts payload 4094/0/0/0: app=61079 pc=4038 box length 4106
+- 55 records.e2e.spec.ts payload 0/4094/0/0: app=61079 pc=4038 box length 4106
+- 56 records.e2e.spec.ts payload 0/0/4094/0: app=61079 pc=4038 box length 4106
+- 57 records.e2e.spec.ts 1-byte key full budget: app=61079 pc=4038 box length 16373 (expected errMrsl)
+- 58 records.e2e.spec.ts 31-byte key full budget: app=61079 pc=4038 box length 16343 (expected errMrsl)
+- 59 records.e2e.spec.ts oversized reject + max-size replacement/shrink: app=61079 pc=4038 box length 16357
+- 121 (CAUSE_MATRIX block_id 121; AKITA_TEST_FAILS marker [119/138]) meta plugin ALG-03:
+  app=40241 (Meta) pc=4038 box length 16345; outer app=40249 pc=1768 itxn_submit.

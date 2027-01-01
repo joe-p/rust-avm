@@ -1,0 +1,46 @@
+Block 1 — tests/release-manifest.test.ts
+==========================================
+Repro (targeted, frozen workdir, serialized):
+  flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py \
+    --skip-overlay --skip-build tests/release-manifest.test.ts
+Result (also target/triage/l5bc_l6/release-manifest.test.log):
+  Error: the artifacts were built by more than one compiler:
+    undefined undefined.undefined.undefined, puya 5.10.1
+
+Artifact population in frozen workdir
+  phase0_artifacts = target/akita-ref-tests/projects/akita-sc/smart_contracts/artifacts
+  *.arc56.json total 165:
+    - 93 have NO `compilerInfo`
+    - 72 have compilerInfo = {"compiler":"puya","compilerVersion":{"major":5,"minor":10,"patch":1}}
+  Source reference artifacts (tests/references/akita-sc/.../artifacts): 165/165 have the puya 5.10.1 compilerInfo.
+  Manifest has 95 Akita rows (2 are LogicSig .teal, 93 ARC-56 overlays -> 93 missing compilerInfo).
+  Sample overlaid artifact (marketplace/Marketplace.arc56.json):
+    keys: arcs, name, desc, methods, structs, state, bareActions, events,
+          templateVariables, networks, source, byteCode   (no compilerInfo)
+  Reference artifact keys include: sourceInfo, compilerInfo, source, byteCode, ...
+
+Exact consuming code
+  scripts/release-manifest.mjs:50-51
+    const v = spec.compilerInfo?.compilerVersion
+    compilers.add(`${spec.compilerInfo?.compiler} ${v?.major}.${v?.minor}.${v?.patch}`)
+  scripts/release-manifest.mjs:62
+    if (compilers.size !== 1) throw new Error(`the artifacts were built by more than one compiler: ...`)
+  Every missing compilerInfo adds the literal string
+    "undefined undefined.undefined.undefined"
+  to the set, alongside "puya 5.10.1" from untouched reference artifacts -> size 2.
+
+Producer evidence (puya-rs ARC-56 emitter omits compilerInfo/sourceInfo)
+  crates/rustc_codegen_puya/src/arc56.rs:848-850 emits arcs/name/desc
+  ... methods/structs/state/bareActions/events/templateVariables ...
+  crates/rustc_codegen_puya/src/arc56.rs:1035-1061 emits events, optional scratchVariables,
+  templateVariables, then closes `}`. There is no `compilerInfo` emission anywhere in the file
+  (`grep -rn compilerInfo crates/rustc_codegen_puya/src` -> no matches).
+  run_akita_reference_tests.py:143-175 loads the puya-rs ARC-56 spec, adds networks/source/byteCode,
+  and writes it verbatim as the overlaid reference ARC-56; it does not synthesize compilerInfo.
+
+Attribution
+  Puya-rs ARC-56 emission/metadata packaging omission. Expected vs bug: TRUE metadata packaging
+  defect for the Akita reference harness release-manifest contract (reference release-manifest.mjs
+  reads spec.compilerInfo; all reference artifacts carry it). Confidence: high.
+  Note: `sourceInfo` is also absent from puya-rs ARC-56 output; it is not the direct trigger of this
+  test but is another reference-ARC-56 difference.

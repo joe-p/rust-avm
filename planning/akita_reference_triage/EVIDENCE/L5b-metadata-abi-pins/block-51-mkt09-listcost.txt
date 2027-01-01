@@ -1,0 +1,40 @@
+Block 51 — smart_contracts/marketplace/marketplace.e2e.spec.ts
+==============================================================
+Test: "Marketplace SDK > Audit regressions > MKT-09: on-chain listCost matches the SDK quote for
+ALGO and ASA listings"
+Failure at line 635:
+  expect(onChainAlgo).toBe(sdkAlgo)
+  expected 1280100n, received 1380100n (difference = 100000 = Global.assetOptInMinBalance)
+
+Test inputs / formulas (same in TS reference and Rust port):
+  on-chain call: listCost(prize=testAssetId, paymentAsset=0, isPrizeBox=false)
+    marketplace.algo.ts:38-75 / tests/puya_parity/akita_marketplace/common.rs:1174-1220:
+      disbursement = disbursementCost(1) + rewardsOptInCost(dao, prize) + disbursementCost(1)
+      optin = assetOptInMinBalance = 100000
+      createMbr = 920500; minBalance = 100000
+      rewardsOptInCost(dao, asset) = asset != 0 && !isOptedIn(rewardsApp, asset) ? 100000 : 0
+  SDK call: listCost({ isAlgoPayment: true, prizeRewardsOptInCost: 0n })
+    akita-sdk/src/marketplace/index.ts:427-466:
+      baseCost 920500 + minBalance 100000 + optin 100000 + disbursement
+      with prizeRewardsOptInCost=0: 2*perDisbursement = 2*(54500+25300)=159600
+      total = 920500+100000+100000+159600 = 1280100
+  Therefore on-chain 1380100 means rewardsOptInCost returned 100000: rewards app is NOT opted into
+  testAssetId at the moment of this test.
+
+Why the rewards app is not opted in in the puya-rs baseline run
+  The same spec's earlier `list()` test (baseline block 38) and every Audit-regressions listing
+  test (blocks 42,47,48,49,50, etc.) fail earlier at the C1 `too many application args` logic-eval
+  error (app=76264, pc=5797). Creating a listing is what calls send_rewards_opt_in for the prize
+  asset (common.rs:902-920), so no listing reaches that inner opt-in during the failing baseline
+  run. MKT-09 itself does not create a listing; it assumes the earlier tests ran to completion and
+  passes prizeRewardsOptInCost=0n. In the reference suite those earlier tests pass, rewards app is
+  opted into testAssetId, and on-chain rewardsOptInCost returns 0 -> 1280100.
+
+Attribution
+  Downstream state contamination from the C1 `too many application args` failure (L1a, baseline
+  block 38 and related marketplace list failures), not a listCost formula/behavior bug in the
+  marketplace contract or port. Expected vs bug: DOWNSTREAM OF L1a; no separate cost-formula fix.
+  Confidence: high on formula/state causal chain; medium on exact point where list() aborts before
+  opt-in (no isolated rerun performed because baseline LocalNet state starts fresh and block38
+  reproduces the abort). Candidate validation: after the L1a C1 fix, rerun the marketplace spec
+  and verify the rewards app asset holding exists before MKT-09 and MKT-09 returns 1280100n.

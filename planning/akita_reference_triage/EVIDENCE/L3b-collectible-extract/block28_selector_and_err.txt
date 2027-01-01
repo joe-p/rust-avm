@@ -1,0 +1,80 @@
+# L3b block 28: ARC-20 Smart ASA inner call selector mismatch (err opcode at app 31905 pc=64)
+
+## Outer puya-rs CollectibleVariations TEAL (resolve_creator_36, lines 2694-2723)
+ 2694:     bz resolve_creator_36_block@1
+ 2695:     bytec 20 // 0x6170704944
+ 2696:     frame_dig -7
+ 2697:     itob
+ 2698:     concat
+ 2699:     sha512_256
+ 2700:     dup
+ 2701:     frame_bury 1
+ 2702:     frame_dig -3
+ 2703:     ==
+ 2704:     bz resolve_creator_36_block@12
+ 2705:     frame_dig -4
+ 2706:     frame_dig 1
+ 2707:     ==
+ 2708:     bz resolve_creator_36_block@12
+ 2709:     itxn_begin
+ 2710:     pushint 6
+ 2711:     itxn_field TypeEnum
+ 2712:     frame_dig -7
+ 2713:     itxn_field ApplicationID
+ 2714:     pushbytes 0x2e9b9038
+ 2715:     itxn_field ApplicationArgs
+ 2716:     bytec_0 // 0x00
+ 2717:     itxn_field ApplicationArgs
+ 2718:     frame_dig -8
+ 2719:     itxn_field Assets
+ 2720:     intc_0 // 0
+ 2721:     itxn_field Fee
+ 2722:     itxn_submit
+ 2723:     itxn LastLog
+At pc 4344 = itxn_submit (matches baseline outer Details app=31627 pc=4344).
+Inner call args: selector pushbytes 0x2e9b9038 + one-byte 0x00 index.
+
+## Port trait declaration (lib.rs 1427-1429)
+ 1426: #[puya_sdk::contract]
+ 1427: pub trait AkitaCollectibleVariationsAbi {
+ 1428:     #[puya_sdk::method(name = "get_asset_config")]
+ 1429:     fn get_asset_config(&self, arg0: u64) -> (u64, u32, bool, puya_sdk::String, puya_sdk::String, puya_sdk::String, puya_sdk::Bytes, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address, puya_sdk::Address);
+ 1430:     #[puya_sdk::method(name = "verify")]
+The trait method takes `arg0: u64` with no abi override/resource_encoding, so method_selector computes
+for `get_asset_config(uint64)(...)` = 0x2e9b9038.
+
+## Reference Puya-TS resolveCreator (CollectibleVariations.approval.teal lines 3503-3523)
+ 3503:     //   .applicationCall({
+ 3504:     //     appId: controllingApp,
+ 3505:     //     appArgs: [methodSelector(Arc20GetAssetConfig), Bytes.fromHex('00')],
+ 3506:     //     assets: [Asset(asset)],
+ 3507:     //     fee: 0,
+ 3508:     //   })
+ 3509:     //   .submit()
+ 3510:     itxn_begin
+ 3511:     frame_dig -3
+ 3512:     itxn_field Assets
+ 3513:     // smart_contracts/collectible-variations/contract.algo.ts:680
+ 3514:     // appArgs: [methodSelector(Arc20GetAssetConfig), Bytes.fromHex('00')],
+ 3515:     pushbytes 0xce2f05f3 // method "get_asset_config(asset)(uint64,uint32,bool,string,string,string,byte[],address,address,address,address)"
+ 3516:     itxn_field ApplicationArgs
+ 3517:     bytec 4 // 0x00
+ 3518:     itxn_field ApplicationArgs
+ 3519:     frame_dig -2
+ 3520:     itxn_field ApplicationID
+ 3521:     // smart_contracts/collectible-variations/contract.algo.ts:677-683
+ 3522:     // const call = itxn
+ 3523:     //   .applicationCall({
+ 3524:     //     appId: controllingApp,
+ 3525:     //     appArgs: [methodSelector(Arc20GetAssetConfig), Bytes.fromHex('00')],
+Reference uses constant Arc20GetAssetConfig = 'get_asset_config(asset)(...)' -> selector 0xce2f05f3.
+
+## MockSmartAsa reference ABI (tests/references/akita-sc/.../mocks/collectible-variations/MockSmartAsa.arc56.json)
+Method: get_asset_config args=[{"type":"asset","name":"asset"}] returns 11-tuple.
+Its approval router matches selector 0xce2f05f3; 0x2e9b9038 matches no route -> `err` at pc=64
+(txna ApplicationArgs 0; match mint setCreator transfer getAssetConfig; err), exactly the baseline
+inner tx 0 failure for app=31905.
+
+## SHA-512/256 verification (computed)
+sha512_256('get_asset_config(asset)(uint64,uint32,bool,string,string,string,byte[],address,address,address,address)')[:4] = ce2f05f3
+sha512_256('get_asset_config(uint64)(uint64,uint32,bool,string,string,string,byte[],address,address,address,address)')[:4] = 2e9b9038

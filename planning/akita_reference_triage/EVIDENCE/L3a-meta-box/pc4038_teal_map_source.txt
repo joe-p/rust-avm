@@ -1,0 +1,47 @@
+# L3a Meta box failure: PC 4038 localization (puya-rs artifacts)
+
+## TEAL excerpt (target/test-out/puya_parity/akita_meta/akita_meta.approval.teal)
+ 2349: // currentRecordRevision_56(l2_s0: bytes) -> uint64:
+ 2350: currentRecordRevision_56:
+ 2351:     proto 1 1
+ 2352:     bytec_2 // 0x6d
+ 2353:     frame_dig -1
+ 2354:     concat
+ 2355:     dup
+ 2356:     box_len
+ 2357:     bury 1
+ 2358:     bz currentRecordRevision_56_block@4
+ 2359:     box_get
+ 2360:     assert
+ 2361:     intc_0 // 0
+ 2362:     extract_uint64
+ 2363:     retsub
+ 2364: 
+ 2365: currentRecordRevision_56_block@4:
+ 2366:     pop
+ 2367:     intc_0 // 0
+
+## Source map rows (target/test-out/puya_parity/akita_meta/akita_meta.approval.teal.map; row index ~ PC+1)
+mapping row 4037 -> crates/akita_marketplace/akita_meta/src/lib.rs:113 (if self.records.exists(id))
+mapping row 4039 -> crates/puya-sdk/src/storage.rs:2007 (BoxMap::get: box_read_bridge)
+mapping row 4040 -> crates/puya-sdk/src/storage.rs:2007 (BoxMap::get)
+
+## Port source (tests/puya_parity/akita_marketplace/akita_meta/src/lib.rs)
+  112:     fn currentRecordRevision(&self, id: Bytes) -> u64 {
+  113:         if self.records.exists(id) {
+  114:             self.records.get(id).revision
+  115:         } else {
+  116:             0
+  117:         }
+
+## SDK BoxMap::get (crates/puya-sdk/src/storage.rs)
+ 2005:     #[inline(always)]
+ 2006:     pub fn get(&self, key: K) -> V {
+ 2007:         let raw = intrinsics::box_read_bridge::<V>(self.box_key(key));
+ 2008:         V::from_bytes_unchecked(raw)
+ 2009:     }
+
+## Computed PCs via target/triage/l3ab/pc_calc.py (assembler opcode sizes, AVM v13 varint branches)
+pc 4038 = box_get (line 2359), immediately preceded by bury 1; bz currentRecordRevision_56_block@4
+=> matches baseline error "pc=4038, opcodes=bury 1; bz label143; box_get"
+All 11 L3a blocks report app pc=4038 in the Meta approval program (akita_meta).

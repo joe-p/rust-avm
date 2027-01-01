@@ -1,0 +1,18 @@
+CAUSE_MATRIX row_id -> raw AKITA_TEST_FAILS report marker / spec test / failing assert line
+
+98  -> marker [98/138]  safe-denies expiry in both preflight and execution (expiry variant only)  agent-delegation.e2e.spec.ts:494 -> :335 (expectAuthorityAndTransientStateRestored -> global.rekeyIndex)
+99  -> marker [99/138]  rejects a different app inserted inside an otherwise granted rekey sandwich agent-delegation.e2e.spec.ts:525 -> :335
+100 -> marker [100/138] configured emergency app removes a Global grant for every caller        agent-delegation.e2e.spec.ts:734 -> :335
+101 -> marker [101/138] rolls back an approved plugin call that leaves the main account rekeyed  agent-delegation.e2e.spec.ts:761 -> :335 (grouped with next)
+102 -> marker [101/138] rolls back an approved plugin call that leaves the named escrow rekeyed agent-delegation.e2e.spec.ts:761 -> :335 (grouped with previous)
+103 -> marker [102/138] safe-denies an unlisted group, consumes all listed alternatives once, and restores authority agent-delegation.e2e.spec.ts:794 -> :335
+104 -> marker [103/138] a direct PayPlugin call cannot spend from the wallet                      agent-delegation.e2e.spec.ts:877 -> :335
+105 -> marker [104/138] an agent signature cannot directly spend from the main account           agent-delegation.e2e.spec.ts:913 -> :335 (grouped with next)
+106 -> marker [104/138] an agent signature cannot directly spend from the named escrow           agent-delegation.e2e.spec.ts:913 -> :335 (grouped with previous)
+107 -> marker [105/138] an EOA cannot directly rekey a wallet-created escrow                      agent-delegation.e2e.spec.ts:950 -> :335
+108 -> marker [106/138] unknown caller types cannot alias an Other grant                        agent-delegation.e2e.spec.ts:973 -> :335
+122 -> marker [120/138] purchase rejects a seller price raised above maxPrice and pays exactly the listed price at the bound auto-renew.e2e.spec.ts:777 -> :380 -> :364 (expectAuthorityRestored -> global.rekeyIndex)
+
+All 12 invoke the same contract artifact: AbstractedAccount (akita_abstracted_account;
+wallet created through AbstractedAccountFactory in tests/fixtures/arc58-agent-delegation.ts).
+All fail on `expect(global.rekeyIndex).toBe(0n)` because the on-chain key `rekey_index` is absent (undefined).

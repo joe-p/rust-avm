@@ -1,0 +1,220 @@
+=== Reference contract.algo.ts GlobalState declarations (initialValue only on rekeyIndex) ===
+   132	  // GLOBAL STATE ---------------------------------------------------------------------------------
+   133	
+   134	  /** the version of the wallet contract */
+   135	  version = GlobalState<string>({ key: GlobalStateKeyVersion })
+   136	  /** the app id of the akita DAO */
+   137	  akitaDAO = GlobalState<Application>({ key: GlobalStateKeyAkitaDAO })
+   138	  /** The admin of the abstracted account. This address can add plugins and initiate rekeys */
+   139	  admin = GlobalState<Account>({ key: AbstractAccountGlobalStateKeysAdmin })
+   140	  /** The domain associated with the admin account of the abstracted account */
+   141	  domain = GlobalState<string>({ key: AbstractAccountGlobalStateKeysDomain });
+   142	  /** The address this app controls */
+   143	  controlledAddress = GlobalState<Account>({ key: AbstractAccountGlobalStateKeysControlledAddress });
+   144	  /** A user defined nickname for their wallet */
+   145	  nickname = GlobalState<string>({ key: AbstractAccountGlobalStateKeysNickname })
+   146	  /** A user defined NFT to display as their avatar that the user owns */
+   147	  avatar = GlobalState<Asset>({ key: AbstractAccountGlobalStateKeysAvatar })
+   148	  /** A user defined NFT to display as their banner that the user owns */
+   149	  banner = GlobalState<Asset>({ key: AbstractAccountGlobalStateKeysBanner })
+   150	  /** A user defined description */
+   151	  bio = GlobalState<string>({ key: AbstractAccountGlobalStateKeysBio })
+   152	  /** The last time the contract was interacted with in unix time */
+   153	  lastUserInteraction = GlobalState<uint64>({ key: AbstractAccountGlobalStateKeysLastUserInteraction })
+   154	  /** The last time state has changed on the abstracted account (not including lastCalled for cooldowns) in unix time */
+   155	  lastChange = GlobalState<uint64>({ key: AbstractAccountGlobalStateKeysLastChange })
+   156	  /** [TEMPORARY STATE FIELD] The spending address for the currently active plugin */
+   157	  spendingAddress = GlobalState<Account>({ key: AbstractAccountGlobalStateKeysSpendingAddress })
+   158	  /** [TEMPORARY STATE FIELD] The current plugin key being used */
+   159	  currentPlugin = GlobalState<PluginKey>({ key: AbstractAccountGlobalStateKeysCurrentPlugin })
+   160	  /** [TEMPORARY STATE FIELD] The index of the transaction that created the rekey sandwich */
+   161	  rekeyIndex = GlobalState<uint64>({ initialValue: 0, key: AbstractAccountGlobalStateKeysRekeyIndex })
+   162	  /** the spending account factory to use for allowances */
+   163	  escrowFactory = GlobalState<Application>({ key: AbstractAccountGlobalStateKeysEscrowFactory })
+   164	  /** the application ID for the contract that deployed this wallet */
+   165	  factoryApp = GlobalState<Application>({ key: AbstractAccountGlobalStateKeysFactoryApp })
+   166	  /** The app that can revoke plugins */
+   167	  revocation = GlobalState<Application>({ key: GlobalStateKeyRevocation })
+   168	  /** The address that created the wallet */
+   169	  referrer = GlobalState<Account>({ key: AbstractAccountGlobalStateKeysReferrer })
+   170	  /** Factory Update Settings */
+   171	  factoryUpdateSettings = GlobalState<FactoryUpdateSettings>({ key: AbstractAccountGlobalStateKeysUpdateSettings })
+   172	  /** Pseudo Random Function extension salt */
+   173	  salt = GlobalState<bytes<32>>({ key: AbstractAccountGlobalStateKeysSalt })
+   174	
+   175	  // BOXES ----------------------------------------------------------------------------------------
+
+=== Reference create() body: does not assign rekeyIndex (compiler emits implicit init) ===
+   862	   * @param salt Pseudo random function extension salt
+   863	   * @param automaticUpdates Whether anyone may trigger factory-pushed updates (else only the admin)
+   864	  */
+   865	  @abimethod({ onCreate: 'require' })
+   866	  create(
+   867	    version: string,
+   868	    akitaDAO: uint64,
+   869	    controlledAddress: Account,
+   870	    admin: Account,
+   871	    domain: string,
+   872	    escrowFactory: uint64,
+   873	    revocationApp: uint64,
+   874	    nickname: string,
+   875	    referrer: Account,
+   876	    salt: bytes<32>,
+   877	    automaticUpdates: boolean
+   878	  ): void {
+   879	    loggedAssert(Global.callerApplicationId !== 0, errBadDeployer)
+   880	    loggedAssert(admin !== controlledAddress, errAdminCannotBeControlled)
+   881	
+   882	    this.version.value = version
+   883	    this.akitaDAO.value = Application(akitaDAO)
+   884	    this.admin.value = admin
+   885	    this.domain.value = domain
+   886	    this.controlledAddress.value =
+   887	      controlledAddress === Global.zeroAddress
+   888	        ? Global.currentApplicationAddress
+   889	        : controlledAddress
+   890	    this.escrowFactory.value = Application(escrowFactory)
+   891	    this.spendingAddress.value = Global.zeroAddress;
+   892	    this.revocation.value = Application(revocationApp)
+   893	    this.nickname.value = nickname
+   894	    this.factoryApp.value = Application(Global.callerApplicationId)
+   895	    this.referrer.value = referrer
+   896	    this.factoryUpdateSettings.value = { allowed: true, automatic: automaticUpdates }
+   897	    this.salt.value = salt
+   898	
+   899	    this._touchState()
+   900	  }
+   901	
+   902	  /**
+   903	   * Register the abstracted account with the escrow factory.
+   904	   * This allows apps to correlate the account with the app without needing
+   905	   * it to be explicitly provided.
+   906	   *
+   907	   * @param escrow The name of the escrow to register, or empty string for the main account
+   908	   */
+   909	  register(escrow: string): void {
+   910	    let app: uint64 = 0
+   911	    if (escrow !== '') {
+   912	      // WAL-06: this wallet pays for the record. Its own record ('') is paid for when the wallet is
+
+=== Puya-rs port state declaration and create() body ===
+    36	    nickname: GlobalState<String>,
+    37	    avatar: GlobalState<AssetId>,
+    38	    banner: GlobalState<AssetId>,
+    39	    bio: GlobalState<String>,
+    40	    #[state(name = "lastUserInteraction")]
+    41	    last_user_interaction: GlobalState<u64>,
+    42	    #[state(name = "lastChange")]
+    43	    last_change: GlobalState<u64>,
+    44	    #[state(name = "spendingAddress")]
+    45	    spending_address: GlobalState<Address>,
+    46	    #[state(name = "currentPlugin")]
+    47	    current_plugin: GlobalState<PluginKey>,
+    48	    #[state(name = "rekeyIndex")]
+    49	    rekey_index: GlobalState<u64>,
+    50	    #[state(name = "escrowFactory")]
+    51	    escrow_factory: GlobalState<AppId>,
+    52	    #[state(name = "factoryApp")]
+    53	    factory_app: GlobalState<AppId>,
+   824	    #[puya_sdk::method(name = "create", create = "require")]
+   825	    #[allow(clippy::too_many_arguments)]
+   826	    pub fn create(
+   827	        &self,
+   828	        version: String,
+   829	        akitaDAO: u64,
+   830	        controlledAddress: Address,
+   831	        admin: Address,
+   832	        domain: String,
+   833	        escrowFactory: u64,
+   834	        revocationApp: u64,
+   835	        nickname: String,
+   836	        referrer: Address,
+   837	        salt: FixedBytes<32>,
+   838	        automaticUpdates: bool,
+   839	    ) {
+   840	        puya_sdk::logged_assert!(
+   841	            global::caller_application_id().0 != 0,
+   842	            "errBdep"
+   843	        );
+   844	        puya_sdk::logged_assert!(
+   845	            admin != controlledAddress,
+   846	            "errAcbc"
+   847	        );
+   848	
+   849	        self.version.set(version);
+   850	        self.akita_dao.set(AppId(akitaDAO));
+   851	        self.admin.set(admin);
+   852	        self.domain.set(domain);
+   853	        self.controlled_address.set(if controlledAddress == global::zero_address() {
+   854	            global::current_application_address()
+   855	        } else {
+   856	            controlledAddress
+   857	        });
+   858	        self.escrow_factory.set(AppId(escrowFactory));
+   859	        self.spending_address.set(global::zero_address());
+   860	        self.revocation.set(AppId(revocationApp));
+   861	        self.nickname.set(nickname);
+   862	        self.factory_app.set(global::caller_application_id());
+   863	        self.referrer.set(referrer);
+   864	        self.factory_update_settings.set(FactoryUpdateSettings {
+   865	            allowed: true,
+   866	            automatic: automaticUpdates,
+   867	        });
+   868	        self.salt.set(salt);
+   869	
+   870	        self._touch_state();
+   871	    }
+   872	
+   873	    #[puya_sdk::method(name = "register")]
+   874	    pub fn register(&self, escrow: String) {
+   875	        let mut app = 0u64;
+   876	        if escrow != String::empty() {
+   877	            self._require_admin();
+   878	            self._require_escrow(escrow);
+   879	            app = self.escrows.get(escrow).id;
+   880	            assert(app != 0);
+   881	        }
+   882	
+   883	        let factory = self.escrow_factory.value();
+   884	        itxn::begin();
+   885	        itxn::field_type_enum(TxnType::Payment);
+   886	        itxn::field_receiver(AppId(factory.0).address());
+   887	        itxn::field_amount(ARC58_WALLET_IDS_BY_ACCOUNTS_MBR);
+   888	        itxn::field_fee(0);
+   889	        itxn::next();
+   890	        itxn::field_type_enum(TxnType::ApplicationCall);
+   891	        itxn::field_application_id(factory);
+   892	        itxn::field_application_args(SELECTOR_ESCROW_FACTORY_REGISTER());
+   893	        arg(app);
+   894	        itxn::field_fee(0);
+   895	        itxn::submit();
+   896	    }
+   897	
+   898	    #[puya_sdk::method(name = "update", allow_actions = ["UpdateApplication"])]
+   899	    pub fn update(&self, version: String) {
+   900	        let allowed = self.is_admin()
+
+=== Puya-rs port rekey_index writes (only in verifyAuthAddress / rekeyToPlugin) ===
+46-    #[state(name = "currentPlugin")]
+47-    current_plugin: GlobalState<PluginKey>,
+48-    #[state(name = "rekeyIndex")]
+49:    rekey_index: GlobalState<u64>,
+50-    #[state(name = "escrowFactory")]
+51-    escrow_factory: GlobalState<AppId>,
+52-    #[state(name = "factoryApp")]
+--
+1010-            caller: global::current_application_address(),
+1011-            escrow: String::empty(),
+1012-        });
+1013:        self.rekey_index.set(0);
+1014-    }
+1015-
+1016-    #[puya_sdk::method(name = "arc58_rekeyTo")]
+--
+1106-            itxn::submit();
+1107-        }
+1108-
+1109:        self.rekey_index.set(tx::group_index());
+1110-
+1111-        if self.plugins.get(key).delegationType == DELEGATION_TYPE_SELF {
+1112-            self.update_last_user_interaction();

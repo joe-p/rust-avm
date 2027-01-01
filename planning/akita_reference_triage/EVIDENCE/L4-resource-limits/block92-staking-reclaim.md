@@ -1,0 +1,13 @@
+# Block 92 — StakingPool removeEntry min-balance failure (reclaimAppStake receiver bug)
+
+- **Test:** `smart_contracts/staking-pool/staking-pool.e2e.spec.ts` › `Staking Pool Contract` › `2026-10 audit regressions` › `sponsored storage (2026-11-15)` › `a sponsored SOFT pool entry returns the pool storage and the Staking commitment's storage to the sponsor`
+- **Observed (fresh targeted repro):** `Resource discovery failed: transaction ...: account KOMOIJ3SBG35XU4VNJIS4ABX4I4LCLW2LK7MYPSM6LIJULZXHICN3UM7RU balance 65100 below min 100000 (0 assets)` at `pool.removeEntry(...)` (`staking-pool.e2e.spec.ts:4184`). Log: `target/triage/l4/repro_92.log`.
+- **Account identity proof:** algod `/v2/accounts/KOMO...` after the failed simulation returns `amount=196800, min-balance=196800, total-boxes=4, total-box-bytes=217, created-apps=[]` — the StakingPool **app account** with its 4 boxes still intact (failed txn rolled back), not the sponsor/user account.
+- **Exact arithmetic:** Pool starts at min balance 196800 (100000 + box MBR 96800) and after deleting all 4 boxes has min 100000. `removeEntry` pays `refund = 27300+22100+18900+34900+28500 = 131700`; without the 34900 µAlgo Staking return, `196800 - 131700 = 65100 < 100000`. The missing amount is exactly `APP_STAKES_MBR = 34900`.
+- **Root cause (source + TEAL):**
+  - Reference `smart_contracts/staking/contract.algo.ts:824-831`: `itxn.payment({ receiver: Global.callerApplicationAddress, amount: AppStakesMBR })`.
+  - Port `tests/puya_parity/akita_staking/akita_staking/src/lib.rs:1009-1020`: uses `AbiPayment::new(global::current_application_address(), APP_STAKES_MBR).submit();` (line 1019) — current app (Staking) instead of caller app (StakingPool).
+  - Compiled TEAL: puya-rs `akita_staking.approval.teal:1522-1533` has `box_del; ... global CurrentApplicationAddress; itxn_field Receiver; intc 5 // 34900`; reference `Staking.approval.teal:3661-3669` has `box_del; ... global CallerApplicationAddress; intc 6 // 34900; itxn_field Amount ...`. Puya-rs `akita_staking.approval.teal` contains **0** `CallerApplicationAddress` occurrences vs reference line 3666 (one).
+- **Expected:** Staking transfers 34900 to caller pool account; pool then reaches exactly 100000 min balance after paying sponsor.
+- **Attribution:** **true contract-port logic defect** in the puya-rs Akita Rust port (`akita_staking`), not bytecode-size/box-MBR difference and not test funding. `global::caller_application_address()` already exists in `puya-sdk` (`lib.rs:762`, `intrinsics.rs:1661`) and is used elsewhere in ports. Confidence **high**.
+- **Validation:** targeted repro + account query; changing line 1019 to `global::caller_application_address()` should fix the test (not applied under investigation-only rules).

@@ -1,0 +1,46 @@
+Block 15 — tests/compat/compat-static.test.ts
+=============================================
+Test: "the working-tree TEAL facts describe the artifact byte code (same program)"
+Repro (targeted, frozen workdir):
+  flock /tmp/akita-localnet.lock ../../node_modules/.bin/vitest run tests/compat/compat-static.test.ts \
+    -t "the working-tree TEAL facts describe the artifact byte code" --reporter=verbose
+  (run from target/akita-ref-tests/projects/akita-sc)
+Failure at tests/compat/compat-static.test.ts:349:
+  expect(treeFacts(t.newPlugin).routes.sort()).toEqual(spec.methods.map(...).sort())
+  Array received length 32 vs expected length 37 (first failure: FAMILY_TARGETS.social
+  -> arc58/plugins/social/AkitaSocialPlugin.arc56.json).
+
+Received routes list missing exactly 5 selectors present in the spec and in the TEAL:
+  33e92c94 = updateAkitaDAO(uint64)void
+  854dede0 = opUp()void
+  14324fb7 = mbr(byte[],string,byte[])(uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64,uint64)
+  a134a278 = payWallMbr(((uint8,uint64,uint64)[],(uint8,uint64,uint64)[]))uint64
+  344175f0 = checkTipMbrRequirements(uint64,address,uint64)(uint8,uint64)
+
+Where those selectors actually are in AkitaSocialPlugin.approval.teal:
+  ~3986: __puya_contract_trait_dispatch_0:
+           pushbytess 0x33e92c94 0x854dede0
+           frame_dig -1
+           match __puya_contract_trait_dispatch_0_block@5 ...@9
+  ~4044: __puya_contract_trait_dispatch_1:
+           pushbytess 0x14324fb7 0xa134a278 0x344175f0
+           frame_dig -1
+           match ...@5 ...@12 ...@17
+  These are trait-dispatch helper subroutines called from the main router. The selectors are
+  present as 4-byte constants and routed by match, but the matcher operates on the dispatch
+  argument (`frame_dig -1`) rather than directly `txna ApplicationArgs 0`.
+
+Parser limitation
+  tests/compat/lib/teal-facts.ts routesAt() (lines 104-133) only recognizes patterns around
+  `txna ApplicationArgs 0` at the main/router instruction stream:
+    - `txna ApplicationArgs 0; match ...` with preceding byte constants, or
+    - `txna ApplicationArgs 0; pushbytes X; ==` / `pushbytes X; txna ApplicationArgs 0; ==`.
+  It does not descend into trait-dispatch subroutines whose match scrutinee is `frame_dig -1`.
+
+Attribution
+  Harness static fact-extractor limitation (does not recognize puya-rs trait-dispatch subroutines),
+  not an actual missing route/ABI mismatch. Expected vs bug: HARNESS/TOOLING (behavior present).
+  Confidence: high.
+  Candidate validation: in a scratch copy of teal-facts.ts (not retained) treat dispatch
+  `pushbytes(s)...; frame_dig -1; match` blocks as adding their 4-byte constants to `routes`;
+  all 37 social routes should equal spec.methods and the test should pass.

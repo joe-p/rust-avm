@@ -1,0 +1,41 @@
+Block 91 — smart_contracts/social/legacy-abi.test.ts
+====================================================
+Test: "legacy payment terms are pinned to the deployed MainNet social plugins >
+       the compiled legacyTerms checks the caller app, the genesis hash and every pinned id"
+Repro (targeted, frozen workdir):
+  flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py \
+    --skip-overlay --skip-build smart_contracts/social/legacy-abi.test.ts
+Failure at line 171:
+  const start = teal.indexOf('\nlegacyTerms:')
+  expect(start).toBeGreaterThan(0) -> received -1
+
+Actual puya-rs TEAL (AkitaSocial.approval.teal):
+  // legacy_terms_144(l2_s0: uint64) -> uint64:
+  legacy_terms_144:
+      proto 1 1
+      ...
+      global CallerApplicationID
+      ...
+      global GenesisHash
+      pushbytes 0xc061c4d8fc1dbdded2d7604be453a93f6d041987ac37bde4b620b5ab39248adf
+      !=
+      ...
+      pushint 3643581007   // 3_643_581_007 LegacySocialPluginV003
+      pushint 3633295088   // 3_633_295_088 LegacySocialPluginV002
+      pushint 3569562087   // 3_569_562_087 LegacySocialPluginMay
+      pushint 3368400007   // 3_368_400_007 LegacySocialPluginDecember
+
+Reference Rust logic present in common.rs:1328-1341 (legacy_terms) and called via
+Social::legacy_terms (lib.rs:368-370). All required operands are present in the emitted subroutine.
+The only mismatch is textual naming: puya-rs derives labels from Rust function names
+(`legacy_terms_144`), while the test hard-codes the Puya-TS camelCase label `legacyTerms:` and also
+slices to the next Puya-TS section marker `::AkitaSocial.` (puya-rs section headers use
+`// fn_name(...) -> ...` comments).
+
+Attribution
+  Test harness textual TEAL label assumption vs puya-rs label naming (snake_case + numeric suffix).
+  Behavior/logic is correct. Expected vs bug: EXPECTED TEAL TEXT FORMAT PIN / harness assumption.
+  Confidence: high.
+  Candidate validation: `grep -n "legacy_terms_144:" AkitaSocial.approval.teal` plus the body check
+  above; a scratch test copy searching for `legacy_terms_144:` (and slicing to the next top-level
+  comment) passes all content assertions.

@@ -1,0 +1,110 @@
+# L3a comparison: Puya-TS reference Meta currentRecordRevision uses partial box_extract
+
+## Reference artifact (tests/references/akita-sc/projects/akita-sc/smart_contracts/artifacts/meta/Meta.approval.teal)
+ 3127: // smart_contracts/meta/contract.algo.ts::Meta.currentRecordRevision(id: bytes) -> uint64:
+ 3128: currentRecordRevision:
+ 3129:     // smart_contracts/meta/contract.algo.ts:214
+ 3130:     // private currentRecordRevision(id: bytes): uint64 {
+ 3131:     proto 1 1
+ 3132:     // smart_contracts/meta/contract.algo.ts:153
+ 3133:     // records = BoxMap<bytes, MetaRecordValue>({ keyPrefix: RecordPrefix })
+ 3134:     bytec_2 // "m"
+ 3135:     frame_dig -1
+ 3136:     concat
+ 3137:     dup
+ 3138:     // smart_contracts/meta/contract.algo.ts:215
+ 3139:     // return this.records(id).exists ? this.records(id).value.revision : 0
+ 3140:     box_len
+ 3141:     bury 1
+ 3142:     bz currentRecordRevision_ternary_false@2
+ 3143:     intc_0 // 0
+ 3144:     pushint 8
+ 3145:     box_extract // on error: index out of bounds
+ 3146:     btoi
+ 3147:     retsub
+ 3148: 
+ 3149: currentRecordRevision_ternary_false@2:
+ 3150:     pop
+ 3151:     // smart_contracts/meta/contract.algo.ts:215
+ 3152:     // return this.records(id).exists ? this.records(id).value.revision : 0
+ 3153:     intc_0 // 0
+ 3154:     retsub
+ 3155: 
+ 3156: 
+
+## Reference source (tests/references/akita-sc/projects/akita-sc/smart_contracts/meta/contract.algo.ts)
+  214:   private currentRecordRevision(id: bytes): uint64 {
+  215:     return this.records(id).exists ? this.records(id).value.revision : 0
+  216:   }
+  217: 
+
+## Reference readRecord (bounded path, lines 3469-3525)
+ 3469: // smart_contracts/meta/contract.algo.ts::Meta.readRecord(account: bytes, key: bytes) -> bytes:
+ 3470: smart_contracts/meta/contract.algo.ts::Meta.readRecord:
+ 3471:     // smart_contracts/meta/contract.algo.ts:568-569
+ 3472:     // @abimethod({ readonly: true })
+ 3473:     // readRecord(account: Account, key: bytes): MetaRecordRead {
+ 3474:     proto 2 1
+ 3475:     // smart_contracts/meta/contract.algo.ts:570
+ 3476:     // const info = this.recordInfo(account, key)
+ 3477:     frame_dig -2
+ 3478:     frame_dig -1
+ 3479:     callsub smart_contracts/meta/contract.algo.ts::Meta.recordInfo
+ 3480:     dup
+ 3481:     // smart_contracts/meta/contract.algo.ts:571
+ 3482:     // if (!info.exists) return { exists: false, revision: 0, data: Bytes('') }
+ 3483:     intc_0 // 0
+ 3484:     getbit
+ 3485:     bnz smart_contracts/meta/contract.algo.ts::Meta.readRecord_after_if_else@2
+ 3486:     pushbytes 0x000000000000000000000b0000
+ 3487:     swap
+ 3488:     retsub
+ 3489: 
+ 3490: smart_contracts/meta/contract.algo.ts::Meta.readRecord_after_if_else@2:
+ 3491:     // smart_contracts/meta/contract.algo.ts:572
+ 3492:     // loggedAssert(info.size <= MaxInlineRecordBytes, errRecordRequiresSlice)
+ 3493:     pushint 9
+ 3494:     extract_uint64
+ 3495:     intc 7 // 1024
+ 3496:     <=
+ 3497:     bnz smart_contracts/meta/contract.algo.ts::Meta.readRecord_after_assert@4
+ 3498:     pushbytes "ERR:errMrsl"
+ 3499:     log
+ 3500:     err // ERR:errMrsl
+ 3501: 
+ 3502: smart_contracts/meta/contract.algo.ts::Meta.readRecord_after_assert@4:
+ 3503:     // smart_contracts/meta/contract.algo.ts:573
+ 3504:     // const record = clone(this.records(this.recordKey(account, key)).value)
+ 3505:     frame_dig -2
+ 3506:     frame_dig -1
+ 3507:     callsub recordKey
+ 3508:     // smart_contracts/meta/contract.algo.ts:153
+ 3509:     // records = BoxMap<bytes, MetaRecordValue>({ keyPrefix: RecordPrefix })
+ 3510:     bytec_2 // "m"
+ 3511:     swap
+ 3512:     concat
+ 3513:     // smart_contracts/meta/contract.algo.ts:573-574
+ 3514:     // const record = clone(this.records(this.recordKey(account, key)).value)
+ 3515:     // return { exists: true, revision: record.revision, data: record.data }
+ 3516:     dup
+ 3517:     intc_0 // 0
+ 3518:     pushint 8
+ 3519:     box_extract // on error: index out of bounds
+ 3520:     // smart_contracts/meta/contract.algo.ts:574
+ 3521:     // return { exists: true, revision: record.revision, data: record.data }
+ 3522:     btoi
+ 3523:     // smart_contracts/meta/contract.algo.ts:573-574
+ 3524:     // const record = clone(this.records(this.recordKey(account, key)).value)
+ 3525:     // return { exists: true, revision: record.revision, data: record.data }
+
+## Reference box_get usage in record paths
+Reference Meta artifact uses box_get only for 32-byte payer boxes (lines 112,172) and small root boxes
+(lines 3238,3352,3384); record boxes use box_len + box_extract (revision at 0..8, inline record only
+after <=1024 check). puya-rs Meta artifact uses box_get for the full record in currentRecordRevision
+(akita_meta.approval.teal:2359, PC 4038) before any <=1024 guard.
+
+## Key/prefix/length check
+Meta record box key prefix is 'm' (0x6d) in both artifacts; key = prefix || recordKey(account,key).
+Reported box_get lengths (4106, 15012, 16343, 16345, 16355, 16357, 16360, 16373) equal
+12-byte record header + stored record data length, i.e. the expected physical box size >4096 and
+<= AVM max 32768. No key/prefix/length mismatch; the trap is whole-box box_get on >4096-byte box.

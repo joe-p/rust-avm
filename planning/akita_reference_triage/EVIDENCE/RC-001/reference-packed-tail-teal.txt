@@ -1,0 +1,56 @@
+Reference Puya-TS Marketplace.approval.teal (tests/references/akita-sc/.../artifacts/marketplace/)
+createListingChild/LISTING.create inner call region TEAL lines 4160-4321 (16 ApplicationArgs fields total):
+Packed tail build (args 14..16 = assetXfer.assetAmount, sellerReferrer, float -> 48-byte ARC-4 tuple (uint64,address,uint64)):
+  4160: uncover 13
+  4161: dup
+  4162: cover 12
+  4163: itob
+  4164: // smart_contracts/marketplace/marketplace.algo.ts:328
+  4165: // float,
+  4166: uncover 15
+  4167: itob
+  4168: // smart_contracts/marketplace/marketplace.algo.ts:326-328
+  4169: // assetXfer.assetAmount,
+  4170: // sellerReferrer,
+  4171: // float,
+  4172: swap
+  4173: frame_dig -3
+  4174: concat
+  4175: swap
+  4176: concat
+ApplicationArgs fields:
+           TEAL line 4288: bytec 30 // method "create(uint64,bool,uint64,uint64,uint64,address,(address,uint64),address,uint64,uint64,address,string,uint64,(string,uint64),uint64,address,uint64)void"
+  field[ 1] TEAL line 4289: itxn_field ApplicationArgs
+           TEAL line 4290: dig 11
+  field[ 2] TEAL line 4291: itxn_field ApplicationArgs
+           TEAL line 4292: // smart_contracts/marketplace/marketplace.algo.ts:312
+           TEAL line 4293: // false,
+           TEAL line 4294: bytec 10 // 0x00
+  field[ 3] TEAL line 4295: itxn_field ApplicationArgs
+           TEAL line 4296: uncover 9
+  field[ 4] TEAL line 4297: itxn_field ApplicationArgs
+           TEAL line 4298: uncover 9
+  field[ 5] TEAL line 4299: itxn_field ApplicationArgs
+           TEAL line 4300: uncover 8
+  field[ 6] TEAL line 4301: itxn_field ApplicationArgs
+           TEAL line 4302: uncover 7
+  field[ 7] TEAL line 4303: itxn_field ApplicationArgs
+           TEAL line 4304: uncover 6
+  field[ 8] TEAL line 4305: itxn_field ApplicationArgs
+           TEAL line 4306: frame_dig -8
+  field[ 9] TEAL line 4307: itxn_field ApplicationArgs
+           TEAL line 4308: uncover 5
+  field[10] TEAL line 4309: itxn_field ApplicationArgs
+           TEAL line 4310: uncover 4
+  field[11] TEAL line 4311: itxn_field ApplicationArgs
+           TEAL line 4312: frame_dig -6
+  field[12] TEAL line 4313: itxn_field ApplicationArgs
+           TEAL line 4314: uncover 3
+  field[13] TEAL line 4315: itxn_field ApplicationArgs
+           TEAL line 4316: uncover 2
+  field[14] TEAL line 4317: itxn_field ApplicationArgs
+           TEAL line 4318: swap
+  field[15] TEAL line 4319: itxn_field ApplicationArgs
+  field[16] TEAL line 4320: itxn_field ApplicationArgs
+
+Count = 16 fields (selector + 14 head args + 1 packed tail tuple).

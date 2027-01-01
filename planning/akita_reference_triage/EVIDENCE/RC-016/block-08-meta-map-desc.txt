@@ -1,0 +1,37 @@
+Block 8 — tests/meta-consumers.e2e.spec.ts
+==========================================
+Test: "Meta retains legacy operations and adds an upgradeable constructor" (static part; runs before LocalNet describe)
+Failure at tests/meta-consumers.e2e.spec.ts:33
+  expect(spec.state.maps.box.types).toEqual(oldSpec.state.maps.box.types)
+  AssertionError: expected { prefix: 'dA==', ...(2) } to deeply equal { keyType: 'uint64', ...(3) }
+
+Expected (oldSpec = akita-sdk/legacy/MetaMerkles.arc56.json):
+  {"desc":"the types (intents) of merkle trees that exist",
+   "keyType":"uint64","prefix":"dA==","valueType":"TypesValue"}
+
+Received (puya-rs overlaid artifacts/meta/Meta.arc56.json; identical to target/test-out/puya_parity/akita_meta/akita_meta.arc56.json):
+  {"keyType":"uint64","prefix":"dA==","valueType":"TypesValue"}
+  (single missing field: "desc")
+
+Reference Puya-TS artifact tests/references/akita-sc/.../artifacts/meta/Meta.arc56.json has all three map descs:
+  types:   desc "the types (intents) of merkle trees that exist"
+  roots:   desc "the merkle roots we want to attach data to"
+  records: desc "One value store for arbitrary keys and Merkle-attached metadata."
+  (keyType/prefix/valueType for types/roots/records otherwise match puya-rs except map descs omitted.)
+
+Emitter evidence
+  crates/rustc_codegen_puya/src/arc56.rs:1121-1141 write_storage_maps emits ONLY:
+    "{ \"prefix\": ..., \"keyType\": ..., \"valueType\": ... }"
+  no StorageMapMeta carries a desc/doc field; `write_storage_keys` (1120+) also has no desc.
+  Reference doc comments exist at tests/references/akita-sc/projects/akita-sc/smart_contracts/meta/contract.algo.ts:148-154.
+  Rust port tests/puya_parity/akita_marketplace/akita_meta/src/lib.rs:30-35 has only
+    `#[state(key_prefix = "t")] types: BoxMap<u64, TypesValue>` (no doc comment carried into metadata).
+
+Other assertions in the same test before line 33 pass (methods/signatures from oldSpec, create,
+update call action); line 34+ data/records assertions were not reached.
+
+Attribution
+  ARC-56 storage-map metadata omission (`desc` not emitted; port source also does not preserve doc
+  comments). Expected vs bug: ARC-56 metadata parity gap for a field the legacy/ref spec carries;
+  `desc` is optional in ARC-56 generally but this reference test requires exact equality with oldSpec.
+  Confidence: high. Owner: rustc_codegen_puya ARC-56 emission (+ port doc comments if emitting desc).

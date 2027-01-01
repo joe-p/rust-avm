@@ -1,0 +1,17 @@
+ARC-56 method signature comparison (puya-rs vs Puya-TS reference; ignoring desc/source-only fields)
+Marketplace: methods same keys=True; differing normalized methods=[]
+  list: puya-rs args=10 ref args=10
+    args match=True
+  listPrizeBox: puya-rs args=8 ref args=8
+    args match=True
+  create: puya-rs args=4 ref args=4
+    args match=True
+Listing: methods same keys=True; differing normalized methods=[]
+  create: puya-rs args=17 ref args=17
+    args match=True
+MarketplacePlugin: methods same keys=True; differing normalized methods=[]
+
+Generated TS client (target frozen overlay vs reference) MarketplaceClient:
+  Both expose list(...) for Marketplace method with 12 parameters (pay,axfer,uint64,uint64,uint64,address,uint64,address,string,byte[32][],uint64,uint64)uint64
+  and list legacy overload with 10 parameters (pay,axfer,uint64,uint64,uint64,address,uint64,address,string,byte[32][])uint64.
+  Method selector/name and arg count are identical; client is not the source of the inner 18-arg create call.

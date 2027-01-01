@@ -1,0 +1,15 @@
+# Block 111 — maximum-members AccessListCapacityError (needs 18 carriers, max 16)
+
+- **Test:** `smart_contracts/arc58/guilds/tests/maximum-members.e2e.spec.ts` › `Fixed-signer capacity` › `recalculates maximum weight at 256 members and reuses a removed slot`
+- **Observed:** fails on the **first** `addMembers(2, first 16 members)` call (memberCount still 0): `AccessListCapacityError: Access capacity requires 18 additional safe resource-carrier call(s) (current encoded entries by eligible app call: 16; max 16 each).` Fresh targeted repro: `target/triage/l4/repro_111.log`.
+- **Controlled comparison (same MockGuildConsensusHost call, swapping only the child FixedSignerGuildConsensus approval program):**
+  - puya-rs `akita_fixed_signer_guild_consensus.approval` = **6327 B** (reference 5523 B, **+804 B / +14.6%**); TEAL instructions 3544 vs 3117 (+427, +13.7%).
+  - Raw single-transaction simulation with 320,000 extra opcode budget: both discover the same resources — `apps=1`, `boxes=17` (16 new member boxes + `memberWeights` box). `requiredResourceCarriers=1` in both; that is why the error string says "Access capacity" even though the limiting count is opcode carriers.
+  - **puya-rs:** `appBudgetConsumed=14072`, `appBudgetAdded=322100` → `requiredOpcodeCarriers = ceil((14072 - max(1*700, 322100-320000))/700) = ceil(11972/700) = 18`.
+  - **reference Puya-TS:** `appBudgetConsumed=11291` → `ceil((11291-2100)/700) = ceil(9191/700) = 14`.
+  - `buildAccessListGroup` refuses when `original.length + requiredCarrierCount > 16`: puya-rs `1 + 18 = 19 > 16` throws; reference `1 + 14 = 15 <= 16` would auto-add carriers (our scratch has no registered carrier app; in the real test `uploadGuildProgram` registers factory/consensusFactory carriers, so reference proceeds).
+  - Difference: **+2781 opcodes / +24.6%** for the same `addMembers(16)` action, = 4 extra opcode-budget carriers. Logs: `target/triage/l4/repro_111_P.log`, `repro_111_R.log`.
+- **Opcode profile delta:** puya-rs TEAL 3544 vs 3117 instructions: +100 `dig`, +82 `frame_dig`, +71 `concat`, +70 `itob`, +54 `bury`, +50 `bz`, +44 `dup`, +27 `pushint`; fewer `cover` -33, `bytec` -29, `bnz` -58, `return` -21. Source-map top items include `common.rs` macro-generated arc4 struct codecs (`GuildConsensusBallot` etc.) and `puya-sdk` `Bytes`/storage/array wrappers.
+- **Expected:** reference artifact uses 14 carriers, fits 16-txn group. No ABI/method mismatch: both discover identical 1 app + 17 boxes and pass the same action bytes; only opcode consumption differs.
+- **Attribution:** true puya-rs codegen opcode-cost/efficiency defect (consequence of larger inlined code/helpers). Not reference harness/funding/ABI metadata. Note reference is close to capacity (15/16 txns), so this test is a sensitive opcode-budget guard. Confidence **high**.
+- **Validation:** reduce FixedSigner opcode consumption by ≥ ~2800 opcodes (or ≥ ~2400 to drop one/two carriers; need get ≤15 carriers so `1+15=16`; need `consumed ≤ 2100 + 15*700 = 12600`, i.e. shave 1472 opcodes) and rerun targeted spec.

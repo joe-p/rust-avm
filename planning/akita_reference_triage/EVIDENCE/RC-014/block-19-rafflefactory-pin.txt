@@ -1,0 +1,28 @@
+Block 19 — smart_contracts/auction/principal-abi.test.ts
+========================================================
+Test: "K6 ... > the installed RaffleFactory approval is the logged whole-tree build (Phase 2
+proposes these exact bytes)"
+Repro (targeted, frozen workdir):
+  flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py \
+    --skip-overlay --skip-build smart_contracts/auction/principal-abi.test.ts
+Failure at line 190:
+  expect(bytes.length).toBe(3_751) -> received 4070
+
+Artifact comparison (RaffleFactory):
+  reference Puya-TS (tests/references/akita-sc/.../artifacts/raffle/RaffleFactory.arc56.json):
+    approval 3751 B, clear 4 B, total 3755 B, extraPages 1
+    sha256(approval) = 56c5f5a9cfe20ce792f28fa7b16f117335df02a7321e5ed6e743544f4020a4be
+  puya-rs (target/test-out/puya_parity/akita_raffle_factory, overlaid):
+    approval 4070 B, clear 4 B, total 4074 B, extraPages 1
+    sha256(approval) = a67ca127f72593fe57736ce41ca4f428a7e109d67734ee34b5d384dda9bfb4fc
+  +319 B approval; same page count and schema (global ints 8 / bytes 56).
+  Both ARC-56 specs have 15 methods with identical signature sets; selectors/routes and K6
+  absence of deployed creation selectors are unaffected.
+
+Attribution
+  Puya-TS bytecode size/hash pin (explicitly documented in the test comment at lines 200-211:
+  expected bytes are from a Puya-TS whole-tree compile). Puya-rs codegen size differs, so size and
+  sha256 pins fail, but ABI/schema/page count match. Expected vs bug: EXPECTED BYTECODE PIN /
+  codegen-size difference, not a behavioral/ABI defect. Confidence: high.
+  Candidate validation: compare router/method/state metadata (done: identical method signatures,
+  schema, page count); no functional assertion in this test fails once size/hash pins are updated.

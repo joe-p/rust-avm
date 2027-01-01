@@ -1,0 +1,93 @@
+puya-rs akita_marketplace.approval.teal (target/test-out/puya_parity/akita_marketplace/)
+createListingChild_61 begins at TEAL line 3318; selector 0x9c542409 at line 3387 (Listing.create selector).
+Each `itxn_field ApplicationArgs` below is numbered 1..18 in execution order:
+           TEAL line 3387: pushbytes 0x9c542409
+  field[ 1] TEAL line 3388: itxn_field ApplicationArgs
+           TEAL line 3389: frame_dig -15
+           TEAL line 3390: itob
+  field[ 2] TEAL line 3391: itxn_field ApplicationArgs
+           TEAL line 3392: pushbytes 0x00
+           TEAL line 3393: intc_0 // 0
+           TEAL line 3394: frame_dig -14
+           TEAL line 3395: setbit
+  field[ 3] TEAL line 3396: itxn_field ApplicationArgs
+           TEAL line 3397: frame_dig -13
+           TEAL line 3398: itob
+  field[ 4] TEAL line 3399: itxn_field ApplicationArgs
+           TEAL line 3400: frame_dig -12
+           TEAL line 3401: itob
+  field[ 5] TEAL line 3402: itxn_field ApplicationArgs
+           TEAL line 3403: frame_dig -11
+           TEAL line 3404: itob
+  field[ 6] TEAL line 3405: itxn_field ApplicationArgs
+           TEAL line 3406: frame_dig -10
+  field[ 7] TEAL line 3407: itxn_field ApplicationArgs
+           TEAL line 3408: frame_dig -9
+           TEAL line 3409: frame_dig -8
+           TEAL line 3410: itob
+           TEAL line 3411: concat
+  field[ 8] TEAL line 3412: itxn_field ApplicationArgs
+           TEAL line 3413: frame_dig -7
+  field[ 9] TEAL line 3414: itxn_field ApplicationArgs
+           TEAL line 3415: frame_dig -6
+           TEAL line 3416: itob
+  field[10] TEAL line 3417: itxn_field ApplicationArgs
+           TEAL line 3418: frame_dig -5
+           TEAL line 3419: itob
+  field[11] TEAL line 3420: itxn_field ApplicationArgs
+           TEAL line 3421: frame_dig -4
+  field[12] TEAL line 3422: itxn_field ApplicationArgs
+           TEAL line 3423: dig 2
+           TEAL line 3424: len
+           TEAL line 3425: dup
+           TEAL line 3426: frame_bury -12
+           TEAL line 3427: itob
+           TEAL line 3428: extract 6 2
+           TEAL line 3429: uncover 3
+           TEAL line 3430: concat
+  field[13] TEAL line 3431: itxn_field ApplicationArgs
+           TEAL line 3432: swap
+           TEAL line 3433: itob
+  field[14] TEAL line 3434: itxn_field ApplicationArgs
+  field[15] TEAL line 3435: itxn_field ApplicationArgs
+           TEAL line 3436: frame_dig -3
+           TEAL line 3437: itob
+  field[16] TEAL line 3438: itxn_field ApplicationArgs
+           TEAL line 3439: frame_dig -2
+  field[17] TEAL line 3440: itxn_field ApplicationArgs
+           TEAL line 3441: frame_dig -1
+           TEAL line 3442: itob
+  field[18] TEAL line 3443: itxn_field ApplicationArgs
+           TEAL line 3444: intc_0 // 0
+           TEAL line 3445: itxn_field Fee
+           TEAL line 3446: itxn_submit
+
+algod compile sourcemap (PC -> TEAL line):
+  PC 5795 -> TEAL line 3439: `frame_dig -2`  (sellerReferrer)
+  PC 5797 -> TEAL line 3440: `itxn_field ApplicationArgs`  <-- failing opcode (17th field; AVM limit 16)
+  PC 5799 -> TEAL line 3441: `frame_dig -1` (unreached)
+
+puya-rs .puya.map (PC-indexed source map):
+  PC 5797 -> crates/puya-sdk/src/lib.rs:1095:8 (itxn::field_application_args wrapper, #[inline(always)])
+  PC sequence 5702..5802 maps to the 18 field_application_args calls in
+  tests/puya_parity/akita_marketplace/akita_marketplace/src/lib.rs:279-296 (createListingChild).
+  Call-site order/identification: lines 279..296 emit selector + 17 ABI args individually:
+    lib.rs:279: itxn::field_application_args(SEL_LISTING_CREATE());
+    lib.rs:280: itxn::field_application_args(prize.arc4_encode());
+    lib.rs:281: itxn::field_application_args(isPrizeBox.arc4_encode());
+    lib.rs:282: itxn::field_application_args(price.arc4_encode());
+    lib.rs:283: itxn::field_application_args(paymentAsset.arc4_encode());
+    lib.rs:284: itxn::field_application_args(expiration.arc4_encode());
+    lib.rs:285: itxn::field_application_args(seller.as_bytes());
+    lib.rs:286: itxn::field_application_args(funder.arc4_encode());
+    lib.rs:287: itxn::field_application_args(reservedFor.as_bytes());
+    lib.rs:288: itxn::field_application_args(creatorRoyalty.arc4_encode());
+    lib.rs:289: itxn::field_application_args(gateID.arc4_encode());
+    lib.rs:290: itxn::field_application_args(marketplace.as_bytes());
+    lib.rs:291: itxn::field_application_args(childVersion.arc4_encode());
+    lib.rs:292: itxn::field_application_args(dao.arc4_encode());
+    lib.rs:293: itxn::field_application_args(escrow.arc4_encode());
+    lib.rs:294: itxn::field_application_args(prizeAmount.arc4_encode());
+    lib.rs:295: itxn::field_application_args(sellerReferrer.as_bytes());
+    lib.rs:296: itxn::field_application_args(float.arc4_encode());
+  17th field = lib.rs:295 sellerReferrer (pc 5797); 18th field lib.rs:296 float never reached.

@@ -1,0 +1,45 @@
+Block 12 — tests/plugin-index.test.ts
+=====================================
+Repro (targeted, frozen workdir, serialized):
+  flock /tmp/akita-localnet.lock python3 tests/puya_parity/run_akita_reference_tests.py \
+    --skip-overlay --skip-build tests/plugin-index.test.ts
+Result (target/triage/l5bc_l6/plugin-index.test.log):
+  × @akita-protocol/plugin root module > the package directory has no module the bundle leaves out
+  Error: Command failed: git ls-files *.ts
+  fatal: not a git repository:
+    /home/joe.guest/git/joe-p/puya-rs/target/akita-ref-tests/../../../.git/modules/tests/references/akita-sc
+  ❯ tests/plugin-index.test.ts:21
+    const modules = execFileSync('git', ['ls-files', '*.ts'], { cwd: PLUGIN_DIR, encoding: 'utf8' })
+
+Path resolution
+  scripts/lib/plugin-index.ts:16
+    export const PLUGIN_DIR = path.resolve(here, '../../../akita-plugin')
+  here = <workdir>/projects/akita-sc/scripts/lib -> PLUGIN_DIR = <workdir>/projects/akita-plugin
+  <workdir> = /home/joe.guest/git/joe-p/puya-rs/target/akita-ref-tests
+
+Why git fails
+  - The reference repo is a git submodule at tests/references/akita-sc; its `.git` is a file:
+       gitdir: ../../../.git/modules/tests/references/akita-sc
+    resolving from tests/references/akita-sc to repo/.git/modules/tests/references/akita-sc (exists).
+  - The workdir copy at target/akita-ref-tests also has a `.git` file (same content), which from the
+    workdir root resolves 3 levels up to /home/joe.guest/git/joe-p/.git/modules/tests/references/akita-sc
+    (does not exist): the error path above.
+  - target/akita-ref-tests/projects/akita-sc has no .git file.
+  - The harness copy routine explicitly discards git metadata:
+      tests/puya_parity/run_akita_reference_tests.py:94-97
+        shutil.copytree(REF_REPO, WORKDIR, ignore=shutil.ignore_patterns("node_modules", ".git"))
+    so a freshly copied workdir also has no git index for the submodule; running git from
+    target/akita-ref-tests/projects/akita-plugin can only find the parent puya-rs repo index (where
+    target/ is ignored/untracked), not the reference repo's tracked akita-plugin/*.ts list.
+
+Expected test behavior
+  tests/plugin-index.test.ts:20-25 expects `git ls-files '*.ts'` in the reference akita-plugin
+  directory to return the five source modules (constants.ts, types.ts, functions.ts, principal.ts,
+  base.algo.ts). That requires the reference repo's git metadata to be present and valid in the copy.
+
+Attribution
+  Harness/workdir environment issue (copy loses/breaks the reference repo's gitdir); not a compiler
+  or SDK defect. Expected vs bug: HARNESS/ENVIRONMENT. Confidence: high.
+  Candidate validation: run the same system test in the real checkout at
+  tests/references/akita-sc/projects/akita-plugin (where .git resolves) -> `git ls-files '*.ts'`
+  returns the tracked module files. Do not mutate the frozen workdir.

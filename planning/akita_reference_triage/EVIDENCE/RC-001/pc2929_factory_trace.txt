@@ -1,0 +1,48 @@
+# L1b evidence: failing PC 2929 in puya-rs RaffleFactory
+
+## Baseline error (blocks 5/16/60/61/63-74/76-90/123; app ids vary per suite)
+logic eval error: too many application args. Details: app=35677, pc=2929,
+opcodes=itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs
+
+Plugin-wrapped failures add:
+Details: app=48870, pc=3422, opcodes=intc_0 // 0; itxn_field Fee; itxn_submit
+(plugin source-map PC 3422 -> crates/akita_arc58_plugins_market/common.rs:928
+ `intrinsics::itxn_submit();`, i.e. submit_inner() propagating the inner factory failure)
+
+## puya-rs factory source-map decode (target/test-out/puya_parity/akita_raffle_factory/akita_raffle_factory.approval.teal.map)
+PC 2923..2929 -> crates/puya-sdk/src/lib.rs:1095 (`itxn::field_application_args` -> intrinsic)
+PC 2931       -> src/lib.rs:215 (`let mut chunk_i: u64 = 0;`), immediately after
+                 src/lib.rs:214 `itxn::field_application_args(sellerReferrer.arc4_encode());`
+
+## algod compile source map (/v2/teal/compile?sourcemap=true) for the same factory TEAL
+PC 2911..2932 lines (1-based TEAL lines):
+2911 -> line 1681 `frame_dig -4`
+2913 -> line 1682 `itob`
+2914 -> line 1683 `itxn_field ApplicationArgs`
+2916 -> line 1684 `frame_dig -3`
+2918 -> line 1685 `itxn_field ApplicationArgs`
+2920 -> line 1686 `bytec_0 // 0x616b6974615f64616f`
+2921 -> line 1687 `app_global_get`
+2922 -> line 1688 `itob`
+2923 -> line 1689 `itxn_field ApplicationArgs`
+2925 -> line 1690 `itxn_field ApplicationArgs`
+2927 -> line 1691 `frame_dig -1`
+2929 -> line 1692 `itxn_field ApplicationArgs`  <-- failing opcode
+2931 -> line 1693 `intc_0 // 0`
+2932 -> line 1696 `dup` (create_child_app_29_block@21)
+Observed window `itxn_field ApplicationArgs; frame_dig -1; itxn_field ApplicationArgs`
+matches TEAL lines 1690-1692: the 17th ApplicationArgs field (`sellerReferrer`).
+
+## puya-rs factory TEAL create_child_app inner create call
+Lines 1642-1693 (target/test-out/puya_parity/akita_raffle_factory/akita_raffle_factory.approval.teal):
+1642 pushbytes 0xfde2777e                         # create selector
+1644 itxn_field ApplicationArgs                    #  1
+...
+1683 itxn_field ApplicationArgs                    # 13 (gateID)
+1685 itxn_field ApplicationArgs                    # 14 (marketplace)
+1689 itxn_field ApplicationArgs                    # 15 (akitaDAO)
+1690 itxn_field ApplicationArgs                    # 16 (akitaDAOEscrow, previously loaded from global)
+1691 frame_dig -1                                   # sellerReferrer
+1692 itxn_field ApplicationArgs                    # 17 (sellerReferrer)  <-- AVM max is 16 fields
+Total ApplicationArgs fields in this inner call: 17
+(selector + 16 individually encoded ABI arguments from src/lib.rs:192-214)
