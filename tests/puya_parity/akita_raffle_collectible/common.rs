@@ -416,6 +416,36 @@ pub fn get_akita_app_list(dao: u64) -> AkitaAppList {
     }
 }
 
+pub fn get_akita_app_list_field<const OFFSET: u64>(dao: u64) -> u64 {
+    let b = app_global_bytes(dao, DAO_KEY_AKITA_APP_LIST);
+    assert(b.len() == 96);
+    b.extract_u64(OFFSET)
+}
+
+pub fn get_other_app_list_field<const OFFSET: u64>(dao: u64) -> u64 {
+    let b = app_global_bytes(dao, DAO_KEY_OTHER_APP_LIST);
+    assert(b.len() == 56);
+    b.extract_u64(OFFSET)
+}
+
+pub fn get_plugin_app_list_field<const OFFSET: u64>(dao: u64) -> u64 {
+    let b = app_global_bytes(dao, DAO_KEY_PLUGIN_APP_LIST);
+    assert(b.len() == 24);
+    b.extract_u64(OFFSET)
+}
+
+pub fn get_nft_fees_field<const OFFSET: u64>(dao: u64) -> u64 {
+    let b = app_global_bytes(dao, b"nft_fees");
+    assert(b.len() == 120);
+    b.extract_u64(OFFSET)
+}
+
+pub fn get_social_app_list_impact(dao: u64) -> u64 {
+    let b = app_global_bytes(dao, b"sal");
+    assert(b.len() == 32);
+    b.extract_u64(16)
+}
+
 pub fn get_other_app_list(dao: u64) -> OtherAppList {
     let b = app_global_bytes(dao, DAO_KEY_OTHER_APP_LIST);
     assert(b.len() == 56);
@@ -758,15 +788,53 @@ pub fn gate_ctx(p: Principal) -> GateCtx {
 }
 
 pub fn principal_of(dao: u64, hint: u64) -> Principal {
-    resolve_principal(get_akita_app_list(dao).wallet, hint)
+    resolve_principal(get_akita_app_list_field::<88>(dao), hint)
+}
+
+/// Single-field variant of `principal_of(dao, hint).referrer`, preserving the
+/// same strict validation and error paths without materializing the full tuple.
+pub fn principal_referrer_of(dao: u64, hint: u64) -> Address {
+    let wallet_factory = get_akita_app_list_field::<88>(dao);
+    if hint == 0 {
+        return global::zero_address();
+    }
+    if !is_genuine_wallet(hint, wallet_factory) {
+        puya_sdk::logged_err!("errHnwl");
+    }
+    let caller_app = global::caller_application_id().0;
+    if caller_app == 0 {
+        puya_sdk::logged_err!("errHtop");
+    }
+    if caller_app != hint {
+        let sender = tx::sender();
+        let (spending, spending_exists) = intrinsics::app_global_get_ex_bytes(
+            hint,
+            Bytes::from_slice(WALLET_KEY_SPENDING_ADDRESS),
+        );
+        if !(spending_exists
+            && spending.len() == 32
+            && spending == sender.as_bytes()
+            && sender != global::caller_application_address())
+        {
+            puya_sdk::logged_err!("errHnbd");
+        }
+    }
+    let (controlled_bytes, controlled_exists) = intrinsics::app_global_get_ex_bytes(
+        hint,
+        Bytes::from_slice(WALLET_KEY_CONTROLLED_ADDRESS),
+    );
+    if !(controlled_exists && controlled_bytes.len() == 32) {
+        puya_sdk::logged_err!("errIwlt");
+    }
+    get_referrer_account(hint)
 }
 
 pub fn quote_referrer_of(dao: u64, hint: u64) -> Address {
-    quote_referrer(get_akita_app_list(dao).wallet, hint)
+    quote_referrer(get_akita_app_list_field::<88>(dao), hint)
 }
 
 pub fn owns_at_rest_of(dao: u64, wallet: u64, account: Address) -> bool {
-    owns_at_rest(get_akita_app_list(dao).wallet, wallet, account)
+    owns_at_rest(get_akita_app_list_field::<88>(dao), wallet, account)
 }
 
 pub fn at_rest_principal_of(
@@ -775,7 +843,7 @@ pub fn at_rest_principal_of(
     wallet: u64,
     stored: Address,
 ) -> Address {
-    at_rest_principal(get_akita_app_list(dao).wallet, account, wallet, stored)
+    at_rest_principal(get_akita_app_list_field::<88>(dao), account, wallet, stored)
 }
 
 // --- Legacy registry helpers ----------------------------------------------------------------
@@ -794,9 +862,8 @@ pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Addre
 }
 
 pub fn legacy_wallet_of(dao: u64, address: Address) -> u64 {
-    let apps = get_akita_app_list(dao);
-    let escrow_factory = get_other_app_list(dao).escrow;
-    legacy_wallet_id(escrow_factory, apps.wallet, address)
+    let escrow_factory = get_other_app_list_field::<24>(dao);
+    legacy_wallet_id(escrow_factory, get_akita_app_list_field::<88>(dao), address)
 }
 
 pub fn legacy_origin_or(wallet_id: u64, or: Address) -> Address {
@@ -845,7 +912,7 @@ pub fn referrer_or_zero_address(wallet_id: u64) -> Address {
 
 pub fn gate_check(gate_idx: u64, dao: u64, caller: Address, id: u64) -> bool {
     let gate_txn = Transaction::from_group_index(gate_idx);
-    gate_txn.app_id().0 == get_akita_app_list(dao).gate
+    gate_txn.app_id().0 == get_akita_app_list_field::<40>(dao)
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
@@ -856,7 +923,7 @@ pub fn gate_check(gate_idx: u64, dao: u64, caller: Address, id: u64) -> bool {
 
 pub fn gate_check_ctx(gate_idx: u64, dao: u64, ctx: GateCtx, id: u64) -> bool {
     let gate_txn = Transaction::from_group_index(gate_idx);
-    gate_txn.app_id().0 == get_akita_app_list(dao).gate
+    gate_txn.app_id().0 == get_akita_app_list_field::<40>(dao)
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
@@ -872,7 +939,7 @@ pub fn split_opt_in_count(escrow: Address, asset: u64) -> u64 {
 }
 
 pub fn cost_instant_disbursement(dao: u64, asset: u64, allocations_length: u64) -> u64 {
-    let rewards_app = get_akita_app_list(dao).rewards;
+    let rewards_app = get_akita_app_list_field::<8>(dao);
     let mut cost = MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR * allocations_length;
     if asset != 0
         && !AppId(rewards_app)
@@ -983,11 +1050,8 @@ pub fn create_instant_disbursement(
     close_out: bool,
     reclaim_to: Address,
 ) -> (u64, u64) {
-    puya_sdk::logged_assert!(
-        asset != 0 || !close_out,
-        "errNcca"
-    );
-    let rewards_app = get_akita_app_list(dao).rewards;
+    puya_sdk::assert_msg(asset != 0 || !close_out, "errNcca");
+    let rewards_app = get_akita_app_list_field::<8>(dao);
     let mut id: u64 = 0;
     let mbr = MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR * allocations.len();
     let mut cost = mbr;
@@ -1078,7 +1142,7 @@ pub fn opt_akita_escrow_in_and_send(
     amount: u64,
 ) -> u64 {
     let wallet_id = get_akita_dao_wallet_id(dao);
-    let revenue_manager = get_plugin_app_list(dao).revenueManager;
+    let revenue_manager = get_plugin_app_list_field::<8>(dao);
     let id = get_escrow_id(dao, escrow.name);
     puya_sdk::logged_assert!(id == escrow.app, "errWesc");
     let escrow_address = AppId(escrow.app).address();
@@ -1393,7 +1457,7 @@ pub fn impact_range(impact: u64, min: u64, max: u64) -> u64 {
 }
 
 pub fn get_user_impact(dao: u64, account: Address) -> u64 {
-    let impact_app = get_social_app_list(dao).impact;
+    let impact_app = get_social_app_list_impact(dao);
     AbiCall::new(AppId(impact_app), puya_sdk::arc4::method_selector(<AkitaRaffleCollectibleCommonAbiMarker as AkitaRaffleCollectibleCommonAbi>::get_user_impact)).args((account,)).submit_ret::<u64>()
 }
 
@@ -1401,7 +1465,7 @@ pub fn royalties(dao: u64, asset: AssetId, name: String, proof: Array<FixedBytes
     if proof.len() == 0 {
         return CREATOR_ROYALTY_DEFAULT;
     }
-    let meta = get_akita_app_list(dao).metaMerkles;
+    let meta = get_akita_app_list_field::<72>(dao);
     let leaf = intrinsics::sha256(intrinsics::sha256(Bytes::from_u64(asset.0)));
     let royalty_string: String = __puya_client_AkitaRaffleCollectibleCommonAbi::verified_must_read(AppId(meta), asset.creator(), name, FixedBytes::<32>::from_bytes(leaf), proof, 1u64, String::from_str("royalty")).submit_ret();
     let mut creator_royalty: u64 = 0;
@@ -1416,8 +1480,8 @@ pub fn royalties(dao: u64, asset: AssetId, name: String, proof: Array<FixedBytes
 }
 
 pub fn get_prize_box_owner(dao: u64, prize_box: u64) -> Address {
-    let expected_creator = app_address_of(get_akita_app_list(dao).prizeBox);
-    puya_sdk::logged_assert!(AppId(prize_box).creator() == expected_creator, "errNapb");
+    let expected_creator = app_address_of(get_akita_app_list_field::<24>(dao));
+    puya_sdk::assert_msg(AppId(prize_box).creator() == expected_creator, "errNapb");
     let raw = app_global_bytes(prize_box, b"owner");
     Address::from_bytes(raw)
 }
@@ -1433,7 +1497,7 @@ pub fn disbursement_cost(count: u64) -> u64 {
 
 pub fn rewards_opt_in_cost(dao: u64, asset: u64) -> u64 {
     if asset != 0 {
-        let rewards_app = get_akita_app_list(dao).rewards;
+        let rewards_app = get_akita_app_list_field::<8>(dao);
         if !app_address_of(rewards_app).is_opted_in_asset(AssetId(asset)) {
             return global::asset_opt_in_min_balance();
         }
@@ -1951,7 +2015,7 @@ pub trait AkitaBase: AkitaBaseState {
             tx::sender() == app_address_of(wallet),
             "errNdao"
         );
-        let updatePlugin = get_plugin_app_list(dao).update;
+        let updatePlugin = get_plugin_app_list_field::<16>(dao);
         puya_sdk::logged_assert!(
             global::caller_application_id().0 == updatePlugin,
             "errIupg"

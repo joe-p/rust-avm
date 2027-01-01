@@ -182,7 +182,7 @@ impl StakingPoolPlugin {
         begin_payment(Some(sender), appAddr, total, None);
 
         if gateID != 0 {
-            let gate = get_akita_app_list(self.akita_dao.get()).gate;
+            let gate = get_akita_app_list_field::<40>(self.akita_dao.get());
             next_app_call(Some(sender), gate, None);
             app_selector(GATE_MUST_CHECK());
             app_arg(subject);
@@ -381,7 +381,7 @@ impl StakingPoolPlugin {
 
         if gateID != 0 {
             let ctx = gate_ctx(plugin_principal_of(self.akita_dao.get(), wallet));
-            let gate = get_akita_app_list(self.akita_dao.get()).gate;
+            let gate = get_akita_app_list_field::<40>(self.akita_dao.get());
             next_app_call(Some(sender), gate, None);
             app_selector(GATE_MUST_CHECK_FOR());
             app_arg(ctx);

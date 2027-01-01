@@ -128,7 +128,7 @@ impl RewardsPlugin {
     fn assert_known_rewards(&self, rewardsApp: u64) {
         puya_sdk::logged_assert!(
             rewardsApp != 0
-                && (rewardsApp == get_akita_app_list(self.akita_dao().get()).rewards
+                && (rewardsApp == get_akita_app_list_field::<8>(self.akita_dao().get())
                     || rewardsApp == self.legacy_rewards.get()),
             "errRwap"
         );
@@ -148,7 +148,7 @@ impl RewardsPlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
         let mbrAmount = rewards_mbr(title, note).disbursements;
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
         begin_payment(
@@ -181,7 +181,7 @@ impl RewardsPlugin {
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
         let mbrAmount = rewards_mbr(title, note).disbursements;
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
         begin_payment(
@@ -213,7 +213,7 @@ impl RewardsPlugin {
         note: String,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_EDIT_DISBURSEMENT());
@@ -235,7 +235,7 @@ impl RewardsPlugin {
         sum: u64,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rewardsAddr = AppId(rewardsID).address();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), rewardsAddr, sum, None);
@@ -257,7 +257,7 @@ impl RewardsPlugin {
         sum: u64,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rewardsAddr = AppId(rewardsID).address();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_asset_transfer(Some(sender), assetID, rewardsAddr, sum, None);
@@ -271,7 +271,7 @@ impl RewardsPlugin {
     #[puya_sdk::method]
     pub fn finalizeDisbursement(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_FINALIZE_DISBURSEMENT());
@@ -290,7 +290,7 @@ impl RewardsPlugin {
         sum: u64,
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rewardsAddr = AppId(rewardsID).address();
         let costs = rewards_mbr(String::empty(), String::empty());
         let mbrAmount = costs.disbursements + costs.userAllocations * allocations.len();
@@ -318,7 +318,7 @@ impl RewardsPlugin {
         sum: u64,
     ) -> u64 {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rewardsAddr = AppId(rewardsID).address();
         let costs = rewards_mbr(String::empty(), String::empty());
         let mbrAmount = costs.disbursements + costs.userAllocations * allocations.len();
@@ -343,7 +343,7 @@ impl RewardsPlugin {
         rewards: Array<(u64, u64)>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_CLAIM_REWARDS());
@@ -360,7 +360,7 @@ impl RewardsPlugin {
         reclaims: Array<(Address, u64)>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let rewardsID = get_akita_app_list(self.akita_dao().get()).rewards;
+        let rewardsID = get_akita_app_list_field::<8>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), rewardsID, Some(rekeyTo));
         app_selector(REWARDS_RECLAIM_REWARDS());

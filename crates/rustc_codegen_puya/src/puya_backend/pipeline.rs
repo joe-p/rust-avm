@@ -10,9 +10,9 @@ use puya_common::{
     AvmType, CompileContext, DebugInfo, Log, LogLevel, LoggingContext, PuyaError, PuyaOptions,
     SourceAnnotations, SourceLocation,
 };
+use puya_ir::avm_ops::AVMOp;
 use puya_ir::avm_ops::RunMode;
 use puya_ir::context::IrCompileContext;
-use puya_ir::avm_ops::AVMOp;
 use puya_ir::models::{IrNode, IrNodeKind, Program, Register, Subroutine};
 use puya_mir::ProgramMirContext;
 use puya_teal::context::TealContext;
@@ -400,19 +400,25 @@ pub fn run_pipeline(
         &mut all_logs,
         fallback_location.clone(),
     )?;
+    // Puya's MIR/IR optimizer inlines monomorphized helpers and folds
+    // encode/decode pairs, which can make formerly distinct subroutines identical.
+    // Re-run structural ICF before aggregate lowering so duplicate validators/codecs
+    // created by inlining are folded to one copy.
+    super::gap::fold_identical_subroutines(program);
+    super::gap::merge_chained_selector_switches(program);
 
     if config.run_aggregate_lowering {
         if super::struct_box_fusion::fuse_box_struct_updates(program) {
-            let result =
-                puya_ir::optimize::optimize_program_ir(&mut ir_ctx, program, "ssa.opt");
+            let result = puya_ir::optimize::optimize_program_ir(&mut ir_ctx, program, "ssa.opt");
             let stage_logs = drain_logs(&mut ir_ctx.logging);
-            check_stage(
-                result,
-                stage_logs,
-                &mut all_logs,
-                fallback_location.clone(),
-            )?;
+            check_stage(result, stage_logs, &mut all_logs, fallback_location.clone())?;
         }
+        // After inlining, `if box_len(key).exists { ... box_read(key) ... }`
+        // shapes become visible in one function; fold them to a single box_get
+        // whose value is carried across the existence branch (same error path,
+        // no second lookup). Run after struct/box update fusion so the fusion
+        // pass still sees the original high-level BoxRead/BoxWrite nodes.
+        super::gap::fold_redundant_box_len_and_read(program);
         add_embedded_puya_lib(program);
         super::aggregate_cleanup::lower_unfused_aggregate_nodes(program);
         let result = puya_ir::builder::lower_aggregate_nodes_with_context(&mut ir_ctx, program);
@@ -422,6 +428,13 @@ pub fn run_pipeline(
         let result = puya_ir::optimize::optimize_program_ir(&mut ir_ctx, program, "ssa.array.opt");
         let stage_logs = drain_logs(&mut ir_ctx.logging);
         check_stage(result, stage_logs, &mut all_logs, fallback_location.clone())?;
+        // Puya's optimizer inlines monomorphized ARC-4 validators/codecs and folds
+        // encode/decode pairs, which can make previously distinct subroutines
+        // structurally identical. Run ICF again after aggregate lowering/optimization
+        // (before slot elimination/destructuring) to fold those duplicates.
+        super::gap::fold_identical_subroutines(program);
+        super::gap::merge_chained_selector_switches(program);
+        super::gap::sink_guarded_byte_extracts(program);
     }
 
     if config.run_slot_elimination {
@@ -432,6 +445,10 @@ pub fn run_pipeline(
         );
         let stage_logs = drain_logs(&mut ir_ctx.logging);
         check_stage(result, stage_logs, &mut all_logs, fallback_location.clone())?;
+        // Slot elimination can also remove type/slot differences between
+        // monomorphized helpers; fold any newly identical subroutines before
+        // destructuring (while the IR is still flat SSA).
+        super::gap::fold_identical_subroutines(program);
     }
 
     let result = puya_ir::destructure::destructure_ssa(&mut ir_ctx, program);

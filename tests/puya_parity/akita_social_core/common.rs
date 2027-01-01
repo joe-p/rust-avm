@@ -665,23 +665,19 @@ impl puya_sdk::Packable for PostValue {
 // DAO configuration getters
 // ============================================================================
 
-#[inline(always)]
 pub fn dao_u64(dao: u64, key: &[u8]) -> u64 {
     intrinsics::app_global_get_ex_u64(dao, Bytes::from_slice(key)).0
 }
 
-#[inline(always)]
 pub fn dao_bytes(dao: u64, key: &[u8]) -> Bytes {
     intrinsics::app_global_get_ex_bytes(dao, Bytes::from_slice(key)).0
 }
 
-#[inline(always)]
 pub fn get_akita_assets(dao: u64) -> (u64, u64) {
     let b = dao_bytes(dao, DAO_KEY_AKITA_ASSETS);
     (b.extract_u64(0), b.extract_u64(8))
 }
 
-#[inline(always)]
 pub fn get_social_fees(dao: u64) -> (u64, u64, u64, u64) {
     let b = dao_bytes(dao, DAO_KEY_SOCIAL_FEES);
     (
@@ -692,7 +688,6 @@ pub fn get_social_fees(dao: u64) -> (u64, u64, u64, u64) {
     )
 }
 
-#[inline(always)]
 pub fn get_wallet_fees(dao: u64) -> (u64, u64) {
     let b = dao_bytes(dao, DAO_KEY_WALLET_FEES);
     (b.extract_u64(0), b.extract_u64(8))
@@ -716,7 +711,6 @@ pub fn get_akita_app_list(dao: u64) -> (u64, u64, u64, u64, u64, u64, u64, u64, 
     )
 }
 
-#[inline(always)]
 pub fn get_social_app_list(dao: u64) -> (u64, u64, u64, u64) {
     let b = dao_bytes(dao, DAO_KEY_SOCIAL_APP_LIST);
     (
@@ -727,19 +721,16 @@ pub fn get_social_app_list(dao: u64) -> (u64, u64, u64, u64) {
     )
 }
 
-#[inline(always)]
 pub fn get_plugin_app_list(dao: u64) -> (u64, u64, u64) {
     let b = dao_bytes(dao, DAO_KEY_PLUGIN_APP_LIST);
     (b.extract_u64(0), b.extract_u64(8), b.extract_u64(16))
 }
 
-#[inline(always)]
 pub fn get_other_app_list(dao: u64) -> u64 {
     // only `escrow` (offset 24) is needed by AkitaSocial
     dao_bytes(dao, DAO_KEY_OTHER_APP_LIST).extract_u64(24)
 }
 
-#[inline(always)]
 pub fn get_dao_wallet(dao: u64) -> u64 {
     dao_u64(dao, DAO_KEY_WALLET)
 }
@@ -752,27 +743,22 @@ pub fn get_dao_wallet(dao: u64) -> u64 {
 pub struct Principal {
     pub wallet: u64,
     pub principal: Address,
-    pub origin: Address,
     pub spender: Address,
     pub referrer: Address,
-    pub via_plugin: bool,
 }
 
 impl Principal {
-    #[inline(always)]
     pub fn gate_ctx(self) -> GateCtx {
         (self.principal, self.wallet, self.spender)
     }
 }
 
-#[inline(always)]
 pub fn app_address(app_id: u64) -> Address {
     Address::from_bytes_unchecked(intrinsics::sha512_256(
         Bytes::from_slice(b"appID").concat(intrinsics::itob(app_id)),
     ))
 }
 
-#[inline(always)]
 fn get_origin_account_inner(wallet: u64) -> Address {
     let (b, exists) = intrinsics::app_global_get_ex_bytes(
         wallet,
@@ -782,7 +768,6 @@ fn get_origin_account_inner(wallet: u64) -> Address {
     Address::from_bytes_unchecked(b)
 }
 
-#[inline(always)]
 pub fn get_origin_account(wallet: u64) -> Address {
     let (b, exists) = intrinsics::app_global_get_ex_bytes(
         wallet,
@@ -792,7 +777,6 @@ pub fn get_origin_account(wallet: u64) -> Address {
     Address::from_bytes_unchecked(b)
 }
 
-#[inline(always)]
 pub fn get_referrer_account(wallet: u64) -> Address {
     let (b, _) = intrinsics::app_global_get_ex_bytes(
         wallet,
@@ -801,7 +785,6 @@ pub fn get_referrer_account(wallet: u64) -> Address {
     Address::from_bytes_unchecked(b)
 }
 
-#[inline(always)]
 pub fn is_genuine_wallet(wallet: u64, wallet_factory: u64) -> bool {
     if wallet == 0 || wallet_factory == 0 {
         return false;
@@ -810,12 +793,10 @@ pub fn is_genuine_wallet(wallet: u64, wallet_factory: u64) -> bool {
     exists && creator == app_address(wallet_factory)
 }
 
-#[inline(always)]
 fn auth_addr_of(account: Address) -> Address {
     intrinsics::acct_params_auth_addr(account).0
 }
 
-#[inline(always)]
 fn wallet_controls_live(wallet: u64, controlled: Address, spender: Address) -> bool {
     if controlled == spender {
         return true;
@@ -842,10 +823,8 @@ fn resolve_principal_ctx(
         return Principal {
             wallet: 0,
             principal: sender,
-            origin: global::zero_address(),
             spender: sender,
             referrer: global::zero_address(),
-            via_plugin: false,
         };
     }
     if !is_genuine_wallet(hint, wallet_factory) {
@@ -855,10 +834,8 @@ fn resolve_principal_ctx(
         return Principal {
             wallet: 0,
             principal: sender,
-            origin: global::zero_address(),
             spender: sender,
             referrer: global::zero_address(),
-            via_plugin: false,
         };
     }
     if caller_app == 0 {
@@ -868,14 +845,11 @@ fn resolve_principal_ctx(
         return Principal {
             wallet: 0,
             principal: sender,
-            origin: global::zero_address(),
             spender: sender,
             referrer: global::zero_address(),
-            via_plugin: false,
         };
     }
 
-    let mut via_plugin = false;
     if caller_app != hint {
         let (spending, spending_exists) = intrinsics::app_global_get_ex_bytes(
             hint,
@@ -888,13 +862,10 @@ fn resolve_principal_ctx(
             return Principal {
                 wallet: 0,
                 principal: sender,
-                origin: global::zero_address(),
                 spender: sender,
                 referrer: global::zero_address(),
-                via_plugin: false,
             };
         }
-        via_plugin = true;
     }
 
     let (controlled_bytes, controlled_exists) = intrinsics::app_global_get_ex_bytes(
@@ -908,10 +879,8 @@ fn resolve_principal_ctx(
         return Principal {
             wallet: 0,
             principal: sender,
-            origin: global::zero_address(),
             spender: sender,
             referrer: global::zero_address(),
-            via_plugin: false,
         };
     }
     let controlled = Address::from_bytes_unchecked(controlled_bytes);
@@ -930,14 +899,11 @@ fn resolve_principal_ctx(
     Principal {
         wallet: hint,
         principal: if live { controlled } else { sender },
-        origin: if live { controlled } else { global::zero_address() },
         spender: sender,
         referrer,
-        via_plugin,
     }
 }
 
-#[inline(always)]
 pub fn principal_of(dao: u64, hint: u64) -> Principal {
     let wallet_factory = get_akita_app_list(dao).11;
     resolve_principal_ctx(
@@ -950,7 +916,6 @@ pub fn principal_of(dao: u64, hint: u64) -> Principal {
     )
 }
 
-#[inline(always)]
 pub fn owns_at_rest(wallet_factory: u64, wallet: u64, account: Address) -> bool {
     if !is_genuine_wallet(wallet, wallet_factory) {
         return false;
@@ -962,7 +927,6 @@ pub fn owns_at_rest(wallet_factory: u64, wallet: u64, account: Address) -> bool 
     auth_addr_of(account) == wallet_address
 }
 
-#[inline(always)]
 pub fn tip_wallet_for(wallet_factory: u64, creator: Address, stored: u64) -> u64 {
     if stored == 0 || !owns_at_rest(wallet_factory, stored, creator) {
         return 0;
@@ -982,7 +946,6 @@ pub fn tip_wallet_for(wallet_factory: u64, creator: Address, stored: u64) -> u64
     }
 }
 
-#[inline(always)]
 pub fn tip_wallet(dao: u64, creator: Address, stored: u64) -> u64 {
     tip_wallet_for(get_akita_app_list(dao).11, creator, stored)
 }
@@ -991,7 +954,6 @@ pub fn tip_wallet(dao: u64, creator: Address, stored: u64) -> u64 {
 // Misc utils/functions.ts helpers
 // ============================================================================
 
-#[inline(always)]
 pub fn calc_percent(a: u64, p: u64) -> u64 {
     puya_sdk::assert_msg(p <= DIVISOR, "errIpct");
     let (hi, lo) = intrinsics::mulw(a, p);
@@ -1000,30 +962,25 @@ pub fn calc_percent(a: u64, p: u64) -> u64 {
     q_lo
 }
 
-#[inline(always)]
 pub fn impact_range(impact: u64, min: u64, max: u64) -> u64 {
     let min_impact = if impact > 1 { impact - 1 } else { 1 };
     max - (((max - min) * min_impact) / IMPACT_DIVISOR)
 }
 
-#[inline(always)]
 pub fn payer_record_key(record: Bytes) -> Bytes {
     Bytes::from_slice(b"$").concat(intrinsics::sha256(record))
 }
 
-#[inline(always)]
 pub fn sponsor_cost(payer: Address, owner: Address) -> u64 {
     if payer == owner { 0 } else { PAYER_RECORD_MBR }
 }
 
-#[inline(always)]
 pub fn record_payer(record: Bytes, payer: Address, owner: Address) {
     if payer != owner {
         intrinsics::box_put(payer_record_key(record), payer.as_bytes());
     }
 }
 
-#[inline(always)]
 pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, u64) {
     let key = payer_record_key(record);
     let (payer_bytes, sponsored) = intrinsics::box_get(key);
@@ -1042,7 +999,6 @@ pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, 
     (receiver, total)
 }
 
-#[inline(always)]
 pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Address) -> u64 {
     let data: Bytes = __puya_client_EscrowFactoryAbi::get(AppId(escrow_factory), address)
         .submit_ret();
@@ -1057,7 +1013,6 @@ pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Addre
     }
 }
 
-#[inline(always)]
 pub fn legacy_wallet_of(dao: u64, address: Address) -> u64 {
     legacy_wallet_id(
         get_other_app_list(dao),
@@ -1066,7 +1021,6 @@ pub fn legacy_wallet_of(dao: u64, address: Address) -> u64 {
     )
 }
 
-#[inline(always)]
 pub fn referrer_or_zero_address(wallet: u64) -> Address {
     if wallet == 0 {
         return global::zero_address();
@@ -1074,7 +1028,6 @@ pub fn referrer_or_zero_address(wallet: u64) -> Address {
     get_referrer_account(wallet)
 }
 
-#[inline(always)]
 pub fn gate_check(gate_txn: ApplicationCallTransaction, dao: u64, caller: Address, id: u64) -> bool {
     gate_txn.app_id() == AppId(get_akita_app_list(dao).5)
         && gate_txn.on_completion() == puya_sdk::OnCompletion::NoOp as u64
@@ -1084,7 +1037,6 @@ pub fn gate_check(gate_txn: ApplicationCallTransaction, dao: u64, caller: Addres
         && gate_txn.app_args(2) == intrinsics::itob(id)
 }
 
-#[inline(always)]
 pub fn gate_check_ctx(gate_txn: ApplicationCallTransaction, dao: u64, ctx: GateCtx, id: u64) -> bool {
     gate_txn.app_id() == AppId(get_akita_app_list(dao).5)
         && gate_txn.on_completion() == puya_sdk::OnCompletion::NoOp as u64
@@ -1094,7 +1046,6 @@ pub fn gate_check_ctx(gate_txn: ApplicationCallTransaction, dao: u64, ctx: GateC
         && gate_txn.app_args(2) == intrinsics::itob(id)
 }
 
-#[inline(always)]
 pub fn create_instant_disbursement(
     dao: u64,
     asset: u64,
@@ -1135,7 +1086,6 @@ pub fn create_instant_disbursement(
     cost
 }
 
-#[inline(always)]
 pub fn send_referral_payment_to(
     dao: u64,
     referrer: Address,
@@ -1149,8 +1099,7 @@ pub fn send_referral_payment_to(
         if referral_fee == 0 && amount > 0 {
             referral_fee = 1;
         }
-        let mut allocations = DynamicArray::<UserAllocation>::new();
-        allocations.push((referrer, referral_fee));
+        let allocations = DynamicArray::<UserAllocation>::from(((referrer, referral_fee),));
         let now = global::latest_timestamp();
         let referral_mbr = create_instant_disbursement(
             dao,
@@ -1167,7 +1116,6 @@ pub fn send_referral_payment_to(
     }
 }
 
-#[inline(always)]
 pub fn abi_asset_transfer(
     asset: u64,
     receiver: Address,
@@ -1176,7 +1124,6 @@ pub fn abi_asset_transfer(
     AbiAssetTransfer::new(AssetId(asset), receiver, amount).submit();
 }
 
-#[inline(always)]
 pub fn send_direct_reaction_payments(
     creator: Address,
     asset: u64,
@@ -1209,7 +1156,6 @@ pub fn send_direct_reaction_payments(
     }
 }
 
-#[inline(always)]
 pub fn arc58_send_reaction_payments(
     dao: u64,
     wallet: u64,
@@ -1251,8 +1197,7 @@ pub fn arc58_send_reaction_payments(
     intrinsics::itxn_field_application_args(SEL_OPTIN_PLUGIN_OPT_IN());
     intrinsics::itxn_field_application_args(arc4::Arc4Codec::arc4_encode(wallet));
     intrinsics::itxn_field_application_args(arc4::Arc4Codec::arc4_encode(true));
-    let mut assets = DynamicArray::<u64>::new();
-    assets.push(asset);
+    let assets = DynamicArray::<u64>::from((asset,));
     intrinsics::itxn_field_application_args(arc4::Arc4Codec::arc4_encode(assets));
     intrinsics::itxn_field_fee(0);
 
@@ -1282,7 +1227,6 @@ pub fn arc58_send_reaction_payments(
     intrinsics::itxn_submit();
 }
 
-#[inline(always)]
 pub fn can_call_arc58_opt_in(dao: u64, wallet: u64) -> bool {
     let optin = get_plugin_app_list(dao).0;
     let optin_sel = FixedBytes::<4>::from_bytes_unchecked(SEL_OPTIN_PLUGIN_OPT_IN());
@@ -1412,7 +1356,6 @@ pub fn _unused_ops(_: u64) -> u64 {
     _x_noop(0)
 }
 
-#[inline(always)]
 fn _x_noop(v: u64) -> u64 {
     v
 }

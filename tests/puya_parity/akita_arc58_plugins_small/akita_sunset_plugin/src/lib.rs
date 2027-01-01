@@ -46,13 +46,15 @@ pub struct SunsetPlugin {}
 impl SunsetPlugin {
     fn call_sunset(
         &self,
-        sender: Address,
+        wallet: AppId,
+        rekeyBack: bool,
         appId: AppId,
         selector: puya_sdk::Bytes,
         args: Bytes,
-        rekeyTo: Address,
         onCompletion: OnCompletion,
     ) {
+        let sender = get_controlled_spending_account(wallet);
+        let rekeyTo = rekey_address_shared(rekeyBack, wallet);
         itxn::begin();
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
@@ -73,26 +75,24 @@ impl SunsetPlugin {
         appId: AppId,
         closeRemainderTo: Address,
     ) {
-        let sender = get_controlled_spending_account(wallet);
         self.call_sunset(
-            sender,
+            wallet,
+            rekeyBack,
             appId,
             DELETE_SELECTOR(),
             closeRemainderTo.arc4_encode(),
-            rekey_address(rekeyBack, wallet),
             OnCompletion::DeleteApplication,
         );
     }
 
     #[puya_sdk::method]
     pub fn deleteBoxes(&self, wallet: AppId, rekeyBack: bool, appId: AppId, boxes: Array<Bytes>) {
-        let sender = get_controlled_spending_account(wallet);
         self.call_sunset(
-            sender,
+            wallet,
+            rekeyBack,
             appId,
             DELETE_BOXES_SELECTOR(),
             boxes.arc4_encode(),
-            rekey_address(rekeyBack, wallet),
             OnCompletion::NoOp,
         );
     }
@@ -105,26 +105,24 @@ impl SunsetPlugin {
         appId: AppId,
         closes: Array<AssetCloseParams>,
     ) {
-        let sender = get_controlled_spending_account(wallet);
         self.call_sunset(
-            sender,
+            wallet,
+            rekeyBack,
             appId,
             CLOSE_OUT_SELECTOR(),
             closes.arc4_encode(),
-            rekey_address(rekeyBack, wallet),
             OnCompletion::NoOp,
         );
     }
 
     #[puya_sdk::method]
     pub fn deleteAssets(&self, wallet: AppId, rekeyBack: bool, appId: AppId, assets: Array<AssetId>) {
-        let sender = get_controlled_spending_account(wallet);
         self.call_sunset(
-            sender,
+            wallet,
+            rekeyBack,
             appId,
             DELETE_ASSETS_SELECTOR(),
             assets.arc4_encode(),
-            rekey_address(rekeyBack, wallet),
             OnCompletion::NoOp,
         );
     }

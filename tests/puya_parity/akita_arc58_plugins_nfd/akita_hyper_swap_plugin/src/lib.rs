@@ -64,6 +64,7 @@ impl HyperSwapPlugin {
         expiration: u64,
     ) {
         let sender = get_controlled_spending_account(wallet);
+        let _ = (leaves, participantLeaves, expiration);
         let costs = hyper_swap_mbr();
         let meta_merkle_cost = costs.mm.root + costs.mm.data;
         let offer_mbr = costs.offers + costs.participants + (meta_merkle_cost * 2);
@@ -73,7 +74,13 @@ impl HyperSwapPlugin {
             .begin_group()
             .call(
                 AbiCall::new(app_id, SEL_HYPER_SWAP_OFFER())
-                    .args((root, leaves, participantsRoot, participantLeaves, expiration))
+                    .args((
+                        root,
+                        RawAbiArg(puya_sdk::tx::application_args(4)),
+                        participantsRoot,
+                        RawAbiArg(puya_sdk::tx::application_args(6)),
+                        RawAbiArg(puya_sdk::tx::application_args(7)),
+                    ))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
             )
@@ -90,6 +97,7 @@ impl HyperSwapPlugin {
         terms: FixedBytes<32>,
     ) {
         let sender = get_controlled_spending_account(wallet);
+        let _ = id;
         let app_id = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         let participants_mbr = hyper_swap_mbr().participants;
         AbiPayment::new(app_id.address(), participants_mbr)
@@ -97,7 +105,11 @@ impl HyperSwapPlugin {
             .begin_group()
             .call(
                 AbiCall::new(app_id, SEL_HYPER_SWAP_ACCEPT())
-                    .args((id, proof, terms))
+                    .args((
+                        RawAbiArg(puya_sdk::tx::application_args(3)),
+                        proof,
+                        terms,
+                    ))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
             )
@@ -116,6 +128,7 @@ impl HyperSwapPlugin {
         proof: Proof,
     ) {
         let sender = get_controlled_spending_account(wallet);
+        let _ = id;
         let hyper_swap_app = AppId(get_akita_app_list(self.akita_dao.get()).hyperSwap);
         let hyper_swap_addr = hyper_swap_app.address();
         let rekey = rekey_address(rekeyBack, wallet);
@@ -126,7 +139,12 @@ impl HyperSwapPlugin {
                 .begin_group()
                 .call(
                     AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW())
-                        .args((id, receiver, amount, proof))
+                        .args((
+                            RawAbiArg(puya_sdk::tx::application_args(3)),
+                            receiver,
+                            RawAbiArg(puya_sdk::tx::application_args(6)),
+                            proof,
+                        ))
                         .sender(sender)
                         .rekey_to(rekey),
                 )
@@ -142,7 +160,7 @@ impl HyperSwapPlugin {
                     .begin_group()
                     .call(
                         AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_OPT_IN())
-                            .args((asset,))
+                            .args((RawAbiArg(puya_sdk::tx::application_args(5)),))
                             .sender(sender),
                     )
                     .submit();
@@ -153,7 +171,13 @@ impl HyperSwapPlugin {
                 .next(AbiAssetTransfer::new(AssetId(asset), hyper_swap_addr, amount).sender(sender))
                 .call(
                     AbiCall::new(hyper_swap_app, SEL_HYPER_SWAP_ESCROW_ASA())
-                        .args((id, receiver, asset, amount, proof))
+                        .args((
+                            RawAbiArg(puya_sdk::tx::application_args(3)),
+                            receiver,
+                            RawAbiArg(puya_sdk::tx::application_args(5)),
+                            RawAbiArg(puya_sdk::tx::application_args(6)),
+                            proof,
+                        ))
                         .sender(sender)
                         .rekey_to(rekey),
                 )
@@ -179,8 +203,15 @@ impl HyperSwapPlugin {
             SEL_HYPER_SWAP_DISBURSE(),
             sender,
             rekey_address(rekeyBack, wallet),
-            (id, receiverWallet, receiver, asset, amount),
+            (
+                RawAbiArg(puya_sdk::tx::application_args(3)),
+                RawAbiArg(puya_sdk::tx::application_args(4)),
+                receiver,
+                RawAbiArg(puya_sdk::tx::application_args(6)),
+                RawAbiArg(puya_sdk::tx::application_args(7)),
+            ),
         );
+        let _ = (id, receiverWallet, asset, amount);
     }
 
     #[puya_sdk::method]
@@ -198,8 +229,9 @@ impl HyperSwapPlugin {
             SEL_HYPER_SWAP_CANCEL(),
             sender,
             rekey_address(rekeyBack, wallet),
-            (id, proof),
+            (RawAbiArg(puya_sdk::tx::application_args(3)), proof),
         );
+        let _ = id;
     }
 
     #[puya_sdk::method]
@@ -220,8 +252,15 @@ impl HyperSwapPlugin {
             SEL_HYPER_SWAP_WITHDRAW(),
             sender,
             rekey_address(rekeyBack, wallet),
-            (id, receiver, asset, amount, proof),
+            (
+                RawAbiArg(puya_sdk::tx::application_args(3)),
+                receiver,
+                RawAbiArg(puya_sdk::tx::application_args(5)),
+                RawAbiArg(puya_sdk::tx::application_args(6)),
+                proof,
+            ),
         );
+        let _ = (id, asset, amount);
     }
 
     #[puya_sdk::method(name = "updateAkitaDAO")]

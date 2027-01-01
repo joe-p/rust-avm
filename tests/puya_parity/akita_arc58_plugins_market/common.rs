@@ -577,7 +577,6 @@ pub fn get_akita_dao_wallet(akita_dao: AppId) -> AppId {
     AppId(app_global_u64_ignoring_existence(akita_dao, KEY_DAO_WALLET))
 }
 
-#[inline(always)]
 pub fn get_prize_box_owner(akita_dao: AppId, prize_box: AppId) -> Address {
     let prize_box_creator = prize_box.creator();
     let expected_creator = AppId(akita_app_prize_box(akita_dao)).address();
@@ -595,7 +594,6 @@ pub fn has_seller_referrer(app_id: u64) -> bool {
 // Wallet / plugin helpers
 // ============================================================================
 
-#[inline(always)]
 pub fn get_spending_account(wallet: AppId) -> Address {
     Address::from_bytes_unchecked(app_global_bytes_ignoring_existence(
         wallet,
@@ -603,7 +601,6 @@ pub fn get_spending_account(wallet: AppId) -> Address {
     ))
 }
 
-#[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
     puya_sdk::logged_assert!(
@@ -613,7 +610,6 @@ pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     sender
 }
 
-#[inline(always)]
 pub fn rekey_address(rekey_back: bool, wallet: AppId) -> Address {
     if rekey_back {
         wallet.address()
@@ -646,14 +642,12 @@ fn plain_principal(sender: Address) -> Principal {
     }
 }
 
-#[inline(always)]
 pub fn app_address_of(app_id: u64) -> Address {
     Address::from_bytes_unchecked(intrinsics::sha512_256(
         Bytes::from_slice(b"appID").concat(intrinsics::itob(app_id)),
     ))
 }
 
-#[inline(always)]
 pub fn is_genuine_wallet(wallet: u64, wallet_factory: u64) -> bool {
     if wallet == 0 || wallet_factory == 0 {
         return false;
@@ -749,12 +743,10 @@ pub fn plugin_principal(wallet: AppId, wallet_factory: u64) -> Principal {
     }
 }
 
-#[inline(always)]
 pub fn plugin_principal_of(akita_dao: AppId, wallet: AppId) -> Principal {
     plugin_principal(wallet, akita_app_wallet_factory(akita_dao))
 }
 
-#[inline(always)]
 pub fn gate_ctx_bytes(akita_dao: AppId, wallet: AppId) -> Bytes {
     let p = plugin_principal_of(akita_dao, wallet);
     let ctx: (Address, u64, Address) = (p.principal, p.wallet, p.spender);

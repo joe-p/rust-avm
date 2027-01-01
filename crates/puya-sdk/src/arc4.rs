@@ -27,6 +27,10 @@ pub trait Arc4Codec: Sized {
     const FIXED_LEN: u64 = 0;
     /// `true` for `bool` / ARC-4 `Bool` (enables consecutive bit-packing in structs, tuples & arrays).
     const IS_BOOL: bool = false;
+    /// `true` when strict validation is exactly the 2-byte length-prefixed byte-sequence check
+    /// (`extract_u16(0) + 2 == len`), allowing dynamic array validators to share one
+    /// non-generic subroutine across byte/string/`u8[]` element types.
+    const IS_ARC4_BYTE_SEQ: bool = false;
 
     fn arc4_decode(bytes: Bytes) -> Self;
     fn arc4_encode(self) -> Bytes;
@@ -337,22 +341,25 @@ impl Arc4Codec for bool {
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
         intrinsics::assert(bytes.len() == 1);
-        bytes.get_byte(0) != 0
+        // ARC-4 bool encodes true as 0x80 (MSB bit 0) and false as 0x00, so decode
+        // via `getbit` on the validated byte instead of `getbyte != 0`.
+        bytes.get_bit(0)
     }
 
     #[inline(always)]
     fn arc4_decode_unchecked(bytes: Bytes) -> Self {
-        bytes.get_byte(0) != 0
+        bytes.get_bit(0)
     }
 
     #[inline(always)]
     fn arc4_decode_at(bytes: Bytes, offset: u64) -> Self {
-        bytes.get_byte(offset) != 0
+        // `offset` is a byte offset; `getbit` indexes bits from the start of `bytes`.
+        bytes.get_bit(offset * 8)
     }
 
     #[inline(always)]
     fn arc4_decode_at_unchecked(bytes: Bytes, offset: u64) -> Self {
-        bytes.get_byte(offset) != 0
+        bytes.get_bit(offset * 8)
     }
 
     #[inline(always)]
@@ -485,6 +492,7 @@ impl Arc4Codec for Address {
 impl Arc4Codec for Bytes {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = true;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
@@ -521,6 +529,7 @@ impl Arc4Codec for Bytes {
 impl Arc4Codec for NativeString {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = true;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
@@ -660,6 +669,7 @@ impl<const N: usize> Arc4Codec for [u8; N] {
 impl<T: Packable> Arc4Codec for AvmVec<T> {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = T::ENCODED_LEN == 1;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
@@ -884,6 +894,7 @@ impl Eq for DynamicBytes {}
 impl Arc4Codec for DynamicBytes {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = true;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
@@ -1973,6 +1984,7 @@ impl PartialEq<String> for NativeString {
 impl Arc4Codec for String {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = true;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
@@ -2364,4 +2376,25 @@ pub fn arc65_error_tail(error: NativeString) -> NativeString {
 pub fn is_arc65_error_msg(error: NativeString, msg: &str) -> bool {
     is_arc65_error(error)
         && arc65_error_tail(error).as_bytes() == Bytes::from_slice(msg.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arrays::{Array, FixedArray, ImmutableArray};
+
+    #[test]
+    #[allow(clippy::assertions_on_constants)]
+    fn byte_seq_validation_classification() {
+        assert!(<Bytes as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(<DynamicBytes as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(<String as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(<NativeString as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(<Array<u8> as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(<ImmutableArray<u8> as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(<AvmVec<u8> as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(!<Array<bool> as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(!<FixedArray<u8, 4> as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+        assert!(!<u64 as Arc4Codec>::IS_ARC4_BYTE_SEQ);
+    }
 }

@@ -75,6 +75,7 @@ pub struct AbstractedAccount {
     domain_keys: BoxMap<Address, String>,
 }
 
+#[inline(never)]
 fn is_on_cooldown(epochRef: u64, lastCalled: u64, cooldown: u64) -> bool {
     if cooldown == 0 || lastCalled == 0 {
         return false;
@@ -126,7 +127,7 @@ impl AbstractedAccount {
 
     fn _require_unlocked_escrow(&self, escrow: String) {
         puya_sdk::logged_assert!(
-            !self.escrows.get(escrow).locked,
+            !self.escrows.box_at(escrow).field_locked().get(),
             "errEscl"
         );
     }
@@ -220,7 +221,9 @@ impl AbstractedAccount {
             refund = default_escrow_mbr(escrow);
             let _ = self.default_escrows.delete(key);
         }
-        if self.escrows.exists(escrow) && self.escrows.get(escrow).id == id {
+        if self.escrows.exists(escrow)
+            && self.escrows.box_at(escrow).field_id().get() == id
+        {
             self.count_escrow_refs(escrow, 0, 1);
         }
         refund
@@ -242,7 +245,7 @@ impl AbstractedAccount {
             return 0;
         }
         if self.escrows.exists(escrow) {
-            self.escrows.get(escrow).id
+            self.escrows.box_at(escrow).field_id().get()
         } else {
             self.new_escrow(escrow, global::zero_address())
         }
@@ -333,23 +336,24 @@ impl AbstractedAccount {
         if !check.0 || check.1 || check.2 {
             return false;
         }
-        let info = self.plugins.get(key);
-        let epochRef = if info.useRounds {
+        let view = self.plugins.box_at(key);
+        let epochRef = if view.field_useRounds().get() {
             global::round()
         } else {
             global::latest_timestamp()
         };
-        let mut methodAllowed = info.methods.len() == 0;
+        let methods = view.field_methods();
+        let mut methodAllowed = methods.len() == 0;
         let mut i = 0u64;
-        while i < info.methods.len() {
-            let m = info.methods.get(i);
+        while i < methods.len() {
+            let m = methods.get_item(i);
             if m.selector.as_bytes() == method {
                 methodAllowed = !is_on_cooldown(epochRef, m.lastCalled, m.cooldown);
                 break;
             }
             i += 1;
         }
-        !info.useExecutionKey && methodAllowed
+        !view.field_useExecutionKey().get() && methodAllowed
     }
 
     fn is_verify_auth_call(&self, txn: gtxn::Transaction) -> bool {
@@ -404,9 +408,11 @@ impl AbstractedAccount {
         puya_sdk::logged_assert!(args0.len() == 4, "errImsl");
         let selectorArg = FixedBytes::<4>::from_bytes(args0);
 
-        let mut info = self.plugins.get(key);
-        let method = info.methods.get(offset);
-        let epochRef = if info.useRounds {
+        let view = self.plugins.box_at(key);
+        let methods = view.field_methods();
+        let method = methods.get_item(offset);
+        let useRounds = view.field_useRounds().get();
+        let epochRef = if useRounds {
             global::round()
         } else {
             global::latest_timestamp()
@@ -415,12 +421,12 @@ impl AbstractedAccount {
 
         if method.selector == selectorArg && !methodOnCooldown {
             if method.cooldown > 0 {
-                let lastCalled = if info.useRounds {
+                let lastCalled = if useRounds {
                     global::round()
                 } else {
                     global::latest_timestamp()
                 };
-                info.methods.set(
+                methods.set_item(
                     offset,
                     MethodInfo {
                         selector: method.selector,
@@ -428,7 +434,6 @@ impl AbstractedAccount {
                         lastCalled,
                     },
                 );
-                self.plugins.set(key, info);
             }
             return (true, methodOnCooldown);
         }
@@ -652,10 +657,12 @@ impl AbstractedAccount {
             global::latest_timestamp()
         };
 
+        let view = self.allowances.box_at(key);
         if info.r#type == SPEND_ALLOWANCE_TYPE_FLAT {
             let leftover = info.amount - info.spent;
             self._require_allowance_amount(leftover, fundRequest.amount);
             info.spent += fundRequest.amount;
+            view.field_spent().set(info.spent);
         } else if info.r#type == SPEND_ALLOWANCE_TYPE_WINDOW {
             let currentWindowStart =
                 self.get_latest_window_start(info.useRounds, info.start, info.interval);
@@ -667,6 +674,7 @@ impl AbstractedAccount {
                 self._require_allowance_amount(leftover, fundRequest.amount);
                 info.spent += fundRequest.amount;
             }
+            view.field_spent().set(info.spent);
         } else if info.r#type == SPEND_ALLOWANCE_TYPE_DRIP {
             let accrualStart = if info.last == 0 { info.start } else { info.last };
             let intervals = (newLast - accrualStart) / info.interval;
@@ -684,13 +692,12 @@ impl AbstractedAccount {
                 }
             }
             self._require_allowance_amount(available, fundRequest.amount);
-            info.spent = available - fundRequest.amount;
-            info.last = accrualStart + (intervals * info.interval);
-            self.allowances.set(key, info);
+            view.field_spent().set(available - fundRequest.amount);
+            view.field_last()
+                .set(accrualStart + (intervals * info.interval));
             return;
         }
-        info.last = newLast;
-        self.allowances.set(key, info);
+        view.field_last().set(newLast);
     }
 
     fn get_auth_address(&self) -> Address {
@@ -881,7 +888,7 @@ impl AbstractedAccount {
         if escrow != String::empty() {
             self._require_admin();
             self._require_escrow(escrow);
-            app = self.escrows.get(escrow).id;
+            app = self.escrows.box_at(escrow).field_id().get();
             assert(app != 0);
         }
 
@@ -988,7 +995,7 @@ impl AbstractedAccount {
             "errPdcw"
         );
         puya_sdk::logged_assert!(
-            self.plugins.exists(key) && self.plugins.get(key).admin,
+            self.plugins.exists(key) && self.plugins.box_at(key).field_admin().get(),
             "errPdap"
         );
         puya_sdk::logged_assert!(
@@ -997,7 +1004,7 @@ impl AbstractedAccount {
         );
         self.admin.set(newAdmin);
         self.domain.set(String::empty());
-        if self.plugins.get(key).delegationType == DELEGATION_TYPE_SELF {
+        if self.plugins.box_at(key).field_delegationType().get() == DELEGATION_TYPE_SELF {
             self.update_last_user_interaction();
         }
         self.update_last_change();
@@ -1069,7 +1076,7 @@ impl AbstractedAccount {
 
         self._require_plugin(key);
         self.current_plugin.set(key);
-        let escrowID = self.plugins.get(key).escrow;
+        let escrowID = self.plugins.box_at(key).field_escrow().get();
 
         if escrow != String::empty() || escrowID != 0 {
             let spendingAddress = if escrowID != 0 {
@@ -1085,8 +1092,9 @@ impl AbstractedAccount {
 
         self.assert_valid_group(key, methodOffsets);
 
-        let info = self.plugins.get(key);
-        if info.coverFees && global::caller_application_id().0 == 0 {
+        if self.plugins.box_at(key).field_coverFees().get()
+            && global::caller_application_id().0 == 0
+        {
             let maxFee = (MAX_INNER_TXN_COUNT + MAX_OUTER_TXN_COUNT) * global::min_txn_fee();
             let fee = tx::fee();
             let reimbursement = if fee < maxFee { fee } else { maxFee };
@@ -1113,7 +1121,7 @@ impl AbstractedAccount {
 
         self.rekey_index.set(tx::group_index());
 
-        if self.plugins.get(key).delegationType == DELEGATION_TYPE_SELF {
+        if self.plugins.box_at(key).field_delegationType().get() == DELEGATION_TYPE_SELF {
             self.update_last_user_interaction();
         }
     }
@@ -1127,7 +1135,7 @@ impl AbstractedAccount {
         methodOffsets: DynamicArray<u64>,
         fundsRequest: DynamicArray<FundsRequest>,
     ) {
-        let plugin = self.named_plugins.get(name).plugin;
+        let plugin = self.named_plugins.box_at(name).field_plugin().get();
         self.arc58_rekey_to_plugin(plugin, r#type, escrow, methodOffsets, fundsRequest);
     }
 
@@ -1199,9 +1207,9 @@ impl AbstractedAccount {
             escrow,
         };
         self._require_plugin(key);
-        let info = self.plugins.get(key);
-        let methodsLength = info.methods.len();
-        let uncounted = self.uncount_plugin(key, info.escrow);
+        let view = self.plugins.box_at(key);
+        let methodsLength = view.field_methods().len();
+        let uncounted = self.uncount_plugin(key, view.field_escrow().get());
         let _ = self.plugins.delete(key);
         self._refund_mbr_to_controlled(plugins_mbr(escrow, methodsLength) + uncounted);
     }
@@ -1251,12 +1259,13 @@ impl AbstractedAccount {
             "errNplg"
         );
         let app = self.named_plugins.get(name);
+        let appEscrow = app.escrow;
 
-        let mut refund = named_plugins_mbr(name, app.escrow);
+        let mut refund = named_plugins_mbr(name, appEscrow);
         if self.plugins.exists(app) {
-            let appInfo = self.plugins.get(app);
-            refund += plugins_mbr(app.escrow, appInfo.methods.len());
-            refund += self.uncount_plugin(app, appInfo.escrow);
+            let view = self.plugins.box_at(app);
+            refund += plugins_mbr(appEscrow, view.field_methods().len());
+            refund += self.uncount_plugin(app, view.field_escrow().get());
             let _ = self.plugins.delete(app);
         }
 
@@ -1405,12 +1414,12 @@ impl AbstractedAccount {
 
         self._require_plugin(key);
         puya_sdk::logged_assert!(
-            self.plugins.get(key).canReclaim,
+            self.plugins.box_at(key).field_canReclaim().get(),
             "errForb"
         );
         self._require_escrow(escrow);
         self._require_plugin_caller(key, false);
-        let locked = self.escrows.get(escrow).locked;
+        let locked = self.escrows.box_at(escrow).field_locked().get();
         self.reclaim(escrow, reclaims, !locked);
     }
 
@@ -1583,12 +1592,12 @@ impl AbstractedAccount {
     pub fn arc58_remove_execution_key(&self, lease: FixedBytes<32>) {
         let leaseKey = lease.as_bytes();
         self._require_execution(leaseKey);
-        let execution = self.executions.get(leaseKey);
+        let view = self.executions.box_at(leaseKey);
         puya_sdk::logged_assert!(
-            self.is_admin() || execution.lastValid < global::round(),
+            self.is_admin() || view.field_lastValid().get() < global::round(),
             "errAdmn"
         );
-        self.delete_execution(leaseKey, execution.groups.len());
+        self.delete_execution(leaseKey, view.field_groups().len());
         self._touch_state();
     }
 

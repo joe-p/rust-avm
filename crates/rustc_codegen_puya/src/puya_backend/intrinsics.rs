@@ -305,7 +305,11 @@ pub fn intrinsic_skips_arg<'tcx>(
     arg_idx: usize,
     span: Span,
 ) -> bool {
-    if name == "__puya_contract_traits_dispatch" && arg_idx == 0 {
+    if matches!(
+        name,
+        "__puya_contract_traits_dispatch" | "__puya_contract_traits_dispatch_checked"
+    ) && arg_idx == 0
+    {
         // Receiver is `&mut Contract` for a zero-sized contract shell; never forwarded as an
         // AVM slot to the synthesized trait dispatch calls.
         return true;

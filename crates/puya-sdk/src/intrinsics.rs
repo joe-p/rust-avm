@@ -2751,3 +2751,24 @@ pub fn __puya_contract_traits_dispatch<T: ?Sized>(_this: &mut T, _selector: Byte
 pub fn __puya_contract_traits_have_create<T: ?Sized>() -> bool {
     unreachable!()
 }
+
+#[doc(hidden)]
+#[puya_macros::intrinsic("__puya_contract_traits_dispatch_checked")]
+pub fn __puya_contract_traits_dispatch_checked<T: ?Sized>(
+    _this: &mut T,
+    _selector: Bytes,
+) -> bool {
+    unreachable!()
+}
+
+#[doc(hidden)]
+#[puya_macros::intrinsic("__puya_contract_traits_have_non_default_oc")]
+pub fn __puya_contract_traits_have_non_default_oc<T: ?Sized>() -> bool {
+    unreachable!()
+}
+
+#[doc(hidden)]
+#[puya_macros::intrinsic("__puya_contract_traits_all_default_disallow")]
+pub fn __puya_contract_traits_all_default_disallow<T: ?Sized>() -> bool {
+    unreachable!()
+}

@@ -166,7 +166,6 @@ impl WalletFactorySunsetContract {
 
     #[puya_sdk::method(name = "deleteBoxes")]
     pub fn delete_boxes(&self, boxes: Array<Bytes>) {
-        self.auth();
         box_delete_all(boxes);
     }
 

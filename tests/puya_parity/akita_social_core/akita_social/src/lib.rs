@@ -72,29 +72,24 @@ pub struct AkitaSocial {
 }
 
 impl AkitaSocial {
-    #[inline(always)]
     fn dao(&self) -> u64 {
         self.akita_dao().value()
     }
 
-    #[inline(always)]
     fn escrow_address(&self) -> Address {
         AppId(self.akita_dao_escrow.value().app).address()
     }
 
-    #[inline(always)]
     fn get_akita_dao_wallet(&self) -> AppId {
         AppId(get_dao_wallet(self.dao()))
     }
 
-    #[inline(always)]
     fn vote_key(&self, user: Address, ref_: Bytes32) -> Bytes32 {
         FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
             user.as_bytes().concat(ref_.as_bytes()),
         ))
     }
 
-    #[inline(always)]
     fn reaction_key(&self, user: Address, ref_: Bytes32, nft: u64) -> Bytes32 {
         FixedBytes::<32>::from_bytes_unchecked(intrinsics::sha256(
             user.as_bytes()
@@ -103,7 +98,6 @@ impl AkitaSocial {
         ))
     }
 
-    #[inline(always)]
     fn legacy_vote_key(&self, user: Address, ref_: Bytes32) -> VoteListKey {
         let ub = user.as_bytes();
         let rb = ref_.as_bytes();
@@ -113,7 +107,6 @@ impl AkitaSocial {
         }
     }
 
-    #[inline(always)]
     fn legacy_reaction_key(&self, user: Address, ref_: Bytes32, nft: u64) -> ReactionListKey {
         let ub = user.as_bytes();
         let rb = ref_.as_bytes();
@@ -124,14 +117,12 @@ impl AkitaSocial {
         }
     }
 
-    #[inline(always)]
     fn stamp_legacy_cutoff(&self) {
         if !self.legacy_list_cutoff.exists() {
             self.legacy_list_cutoff.set(global::latest_timestamp());
         }
     }
 
-    #[inline(always)]
     fn assert_legacy_ref(&self, ref_: Bytes32) {
         if self.posts.exists(ref_) {
             let ok = if self.legacy_list_cutoff.exists() {
@@ -145,7 +136,6 @@ impl AkitaSocial {
         }
     }
 
-    #[inline(always)]
     fn wall_gate_id(&self, ref_bytes: Bytes32, creator: Address) -> u64 {
         if ref_bytes.as_bytes() == creator.as_bytes() && self.meta.exists(creator) {
             self.meta.get(creator).addressGateID
@@ -166,12 +156,10 @@ impl AkitaSocial {
         puya_sdk::logged_assert!(ok, "errIpwl");
     }
 
-    #[inline(always)]
     fn is_reply(post_type: u8) -> bool {
         post_type == POST_TYPE_REPLY || post_type == POST_TYPE_EDIT_REPLY
     }
 
-    #[inline(always)]
     fn get_base_ref_length(post_type: u8) -> u64 {
         match post_type {
             POST_TYPE_POST => 36,
@@ -182,7 +170,6 @@ impl AkitaSocial {
         }
     }
 
-    #[inline(always)]
     fn is_amended(ref_: Bytes, post_type: u8) -> bool {
         ref_.len() > Self::get_base_ref_length(post_type)
     }
@@ -262,7 +249,6 @@ impl AkitaSocial {
         (ref_bytes, added_mbr, post_gate_id)
     }
 
-    #[inline(always)]
     fn materialized_mbr(added_mbr: u64, legacy: bool) -> u64 {
         if legacy && added_mbr > 0 {
             added_mbr - (MIN_POSTS_MBR - LEGACY_MIN_POSTS_MBR)
@@ -476,22 +462,21 @@ impl AkitaSocial {
     }
 
     fn update_streak(&self, account: Address) {
-        puya_sdk::logged_assert!(self.meta.exists(account), "errNmta");
-        let mut m = self.meta.get(account);
+        let meta_box = self.meta.box_at(account);
+        puya_sdk::logged_assert!(meta_box.exists(), "errNmta");
+        let m = meta_box.get();
         let old_last_active = m.lastActive;
         let this_window_start = global::latest_timestamp()
             - ((global::latest_timestamp() - m.startDate) % ONE_DAY);
         let last_window_start = this_window_start - ONE_DAY;
-        m.lastActive = global::latest_timestamp();
+        meta_box.field_lastActive().set(global::latest_timestamp());
         if last_window_start > old_last_active {
-            m.streak = 1;
-            self.meta.set(account, m);
+            meta_box.field_streak().set(1);
             return;
         }
         if old_last_active < this_window_start {
-            m.streak += 1;
+            meta_box.field_streak().set(m.streak + 1);
         }
-        self.meta.set(account, m);
     }
 
     fn calc_votes(&self, ref_: Bytes32, is_up: bool, impact: u64) -> (u64, bool) {
@@ -1767,11 +1752,10 @@ impl AkitaSocial {
             tx::sender() == AppId(moderation).address(),
             "errNmdx"
         );
-        puya_sdk::logged_assert!(self.posts.exists(r#ref), "errNpst");
-        let mut p = self.posts.get(r#ref);
-        p.againstContentPolicy = againstContentPolicy;
-        p.moderatorFlags = moderatorFlags;
-        self.posts.set(r#ref, p);
+        let post_box = self.posts.box_at(r#ref);
+        puya_sdk::logged_assert!(post_box.exists(), "errNpst");
+        post_box.write_bool_at(57, 0, againstContentPolicy);
+        post_box.write_at::<u64>(67, moderatorFlags);
     }
 
     #[puya_sdk::method]
@@ -1823,10 +1807,9 @@ impl AkitaSocial {
     #[puya_sdk::method]
     pub fn setMetaWallet(&self, wallet: u64) {
         let p = principal_of(self.dao(), wallet);
-        puya_sdk::logged_assert!(self.meta.exists(tx::sender()), "errNmta");
-        let mut m = self.meta.get(tx::sender());
-        m.wallet = p.wallet;
-        self.meta.set(tx::sender(), m);
+        let meta_box = self.meta.box_at(tx::sender());
+        puya_sdk::logged_assert!(meta_box.exists(), "errNmta");
+        meta_box.field_wallet().set(p.wallet);
     }
 
     #[puya_sdk::method]
@@ -1904,10 +1887,9 @@ impl AkitaSocial {
     ) {
         let graph = get_social_app_list(self.dao()).1;
         puya_sdk::logged_assert!(tx::sender() == AppId(graph).address(), "errNgrf");
-        let mut m = self.meta.get(address);
-        m.followerIndex = newFollowerIndex;
-        m.followerCount = newFollowerCount;
-        self.meta.set(address, m);
+        let meta_box = self.meta.box_at(address);
+        meta_box.field_followerIndex().set(newFollowerIndex);
+        meta_box.field_followerCount().set(newFollowerCount);
     }
 
     #[puya_sdk::method]

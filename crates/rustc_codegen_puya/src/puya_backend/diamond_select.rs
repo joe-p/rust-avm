@@ -39,25 +39,144 @@ use puya_ir::{
 /// AVM byte strings are capped at 4096 bytes, and larger `bzero`s would trap.
 const MAX_EAGER_BZERO_BYTES: u64 = 4096;
 
+/// Eagerly materializing a wide byte literal in the head block can cost more
+/// than keeping the push inside a conditional arm.
+const MAX_EAGER_LITERAL_BYTES: usize = 32;
+
+/// A compact subroutine containing a chain of no-op select diamonds or a pair
+/// of wide constant arms may be inlined at every call site, multiplying the
+/// selects and their stack shuffles. Keeping the branches preserves a larger
+/// outlined helper (or avoids eagerly pushing both wide constants).
+const COMPACT_SUBROUTINE_MAX_BLOCKS: usize = 48;
+const COMPACT_SUBROUTINE_MAX_OPS: usize = 24;
+const MIN_REPEATED_UINT64_NOOP_CHAIN: usize = 3;
+const MIN_REPEATED_BYTES_NOOP_CHAIN: usize = 2;
+
 /// Folds every simple select diamond in `program`'s main subroutine and all of
 /// its subroutines. Returns the number of diamonds folded.
 pub fn fold_simple_diamonds(program: &mut Program) -> usize {
-    let mut folded = fold_subroutine(&mut program.main);
+    let call_counts = compute_call_counts(program);
+    let main_calls = call_counts.get(&program.main.id).copied().unwrap_or(0);
+    let mut folded = fold_subroutine(&mut program.main, main_calls);
     for sub in &mut program.subroutines {
-        folded += fold_subroutine(sub);
+        let calls = call_counts.get(&sub.id).copied().unwrap_or(0);
+        folded += fold_subroutine(sub, calls);
     }
     folded
 }
 
-fn fold_subroutine(sub: &mut Subroutine) -> usize {
+fn compute_call_counts(program: &Program) -> HashMap<String, usize> {
+    fn walk(node: &IrNode, counts: &mut HashMap<String, usize>) {
+        if let IrNodeKind::InvokeSubroutine { target_id, .. } = &node.kind {
+            *counts.entry(target_id.clone()).or_default() += 1;
+        }
+        for child in puya_ir::visitor::child_nodes(node) {
+            walk(child, counts);
+        }
+    }
+    let mut counts = HashMap::new();
+    for sub in std::iter::once(&program.main).chain(program.subroutines.iter()) {
+        for block in &sub.body {
+            for op in &block.ops {
+                walk(op, &mut counts);
+            }
+            if let Some(term) = &block.terminator {
+                walk(term, &mut counts);
+            }
+        }
+    }
+    counts
+}
+
+fn fold_subroutine(sub: &mut Subroutine, call_count: usize) -> usize {
+    let skip_policy = compact_subroutine_skip_policy(sub, call_count);
     let mut folded = 0usize;
-    while let Some(plan) = find_diamond(sub) {
+    while let Some(plan) = find_diamond(sub, skip_policy) {
         if !apply_diamond(sub, plan) {
             break;
         }
         folded += 1;
     }
     folded
+}
+
+#[derive(Clone, Copy, Default)]
+struct CompactSubroutineSkipPolicy {
+    uint64_chain: bool,
+    bytes_chain: bool,
+    wide_constant_pair: bool,
+}
+
+impl CompactSubroutineSkipPolicy {
+    fn skips(self, plan: &DiamondPlan) -> bool {
+        if plan.phis.len() != 1 {
+            return false;
+        }
+        if self.wide_constant_pair
+            && plan.moved_ops.len() == 2
+            && plan.moved_ops.iter().all(|op| {
+                matches!(
+                    &op.kind,
+                    IrNodeKind::Assignment { source, .. }
+                        if matches!(
+                            &source.kind,
+                            IrNodeKind::UInt64Constant { value, .. } if *value > 255
+                        )
+                )
+            })
+        {
+            return true;
+        }
+        if !plan.moved_ops.is_empty() {
+            return false;
+        }
+        match select_scalar_kind(&plan.phis[0].register.ir_type) {
+            Some(AvmType::Uint64) => self.uint64_chain,
+            Some(AvmType::Bytes) => self.bytes_chain,
+            _ => false,
+        }
+    }
+}
+
+/// Repeated, compact subroutines full of simple register-to-register selects
+/// are often inlined at every call site by Puya's optimizer, turning a small
+/// branch chain into duplicated select/stack-shuffle sequences. Keep the
+/// branches for that shape (unless the subroutine is explicitly outlined with
+/// `#[inline(never)]`) while leaving isolated simple selects folded.
+fn compact_subroutine_skip_policy(
+    sub: &Subroutine,
+    call_count: usize,
+) -> CompactSubroutineSkipPolicy {
+    if sub.inline == Some(false) {
+        return CompactSubroutineSkipPolicy::default();
+    }
+    let op_count: usize = sub.body.iter().map(|block| block.ops.len()).sum();
+    if sub.body.len() > COMPACT_SUBROUTINE_MAX_BLOCKS || op_count > COMPACT_SUBROUTINE_MAX_OPS {
+        return CompactSubroutineSkipPolicy::default();
+    }
+    let by_id: HashMap<usize, &BasicBlock> = sub.body.iter().map(|b| (b.id, b)).collect();
+    let preds = compute_predecessors(sub);
+    let def_counts = compute_def_counts(sub);
+    let mut uint64 = 0usize;
+    let mut bytes = 0usize;
+    for head in &sub.body {
+        let Some(plan) = plan_diamond_at_head(head, &preds, &by_id, &def_counts) else {
+            continue;
+        };
+        if !plan.moved_ops.is_empty() || plan.phis.len() != 1 {
+            continue;
+        }
+        match select_scalar_kind(&plan.phis[0].register.ir_type) {
+            Some(AvmType::Uint64) => uint64 += 1,
+            Some(AvmType::Bytes) => bytes += 1,
+            _ => {}
+        }
+    }
+    CompactSubroutineSkipPolicy {
+        uint64_chain: call_count >= 2 && uint64 >= MIN_REPEATED_UINT64_NOOP_CHAIN,
+        bytes_chain: bytes >= MIN_REPEATED_BYTES_NOOP_CHAIN,
+        wide_constant_pair: call_count >= 2,
+    }
 }
 
 struct ArmPlan {
@@ -89,79 +208,110 @@ struct DiamondPlan {
     head_term_location: Option<SourceLocation>,
 }
 
-fn find_diamond(sub: &Subroutine) -> Option<DiamondPlan> {
+fn find_diamond(
+    sub: &Subroutine,
+    skip_policy: CompactSubroutineSkipPolicy,
+) -> Option<DiamondPlan> {
     let by_id: HashMap<usize, &BasicBlock> = sub.body.iter().map(|b| (b.id, b)).collect();
     let preds = compute_predecessors(sub);
     let def_counts = compute_def_counts(sub);
 
     for head in &sub.body {
-        let Some(term) = &head.terminator else {
+        let Some(plan) = plan_diamond_at_head(head, &preds, &by_id, &def_counts) else {
             continue;
         };
-        let IrNodeKind::ConditionalBranch {
-            condition,
-            non_zero,
-            zero,
-        } = &term.kind
-        else {
-            continue;
-        };
-        if non_zero == zero || *non_zero == head.id || *zero == head.id {
+        if skip_policy.skips(&plan) {
             continue;
         }
-        if !is_reusable_condition(condition) {
-            continue;
-        }
-        let Some(true_arm) = trace_arm(head.id, *non_zero, &preds, &by_id) else {
-            continue;
-        };
-        let Some(false_arm) = trace_arm(head.id, *zero, &preds, &by_id) else {
-            continue;
-        };
-        if true_arm.merge != false_arm.merge {
-            continue;
-        }
-        let merge_id = true_arm.merge;
-        if merge_id == head.id || true_arm.end_pred == false_arm.end_pred {
-            continue;
-        }
-        if paths_overlap(&true_arm.path, &false_arm.path)
-            || true_arm.path.contains(&merge_id)
-            || false_arm.path.contains(&merge_id)
-            || true_arm.path.contains(&head.id)
-            || false_arm.path.contains(&head.id)
-        {
-            continue;
-        }
-        if !arm_path_is_movable(&true_arm.path, &by_id, &def_counts)
-            || !arm_path_is_movable(&false_arm.path, &by_id, &def_counts)
-        {
-            continue;
-        }
-        let Some(merge) = by_id.get(&merge_id).copied() else {
-            continue;
-        };
-        let Some(phis) = plan_phis(merge, true_arm.end_pred, false_arm.end_pred) else {
-            continue;
-        };
-        let mut moved_ops: Vec<IrNode> = Vec::new();
-        for id in true_arm.path.iter().chain(false_arm.path.iter()) {
-            if let Some(block) = by_id.get(id) {
-                moved_ops.extend(block.ops.iter().cloned());
-            }
-        }
-        return Some(DiamondPlan {
-            head_id: head.id,
-            merge_id,
-            true_path: true_arm.path,
-            false_path: false_arm.path,
-            moved_ops,
-            condition: (**condition).clone(),
-            phis,
-            head_term_location: term.source_location.clone(),
-        });
+        return Some(plan);
     }
     None
+}
+
+fn plan_diamond_at_head(
+    head: &BasicBlock,
+    preds: &HashMap<usize, Vec<usize>>,
+    by_id: &HashMap<usize, &BasicBlock>,
+    def_counts: &HashMap<Register, usize>,
+) -> Option<DiamondPlan> {
+    let term = head.terminator.as_ref()?;
+    let IrNodeKind::ConditionalBranch {
+        condition,
+        non_zero,
+        zero,
+    } = &term.kind
+    else {
+        return None;
+    };
+    if non_zero == zero || *non_zero == head.id || *zero == head.id {
+        return None;
+    }
+    if !is_reusable_condition(condition) {
+        return None;
+    }
+    let true_arm = trace_arm(head.id, *non_zero, preds, by_id)?;
+    let false_arm = trace_arm(head.id, *zero, preds, by_id)?;
+    if true_arm.merge != false_arm.merge {
+        return None;
+    }
+    let merge_id = true_arm.merge;
+    if merge_id == head.id || true_arm.end_pred == false_arm.end_pred {
+        return None;
+    }
+    if paths_overlap(&true_arm.path, &false_arm.path)
+        || true_arm.path.contains(&merge_id)
+        || false_arm.path.contains(&merge_id)
+        || true_arm.path.contains(&head.id)
+        || false_arm.path.contains(&head.id)
+    {
+        return None;
+    }
+    if !arm_path_is_movable(&true_arm.path, by_id, def_counts)
+        || !arm_path_is_movable(&false_arm.path, by_id, def_counts)
+    {
+        return None;
+    }
+    let merge = by_id.get(&merge_id).copied()?;
+    let phis = plan_phis(merge, true_arm.end_pred, false_arm.end_pred)?;
+    let mut moved_ops: Vec<IrNode> = Vec::new();
+    for id in true_arm.path.iter().chain(false_arm.path.iter()) {
+        if let Some(block) = by_id.get(id) {
+            moved_ops.extend(block.ops.iter().cloned());
+        }
+    }
+    let plan = DiamondPlan {
+        head_id: head.id,
+        merge_id,
+        true_path: true_arm.path,
+        false_path: false_arm.path,
+        moved_ops,
+        condition: (**condition).clone(),
+        phis,
+        head_term_location: term.source_location.clone(),
+    };
+    diamond_within_eager_budget(&plan).then_some(plan)
+}
+
+/// Keep branches when eagerly evaluating the arms is noticeably more complex
+/// than the selects it would replace, or when an eager arm would push a wide
+/// byte literal unconditionally.
+fn diamond_within_eager_budget(plan: &DiamondPlan) -> bool {
+    if plan.moved_ops.len() > 2 * plan.phis.len() + 2 {
+        return false;
+    }
+    plan.moved_ops.iter().all(|op| match &op.kind {
+        IrNodeKind::Assignment { source, .. } => !contains_wide_literal(source),
+        _ => true,
+    })
+}
+
+fn contains_wide_literal(node: &IrNode) -> bool {
+    match &node.kind {
+        IrNodeKind::BytesConstant { value, .. } => value.len() > MAX_EAGER_LITERAL_BYTES,
+        _ => puya_ir::visitor::child_nodes(node)
+            .into_iter()
+            .any(contains_wide_literal),
+    }
 }
 
 fn trace_arm(
@@ -1326,5 +1476,308 @@ mod tests {
         let mut program = make_program(sub);
         assert_eq!(fold_simple_diamonds(&mut program), 0);
         assert_eq!(conditional_branches(&program.main), 1);
+    }
+
+    fn noop_chain_subroutine(
+        name: &str,
+        ir_type: IrType,
+        diamonds: usize,
+        inline: Option<bool>,
+    ) -> Subroutine {
+        assert!(diamonds >= 1);
+        let bool_ty = IrType::bool_();
+        let conds: Vec<Register> = (0..diamonds)
+            .map(|i| reg(&format!("cond{i}"), 0, bool_ty.clone()))
+            .collect();
+        let true_vals: Vec<Register> = (0..diamonds)
+            .map(|i| reg(&format!("true{i}"), 0, ir_type.clone()))
+            .collect();
+        let false_vals: Vec<Register> = (0..diamonds)
+            .map(|i| reg(&format!("false{i}"), 0, ir_type.clone()))
+            .collect();
+        let merged_vals: Vec<Register> = (0..diamonds)
+            .map(|i| reg(&format!("merged{i}"), 0, ir_type.clone()))
+            .collect();
+        let mut params = Vec::new();
+        params.extend(conds.iter().cloned());
+        params.extend(true_vals.iter().cloned());
+        params.extend(false_vals.iter().cloned());
+
+        let mut body = Vec::new();
+        for i in 0..diamonds {
+            let head_id = 3 * i;
+            let true_id = head_id + 1;
+            let false_id = head_id + 2;
+            let merge_id = head_id + 3;
+            let (phis, predecessors) = if i == 0 {
+                (Vec::new(), Vec::new())
+            } else {
+                let prev_true_id = 3 * (i - 1) + 1;
+                let prev_false_id = 3 * (i - 1) + 2;
+                (
+                    vec![phi(
+                        merged_vals[i - 1].clone(),
+                        vec![
+                            (false_vals[i - 1].clone(), prev_false_id),
+                            (true_vals[i - 1].clone(), prev_true_id),
+                        ],
+                    )],
+                    vec![prev_true_id, prev_false_id],
+                )
+            };
+            body.push(block(
+                head_id,
+                predecessors,
+                phis,
+                vec![],
+                branch(reg_node(&conds[i]), true_id, false_id),
+            ));
+            body.push(block(true_id, vec![head_id], vec![], vec![], goto(merge_id)));
+            body.push(block(false_id, vec![head_id], vec![], vec![], goto(merge_id)));
+        }
+        let last = diamonds - 1;
+        let final_id = 3 * diamonds;
+        body.push(block(
+            final_id,
+            vec![3 * last + 1, 3 * last + 2],
+            vec![phi(
+                merged_vals[last].clone(),
+                vec![
+                    (false_vals[last].clone(), 3 * last + 2),
+                    (true_vals[last].clone(), 3 * last + 1),
+                ],
+            )],
+            vec![],
+            IrNode::new(
+                None,
+                IrNodeKind::SubroutineReturn {
+                    result: merged_vals.iter().map(reg_node).collect(),
+                },
+            ),
+        ));
+        let mut sub = Subroutine::new(
+            name,
+            name,
+            None,
+            params,
+            vec![ir_type; diamonds],
+            body,
+            None,
+        );
+        sub.inline = inline;
+        sub
+    }
+
+    #[test]
+    fn skips_uint64_noop_chain_in_repeated_compact_subroutine() {
+        let mut sub = noop_chain_subroutine("helper", IrType::uint64(), 3, None);
+        assert_eq!(fold_subroutine(&mut sub, 2), 0);
+        assert_eq!(conditional_branches(&sub), 3);
+        assert_eq!(select_assignments(&sub), 0);
+    }
+
+    #[test]
+    fn folds_uint64_noop_chain_when_explicitly_not_inlined() {
+        let mut sub = noop_chain_subroutine("helper", IrType::uint64(), 3, Some(false));
+        assert_eq!(fold_subroutine(&mut sub, 2), 3);
+        assert_eq!(conditional_branches(&sub), 0);
+        assert_eq!(select_assignments(&sub), 3);
+        validate(&make_program(sub));
+    }
+
+    #[test]
+    fn skips_bytes_noop_chain_in_repeated_compact_subroutine() {
+        let mut sub = noop_chain_subroutine("helper", IrType::bytes(), 2, None);
+        assert_eq!(fold_subroutine(&mut sub, 2), 0);
+        assert_eq!(conditional_branches(&sub), 2);
+        assert_eq!(select_assignments(&sub), 0);
+    }
+
+    #[test]
+    fn skips_bytes_noop_chain_in_single_call_compact_subroutine() {
+        let mut sub = noop_chain_subroutine("helper", IrType::bytes(), 2, None);
+        assert_eq!(fold_subroutine(&mut sub, 1), 0);
+        assert_eq!(conditional_branches(&sub), 2);
+        assert_eq!(select_assignments(&sub), 0);
+    }
+
+    fn constant_pair_subroutine(
+        name: &str,
+        true_value: u64,
+        false_value: u64,
+        inline: Option<bool>,
+    ) -> Subroutine {
+        let uint64 = IrType::uint64();
+        let cond = reg("cond", 0, IrType::bool_());
+        let true_val = reg("true_val", 0, uint64.clone());
+        let false_val = reg("false_val", 0, uint64.clone());
+        let merged = reg("merged", 0, uint64.clone());
+        let body = vec![
+            block(
+                0,
+                vec![],
+                vec![],
+                vec![],
+                branch(reg_node(&cond), 1, 2),
+            ),
+            block(
+                1,
+                vec![0],
+                vec![],
+                vec![assign(&true_val, uint_const(true_value, uint64.clone()))],
+                goto(3),
+            ),
+            block(
+                2,
+                vec![0],
+                vec![],
+                vec![assign(&false_val, uint_const(false_value, uint64.clone()))],
+                goto(3),
+            ),
+            block(
+                3,
+                vec![1, 2],
+                vec![phi(
+                    merged.clone(),
+                    vec![(false_val, 2), (true_val, 1)],
+                )],
+                vec![],
+                IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn {
+                        result: vec![reg_node(&merged)],
+                    },
+                ),
+            ),
+        ];
+        let mut sub = Subroutine::new(
+            name,
+            name,
+            None,
+            vec![cond],
+            vec![uint64],
+            body,
+            None,
+        );
+        sub.inline = inline;
+        sub
+    }
+
+    #[test]
+    fn skips_wide_constant_pair_in_repeated_compact_subroutine() {
+        let mut sub = constant_pair_subroutine("helper", 79800, 63100, None);
+        assert_eq!(fold_subroutine(&mut sub, 2), 0);
+        assert_eq!(conditional_branches(&sub), 1);
+        assert_eq!(select_assignments(&sub), 0);
+    }
+
+    #[test]
+    fn folds_wide_constant_pair_in_single_call_subroutine() {
+        let mut sub = constant_pair_subroutine("helper", 79800, 63100, None);
+        assert_eq!(fold_subroutine(&mut sub, 1), 1);
+        assert_eq!(select_assignments(&sub), 1);
+    }
+
+    #[test]
+    fn folds_zero_constant_pair_in_repeated_compact_subroutine() {
+        let mut sub = constant_pair_subroutine("helper", 28500, 0, None);
+        assert_eq!(fold_subroutine(&mut sub, 2), 1);
+        assert_eq!(select_assignments(&sub), 1);
+    }
+
+    #[test]
+    fn folds_short_uint64_noop_chain_in_repeated_subroutine() {
+        let mut sub = noop_chain_subroutine("helper", IrType::uint64(), 2, None);
+        assert_eq!(fold_subroutine(&mut sub, 2), 2);
+        assert_eq!(select_assignments(&sub), 2);
+    }
+
+    #[test]
+    fn folds_noop_chain_in_single_call_subroutine() {
+        let mut sub = noop_chain_subroutine("helper", IrType::uint64(), 3, None);
+        assert_eq!(fold_subroutine(&mut sub, 1), 3);
+        assert_eq!(select_assignments(&sub), 3);
+    }
+
+    #[test]
+    fn does_not_fold_wide_literal_arm() {
+        let bytes = IrType::bytes();
+        let wide = IrNode::new(
+            None,
+            IrNodeKind::BytesConstant {
+                value: vec![0u8; MAX_EAGER_LITERAL_BYTES + 1],
+                encoding: AvmBytesEncoding::Unknown,
+                ir_type: bytes.clone(),
+            },
+        );
+        let mut program = arm_source_program(vec![], bytes, wide, bytes_const(b""));
+        assert_eq!(fold_simple_diamonds(&mut program), 0);
+        assert_eq!(conditional_branches(&program.main), 1);
+        assert_eq!(select_assignments(&program.main), 0);
+    }
+
+    #[test]
+    fn does_not_fold_op_heavy_arm() {
+        let uint64 = IrType::uint64();
+        let cond = reg("cond", 0, IrType::bool_());
+        let a1 = reg("a1", 0, uint64.clone());
+        let a2 = reg("a2", 0, uint64.clone());
+        let a3 = reg("a3", 0, uint64.clone());
+        let a4 = reg("a4", 0, uint64.clone());
+        let fallback = reg("fallback", 0, uint64.clone());
+        let merged = reg("merged", 0, uint64.clone());
+        let body = vec![
+            block(
+                0,
+                vec![],
+                vec![],
+                vec![],
+                branch(reg_node(&cond), 1, 2),
+            ),
+            block(
+                1,
+                vec![0],
+                vec![],
+                vec![
+                    assign(&a1, uint_const(1, uint64.clone())),
+                    assign(&a2, uint_const(2, uint64.clone())),
+                    assign(&a3, uint_const(3, uint64.clone())),
+                    assign(&a4, uint_const(4, uint64.clone())),
+                ],
+                goto(3),
+            ),
+            block(
+                2,
+                vec![0],
+                vec![],
+                vec![assign(&fallback, uint_const(0, uint64.clone()))],
+                goto(3),
+            ),
+            block(
+                3,
+                vec![1, 2],
+                vec![phi(merged.clone(), vec![(a4, 1), (fallback, 2)])],
+                vec![],
+                IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn {
+                        result: vec![reg_node(&merged)],
+                    },
+                ),
+            ),
+        ];
+        let sub = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![cond],
+            vec![uint64],
+            body,
+            None,
+        );
+        let mut program = make_program(sub);
+        assert_eq!(fold_simple_diamonds(&mut program), 0);
+        assert_eq!(conditional_branches(&program.main), 1);
+        assert_eq!(select_assignments(&program.main), 0);
     }
 }

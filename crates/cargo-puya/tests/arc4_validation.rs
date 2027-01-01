@@ -578,6 +578,13 @@ fn run_program(teal: &str, args: [&[u8]; 2]) -> Result<u64, String> {
                 let bit = 7 - (idx % 8);
                 stack.push(Val::U(u64::from((byte >> bit) & 1)));
             }
+            "select" => {
+                // AVM `select`: ..., A, B, C -> B if C != 0 else A.
+                let cond = pop_u(&mut stack)?;
+                let when_true = pop_val(&mut stack)?;
+                let when_false = pop_val(&mut stack)?;
+                stack.push(if cond != 0 { when_true } else { when_false });
+            }
             "callsub" => {
                 frames.push(Frame {
                     ret_pc: pc,

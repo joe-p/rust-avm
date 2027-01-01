@@ -288,32 +288,33 @@ impl StakingPool {
     }
 
     fn processPreparationPhase(&self, rewardID: u64, iterationAmount: u64) {
-        let mut reward = self.rewards.get(rewardID);
-        let end = self.batchEnd(reward.disbursementCursor, iterationAmount);
+        let reward_box = self.rewards.box_at(rewardID);
+        let cursor = reward_box.field_disbursementCursor().get();
+        let end = self.batchEnd(cursor, iterationAmount);
+        let last_ts = reward_box.field_lastDisbursementTimestamp().get();
         let mut count = 0u64;
         let mut total = 0u64;
 
-        let mut id = reward.disbursementCursor;
+        let mut id = cursor;
         while id < end {
             if !self.entries.exists(id) {
                 id += 1;
                 continue;
             }
-            let mut entry = self.entries.get(id);
-            if entry.heldOut {
-                entry.heldOut = false;
-                self.entries.set(id, entry);
+            let entry_box = self.entries.box_at(id);
+            if entry_box.field_heldOut().get() {
+                entry_box.field_heldOut().set(false);
             }
-            if entry.disqualified {
+            if entry_box.field_disqualified().get() {
                 id += 1;
                 continue;
             }
-            let stake = self.getStakeValue(id, reward.lastDisbursementTimestamp);
+            let stake = self.getStakeValue(id, last_ts);
             if !stake.valid {
                 id += 1;
                 continue;
             }
-            let weight = self.entryWeight(entry.quantity);
+            let weight = self.entryWeight(entry_box.field_quantity().get());
             if weight == 0 {
                 id += 1;
                 continue;
@@ -323,33 +324,35 @@ impl StakingPool {
             id += 1;
         }
 
-        reward.qualifiedStakers += count;
-        reward.qualifiedStake += total;
-        reward.disbursementCursor = end;
+        let qualified_stakers = reward_box.field_qualifiedStakers().get() + count;
+        let qualified_stake = reward_box.field_qualifiedStake().get() + total;
+        let distribution = reward_box.field_distribution().get();
+        let rate = reward_box.field_rate().get();
+        let asset = reward_box.field_asset().get();
+        let winner_count = if distribution == DISTRIBUTION_TYPE_SHUFFLE {
+            reward_box.field_winnerCount().get()
+        } else {
+            0
+        };
+        reward_box.field_qualifiedStakers().set(qualified_stakers);
+        reward_box.field_qualifiedStake().set(qualified_stake);
+        reward_box.field_disbursementCursor().set(end);
 
         let entry_id = self.entry_id.value();
         if end < entry_id {
-            self.rewards.set(rewardID, reward);
             return;
         }
 
-        if reward.qualifiedStakers == 0 {
-            self.rewards.set(rewardID, reward);
+        if qualified_stakers == 0 {
             self.closeRound(rewardID);
             return;
         }
 
-        let required = self.roundRequirement(
-            reward.distribution,
-            reward.rate,
-            reward.qualifiedStakers,
-        );
-        if reward.distribution == DISTRIBUTION_TYPE_EVEN {
-            let adjusted = (reward.rate
-                - calc_percent(required, self.akita_royalty.value()))
-                / reward.qualifiedStakers;
+        let required = self.roundRequirement(distribution, rate, qualified_stakers);
+        if distribution == DISTRIBUTION_TYPE_EVEN {
+            let adjusted = (rate - calc_percent(required, self.akita_royalty.value()))
+                / qualified_stakers;
             if adjusted == 0 {
-                self.rewards.set(rewardID, reward);
                 self.closeRound(rewardID);
                 return;
             }
@@ -357,14 +360,14 @@ impl StakingPool {
 
         let legacy = !self.budgets.exists(rewardID);
         let funded = if legacy {
-            self.freeFunds(reward.asset) >= required
+            self.freeFunds(asset) >= required
         } else {
             self.budgetOf(rewardID) >= required
         };
-        let allocations = if reward.distribution == DISTRIBUTION_TYPE_SHUFFLE {
-            reward.winnerCount
+        let allocations = if distribution == DISTRIBUTION_TYPE_SHUFFLE {
+            winner_count
         } else {
-            reward.qualifiedStakers
+            qualified_stakers
         };
         let title = self.title.value();
         let rewards_title = title.concat(String::from_str(" - Rewards"));
@@ -375,64 +378,66 @@ impl StakingPool {
         if legacy {
             let legacy_boxes = POOL_UINT64_BOXMAP_MBR * 2;
             operations += legacy_boxes;
-            if reward.asset == 0 {
+            if asset == 0 {
                 operations += required;
             }
         }
         if !funded || self.freeFunds(0) < operations {
-            self.rewards.set(rewardID, reward);
             self.closeRound(rewardID);
             return;
         }
         if legacy {
-            self.creditBudget(rewardID, reward.asset, required);
+            self.creditBudget(rewardID, asset, required);
         }
 
-        reward.activeDisbursementID = self.createRewards(
+        let active_id = self.createRewards(
             rewards_title,
             0,
-            global::latest_timestamp() + reward.expiration,
+            global::latest_timestamp() + reward_box.field_expiration().get(),
         );
-        reward.activeDisbursementRoundStart = self.drawRound();
-        reward.phase = DISBURSEMENT_PHASE_ALLOCATION;
-        reward.disbursementCursor = 1;
-
-        let allocation_count = if reward.distribution == DISTRIBUTION_TYPE_SHUFFLE {
-            reward.winnerCount
+        let round_start = self.drawRound();
+        let allocation_count = if distribution == DISTRIBUTION_TYPE_SHUFFLE {
+            winner_count
         } else {
-            reward.qualifiedStakers
+            qualified_stakers
         };
-        self.fundRewardMbrCredits(reward.activeDisbursementID, allocation_count);
+        self.fundRewardMbrCredits(active_id, allocation_count);
 
-        reward.royaltyAmount = self.payAkitaRoyalty(
-            reward.distribution,
-            reward.rate,
-            reward.asset,
-            reward.qualifiedStakers,
+        let royalty_amount = self.payAkitaRoyalty(
+            distribution,
+            rate,
+            asset,
+            qualified_stakers,
         );
-        self.debitBudget(rewardID, reward.asset, reward.royaltyAmount);
+        self.debitBudget(rewardID, asset, royalty_amount);
         self.round_paid.set(rewardID, 0);
 
-        self.rewards.set(rewardID, reward);
+        reward_box.field_activeDisbursementID().set(active_id);
+        reward_box.field_activeDisbursementRoundStart().set(round_start);
+        reward_box.field_phase().set(DISBURSEMENT_PHASE_ALLOCATION);
+        reward_box.field_disbursementCursor().set(1);
+        reward_box.field_royaltyAmount().set(royalty_amount);
         self.assertAlgoReservesCovered();
     }
 
     fn createPercentageDisbursement(&self, rewardID: u64, iterationAmount: u64) {
-        let reward = self.rewards.get(rewardID);
-        let end = self.batchEnd(reward.disbursementCursor, iterationAmount);
-        let actual_amount = reward.rate - reward.royaltyAmount;
+        let reward_box = self.rewards.box_at(rewardID);
+        let cursor = reward_box.field_disbursementCursor().get();
+        let end = self.batchEnd(cursor, iterationAmount);
+        let actual_amount = reward_box.field_rate().get() - reward_box.field_royaltyAmount().get();
+        let qualified_stake = reward_box.field_qualifiedStake().get();
         let mut allocations = DynamicArray::<UserAllocation>::new();
         let mut sum = 0u64;
 
-        let mut id = reward.disbursementCursor;
+        let mut id = cursor;
         while id < end {
             if self.entries.exists(id) {
-                let entry = self.entries.get(id);
-                if !entry.disqualified && !entry.heldOut {
+                let entry_box = self.entries.box_at(id);
+                if !entry_box.field_disqualified().get() && !entry_box.field_heldOut().get() {
                     let (hi, lo) =
-                        ops::mulw(actual_amount, self.entryWeight(entry.quantity));
-                    let individual = wide_div(hi, lo, reward.qualifiedStake);
-                    allocations.push((entry.address, individual));
+                        ops::mulw(actual_amount, self.entryWeight(entry_box.field_quantity().get()));
+                    let individual = wide_div(hi, lo, qualified_stake);
+                    allocations.push((entry_box.field_address().get(), individual));
                     sum += individual;
                 }
             }
@@ -440,8 +445,8 @@ impl StakingPool {
         }
         self.settleBatch(
             rewardID,
-            reward.activeDisbursementID,
-            reward.asset,
+            reward_box.field_activeDisbursementID().get(),
+            reward_box.field_asset().get(),
             allocations,
             sum,
             end,
@@ -449,20 +454,22 @@ impl StakingPool {
     }
 
     fn createFlatDisbursement(&self, rewardID: u64, iterationAmount: u64) {
-        let reward = self.rewards.get(rewardID);
-        let end = self.batchEnd(reward.disbursementCursor, iterationAmount);
+        let reward_box = self.rewards.box_at(rewardID);
+        let cursor = reward_box.field_disbursementCursor().get();
+        let end = self.batchEnd(cursor, iterationAmount);
+        let qualified_stakers = reward_box.field_qualifiedStakers().get();
         let adjusted_amount =
-            ((reward.qualifiedStakers * reward.rate) - reward.royaltyAmount)
-                / reward.qualifiedStakers;
+            ((qualified_stakers * reward_box.field_rate().get()) - reward_box.field_royaltyAmount().get())
+                / qualified_stakers;
         let mut allocations = DynamicArray::<UserAllocation>::new();
         let mut sum = 0u64;
 
-        let mut id = reward.disbursementCursor;
+        let mut id = cursor;
         while id < end {
             if self.entries.exists(id) {
-                let entry = self.entries.get(id);
-                if !entry.disqualified && !entry.heldOut {
-                    allocations.push((entry.address, adjusted_amount));
+                let entry_box = self.entries.box_at(id);
+                if !entry_box.field_disqualified().get() && !entry_box.field_heldOut().get() {
+                    allocations.push((entry_box.field_address().get(), adjusted_amount));
                     sum += adjusted_amount;
                 }
             }
@@ -470,8 +477,8 @@ impl StakingPool {
         }
         self.settleBatch(
             rewardID,
-            reward.activeDisbursementID,
-            reward.asset,
+            reward_box.field_activeDisbursementID().get(),
+            reward_box.field_asset().get(),
             allocations,
             sum,
             end,
@@ -479,18 +486,21 @@ impl StakingPool {
     }
 
     fn createEvenDisbursement(&self, rewardID: u64, iterationAmount: u64) {
-        let reward = self.rewards.get(rewardID);
-        let end = self.batchEnd(reward.disbursementCursor, iterationAmount);
-        let amount = (reward.rate - reward.royaltyAmount) / reward.qualifiedStakers;
+        let reward_box = self.rewards.box_at(rewardID);
+        let cursor = reward_box.field_disbursementCursor().get();
+        let end = self.batchEnd(cursor, iterationAmount);
+        let amount =
+            (reward_box.field_rate().get() - reward_box.field_royaltyAmount().get())
+                / reward_box.field_qualifiedStakers().get();
         let mut allocations = DynamicArray::<UserAllocation>::new();
         let mut sum = 0u64;
 
-        let mut id = reward.disbursementCursor;
+        let mut id = cursor;
         while id < end {
             if self.entries.exists(id) {
-                let entry = self.entries.get(id);
-                if !entry.disqualified && !entry.heldOut {
-                    allocations.push((entry.address, amount));
+                let entry_box = self.entries.box_at(id);
+                if !entry_box.field_disqualified().get() && !entry_box.field_heldOut().get() {
+                    allocations.push((entry_box.field_address().get(), amount));
                     sum += amount;
                 }
             }
@@ -498,8 +508,8 @@ impl StakingPool {
         }
         self.settleBatch(
             rewardID,
-            reward.activeDisbursementID,
-            reward.asset,
+            reward_box.field_activeDisbursementID().get(),
+            reward_box.field_asset().get(),
             allocations,
             sum,
             end,
@@ -519,79 +529,81 @@ impl StakingPool {
         self.debitBudget(rewardID, asset, sum);
         self.addRoundPaid(rewardID, sum);
 
-        let mut reward = self.rewards.get(rewardID);
+        let reward_box = self.rewards.box_at(rewardID);
         if end >= self.entry_id.value() {
-            reward.phase = DISBURSEMENT_PHASE_FINALIZATION;
-            reward.disbursementCursor = 1;
+            reward_box.field_phase().set(DISBURSEMENT_PHASE_FINALIZATION);
+            reward_box.field_disbursementCursor().set(1);
         } else {
-            reward.disbursementCursor = end;
+            reward_box.field_disbursementCursor().set(end);
         }
-        self.rewards.set(rewardID, reward);
     }
 
     fn createShuffleDisbursement(&self, rewardID: u64, iterationAmount: u64) {
-        let mut reward = self.rewards.get(rewardID);
-        let amount = (reward.rate - reward.royaltyAmount) / reward.winnerCount;
-        let ticketCount = reward.winningTickets.len();
+        let reward_box = self.rewards.box_at(rewardID);
+        let amount = (reward_box.field_rate().get() - reward_box.field_royaltyAmount().get())
+            / reward_box.field_winnerCount().get();
+        let tickets = reward_box.field_winningTickets();
+        let ticket_count = tickets.len();
 
-        let mut ticket = reward.raffleCursor.ticket;
-        let mut rangeStart = reward.raffleCursor.stake;
-        let mut disbursed = reward.raffleCursor.disbursed;
-        let mut id = reward.disbursementCursor;
+        let raffle_cursor = reward_box.field_raffleCursor();
+        let mut ticket = raffle_cursor.field_ticket().get();
+        let mut range_start = raffle_cursor.field_stake().get();
+        let mut disbursed = raffle_cursor.field_disbursed().get();
+        let mut id = reward_box.field_disbursementCursor().get();
         let mut steps = 0u64;
 
         let mut allocations = DynamicArray::<UserAllocation>::new();
         let mut sum = 0u64;
-        while steps < iterationAmount && ticket < ticketCount {
+        while steps < iterationAmount && ticket < ticket_count {
             logged_assert!(id < self.entry_id.value(), "errShfx");
             steps += 1;
             if self.entries.exists(id) {
-                let entry = self.entries.get(id);
-                if !entry.disqualified && !entry.heldOut {
-                    let rangeEnd = rangeStart + self.entryWeight(entry.quantity);
-                    if reward.winningTickets.get(ticket) < rangeEnd {
-                        allocations.push((entry.address, amount));
+                let entry_box = self.entries.box_at(id);
+                if !entry_box.field_disqualified().get() && !entry_box.field_heldOut().get() {
+                    let range_end =
+                        range_start + self.entryWeight(entry_box.field_quantity().get());
+                    if tickets.get_item(ticket) < range_end {
+                        allocations.push((entry_box.field_address().get(), amount));
                         sum += amount;
                         disbursed += 1;
                         ticket += 1;
                         id = 1;
-                        rangeStart = 0;
+                        range_start = 0;
                         continue;
                     }
-                    rangeStart = rangeEnd;
+                    range_start = range_end;
                 }
             }
             id += 1;
         }
 
+        let asset = reward_box.field_asset().get();
         self.createRewardAllocations(
-            reward.activeDisbursementID,
-            reward.asset,
+            reward_box.field_activeDisbursementID().get(),
+            asset,
             allocations,
             sum,
         );
-        self.debitBudget(rewardID, reward.asset, sum);
+        self.debitBudget(rewardID, asset, sum);
         self.addRoundPaid(rewardID, sum);
 
-        reward = self.rewards.get(rewardID);
-        if ticket == ticketCount {
-            reward.phase = DISBURSEMENT_PHASE_FINALIZATION;
-            reward.disbursementCursor = 1;
-            reward.raffleCursor = RaffleCursor {
-                ticket: 0,
-                stake: 0,
-                disbursed: 0,
-            };
-            reward.winningTickets = DynamicArray::new();
+        if ticket == ticket_count {
+            reward_box.field_phase().set(DISBURSEMENT_PHASE_FINALIZATION);
+            reward_box.field_disbursementCursor().set(1);
+            let rc = reward_box.field_raffleCursor();
+            rc.field_ticket().set(0);
+            rc.field_stake().set(0);
+            rc.field_disbursed().set(0);
+            while tickets.len() > 0 {
+                let _ = tickets.pop();
+            }
         } else {
-            reward.disbursementCursor = id;
-            reward.raffleCursor = RaffleCursor {
-                ticket,
-                stake: rangeStart,
-                disbursed,
-            };
+            reward_box.field_disbursementCursor().set(id);
+            let rc = reward_box.field_raffleCursor();
+            rc.field_ticket().set(ticket);
+            rc.field_stake().set(range_start);
+            rc.field_disbursed().set(disbursed);
         }
-        self.rewards.set(rewardID, reward);
     }
 
     fn checkByID(&self, id: u64, roundStart: u64) -> ObjectC3416591 {
@@ -601,25 +613,28 @@ impl StakingPool {
                 && poolType != POOL_STAKING_TYPE_HEARTBEAT as u64,
             "errIptc"
         );
-        let entry = self.entries.get(id);
-        if entry.disqualified {
+        let entry_box = self.entries.box_at(id);
+        if entry_box.field_disqualified().get() {
             return ObjectC3416591 {
                 valid: false,
                 balance: 0,
             };
         }
 
+        let entry_address = entry_box.field_address().get();
+        let entry_asset = entry_box.field_asset().get();
+        let entry_quantity = entry_box.field_quantity().get();
         let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
         if poolType == POOL_STAKING_TYPE_SOFT as u64 {
             let (valid, balance): (bool, u64) =
-                common::__puya_client_StakingAbi::checkpoint_app_soft_stake(AppId(staking_app), global::current_application_id().0, entry.address, entry.asset)
+                common::__puya_client_StakingAbi::checkpoint_app_soft_stake(AppId(staking_app), global::current_application_id().0, entry_address, entry_asset)
                     .submit_ret();
-            if valid && balance >= entry.quantity {
+            if valid && balance >= entry_quantity {
                 return ObjectC3416591 { valid, balance };
             }
         } else {
             let info: (u64, u64, u64, u64) =
-                common::__puya_client_StakingAbi::get_info(AppId(staking_app), entry.address, (entry.asset, poolType as u8))
+                common::__puya_client_StakingAbi::get_info(AppId(staking_app), entry_address, (entry_asset, poolType as u8))
                     .submit_ret();
             let amount = info.0;
             let last_update = info.1;
@@ -628,25 +643,21 @@ impl StakingPool {
                 || expiration > global::latest_timestamp();
             let held_since_round_start =
                 roundStart == 0 || last_update < roundStart;
-            if amount >= entry.quantity && still_locked {
+            if amount >= entry_quantity && still_locked {
                 if held_since_round_start {
                     return ObjectC3416591 {
                         valid: true,
                         balance: amount,
                     };
                 }
-                let mut updated = entry;
-                updated.heldOut = true;
-                self.entries.set(id, updated);
+                entry_box.field_heldOut().set(true);
                 return ObjectC3416591 {
                     valid: false,
                     balance: 0,
                 };
             }
         }
-        let mut updated = entry;
-        updated.disqualified = true;
-        self.entries.set(id, updated);
+        entry_box.field_disqualified().set(true);
         ObjectC3416591 {
             valid: false,
             balance: 0,
@@ -671,23 +682,21 @@ impl StakingPool {
                 balance: 0,
             };
         } else if poolType == POOL_STAKING_TYPE_HEARTBEAT as u64 {
-            let entry = self.entries.get(id);
+            let entry_box = self.entries.box_at(id);
             let staking_app = get_akita_app_list(self.akita_dao().value()).staking;
             let avg: u64 = AbiCall::new(
                 AppId(staking_app),
                 SEL_STAKING_GET_HEARTBEAT_AVERAGE(),
             )
-            .args((entry.address, entry.asset, true))
+            .args((entry_box.field_address().get(), entry_box.field_asset().get(), true))
             .submit_ret::<u64>();
-            if avg >= entry.quantity {
+            if avg >= entry_box.field_quantity().get() {
                 return ObjectC3416591 {
                     valid: true,
                     balance: avg,
                 };
             }
-            let mut updated = entry;
-            updated.disqualified = true;
-            self.entries.set(id, updated);
+            entry_box.field_disqualified().set(true);
             return ObjectC3416591 {
                 valid: false,
                 balance: 0,
@@ -775,22 +784,23 @@ impl StakingPool {
     }
 
     fn closeRound(&self, rewardID: u64) {
-        let mut reward = self.rewards.get(rewardID);
-        reward.phase = DISBURSEMENT_PHASE_IDLE;
-        reward.activeDisbursementID = 0;
-        reward.activeDisbursementRoundStart = 0;
-        reward.disbursementCursor = 1;
-        reward.qualifiedStakers = 0;
-        reward.qualifiedStake = 0;
-        reward.royaltyAmount = 0;
-        reward.vrfFailureCount = 0;
-        reward.raffleCursor = RaffleCursor {
-            ticket: 0,
-            stake: 0,
-            disbursed: 0,
-        };
-        reward.winningTickets = DynamicArray::new();
-        self.rewards.set(rewardID, reward);
+        let reward_box = self.rewards.box_at(rewardID);
+        reward_box.field_phase().set(DISBURSEMENT_PHASE_IDLE);
+        reward_box.field_activeDisbursementID().set(0);
+        reward_box.field_activeDisbursementRoundStart().set(0);
+        reward_box.field_disbursementCursor().set(1);
+        reward_box.field_qualifiedStakers().set(0);
+        reward_box.field_qualifiedStake().set(0);
+        reward_box.field_royaltyAmount().set(0);
+        reward_box.field_vrfFailureCount().set(0);
+        let raffle_cursor = reward_box.field_raffleCursor();
+        raffle_cursor.field_ticket().set(0);
+        raffle_cursor.field_stake().set(0);
+        raffle_cursor.field_disbursed().set(0);
+        let tickets = reward_box.field_winningTickets();
+        while tickets.len() > 0 {
+            let _ = tickets.pop();
+        }
         if self.round_paid.exists(rewardID) {
             let _ = self.round_paid.delete(rewardID);
         }
@@ -1349,7 +1359,7 @@ impl StakingPool {
     pub fn assignBudget(&self, rewardID: u64, amount: u64) {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
-        let asset = self.rewards.get(rewardID).asset;
+        let asset = self.rewards.box_at(rewardID).field_asset().get();
         logged_assert!(
             self.freeFunds(asset) >= amount,
             "errNefd"
@@ -1362,13 +1372,14 @@ impl StakingPool {
         logged_assert!(tx::sender() == self.creator.value(), "errForb");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
         self.assertDraftOrEnded();
-        let reward = self.rewards.get(rewardID);
+        let reward_box = self.rewards.box_at(rewardID);
         logged_assert!(
-            reward.phase == DISBURSEMENT_PHASE_IDLE,
+            reward_box.field_phase().get() == DISBURSEMENT_PHASE_IDLE,
             "errRaid"
         );
-        self.debitBudget(rewardID, reward.asset, amount);
-        self.payOut(self.creator.value(), reward.asset, amount);
+        let asset = reward_box.field_asset().get();
+        self.debitBudget(rewardID, asset, amount);
+        self.payOut(self.creator.value(), asset, amount);
     }
 
     #[puya_sdk::method]
@@ -1377,7 +1388,7 @@ impl StakingPool {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
         self.assertDraftOrEnded();
         logged_assert!(
-            self.rewards.get(rewardID).phase == DISBURSEMENT_PHASE_IDLE,
+            self.rewards.box_at(rewardID).field_phase().get() == DISBURSEMENT_PHASE_IDLE,
             "errRaid"
         );
         logged_assert!(self.budgetOf(rewardID) == 0, "errRbud");
@@ -1523,8 +1534,7 @@ impl StakingPool {
         let mut refund = POOL_ENTRIES_MBR + POOL_ENTRIES_BY_ADDRESS_MBR;
         let _ = self.entries_by_address.delete(key);
         if self.entries.exists(id) {
-            let entry = self.entries.get(id);
-            if !entry.legacyCharged {
+            if !self.entries.box_at(id).field_legacyCharged().get() {
                 refund = BOX_COST_PER_BOX
                     + (BOX_COST_PER_BYTE * (1 + 8 + self.entries.length(id)))
                     + POOL_ENTRIES_BY_ADDRESS_EXACT_MBR;
@@ -1581,26 +1591,30 @@ impl StakingPool {
     pub fn startDisbursement(&self, rewardID: u64) {
         logged_assert!(self.isLive(), "errPnlv");
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
-        let mut reward = self.rewards.get(rewardID);
+        let reward_box = self.rewards.box_at(rewardID);
         logged_assert!(
-            reward.phase == DISBURSEMENT_PHASE_IDLE,
+            reward_box.field_phase().get() == DISBURSEMENT_PHASE_IDLE,
             "errRaid"
         );
         logged_assert!(
-            self.validWindow(reward.interval, reward.lastDisbursementTimestamp),
+            self.validWindow(
+                reward_box.field_interval().get(),
+                reward_box.field_lastDisbursementTimestamp().get(),
+            ),
             "errDwno"
         );
         self.assertNoOpenRound();
 
-        reward.qualifiedStakers = 0;
-        reward.qualifiedStake = 0;
-        reward.royaltyAmount = 0;
-        reward.phase = DISBURSEMENT_PHASE_PREPARATION;
-        reward.disbursementCursor = 1;
-        reward.activeDisbursementID = 0;
-        reward.activeDisbursementRoundStart = 0;
-        reward.lastDisbursementTimestamp = global::latest_timestamp();
-        self.rewards.set(rewardID, reward);
+        reward_box.field_qualifiedStakers().set(0);
+        reward_box.field_qualifiedStake().set(0);
+        reward_box.field_royaltyAmount().set(0);
+        reward_box.field_phase().set(DISBURSEMENT_PHASE_PREPARATION);
+        reward_box.field_disbursementCursor().set(1);
+        reward_box.field_activeDisbursementID().set(0);
+        reward_box.field_activeDisbursementRoundStart().set(0);
+        reward_box
+            .field_lastDisbursementTimestamp()
+            .set(global::latest_timestamp());
         self.openRound();
         self.assertAlgoReservesCovered();
     }
@@ -1608,48 +1622,49 @@ impl StakingPool {
     #[puya_sdk::method]
     pub fn raffle(&self, rewardID: u64) {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
-        let mut reward = self.rewards.get(rewardID);
+        let reward_box = self.rewards.box_at(rewardID);
         logged_assert!(
-            reward.distribution == DISTRIBUTION_TYPE_SHUFFLE,
+            reward_box.field_distribution().get() == DISTRIBUTION_TYPE_SHUFFLE,
             "errNshf"
         );
         logged_assert!(
-            reward.phase == DISBURSEMENT_PHASE_ALLOCATION,
+            reward_box.field_phase().get() == DISBURSEMENT_PHASE_ALLOCATION,
             "errIdph"
         );
+        let tickets_view = reward_box.field_winningTickets();
         logged_assert!(
-            reward.winningTickets.len() == 0,
+            tickets_view.len() == 0,
             "errWtae"
         );
+        let qualified_stake = reward_box.field_qualifiedStake().get();
+        let winner_count = reward_box.field_winnerCount().get();
+        let round_start = reward_box.field_activeDisbursementRoundStart().get();
 
-        if reward.qualifiedStake < 2 {
+        if qualified_stake < 2 {
             let mut tickets = DynamicArray::<u64>::new();
             let mut i = 0u64;
-            while i < reward.winnerCount {
+            while i < winner_count {
                 tickets.push(0);
                 i += 1;
             }
-            reward.winningTickets = tickets;
-            self.rewards.set(rewardID, reward);
+            reward_box.field_winningTickets().extend(tickets);
             return;
         }
 
         logged_assert!(
-            global::round()
-                >= reward.activeDisbursementRoundStart + BEACON_LAG_ROUNDS,
+            global::round() >= round_start + BEACON_LAG_ROUNDS,
             "errBnrd"
         );
         let beacon_app = get_other_app_list(self.akita_dao().value()).vrfBeacon;
-        let seed: Bytes = common::__puya_client_BeaconAbi::get(AppId(beacon_app), reward.activeDisbursementRoundStart, self.salt.value().as_bytes())
+        let seed: Bytes = common::__puya_client_BeaconAbi::get(AppId(beacon_app), round_start, self.salt.value().as_bytes())
             .submit_ret();
         if seed.len() == 0 {
             logged_assert!(
-                global::round()
-                    >= reward.activeDisbursementRoundStart + BEACON_MAX_WAIT_ROUNDS,
+                global::round() >= round_start + BEACON_MAX_WAIT_ROUNDS,
                 "errBnrd"
             );
             let rewards_app = get_akita_app_list(self.akita_dao().value()).rewards;
-            common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), reward.activeDisbursementID)
+            common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), reward_box.field_activeDisbursementID().get())
                 .submit();
             self.closeRound(rewardID);
             return;
@@ -1658,29 +1673,28 @@ impl StakingPool {
         let (_state, rng_result) = pcg64_random(
             rng_state,
             0,
-            reward.qualifiedStake,
-            reward.winnerCount,
+            qualified_stake,
+            winner_count,
         );
-        reward = self.rewards.get(rewardID);
-        reward.winningTickets = rng_result;
-        reward.vrfFailureCount = 0;
-        self.rewards.set(rewardID, reward);
+        reward_box.field_winningTickets().extend(rng_result);
+        reward_box.field_vrfFailureCount().set(0);
     }
 
     #[puya_sdk::method]
     pub fn disburseRewards(&self, rewardID: u64, iterationAmount: u64) {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
-        let reward = self.rewards.get(rewardID);
-        if reward.phase != DISBURSEMENT_PHASE_PREPARATION {
+        let reward_box = self.rewards.box_at(rewardID);
+        let phase = reward_box.field_phase().get();
+        if phase != DISBURSEMENT_PHASE_PREPARATION {
             logged_assert!(
-                reward.phase == DISBURSEMENT_PHASE_ALLOCATION,
+                phase == DISBURSEMENT_PHASE_ALLOCATION,
                 "errNrtd"
             );
         }
-        if reward.phase == DISBURSEMENT_PHASE_PREPARATION {
+        if phase == DISBURSEMENT_PHASE_PREPARATION {
             self.processPreparationPhase(rewardID, iterationAmount);
         } else {
-            match reward.distribution {
+            match reward_box.field_distribution().get() {
                 DISTRIBUTION_TYPE_PERCENTAGE => {
                     self.createPercentageDisbursement(rewardID, iterationAmount);
                 }
@@ -1691,7 +1705,7 @@ impl StakingPool {
                     self.createEvenDisbursement(rewardID, iterationAmount);
                 }
                 DISTRIBUTION_TYPE_SHUFFLE => {
-                    if reward.winningTickets.len() == 0 {
+                    if reward_box.field_winningTickets().len() == 0 {
                         self.raffle(rewardID);
                     } else {
                         self.createShuffleDisbursement(rewardID, iterationAmount);
@@ -1707,12 +1721,16 @@ impl StakingPool {
     #[puya_sdk::method]
     pub fn finalizeDistribution(&self, rewardID: u64) {
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
-        let reward = self.rewards.get(rewardID);
+        let reward_box = self.rewards.box_at(rewardID);
         logged_assert!(
-            reward.phase == DISBURSEMENT_PHASE_FINALIZATION,
+            reward_box.field_phase().get() == DISBURSEMENT_PHASE_FINALIZATION,
             "errDnrf"
         );
-        self.settleDisbursement(rewardID, reward.activeDisbursementID, reward.expiration);
+        self.settleDisbursement(
+            rewardID,
+            reward_box.field_activeDisbursementID().get(),
+            reward_box.field_expiration().get(),
+        );
         self.closeRound(rewardID);
         self.assertAlgoReservesCovered();
     }
@@ -1727,34 +1745,36 @@ impl StakingPool {
             "errAbrt"
         );
         logged_assert!(self.rewards.exists(rewardID), "errRnfd");
-        let reward = self.rewards.get(rewardID);
+        let reward_box = self.rewards.box_at(rewardID);
+        let phase = reward_box.field_phase().get();
         logged_assert!(
-            reward.phase != DISBURSEMENT_PHASE_IDLE,
+            phase != DISBURSEMENT_PHASE_IDLE,
             "errIdph"
         );
-        if reward.distribution == DISTRIBUTION_TYPE_SHUFFLE
-            && reward.phase == DISBURSEMENT_PHASE_ALLOCATION
+        if reward_box.field_distribution().get() == DISTRIBUTION_TYPE_SHUFFLE
+            && phase == DISBURSEMENT_PHASE_ALLOCATION
             && tx::sender() != dao_wallet_addr
         {
             logged_assert!(
-                global::round() < reward.activeDisbursementRoundStart,
+                global::round() < reward_box.field_activeDisbursementRoundStart().get(),
                 "errAbrt"
             );
         }
-        if reward.activeDisbursementID != 0 && mode != ABORT_LEAVE {
+        let active_id = reward_box.field_activeDisbursementID().get();
+        if active_id != 0 && mode != ABORT_LEAVE {
             let rewards_app = get_akita_app_list(dao).rewards;
             if mode == ABORT_FINALIZE {
                 let title = self.title.value();
                 let rewards_title = title.concat(String::from_str(" - Rewards"));
-                common::__puya_client_RewardsAbi::edit_disbursement(AppId(rewards_app), reward.activeDisbursementID, rewards_title, 0u64, global::latest_timestamp() + reward.expiration, String::empty())
+                common::__puya_client_RewardsAbi::edit_disbursement(AppId(rewards_app), active_id, rewards_title, 0u64, global::latest_timestamp() + reward_box.field_expiration().get(), String::empty())
                     .submit();
-                common::__puya_client_RewardsAbi::finalize_disbursement(AppId(rewards_app), reward.activeDisbursementID)
+                common::__puya_client_RewardsAbi::finalize_disbursement(AppId(rewards_app), active_id)
                     .submit();
                 self.round_rewards
-                    .set(reward.activeDisbursementID, rewardID);
+                    .set(active_id, rewardID);
             } else {
                 logged_assert!(mode == ABORT_CLOSE, "errIdph");
-                common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), reward.activeDisbursementID)
+                common::__puya_client_RewardsAbi::close_disbursement(AppId(rewards_app), active_id)
                     .submit();
             }
         }
@@ -1779,7 +1799,7 @@ impl StakingPool {
             let mut asset = 0u64;
             let mut reward_exists = false;
             if self.rewards.exists(rewardID) {
-                asset = self.rewards.get(rewardID).asset;
+                asset = self.rewards.box_at(rewardID).field_asset().get();
                 reward_exists = true;
             }
             let self_addr = global::current_application_address();
@@ -1839,7 +1859,7 @@ impl StakingPool {
                 },
                 address,
             );
-        } else if self.entries.get(id).legacyCharged {
+        } else if self.entries.box_at(id).field_legacyCharged().get() {
             let wallet = legacy_wallet_of(self.akita_dao().value(), address);
             if wallet.0 != 0 && owns_at_rest_of(self.akita_dao().value(), wallet.0, address) {
                 ctx = (
@@ -1859,9 +1879,7 @@ impl StakingPool {
         let passes: bool = common::__puya_client_GateAbi::check_for(AppId(gate_app), ctx, self.gate_id.value(), entry.gateArgs)
             .submit_ret();
         if !passes {
-            let mut updated = entry;
-            updated.disqualified = true;
-            self.entries.set(id, updated);
+            self.entries.box_at(id).field_disqualified().set(true);
         }
     }
 

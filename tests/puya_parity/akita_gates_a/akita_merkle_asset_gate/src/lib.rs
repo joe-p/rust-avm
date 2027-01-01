@@ -69,8 +69,13 @@ impl MerkleAssetGate {
         logged_assert!(mbrPayment.amount() == self.cost(args), "errIpay");
 
         let id = self.new_registry_id();
-        let info = arc4::decode::<MerkleAssetGateRegistryInfo>(args);
-        self.registry.set(id, info);
+        puya_sdk::assert(args.len() >= 34);
+        puya_sdk::assert(args.extract_u16(32) as u64 == 34);
+        let tail_len = args.len() - 34;
+        puya_sdk::assert(args.extract_u16(34) as u64 + 2 == tail_len);
+        let key = self.registry.box_key(id);
+        let _ = intrinsics::box_del(key);
+        intrinsics::box_put(key, args);
         id
     }
 
@@ -116,7 +121,9 @@ impl MerkleAssetGate {
 
     #[puya_sdk::method(name = "getEntry", readonly)]
     pub fn get_entry(&self, registryID: u64) -> Bytes {
-        arc4::encode(self.registry.get(registryID))
+        let (raw, exists) = intrinsics::box_get(self.registry.box_key(registryID));
+        puya_sdk::assert(exists);
+        raw
     }
 }
 

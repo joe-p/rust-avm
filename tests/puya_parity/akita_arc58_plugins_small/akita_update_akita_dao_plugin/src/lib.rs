@@ -348,7 +348,7 @@ impl UpdateAkitaDAOPlugin {
         let chunk2 = self.boxed_program_chunk(key, 2);
         let chunk3 = self.boxed_program_chunk(key, 3);
         let version = self.child_contract_version.value();
-        let rekey_to = rekey_address(rekeyBack, wallet);
+        let rekey_to = rekey_address_shared(rekeyBack, wallet);
 
         if grow_schema || grow_to > 0 {
             let (current_pages, _) = intrinsics::app_params_extra_program_pages(app_id);
@@ -500,9 +500,10 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
-        itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
+        itxn::field_rekey_to(rekey_address_shared(rekeyBack, wallet));
         itxn::field_application_args(SEL_UPDATE_AKITA_DAO());
-        itxn::field_application_args(newAkitaDAOAppID.0.arc4_encode());
+        // Pass through the already-router-validated ABI argument bytes verbatim.
+        itxn::field_application_args(tx::application_args(4));
         itxn::field_fee(0);
         itxn::submit();
     }
@@ -520,7 +521,7 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
-        itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
+        itxn::field_rekey_to(rekey_address_shared(rekeyBack, wallet));
         itxn::field_application_args(SEL_UPDATE_AKITA_DAO_ESCROW());
         itxn::field_application_args(newEscrow.arc4_encode());
         itxn::field_fee(0);
@@ -535,9 +536,10 @@ impl UpdateAkitaDAOPlugin {
         itxn::field_type_enum(TxnType::ApplicationCall);
         itxn::field_sender(sender);
         itxn::field_application_id(AppId(appId));
-        itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
+        itxn::field_rekey_to(rekey_address_shared(rekeyBack, wallet));
         itxn::field_application_args(SEL_UPDATE_REVOCATION());
-        itxn::field_application_args(app.0.arc4_encode());
+        // Pass through the already-router-validated ABI argument bytes verbatim.
+        itxn::field_application_args(tx::application_args(3));
         itxn::field_fee(0);
         itxn::submit();
     }
@@ -574,7 +576,7 @@ impl UpdateAkitaDAOPlugin {
             itxn::field_sender(sender);
             itxn::field_application_id(factoryAppId);
             itxn::field_rekey_to(if is_last_chunk {
-                rekey_address(rekeyBack, wallet)
+                rekey_address_shared(rekeyBack, wallet)
             } else {
                 Address::zero()
             });

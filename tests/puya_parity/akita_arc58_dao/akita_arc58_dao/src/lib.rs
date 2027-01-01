@@ -6,8 +6,8 @@
 use puya_sdk::arc4::{self, AbiCall, AbiPayment, UInt8};
 use puya_sdk::gtxn::PaymentTxn;
 use puya_sdk::{
-    Address, AppId, Array, BoxMap, Bytes, FixedBytes, GlobalState, String, global, logged_assert,
-    logged_err, tx,
+    Address, AppId, Arc4Codec, Array, BoxMap, Bytes, FixedBytes, GlobalState, String, global, intrinsics,
+    logged_assert, logged_err, tx,
 };
 
 #[path = "../../common.rs"]
@@ -109,10 +109,58 @@ pub struct AkitaDAO {
 
 #[puya_sdk::contract(name = "AkitaDAO")]
 impl AkitaDAO {
+    fn proposal_status(&self, proposalID: u64) -> u8 {
+        self.proposals.box_at(proposalID).field_status().get()
+    }
+
+    fn proposal_creator(&self, proposalID: u64) -> Address {
+        self.proposals.box_at(proposalID).field_creator().get()
+    }
+
+    fn proposal_voting_ts(&self, proposalID: u64) -> u64 {
+        self.proposals.box_at(proposalID).field_votingTs().get()
+    }
+
+    fn proposal_fees_paid(&self, proposalID: u64) -> u64 {
+        self.proposals.box_at(proposalID).field_feesPaid().get()
+    }
+
+    fn proposal_created(&self, proposalID: u64) -> u64 {
+        self.proposals.box_at(proposalID).field_created().get()
+    }
+
+    fn proposal_actions(&self, proposalID: u64) -> Array<ProposalAction> {
+        let b = self.proposals.box_at(proposalID);
+        let offset = b.extract(117, 2).as_u64();
+        let end = b.length_checked();
+        Array::<ProposalAction>::from_bytes_unchecked(b.extract(offset, end - offset))
+    }
+
+    fn set_proposal_status(&self, proposalID: u64, status: u8) {
+        self.proposals.box_at(proposalID).field_status().set(status);
+    }
+
     #[puya_sdk::init]
     pub fn init(&mut self) {
         self.state.set(UInt8::from_u64(DAO_STATE_DRAFT as u64));
         self.version.set(String::empty());
+    }
+
+    fn validate_and_set_global<T: Arc4Codec, K: puya_sdk::StorageKey>(
+        &self,
+        state: GlobalState<T, K>,
+        value: Bytes,
+    ) {
+        T::arc4_validate(value);
+        intrinsics::app_global_put_bytes(state.key(), value);
+    }
+
+    fn raw_settings_global<K: puya_sdk::StorageKey>(
+        state: GlobalState<ProposalSettings, K>,
+    ) -> Bytes {
+        let (raw, exists) = intrinsics::app_global_get_ex_bytes(0, state.key());
+        puya_sdk::assert(exists);
+        raw
     }
 
     // PRIVATE HELPERS ---------------------------------------------------------
@@ -148,8 +196,8 @@ impl AkitaDAO {
 
     fn validEditOrSubmit(&self, proposalID: u64) -> bool {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
-        let p = self.proposals.get(proposalID);
-        p.status == PROPOSAL_STATUS_DRAFT && tx::sender() == p.creator
+        self.proposal_status(proposalID) == PROPOSAL_STATUS_DRAFT
+            && tx::sender() == self.proposal_creator(proposalID)
     }
 
     fn lockedThrough(&self, account: Address, asset: u64, through: u64) -> (u64, u64) {
@@ -178,17 +226,15 @@ impl AkitaDAO {
         )
     }
 
-    fn governanceWeight(&self, account: Address, through: u64) -> (u64, u64) {
+    fn governanceWeight(&self, account: Address, through: u64) -> Bytes {
         let assets = self.akita_assets.value();
         if assets.akta == 0 || assets.bones == 0 {
-            return (0, 0);
+            return Bytes::bzero(16);
         }
         let a = self.lockedThrough(account, assets.akta, through);
         let b = self.lockedThrough(account, assets.bones, through);
-        (
-            if a.0 < b.0 { a.0 } else { b.0 },
-            if a.1 < b.1 { a.1 } else { b.1 },
-        )
+        Bytes::from_u64(if a.0 < b.0 { a.0 } else { b.0 })
+            .concat(Bytes::from_u64(if a.1 < b.1 { a.1 } else { b.1 }))
     }
 
     fn lockedStake(&self) -> u64 {
@@ -246,46 +292,53 @@ impl AkitaDAO {
     }
 
     fn recordUpgradeLease(&self, app: u64, lease: FixedBytes<32>, lastValid: u64) {
-        let mut kept = Array::<UpgradeLease>::new();
+        let box_ref = self.upgrade_leases.box_at(app);
+        let mut count = 0u64;
+        let mut body = Bytes::empty();
         if self.upgrade_leases.exists(app) {
-            let current = self.upgrade_leases.get(app);
+            let len = box_ref.extract(0, 2).as_u64();
             let mut i = 0u64;
-            while i < current.len() {
-                let entry = current.get(i);
-                if entry.lastValid >= global::round() {
-                    kept.push(entry);
+            while i < len {
+                let entry = box_ref.extract(2 + i * 40, 40);
+                if entry.extract_u64(32) >= global::round() {
+                    body = body.concat(entry);
+                    count += 1;
                 }
                 i += 1;
             }
         }
-        kept.push(UpgradeLease { lease, lastValid });
-        self.upgrade_leases.set(app, kept);
+        body = body
+            .concat(lease.as_bytes())
+            .concat(Bytes::from_u64(lastValid));
+        count += 1;
+        let kept = Bytes::from_u64(count)
+            .extract(6, 2)
+            .concat(body);
+        self.upgrade_leases
+            .set(app, Array::<UpgradeLease>::from_bytes_unchecked(kept));
     }
 
-    fn maxSettings(&self, a: ProposalSettings, b: ProposalSettings) -> ProposalSettings {
-        ProposalSettings {
-            fee: if a.fee > b.fee { a.fee } else { b.fee },
-            power: if a.power > b.power { a.power } else { b.power },
-            duration: if a.duration > b.duration {
-                a.duration
-            } else {
-                b.duration
-            },
-            participation: if a.participation > b.participation {
-                a.participation
-            } else {
-                b.participation
-            },
-            approval: if a.approval > b.approval {
-                a.approval
-            } else {
-                b.approval
-            },
-        }
+    #[inline(never)]
+    fn maxSettings(&self, a: Bytes, b: Bytes) -> Bytes {
+        let af = a.extract_u64(0);
+        let bf = b.extract_u64(0);
+        let ap = a.extract_u64(8);
+        let bp = b.extract_u64(8);
+        let ad = a.extract_u64(16);
+        let bd = b.extract_u64(16);
+        let apart = a.extract_u64(24);
+        let bpart = b.extract_u64(24);
+        let aapp = a.extract_u64(32);
+        let bapp = b.extract_u64(32);
+        Bytes::from_u64(if af > bf { af } else { bf })
+            .concat(Bytes::from_u64(if ap > bp { ap } else { bp }))
+            .concat(Bytes::from_u64(if ad > bd { ad } else { bd }))
+            .concat(Bytes::from_u64(if apart > bpart { apart } else { bpart }))
+            .concat(Bytes::from_u64(if aapp > bapp { aapp } else { bapp }))
     }
 
-    fn updateFieldSettings(&self, field: String) -> ProposalSettings {
-        let base = self.update_fields_proposal_settings.value();
+    fn updateFieldSettings(&self, field: String) -> Bytes {
+        let base = Self::raw_settings_global(self.update_fields_proposal_settings);
         let fb = field.as_bytes();
         if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_APP_LIST.as_bytes())
             || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_SOCIAL_APP_LIST.as_bytes())
@@ -295,51 +348,67 @@ impl AkitaDAO {
             || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REVENUE_SPLITS.as_bytes())
             || fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPGRADE_APP_PS.as_bytes())
         {
-            self.maxSettings(base, self.upgrade_app_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.upgrade_app_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_PLUGIN_PS.as_bytes()) {
-            self.maxSettings(base, self.add_plugin_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.add_plugin_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_PLUGIN_PS.as_bytes()) {
-            self.maxSettings(base, self.remove_plugin_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.remove_plugin_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_EXECUTE_PLUGIN_PS.as_bytes()) {
-            self.maxSettings(base, self.remove_execute_plugin_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.remove_execute_plugin_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_ALLOWANCES_PS.as_bytes()) {
-            self.maxSettings(base, self.add_allowances_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.add_allowances_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_ALLOWANCES_PS.as_bytes()) {
-            self.maxSettings(base, self.remove_allowances_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.remove_allowances_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NEW_ESCROW_PS.as_bytes()) {
-            self.maxSettings(base, self.new_escrow_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.new_escrow_proposal_settings),
+            )
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_TOGGLE_ESCROW_LOCK_PS.as_bytes()) {
-            self.maxSettings(base, self.toggle_escrow_lock_proposal_settings.value())
+            self.maxSettings(
+                base,
+                Self::raw_settings_global(self.toggle_escrow_lock_proposal_settings),
+            )
         } else {
             base
         }
     }
 
-    fn votingRules(&self, proposalID: u64, actions: Array<ProposalAction>) -> ProposalTally {
+    fn votingRules(&self, proposalID: u64, actions: Array<ProposalAction>) -> Bytes {
         if self.tallies.exists(proposalID) {
-            return self.tallies.get(proposalID);
+            return intrinsics::box_get(self.tallies.box_key(proposalID)).0;
         }
-        let cost = self.proposalCost(actions);
-        ProposalTally {
-            duration: cost.duration,
-            participation: cost.participation,
-            approval: cost.approval,
-            voteCount: 0,
-            locked: 0,
-            weight: 0,
-        }
+        let cost = self.proposal_cost_bytes(actions);
+        Bytes::from_u64(cost.extract_u64(32))
+            .concat(Bytes::from_u64(cost.extract_u64(40)))
+            .concat(Bytes::from_u64(cost.extract_u64(48)))
+            .concat(Bytes::from_u64(0))
+            .concat(Bytes::from_u64(0))
+            .concat(Bytes::from_u64(0))
     }
 
-    fn tallyVote(
-        &self,
-        votes: ProposalVoteTotals,
-        vote_type: u8,
-        power: u64,
-        add: bool,
-    ) -> ProposalVoteTotals {
-        let mut approvals = votes.approvals;
-        let mut rejections = votes.rejections;
-        let mut abstains = votes.abstains;
+    fn tallyVote(&self, votes: Bytes, vote_type: u8, power: u64, add: bool) -> Bytes {
+        let mut approvals = votes.extract_u64(0);
+        let mut rejections = votes.extract_u64(8);
+        let mut abstains = votes.extract_u64(16);
         if vote_type == PROPOSAL_VOTE_TYPE_APPROVE {
             approvals = if add {
                 approvals + power
@@ -361,11 +430,9 @@ impl AkitaDAO {
         } else {
             logged_err!("errIact");
         }
-        ProposalVoteTotals {
-            approvals,
-            rejections,
-            abstains,
-        }
+        Bytes::from_u64(approvals)
+            .concat(Bytes::from_u64(rejections))
+            .concat(Bytes::from_u64(abstains))
     }
 
     fn createOrUpdateProposal(
@@ -413,7 +480,9 @@ impl AkitaDAO {
             return new_id;
         }
 
-        let (userPower, _) = self.governanceWeight(tx::sender(), global::latest_timestamp() + ONE_WEEK);
+        let userPower = self
+            .governanceWeight(tx::sender(), global::latest_timestamp() + ONE_WEEK)
+            .extract_u64(0);
         logged_assert!(userPower >= powerRequired, "errLpow");
 
         let mut out_id = id;
@@ -422,7 +491,7 @@ impl AkitaDAO {
             out_id = self.newProposalID();
             created = global::latest_timestamp();
         } else {
-            created = self.proposals.get(out_id).created;
+            created = self.proposal_created(out_id);
         }
         self.proposals.set(
             out_id,
@@ -444,54 +513,47 @@ impl AkitaDAO {
         out_id
     }
 
-    fn getProposalSettings(&self, action_type: u8, data: Bytes) -> ProposalSettings {
+    fn getProposalSettings(&self, action_type: u8, data: Bytes) -> Bytes {
         match action_type {
             PROPOSAL_ACTION_TYPE_UPGRADE_APP
             | PROPOSAL_ACTION_TYPE_UPDATE_WALLET
-            | PROPOSAL_ACTION_TYPE_CHANGE_ADMIN => self.upgrade_app_proposal_settings.value(),
-            PROPOSAL_ACTION_TYPE_ADD_PLUGIN | PROPOSAL_ACTION_TYPE_ADD_NAMED_PLUGIN => {
-                let plugin = if action_type == PROPOSAL_ACTION_TYPE_ADD_PLUGIN {
-                    arc4::decode::<ProposalAddPlugin>(data).plugin
-                } else {
-                    arc4::decode::<ProposalAddNamedPlugin>(data).plugin
-                };
-                if plugin == self.plugin_app_list.value().update {
-                    self.maxSettings(
-                        self.add_plugin_proposal_settings.value(),
-                        self.upgrade_app_proposal_settings.value(),
-                    )
-                } else {
-                    self.add_plugin_proposal_settings.value()
-                }
+            | PROPOSAL_ACTION_TYPE_CHANGE_ADMIN => {
+                Self::raw_settings_global(self.upgrade_app_proposal_settings)
             }
             PROPOSAL_ACTION_TYPE_EXECUTE_PLUGIN => {
-                let a = arc4::decode::<ProposalExecutePlugin>(data);
+                arc4::validate_bytes::<ProposalExecutePlugin>(data);
+                let plugin = data.extract_u64(ProposalExecutePlugin::offset_plugin);
+                let escrowStart = data.extract_u16(ProposalExecutePlugin::offset_escrow) as u64;
+                let escrowEnd = data.extract_u16(ProposalExecutePlugin::offset_groups) as u64;
+                let escrow =
+                    String::from_bytes_unchecked(data.substring(escrowStart, escrowEnd).extract_from(2));
                 logged_assert!(
-                    a.plugin != self.plugin_app_list.value().update,
+                    plugin != self.plugin_app_list.value().update,
                     "errIact"
                 );
-                let key = DAOPluginKey {
-                    plugin: a.plugin,
-                    escrow: a.escrow,
-                };
+                let key = DAOPluginKey { plugin, escrow };
                 logged_assert!(self.plugins.exists(key), "errNprp");
-                self.plugins.get(key)
+                intrinsics::box_get(self.plugins.box_key(key)).0
             }
             PROPOSAL_ACTION_TYPE_REMOVE_EXECUTE_PLUGIN => {
-                self.remove_execute_plugin_proposal_settings.value()
+                Self::raw_settings_global(self.remove_execute_plugin_proposal_settings)
             }
             PROPOSAL_ACTION_TYPE_REMOVE_PLUGIN | PROPOSAL_ACTION_TYPE_REMOVE_NAMED_PLUGIN => {
-                self.remove_plugin_proposal_settings.value()
+                Self::raw_settings_global(self.remove_plugin_proposal_settings)
             }
-            PROPOSAL_ACTION_TYPE_ADD_ALLOWANCES => self.add_allowances_proposal_settings.value(),
+            PROPOSAL_ACTION_TYPE_ADD_ALLOWANCES => {
+                Self::raw_settings_global(self.add_allowances_proposal_settings)
+            }
             PROPOSAL_ACTION_TYPE_REMOVE_ALLOWANCES => {
-                self.remove_allowances_proposal_settings.value()
+                Self::raw_settings_global(self.remove_allowances_proposal_settings)
             }
-            PROPOSAL_ACTION_TYPE_NEW_ESCROW => self.new_escrow_proposal_settings.value(),
+            PROPOSAL_ACTION_TYPE_NEW_ESCROW => {
+                Self::raw_settings_global(self.new_escrow_proposal_settings)
+            }
             PROPOSAL_ACTION_TYPE_TOGGLE_ESCROW_LOCK
             | PROPOSAL_ACTION_TYPE_RECLAIM
             | PROPOSAL_ACTION_TYPE_DELETE_ESCROW => {
-                self.toggle_escrow_lock_proposal_settings.value()
+                Self::raw_settings_global(self.toggle_escrow_lock_proposal_settings)
             }
             PROPOSAL_ACTION_TYPE_UPDATE_FIELDS => {
                 let a = arc4::decode::<ProposalUpdateField>(data);
@@ -675,73 +737,84 @@ impl AkitaDAO {
     fn updateField(&self, field: String, value: Bytes) {
         let fb = field.as_bytes();
         if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_CONTENT_POLICY.as_bytes()) {
-            self.content_policy.set(FixedBytes::<36>::from_bytes(value));
+            self.validate_and_set_global::<FixedBytes<36>, _>(self.content_policy, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PROPOSAL_ACTION_LIMIT.as_bytes()) {
             self.proposal_action_limit.set(value.as_u64());
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_MIN_REWARDS_IMPACT.as_bytes()) {
             self.min_rewards_impact.set(value.as_u64());
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_APP_LIST.as_bytes()) {
-            self.akita_app_list
-                .set(arc4::decode::<AkitaAppList>(value));
+            self.validate_and_set_global::<AkitaAppList, _>(self.akita_app_list, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_SOCIAL_APP_LIST.as_bytes()) {
-            self.akita_social_app_list
-                .set(arc4::decode::<AkitaSocialAppList>(value));
+            self.validate_and_set_global::<AkitaSocialAppList, _>(self.akita_social_app_list, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_PLUGIN_APP_LIST.as_bytes()) {
-            self.plugin_app_list
-                .set(arc4::decode::<PluginAppList>(value));
+            self.validate_and_set_global::<PluginAppList, _>(self.plugin_app_list, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_OTHER_APP_LIST.as_bytes()) {
-            self.other_app_list
-                .set(arc4::decode::<OtherAppList>(value));
+            self.validate_and_set_global::<OtherAppList, _>(self.other_app_list, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_WALLET_FEES.as_bytes()) {
-            self.wallet_fees.set(arc4::decode::<WalletFees>(value));
+            self.validate_and_set_global::<WalletFees, _>(self.wallet_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_GUILD_FEES.as_bytes()) {
-            self.guild_fees.set(arc4::decode::<GuildFees>(value));
+            self.validate_and_set_global::<GuildFees, _>(self.guild_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SOCIAL_FEES.as_bytes()) {
-            self.social_fees.set(arc4::decode::<SocialFees>(value));
+            self.validate_and_set_global::<SocialFees, _>(self.social_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_STAKING_FEES.as_bytes()) {
-            self.staking_fees.set(arc4::decode::<StakingFees>(value));
+            self.validate_and_set_global::<StakingFees, _>(self.staking_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SUBSCRIPTION_FEES.as_bytes()) {
-            self.subscription_fees
-                .set(arc4::decode::<SubscriptionFees>(value));
+            self.validate_and_set_global::<SubscriptionFees, _>(self.subscription_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NFT_FEES.as_bytes()) {
-            self.nft_fees.set(arc4::decode::<NFTFees>(value));
+            self.validate_and_set_global::<NFTFees, _>(self.nft_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_SWAP_FEES.as_bytes()) {
-            self.swap_fees.set(arc4::decode::<SwapFees>(value));
+            self.validate_and_set_global::<SwapFees, _>(self.swap_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_INFERENCE_FEES.as_bytes()) {
-            self.inference_fees
-                .set(arc4::decode::<InferenceFees>(value));
+            self.validate_and_set_global::<InferenceFees, _>(self.inference_fees, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_AKITA_ASSETS.as_bytes()) {
-            self.akita_assets.set(arc4::decode::<AkitaAssets>(value));
+            self.validate_and_set_global::<AkitaAssets, _>(self.akita_assets, value);
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPGRADE_APP_PS.as_bytes()) {
-            self.upgrade_app_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.upgrade_app_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_PLUGIN_PS.as_bytes()) {
-            self.add_plugin_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.add_plugin_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_PLUGIN_PS.as_bytes()) {
-            self.remove_plugin_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.remove_plugin_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_ADD_ALLOWANCES_PS.as_bytes()) {
-            self.add_allowances_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.add_allowances_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_ALLOWANCES_PS.as_bytes()) {
-            self.remove_allowances_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.remove_allowances_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_NEW_ESCROW_PS.as_bytes()) {
-            self.new_escrow_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.new_escrow_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REMOVE_EXECUTE_PLUGIN_PS.as_bytes()) {
-            self.remove_execute_plugin_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.remove_execute_plugin_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_TOGGLE_ESCROW_LOCK_PS.as_bytes()) {
-            self.toggle_escrow_lock_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.toggle_escrow_lock_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_UPDATE_FIELDS_PS.as_bytes()) {
-            self.update_fields_proposal_settings
-                .set(arc4::decode::<ProposalSettings>(value));
+            self.validate_and_set_global::<ProposalSettings, _>(
+                self.update_fields_proposal_settings,
+                value,
+            );
         } else if fb == Bytes::from_slice(AKITA_DAO_GS_KEY_REVENUE_SPLITS.as_bytes()) {
-            self.revenue_splits
-                .set(arc4::decode::<Array<Split>>(value));
+            self.validate_and_set_global::<Array<Split>, _>(self.revenue_splits, value);
         }
     }
 
@@ -1005,13 +1078,13 @@ impl AkitaDAO {
         cid: FixedBytes<36>,
         actions: Array<ProposalAction>,
     ) -> u64 {
-        let cost = self.proposalCost(actions);
+        let cost = self.proposal_cost_bytes(actions);
         let mut fee: u64 = 0;
         if self.state.value().as_u64() == DAO_STATE_FULLY_INITIALIZED as u64
             || (self.state.value().as_u64() == DAO_STATE_PARTIALLY_INITIALIZED as u64
                 && tx::sender() != global::creator_address())
         {
-            fee = cost.total;
+            fee = cost.extract_u64(0);
         }
         let sponsor: u64 = if fee > 0 {
             sponsor_cost(payment.sender(), tx::sender())
@@ -1025,7 +1098,7 @@ impl AkitaDAO {
         );
 
         self.validateActions(actions);
-        let id = self.createOrUpdateProposal(0, cid, actions, fee, cost.power);
+        let id = self.createOrUpdateProposal(0, cid, actions, fee, cost.extract_u64(24));
         if sponsor > 0 {
             record_payer(self.proposals.box_key(id), payment.sender(), tx::sender());
         }
@@ -1040,14 +1113,15 @@ impl AkitaDAO {
         actions: Array<ProposalAction>,
     ) {
         logged_assert!(self.validEditOrSubmit(id), "errIpst");
-        let feesPaid = self.proposals.get(id).feesPaid;
-        let cost = self.proposalCost(actions);
-        logged_assert!(cost.total <= feesPaid, "errRpay");
+        let feesPaid = self.proposal_fees_paid(id);
+        let cost = self.proposal_cost_bytes(actions);
+        let total = cost.extract_u64(0);
+        logged_assert!(total <= feesPaid, "errRpay");
         self.validateActions(actions);
-        self.createOrUpdateProposal(id, cid, actions, cost.total, cost.power);
-        if feesPaid > cost.total {
+        self.createOrUpdateProposal(id, cid, actions, total, cost.extract_u64(24));
+        if feesPaid > total {
             let payer = payer_of(self.proposals.box_key(id), tx::sender());
-            let diff = feesPaid - cost.total;
+            let diff = feesPaid - total;
             let receiver = if can_receive_algo(payer, diff) {
                 payer
             } else {
@@ -1066,50 +1140,58 @@ impl AkitaDAO {
         actions: Array<ProposalAction>,
     ) {
         logged_assert!(self.validEditOrSubmit(id), "errIpst");
-        let feesPaid = self.proposals.get(id).feesPaid;
-        let cost = self.proposalCost(actions);
-        logged_assert!(cost.total > feesPaid, "errNpay");
+        let feesPaid = self.proposal_fees_paid(id);
+        let cost = self.proposal_cost_bytes(actions);
+        let total = cost.extract_u64(0);
+        logged_assert!(total > feesPaid, "errNpay");
         logged_assert!(
             payment.sender() == payer_of(self.proposals.box_key(id), tx::sender()),
             "errIpyr"
         );
         logged_assert!(
             payment.receiver() == global::current_application_address()
-                && payment.amount() == cost.total - feesPaid,
+                && payment.amount() == total - feesPaid,
             "errIpay"
         );
         self.validateActions(actions);
-        self.createOrUpdateProposal(id, cid, actions, cost.total, cost.power);
+        self.createOrUpdateProposal(id, cid, actions, total, cost.extract_u64(24));
     }
 
     #[puya_sdk::method(name = "deleteProposal")]
     pub fn deleteProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
-        let p = self.proposals.get(proposalID);
-        let bootstrapLeftover = p.status == PROPOSAL_STATUS_APPROVED && p.votingTs == 0;
+        let status = self.proposal_status(proposalID);
+        let votingTs = self.proposal_voting_ts(proposalID);
+        let creator = self.proposal_creator(proposalID);
+        let feesPaid = self.proposal_fees_paid(proposalID);
+        let actions = self.proposal_actions(proposalID);
+        let bootstrapLeftover = status == PROPOSAL_STATUS_APPROVED && votingTs == 0;
         logged_assert!(
-            p.status == PROPOSAL_STATUS_DRAFT
-                || p.status == PROPOSAL_STATUS_EXECUTED
-                || p.status == PROPOSAL_STATUS_REJECTED
-                || p.status == PROPOSAL_STATUS_INVALID
+            status == PROPOSAL_STATUS_DRAFT
+                || status == PROPOSAL_STATUS_EXECUTED
+                || status == PROPOSAL_STATUS_REJECTED
+                || status == PROPOSAL_STATUS_INVALID
                 || bootstrapLeftover,
             "errIpst"
         );
-        logged_assert!(tx::sender() == p.creator, "errIsnd");
+        logged_assert!(tx::sender() == creator, "errIsnd");
 
-        let mut storage = self.proposalsMbr(p.actions);
+        let mut storage = self.proposalsMbr(actions);
         if self.tallies.exists(proposalID) {
-            logged_assert!(self.tallies.get(proposalID).voteCount == 0, "errVout");
+            logged_assert!(
+                self.tallies.box_at(proposalID).field_voteCount().get() == 0,
+                "errVout"
+            );
             self.tallies.delete(proposalID);
             storage += DAO_PROPOSAL_TALLY_MBR;
         } else {
-            logged_assert!(p.votingTs == 0, "errVout");
+            logged_assert!(votingTs == 0, "errVout");
         }
 
-        let mut refund: u64 = p.feesPaid;
-        if p.status != PROPOSAL_STATUS_DRAFT {
-            refund = if p.feesPaid < storage {
-                p.feesPaid
+        let mut refund: u64 = feesPaid;
+        if status != PROPOSAL_STATUS_DRAFT {
+            refund = if feesPaid < storage {
+                feesPaid
             } else {
                 storage
             };
@@ -1117,7 +1199,7 @@ impl AkitaDAO {
 
         let key = self.proposals.box_key(proposalID);
         self.proposals.delete(proposalID);
-        let (receiver, amount) = release_deposit(key, p.creator, refund);
+        let (receiver, amount) = release_deposit(key, creator, refund);
         if amount > 0 {
             AbiPayment::new(receiver, amount).submit();
         }
@@ -1126,35 +1208,36 @@ impl AkitaDAO {
     #[puya_sdk::method(name = "submitProposal")]
     pub fn submitProposal(&self, proposalID: u64) {
         logged_assert!(self.validEditOrSubmit(proposalID), "errIpst");
-        let mut p = self.proposals.get(proposalID);
-        let cost = self.proposalCost(p.actions);
+        let actions = self.proposal_actions(proposalID);
+        let cost = self.proposal_cost_bytes(actions);
         self.tallies.set(
             proposalID,
             ProposalTally {
-                duration: cost.duration,
-                participation: cost.participation,
-                approval: cost.approval,
+                duration: cost.extract_u64(32),
+                participation: cost.extract_u64(40),
+                approval: cost.extract_u64(48),
                 voteCount: 0,
                 locked: self.lockedStake(),
                 weight: 0,
             },
         );
-        p.votingTs = global::latest_timestamp();
-        p.status = PROPOSAL_STATUS_VOTING;
-        self.proposals.set(proposalID, p);
+        self.proposals
+            .box_at(proposalID)
+            .field_votingTs()
+            .set(global::latest_timestamp());
+        self.set_proposal_status(proposalID, PROPOSAL_STATUS_VOTING);
     }
 
     #[puya_sdk::method(name = "cancelProposal")]
     pub fn cancelProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
-        let mut p = self.proposals.get(proposalID);
         logged_assert!(
-            p.status == PROPOSAL_STATUS_APPROVED && p.votingTs != 0,
+            self.proposal_status(proposalID) == PROPOSAL_STATUS_APPROVED
+                && self.proposal_voting_ts(proposalID) != 0,
             "errIpst"
         );
-        logged_assert!(tx::sender() == p.creator, "errIsnd");
-        p.status = PROPOSAL_STATUS_INVALID;
-        self.proposals.set(proposalID, p);
+        logged_assert!(tx::sender() == self.proposal_creator(proposalID), "errIsnd");
+        self.set_proposal_status(proposalID, PROPOSAL_STATUS_INVALID);
     }
 
     #[puya_sdk::method(name = "voteProposal")]
@@ -1165,14 +1248,14 @@ impl AkitaDAO {
         );
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
 
-        let proposal = self.proposals.get(proposalID);
         logged_assert!(
-            proposal.status == PROPOSAL_STATUS_VOTING,
+            self.proposal_status(proposalID) == PROPOSAL_STATUS_VOTING,
             "errIpst"
         );
 
-        let mut rules = self.votingRules(proposalID, proposal.actions);
-        let votingEnds = proposal.votingTs + rules.duration;
+        let actions = self.proposal_actions(proposalID);
+        let mut rules = self.votingRules(proposalID, actions);
+        let votingEnds = self.proposal_voting_ts(proposalID) + rules.extract_u64(0);
         logged_assert!(
             global::latest_timestamp() <= votingEnds,
             "errVdur"
@@ -1204,11 +1287,19 @@ impl AkitaDAO {
                 self.proposal_votes.delete(key);
                 released = DAO_LEGACY_PROPOSAL_VOTES_MBR;
             } else {
-                rules.voteCount += 1;
+                rules = rules.replace(24, Bytes::from_u64(rules.extract_u64(24) + 1));
             }
         }
 
-        let (record, hasRecord) = self.participation.maybe(tx::sender());
+        let hasRecord = self.participation.exists(tx::sender());
+        let mut counted: u64 = if hasRecord {
+            self.participation
+                .box_at(tx::sender())
+                .field_votes()
+                .get()
+        } else {
+            0
+        };
         if !hasRecord {
             cost += DAO_PARTICIPATION_MBR;
         }
@@ -1222,14 +1313,15 @@ impl AkitaDAO {
             "errIpay"
         );
 
-        let (power, weight) = self.governanceWeight(tx::sender(), votingEnds);
+        let governanceWeight = self.governanceWeight(tx::sender(), votingEnds);
+        let power = governanceWeight.extract_u64(0);
+        let weight = governanceWeight.extract_u64(8);
         logged_assert!(power > 0, "errNpow");
 
-        let votes = self.tallyVote(proposal.votes, previous.r#type, previous.power, false);
+        let proposalVotes = self.proposals.box_at(proposalID).extract(37, 24);
+        let votes = self.tallyVote(proposalVotes, previous.r#type, previous.power, false);
         let new_votes = self.tallyVote(votes, vote, power, true);
-        let mut p = proposal;
-        p.votes = new_votes;
-        self.proposals.set(proposalID, p);
+        self.proposals.box_at(proposalID).replace(37, new_votes);
         self.vote_receipts.set(
             key,
             ProposalVoteReceipt {
@@ -1247,11 +1339,11 @@ impl AkitaDAO {
         }
 
         if self.tallies.exists(proposalID) {
-            rules.weight = rules.weight - previous.weight + weight;
-            self.tallies.set(proposalID, rules);
+            let new_weight = rules.extract_u64(40) - previous.weight + weight;
+            rules = rules.replace(40, Bytes::from_u64(new_weight));
+            self.tallies.box_at(proposalID).replace(0, rules);
         }
 
-        let mut counted: u64 = if hasRecord { record.votes } else { 0 };
         if !revote {
             counted += 1;
         }
@@ -1279,64 +1371,60 @@ impl AkitaDAO {
     #[puya_sdk::method(name = "finalizeProposal")]
     pub fn finalizeProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
-        let proposal = self.proposals.get(proposalID);
-        logged_assert!(
-            proposal.status == PROPOSAL_STATUS_VOTING,
-            "errIpst"
-        );
-        let rules = self.votingRules(proposalID, proposal.actions);
+        let status = self.proposal_status(proposalID);
+        let votes = self.proposals.box_at(proposalID).field_votes().get();
+        let votingTs = self.proposal_voting_ts(proposalID);
+        let actions = self.proposal_actions(proposalID);
+        logged_assert!(status == PROPOSAL_STATUS_VOTING, "errIpst");
+        let rules = self.votingRules(proposalID, actions);
+        let duration = rules.extract_u64(0);
+        let participation = rules.extract_u64(8);
+        let approval = rules.extract_u64(16);
+        let locked = rules.extract_u64(32);
+        let weight = rules.extract_u64(40);
         let tallied = self.tallies.exists(proposalID);
 
-        let mut turnout = rules.weight;
-        let mut denominator = rules.locked;
+        let mut turnout = weight;
+        let mut denominator = locked;
         let live = self.lockedStake();
         if !tallied {
-            turnout = proposal.votes.approvals
-                + proposal.votes.rejections
-                + proposal.votes.abstains;
+            turnout = votes.approvals + votes.rejections + votes.abstains;
             denominator = live;
         } else if live > denominator {
             denominator = live;
         }
-        let quorumAt = calc_percent(denominator, rules.participation);
+        let quorumAt = calc_percent(denominator, participation);
         let passes = turnout >= quorumAt
-            && self.approvalMet(
-                proposal.votes.approvals,
-                proposal.votes.rejections,
-                rules.approval,
-            );
+            && self.approvalMet(votes.approvals, votes.rejections, approval);
 
-        if global::latest_timestamp() <= proposal.votingTs + rules.duration {
+        if global::latest_timestamp() <= votingTs + duration {
             logged_assert!(tallied, "errVdur");
-            let remaining = if live > rules.weight {
-                live - rules.weight
-            } else {
-                0
-            };
+            let remaining = if live > weight { live - weight } else { 0 };
             let decided = if passes {
                 self.approvalMet(
-                    proposal.votes.approvals,
-                    proposal.votes.rejections + remaining,
-                    rules.approval,
+                    votes.approvals,
+                    votes.rejections + remaining,
+                    approval,
                 )
             } else {
-                !(rules.weight + remaining >= quorumAt
+                !(weight + remaining >= quorumAt
                     && self.approvalMet(
-                        proposal.votes.approvals + remaining,
-                        proposal.votes.rejections,
-                        rules.approval,
+                        votes.approvals + remaining,
+                        votes.rejections,
+                        approval,
                     ))
             };
             logged_assert!(decided, "errVdur");
         }
 
-        let mut p = proposal;
-        p.status = if passes {
-            PROPOSAL_STATUS_APPROVED
-        } else {
-            PROPOSAL_STATUS_REJECTED
-        };
-        self.proposals.set(proposalID, p);
+        self.set_proposal_status(
+            proposalID,
+            if passes {
+                PROPOSAL_STATUS_APPROVED
+            } else {
+                PROPOSAL_STATUS_REJECTED
+            },
+        );
     }
 
     fn approvalMet(&self, approvals: u64, rejections: u64, approval: u64) -> bool {
@@ -1352,13 +1440,11 @@ impl AkitaDAO {
     #[puya_sdk::method(name = "executeProposal")]
     pub fn executeProposal(&self, proposalID: u64) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
-        let proposal = self.proposals.get(proposalID);
-        logged_assert!(
-            proposal.status == PROPOSAL_STATUS_APPROVED,
-            "errIpst"
-        );
-        let actions = proposal.actions;
-        let bootstrap = proposal.votingTs == 0;
+        let status = self.proposal_status(proposalID);
+        let actions = self.proposal_actions(proposalID);
+        let votingTs = self.proposal_voting_ts(proposalID);
+        logged_assert!(status == PROPOSAL_STATUS_APPROVED, "errIpst");
+        let bootstrap = votingTs == 0;
         if bootstrap {
             logged_assert!(
                 self.state.value().as_u64() != DAO_STATE_FULLY_INITIALIZED as u64,
@@ -1368,7 +1454,7 @@ impl AkitaDAO {
             let rules = self.votingRules(proposalID, actions);
             logged_assert!(
                 global::latest_timestamp()
-                    <= proposal.votingTs + rules.duration + PROPOSAL_EXECUTION_WINDOW,
+                    <= votingTs + rules.extract_u64(0) + PROPOSAL_EXECUTION_WINDOW,
                 "errPrex"
             );
         }
@@ -1403,21 +1489,29 @@ impl AkitaDAO {
                     );
                 }
                 PROPOSAL_ACTION_TYPE_EXECUTE_PLUGIN => {
-                    let a = arc4::decode::<ProposalExecutePlugin>(data);
+                    arc4::validate_bytes::<ProposalExecutePlugin>(data);
+                    let plugin = data.extract_u64(ProposalExecutePlugin::offset_plugin);
+                    let executionKey = FixedBytes::<32>::from_bytes_unchecked(data.extract(
+                        ProposalExecutePlugin::offset_executionKey,
+                        32,
+                    ));
+                    let groupsStart = data.extract_u16(ProposalExecutePlugin::offset_groups) as u64;
+                    let groups = Array::<FixedBytes<32>>::from_bytes_unchecked(
+                        data.substring(groupsStart, data.len()),
+                    );
+                    let firstValid =
+                        data.extract_u64(ProposalExecutePlugin::offset_firstValid);
+                    let lastValid =
+                        data.extract_u64(ProposalExecutePlugin::offset_lastValid);
                     logged_assert!(
-                        a.plugin != self.plugin_app_list.value().update,
+                        plugin != self.plugin_app_list.value().update,
                         "errIact"
                     );
-                    self.assertFreshLease(a.executionKey);
+                    self.assertFreshLease(executionKey);
                     if bootstrap {
-                        self.trackBootstrapKey(a.executionKey, a.lastValid);
+                        self.trackBootstrapKey(executionKey, lastValid);
                     }
-                    self.newExecution(
-                        a.executionKey,
-                        a.groups,
-                        a.firstValid,
-                        a.lastValid,
-                    );
+                    self.newExecution(executionKey, groups, firstValid, lastValid);
                 }
                 PROPOSAL_ACTION_TYPE_REMOVE_EXECUTE_PLUGIN => {
                     let a = arc4::decode::<ProposalRemoveExecutePlugin>(data);
@@ -1507,15 +1601,13 @@ impl AkitaDAO {
             i += 1;
         }
 
-        let mut p = proposal;
-        p.status = PROPOSAL_STATUS_EXECUTED;
-        self.proposals.set(proposalID, p);
+        self.set_proposal_status(proposalID, PROPOSAL_STATUS_EXECUTED);
     }
 
     #[puya_sdk::method(name = "deleteProposalVotes")]
     pub fn deleteProposalVotes(&self, proposalID: u64, voters: Array<Address>) {
         logged_assert!(self.proposals.exists(proposalID), "errNprp");
-        let status = self.proposals.get(proposalID).status;
+        let status = self.proposal_status(proposalID);
         logged_assert!(
             status == PROPOSAL_STATUS_APPROVED
                 || status == PROPOSAL_STATUS_REJECTED
@@ -1552,9 +1644,9 @@ impl AkitaDAO {
         }
 
         if self.tallies.exists(proposalID) {
-            let mut t = self.tallies.get(proposalID);
-            t.voteCount -= voters.len();
-            self.tallies.set(proposalID, t);
+            let tally = self.tallies.box_at(proposalID);
+            let voteCount = tally.field_voteCount().get();
+            tally.field_voteCount().set(voteCount - voters.len());
         }
     }
 
@@ -1564,8 +1656,7 @@ impl AkitaDAO {
         AbiCall::new(AppId(appId), SEL_FACTORY_COST()).submit_ret()
     }
 
-    #[puya_sdk::method(name = "proposalCost", readonly)]
-    pub fn proposalCost(&self, actions: Array<ProposalAction>) -> ProposalCostInfo {
+    fn proposal_cost_bytes(&self, actions: Array<ProposalAction>) -> Bytes {
         let mut mbr: u64 = self.proposalsMbr(actions);
         let mut info = ProposalCostInfo {
             total: 0,
@@ -1580,13 +1671,7 @@ impl AkitaDAO {
         let mut i = 0u64;
         while i < actions.len() {
             let (action_type, data) = actions.get(i);
-            let settings = self.getProposalSettings(action_type, data);
-            info.total += settings.fee;
-            info.fee += settings.fee;
-
-            if action_type == PROPOSAL_ACTION_TYPE_UPGRADE_APP {
-                mbr += DAO_EXECUTION_MBR + DAO_UPGRADE_LEASE_MBR;
-            } else if action_type == PROPOSAL_ACTION_TYPE_ADD_PLUGIN {
+            let settings = if action_type == PROPOSAL_ACTION_TYPE_ADD_PLUGIN {
                 let a = arc4::decode::<ProposalAddPlugin>(data);
                 if a.useExecutionKey && a.caller == Address::zero() {
                     let escrow = if a.defaultToEscrow {
@@ -1595,6 +1680,14 @@ impl AkitaDAO {
                         a.escrow
                     };
                     mbr += self.pluginsMbr(escrow);
+                }
+                if a.plugin == self.plugin_app_list.value().update {
+                    self.maxSettings(
+                        Self::raw_settings_global(self.add_plugin_proposal_settings),
+                        Self::raw_settings_global(self.upgrade_app_proposal_settings),
+                    )
+                } else {
+                    Self::raw_settings_global(self.add_plugin_proposal_settings)
                 }
             } else if action_type == PROPOSAL_ACTION_TYPE_ADD_NAMED_PLUGIN {
                 let a = arc4::decode::<ProposalAddNamedPlugin>(data);
@@ -1606,19 +1699,40 @@ impl AkitaDAO {
                     };
                     mbr += self.pluginsMbr(escrow);
                 }
+                if a.plugin == self.plugin_app_list.value().update {
+                    self.maxSettings(
+                        Self::raw_settings_global(self.add_plugin_proposal_settings),
+                        Self::raw_settings_global(self.upgrade_app_proposal_settings),
+                    )
+                } else {
+                    Self::raw_settings_global(self.add_plugin_proposal_settings)
+                }
+            } else {
+                self.getProposalSettings(action_type, data)
+            };
+            let fee = settings.extract_u64(0);
+            info.total += fee;
+            info.fee += fee;
+
+            if action_type == PROPOSAL_ACTION_TYPE_UPGRADE_APP {
+                mbr += DAO_EXECUTION_MBR + DAO_UPGRADE_LEASE_MBR;
             }
 
-            if settings.power > info.power {
-                info.power = settings.power;
+            let power = settings.extract_u64(8);
+            if power > info.power {
+                info.power = power;
             }
-            if settings.duration > info.duration {
-                info.duration = settings.duration;
+            let duration = settings.extract_u64(16);
+            if duration > info.duration {
+                info.duration = duration;
             }
-            if settings.participation > info.participation {
-                info.participation = settings.participation;
+            let participation = settings.extract_u64(24);
+            if participation > info.participation {
+                info.participation = participation;
             }
-            if settings.approval > info.approval {
-                info.approval = settings.approval;
+            let approval = settings.extract_u64(32);
+            if approval > info.approval {
+                info.approval = approval;
             }
             i += 1;
         }
@@ -1643,7 +1757,12 @@ impl AkitaDAO {
             info.fee = 0;
         }
 
-        info
+        info.arc4_encode()
+    }
+
+    #[puya_sdk::method(name = "proposalCost", readonly)]
+    pub fn proposalCost(&self, actions: Array<ProposalAction>) -> ProposalCostInfo {
+        ProposalCostInfo::from_bytes_unchecked(self.proposal_cost_bytes(actions))
     }
 
     #[puya_sdk::method(name = "getProposal", readonly)]
@@ -1657,11 +1776,15 @@ impl AkitaDAO {
         if !self.upgrade_leases.exists(app) {
             return false;
         }
-        let entries = self.upgrade_leases.get(app);
+        let box_ref = self.upgrade_leases.box_at(app);
+        let len = box_ref.extract(0, 2).as_u64();
+        let leaseBytes = lease.as_bytes();
         let mut i = 0u64;
-        while i < entries.len() {
-            let entry = entries.get(i);
-            if entry.lease == lease && entry.lastValid >= global::round() {
+        while i < len {
+            let offset = 2 + i * 40;
+            if box_ref.extract(offset, 32) == leaseBytes
+                && box_ref.extract(offset + 32, 8).as_u64() >= global::round()
+            {
                 return true;
             }
             i += 1;

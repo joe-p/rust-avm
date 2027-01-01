@@ -450,7 +450,7 @@ pub struct ConsensusActionSetMinimumApprovals {
 pub struct SubscriptionOffering {
     pub interval: u64,
     pub amount: u64,
-    pub title: String,
+    pub title: arc4::String,
     pub bannerImage: FixedBytes<36>,
     pub highlightMessage: arc4::UInt8,
     pub highlightColor: FixedBytes<3>,
@@ -534,7 +534,6 @@ pub struct SubscriptionInfoWithExistence {
 // Shared helpers
 // ============================================================================
 
-#[inline(always)]
 pub fn payment_matches(
     payment: PaymentTransaction,
     sender: Address,
@@ -544,7 +543,6 @@ pub fn payment_matches(
     payment.sender() == sender && payment.receiver() == receiver && payment.amount() == amount
 }
 
-#[inline(always)]
 pub fn product_at_least(a: u64, b: u64, c: u64, d: u64) -> bool {
     let (ah, al) = ops::mulw(a, b);
     let (ch, cl) = ops::mulw(c, d);
@@ -563,7 +561,6 @@ pub fn validate_settings_base(settings: GuildProposalSettings) {
     );
 }
 
-#[inline(always)]
 pub fn consensus_action_code(data: Bytes) -> u64 {
     puya_sdk::logged_assert!(
         data.len() > 0,
@@ -572,30 +569,29 @@ pub fn consensus_action_code(data: Bytes) -> u64 {
     data.get_byte(0) as u64
 }
 
-#[inline(always)]
 pub fn consensus_action_payload(data: Bytes) -> Bytes {
     data.extract_from(1)
 }
 
-fn read_guild_setting(guild: AppId, key: &[u8]) -> GuildProposalSettings {
+fn read_guild_setting_raw(guild: AppId, key: &[u8]) -> Bytes {
     let (encoded, exists) =
         intrinsics::app_global_get_ex_bytes(guild.0, Bytes::from_slice(key));
     puya_sdk::logged_assert!(exists, "errGset");
-    GuildProposalSettings::arc4_decode(encoded)
+    GuildProposalSettings::arc4_validate(encoded);
+    encoded
 }
 
-pub fn read_guild_settings(guild: AppId) -> Array<GuildProposalSettings> {
-    let mut settings = Array::<GuildProposalSettings>::new();
-    settings.push(read_guild_setting(guild, GS_KEY_UPGRADE_APP_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_ADD_PLUGIN_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_REMOVE_EXECUTION_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_REMOVE_PLUGIN_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_ADD_ALLOWANCES_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_REMOVE_ALLOWANCES_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_NEW_ESCROW_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_TOGGLE_ESCROW_LOCK_PS));
-    settings.push(read_guild_setting(guild, GS_KEY_UPDATE_GUILD_PS));
-    settings
+pub fn read_guild_settings(guild: AppId) -> Bytes {
+    let mut encoded = read_guild_setting_raw(guild, GS_KEY_UPGRADE_APP_PS);
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_ADD_PLUGIN_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_REMOVE_EXECUTION_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_REMOVE_PLUGIN_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_ADD_ALLOWANCES_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_REMOVE_ALLOWANCES_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_NEW_ESCROW_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_TOGGLE_ESCROW_LOCK_PS));
+    encoded = encoded.concat(read_guild_setting_raw(guild, GS_KEY_UPDATE_GUILD_PS));
+    encoded
 }
 
 pub fn meets_requirements(
@@ -900,7 +896,7 @@ pub trait GuildConsensusBase: GuildConsensusState {
         );
     }
 
-    fn guild_settings(&self) -> Array<GuildProposalSettings> {
+    fn guild_settings(&self) -> Bytes {
         read_guild_settings(self.guild().value())
     }
 

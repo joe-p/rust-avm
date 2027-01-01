@@ -373,7 +373,7 @@ pub fn divw(hi: u64, lo: u64, denom: u64) -> u64 {
 }
 
 pub fn calc_percent(a: u64, p: u64) -> u64 {
-    assert(p <= DIVISOR);
+    puya_sdk::assert_msg(p <= DIVISOR, "errIpct");
     let (hi, lo) = ops::mulw(a, p);
     divw(hi, lo, DIVISOR)
 }
@@ -981,10 +981,7 @@ pub fn create_instant_disbursement(
     close_out: bool,
     reclaim_to: Address,
 ) -> (u64, u64) {
-    puya_sdk::logged_assert!(
-        asset != 0 || !close_out,
-        "errNcca"
-    );
+    puya_sdk::assert_msg(asset != 0 || !close_out, "errNcca");
     let rewards_app = get_akita_app_list(dao).rewards;
     let id: u64;
     let mbr = MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR * allocations.len();
@@ -1545,7 +1542,7 @@ pub fn royalties(dao: u64, asset: u64, name: String, proof: Array<FixedBytes<32>
 
 pub fn get_prize_box_owner(dao: u64, prize_box: u64) -> Address {
     let expected_creator = AppId(get_akita_app_list(dao).prizeBox).address();
-    puya_sdk::logged_assert!(AppId(prize_box).creator() == expected_creator, "errNapb");
+    puya_sdk::assert_msg(AppId(prize_box).creator() == expected_creator, "errNapb");
     let raw = app_global_bytes(prize_box, PRIZE_BOX_KEY_OWNER);
     Address::from_bytes_unchecked(raw)
 }

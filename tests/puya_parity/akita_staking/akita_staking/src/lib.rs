@@ -90,33 +90,26 @@ impl Staking {
     // PRIVATE METHODS ----------------------------------------------------------------------
 
     fn updateTotals(&self, asset: u64, r#type: u8, amount: u64, isAdd: bool) {
+        let totals_box = self.totals.box_at(asset);
         if r#type == STAKING_TYPE_HARD {
-            let mut t = self.totals.get(asset);
-            if isAdd {
-                t.escrowed = t.escrowed + amount;
-            } else {
-                t.escrowed = t.escrowed - amount;
-            }
-            self.totals.set(asset, t);
+            let current = totals_box.field_escrowed().get();
+            totals_box
+                .field_escrowed()
+                .set(if isAdd { current + amount } else { current - amount });
         } else if r#type == STAKING_TYPE_LOCK {
-            let mut t = self.totals.get(asset);
-            if isAdd {
-                t.locked = t.locked + amount;
-            } else {
-                t.locked = t.locked - amount;
-            }
-            self.totals.set(asset, t);
+            let current = totals_box.field_locked().get();
+            totals_box
+                .field_locked()
+                .set(if isAdd { current + amount } else { current - amount });
         }
     }
 
     fn updateLiveLockedStake(&self, asset: u64, amount: u64, isAdd: bool) {
-        let mut t = self.totals.get(asset);
-        if isAdd {
-            t.liveLockedStake = t.liveLockedStake + amount;
-        } else {
-            t.liveLockedStake = t.liveLockedStake - amount;
-        }
-        self.totals.set(asset, t);
+        let totals_box = self.totals.box_at(asset);
+        let current = totals_box.field_liveLockedStake().get();
+        totals_box
+            .field_liveLockedStake()
+            .set(if isAdd { current + amount } else { current - amount });
     }
 
     fn calculateUpdatedWeightedAge(&self, info: Stake, newAmount: u64) -> u64 {
@@ -255,12 +248,14 @@ impl Staking {
         let held = self.getHeld(address, asset);
         if app == 0 {
             if self.stakes.exists(softKey) {
-                let info = self.stakes.get(softKey);
-                if held.1 && held.0 >= info.amount {
-                    let age = self.getWeightedAge(info);
-                    totalAmount = totalAmount + info.amount;
+                let stake_box = self.stakes.box_at(softKey);
+                let info_amount = stake_box.field_amount().get();
+                if held.1 && held.0 >= info_amount {
+                    let age = stake_box.field_weightedAge().get()
+                        + (global::latest_timestamp() - stake_box.field_lastUpdate().get());
+                    totalAmount = totalAmount + info_amount;
                     totalWeightedAge = totalWeightedAge
-                        + BigUInt::from_u64(info.amount) * BigUInt::from_u64(age);
+                        + BigUInt::from_u64(info_amount) * BigUInt::from_u64(age);
                 }
             }
         } else if self.app_stakes.exists(appKey) {
@@ -279,11 +274,13 @@ impl Staking {
             r#type: STAKING_TYPE_HARD,
         };
         if self.stakes.exists(hardKey) {
-            let info = self.stakes.get(hardKey);
-            let age = self.getWeightedAge(info);
-            totalAmount = totalAmount + info.amount;
+            let stake_box = self.stakes.box_at(hardKey);
+            let info_amount = stake_box.field_amount().get();
+            let age = stake_box.field_weightedAge().get()
+                + (global::latest_timestamp() - stake_box.field_lastUpdate().get());
+            totalAmount = totalAmount + info_amount;
             totalWeightedAge =
-                totalWeightedAge + BigUInt::from_u64(info.amount) * BigUInt::from_u64(age);
+                totalWeightedAge + BigUInt::from_u64(info_amount) * BigUInt::from_u64(age);
         }
 
         let lockKey = StakeKey {
@@ -292,11 +289,13 @@ impl Staking {
             r#type: STAKING_TYPE_LOCK,
         };
         if self.stakes.exists(lockKey) {
-            let info = self.stakes.get(lockKey);
-            let age = self.getWeightedAge(info);
-            totalAmount = totalAmount + info.amount;
+            let stake_box = self.stakes.box_at(lockKey);
+            let info_amount = stake_box.field_amount().get();
+            let age = stake_box.field_weightedAge().get()
+                + (global::latest_timestamp() - stake_box.field_lastUpdate().get());
+            totalAmount = totalAmount + info_amount;
             totalWeightedAge =
-                totalWeightedAge + BigUInt::from_u64(info.amount) * BigUInt::from_u64(age);
+                totalWeightedAge + BigUInt::from_u64(info_amount) * BigUInt::from_u64(age);
         }
 
         if totalAmount == 0 {
@@ -662,9 +661,9 @@ impl Staking {
         };
         logged_assert!(self.stakes.exists(sk), "errNlck");
 
-        let info = self.stakes.get(sk);
-        let expiration = info.expiration;
-        let amount = info.amount;
+        let stake_box = self.stakes.box_at(sk);
+        let expiration = stake_box.field_expiration().get();
+        let amount = stake_box.field_amount().get();
         logged_assert!(
             r#type != STAKING_TYPE_LOCK || expiration < global::latest_timestamp(),
             "errLock"
@@ -702,14 +701,14 @@ impl Staking {
             return false;
         }
 
-        let mut info = self.stakes.get(sk);
-        if info.expiration == 0 || info.expiration >= global::latest_timestamp() {
+        let stake_box = self.stakes.box_at(sk);
+        let expiration = stake_box.field_expiration().get();
+        if expiration == 0 || expiration >= global::latest_timestamp() {
             return false;
         }
 
-        self.updateLiveLockedStake(asset, info.amount, false);
-        info.expiration = 0;
-        self.stakes.set(sk, info);
+        self.updateLiveLockedStake(asset, stake_box.field_amount().get(), false);
+        stake_box.field_expiration().set(0);
         true
     }
 
@@ -724,7 +723,6 @@ impl Staking {
         logged_assert!(self.heartbeats.exists(hbk), "errHbnf");
 
         let timestamp = global::latest_timestamp();
-        let mut heartbeats = self.heartbeats.get(hbk);
 
         let held = self.getHeld(address, asset).0;
 
@@ -735,7 +733,7 @@ impl Staking {
         };
         let mut hard: u64 = 0;
         if self.stakes.exists(hardStakeKey) {
-            hard = self.stakes.get(hardStakeKey).amount;
+            hard = self.stakes.box_at(hardStakeKey).field_amount().get();
         }
 
         let lockStakeKey = StakeKey {
@@ -745,15 +743,25 @@ impl Staking {
         };
         let mut lock: u64 = 0;
         if self.stakes.exists(lockStakeKey) {
-            lock = self.stakes.get(lockStakeKey).amount;
+            lock = self.stakes.box_at(lockStakeKey).field_amount().get();
         }
 
         let mut i: u64 = 0;
         while i < 4 {
-            if i == 3 || heartbeats.get(i).3 > heartbeats.get(i + 1).3 {
-                let indexToModify = if i == 3 { 0 } else { i + 1 };
-                heartbeats.set(indexToModify, (held, hard, lock, timestamp));
-                self.heartbeats.set(hbk, heartbeats);
+            let hb_time = self
+                .heartbeats
+                .read_at::<(u64, u64, u64, u64)>(hbk, i * 32)
+                .3;
+            if i == 3
+                || hb_time
+                    > self
+                        .heartbeats
+                        .read_at::<(u64, u64, u64, u64)>(hbk, (i + 1) * 32)
+                        .3
+            {
+                let index_to_modify = if i == 3 { 0 } else { i + 1 };
+                self.heartbeats
+                    .write_at(hbk, index_to_modify * 32, (held, hard, lock, timestamp));
                 return;
             }
             i = i + 1;
@@ -770,11 +778,18 @@ impl Staking {
         logged_assert!(self.stakes.exists(sk), "errSnex");
 
         let (balance, optedIn) = self.getHeld(address, asset);
-        let info = self.stakes.get(sk);
-        let valid = optedIn && balance >= info.amount;
+        let stake_box = self.stakes.box_at(sk);
+        let info_amount = stake_box.field_amount().get();
+        let valid = optedIn && balance >= info_amount;
         if !valid {
-            self.stakes
-                .set(sk, self.checkpointStake(info, if optedIn { balance } else { 0 }));
+            let backed = if optedIn { balance } else { 0 };
+            if backed < info_amount {
+                stake_box.field_amount().set(backed);
+                stake_box
+                    .field_lastUpdate()
+                    .set(global::latest_timestamp());
+                stake_box.field_weightedAge().set(0);
+            }
         }
 
         StakeCheck {
@@ -824,12 +839,14 @@ impl Staking {
                     r#type: STAKING_TYPE_SOFT,
                 };
                 logged_assert!(self.stakes.exists(rootKey), "errSnex");
-                let root = self.stakes.get(rootKey);
+                let root_box = self.stakes.box_at(rootKey);
+                let root_amount = root_box.field_amount().get();
                 logged_assert!(
-                    balance >= root.amount && amount <= root.amount,
+                    balance >= root_amount && amount <= root_amount,
                     "errIbal"
                 );
-                inheritedAge = self.getWeightedAge(root);
+                inheritedAge = root_box.field_weightedAge().get()
+                    + (global::latest_timestamp() - root_box.field_lastUpdate().get());
             }
 
             self.app_stakes.set(
@@ -872,23 +889,21 @@ impl Staking {
             };
         }
 
-        let info = self.app_stakes.get(key);
-        let valid = optedIn && balance >= info.amount;
+        let app_stake_box = self.app_stakes.box_at(key);
+        let info_amount = app_stake_box.field_amount().get();
+        let valid = optedIn && balance >= info_amount;
         if !valid {
             let amount = if global::caller_application_id().0 == app {
                 held
             } else {
-                info.amount
+                info_amount
             };
-            self.app_stakes.set(
-                key,
-                AppStake {
-                    amount,
-                    lastUpdate: global::latest_timestamp(),
-                    weightedAge: 0,
-                    inheritedAge: 0,
-                },
-            );
+            app_stake_box.field_amount().set(amount);
+            app_stake_box
+                .field_lastUpdate()
+                .set(global::latest_timestamp());
+            app_stake_box.field_weightedAge().set(0);
+            app_stake_box.field_inheritedAge().set(0);
         }
         StakeCheck {
             valid,
@@ -1072,7 +1087,7 @@ impl Staking {
         if !self.stakes.exists(sk) {
             return 0;
         }
-        let expiration = self.stakes.get(sk).expiration;
+        let expiration = self.stakes.box_at(sk).field_expiration().get();
         if global::latest_timestamp() >= expiration {
             return 0;
         }
@@ -1087,7 +1102,7 @@ impl Staking {
             r#type: STAKING_TYPE_LOCK,
         };
         logged_assert!(self.stakes.exists(sk), "errNlck");
-        let expiration = self.stakes.get(sk).expiration;
+        let expiration = self.stakes.box_at(sk).field_expiration().get();
         logged_assert!(global::latest_timestamp() < expiration, "errLock");
         expiration - global::latest_timestamp()
     }
@@ -1122,7 +1137,7 @@ impl Staking {
         };
         logged_assert!(self.stakes.exists(sk), "errSnex");
 
-        let amount = self.stakes.get(sk).amount;
+        let amount = self.stakes.box_at(sk).field_amount().get();
         if asset == 0 {
             let held = self.getHeld(address, asset).0;
             return StakeCheck {
@@ -1216,12 +1231,12 @@ impl Staking {
 
         let mut hard: u64 = 0;
         if self.stakes.exists(sk) {
-            hard = self.stakes.get(sk).amount;
+            hard = self.stakes.box_at(sk).field_amount().get();
         }
 
         let mut lock: u64 = 0;
         if self.stakes.exists(lk) {
-            lock = self.stakes.get(lk).amount;
+            lock = self.stakes.box_at(lk).field_amount().get();
         }
 
         Escrow { hard, lock }

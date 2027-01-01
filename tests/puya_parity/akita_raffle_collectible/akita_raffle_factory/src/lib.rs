@@ -124,10 +124,10 @@ impl RaffleFactory {
         let childAppMBR: u64 =
             global::min_balance() + optinMBR + disbursementMBR;
         let weightsMBR: u64 = WEIGHTS_MBR;
-        let fees = get_nft_fees(self.akita_dao().get());
+        let raffle_creation_fee = get_nft_fees_field::<88>(self.akita_dao().get());
 
         let clear_len = RaffleChild::CLEAR_STATE_PROGRAM_LEN;
-        let totalMBR: u64 = fees.raffleCreationFee
+        let totalMBR: u64 = raffle_creation_fee
             + self.child_pages_mbr(clear_len)
             + (GLOBAL_STATE_KEY_UINT_COST * RaffleChild::GLOBAL_UINTS)
             + (GLOBAL_STATE_KEY_BYTES_COST * RaffleChild::GLOBAL_BYTES)
@@ -175,7 +175,7 @@ impl RaffleFactory {
         let disbursementMBR = costs.0;
         let weightsMBR = costs.1;
         let totalMBR = costs.2;
-        let fees = get_nft_fees(self.akita_dao().get());
+        let raffle_creation_fee = get_nft_fees_field::<88>(self.akita_dao().get());
 
         logged_assert!(
             payment.receiver() == global::current_application_address(),
@@ -184,7 +184,7 @@ impl RaffleFactory {
         logged_assert!(payment.amount() == totalMBR, "errIpay");
 
         let escrow_app = self.akita_dao_escrow().get().app;
-        AbiPayment::new(app_address_of(escrow_app), fees.raffleCreationFee).submit();
+        AbiPayment::new(app_address_of(escrow_app), raffle_creation_fee).submit();
 
         let clearProgram = Bytes::from_slice(RaffleChild::CLEAR_STATE_PROGRAM);
         let tail = (self.akita_dao_escrow().get(), sellerReferrer);
@@ -278,7 +278,7 @@ impl RaffleFactory {
         wallet: u64,
     ) -> u64 {
         let dao = self.akita_dao().get();
-        let sellerReferrer = principal_of(dao, wallet).referrer;
+        let sellerReferrer = principal_referrer_of(dao, wallet);
         assert_safe_asset_transfer(assetXfer, tx::sender());
         logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
@@ -334,7 +334,7 @@ impl RaffleFactory {
         wallet: u64,
     ) -> u64 {
         let dao = self.akita_dao().get();
-        let sellerReferrer = principal_of(dao, wallet).referrer;
+        let sellerReferrer = principal_referrer_of(dao, wallet);
         logged_assert!(
             prizeBoxTransferTxn.app_args(0) == puya_sdk::arc4::method_selector(<AkitaRaffleFactoryAbiMarker as AkitaRaffleFactoryAbi>::transfer)
                 && prizeBoxTransferTxn.on_completion() == OnCompletion::NoOp as u64,

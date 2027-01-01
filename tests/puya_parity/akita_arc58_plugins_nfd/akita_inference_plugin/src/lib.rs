@@ -106,7 +106,12 @@ impl InferencePlugin {
                 .next(AbiPayment::new(network_addr, maxPrice).sender(sender))
                 .call(
                     AbiCall::new(network, SEL_INF_NETWORK_OPEN())
-                        .args((provider, asset, request, wallet.0))
+                        .args((
+                            RawAbiArg(puya_sdk::tx::application_args(4)),
+                            RawAbiArg(puya_sdk::tx::application_args(5)),
+                            request,
+                            RawAbiArg(puya_sdk::tx::application_args(1)),
+                        ))
                         .sender(sender)
                         .rekey_to(rekey),
                 )
@@ -118,7 +123,12 @@ impl InferencePlugin {
                 .next(AbiAssetTransfer::new(AssetId(asset), network_addr, maxPrice).sender(sender))
                 .call(
                     AbiCall::new(network, SEL_INF_NETWORK_OPEN())
-                        .args((provider, asset, request, wallet.0))
+                        .args((
+                            RawAbiArg(puya_sdk::tx::application_args(4)),
+                            RawAbiArg(puya_sdk::tx::application_args(5)),
+                            request,
+                            RawAbiArg(puya_sdk::tx::application_args(1)),
+                        ))
                         .sender(sender)
                         .rekey_to(rekey),
                 )
@@ -147,12 +157,20 @@ impl InferencePlugin {
             puya_sdk::logged_assert!(maxPrice <= policy.maxPrice, "errIpcp");
         }
         let sender = get_controlled_spending_account(wallet);
+        let _ = (pool, subscription);
         AbiPayment::new(network.address(), INFERENCE_TICKET_MBR)
             .sender(sender)
             .begin_group()
             .call(
                 AbiCall::new(network, SEL_INF_NETWORK_OPEN_POOLED())
-                    .args((pool, provider, maxPrice, request, subscription, wallet.0))
+                    .args((
+                        RawAbiArg(puya_sdk::tx::application_args(4)),
+                        RawAbiArg(puya_sdk::tx::application_args(5)),
+                        RawAbiArg(puya_sdk::tx::application_args(6)),
+                        request,
+                        RawAbiArg(puya_sdk::tx::application_args(8)),
+                        RawAbiArg(puya_sdk::tx::application_args(1)),
+                    ))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
             )
@@ -174,8 +192,9 @@ impl InferencePlugin {
             SEL_INF_NETWORK_SET_SETTINGS(),
             sender,
             rekey_address(rekeyBack, wallet),
-            (settings,),
+            (RawAbiArg(puya_sdk::tx::application_args(4)),),
         );
+        let _ = settings;
     }
 
     #[puya_sdk::method(name = "setPaymentAsset")]
@@ -196,11 +215,15 @@ impl InferencePlugin {
             .begin_group()
             .call(
                 AbiCall::new(network, SEL_INF_NETWORK_SET_PAYMENT_ASSET())
-                    .args((asset, allowed))
+                    .args((
+                        RawAbiArg(puya_sdk::tx::application_args(4)),
+                        RawAbiArg(puya_sdk::tx::application_args(5)),
+                    ))
                     .sender(sender)
                     .rekey_to(rekey_address(rekeyBack, wallet)),
             )
             .submit();
+        let _ = (asset, allowed);
     }
 
     #[puya_sdk::method(name = "setProviderStatus")]
@@ -219,8 +242,12 @@ impl InferencePlugin {
             SEL_INF_NETWORK_SET_PROVIDER_STATUS(),
             sender,
             rekey_address(rekeyBack, wallet),
-            (provider, status),
+            (
+                RawAbiArg(puya_sdk::tx::application_args(4)),
+                RawAbiArg(puya_sdk::tx::application_args(5)),
+            ),
         );
+        let _ = (provider, status);
     }
 
     #[puya_sdk::method]
@@ -240,8 +267,13 @@ impl InferencePlugin {
             SEL_INF_NETWORK_SLASH(),
             sender,
             rekey_address(rekeyBack, wallet),
-            (provider, amount, receiver),
+            (
+                RawAbiArg(puya_sdk::tx::application_args(4)),
+                RawAbiArg(puya_sdk::tx::application_args(5)),
+                receiver,
+            ),
         );
+        let _ = (provider, amount);
     }
 
     #[puya_sdk::method(name = "setAdmin")]

@@ -551,14 +551,13 @@ impl Raffle {
         self.akita_dao().set(akitaDAO);
         self.akita_dao_escrow().set(akitaDAOEscrow);
 
-        let fees = get_nft_fees(akitaDAO);
         self.marketplace_royalties
-            .set(fees.raffleComposablePercentage);
+            .set(get_nft_fees_field::<112>(akitaDAO));
         let impact = get_user_impact(akitaDAO, seller);
         self.akita_royalty.set(impact_range(
             impact,
-            fees.raffleSaleImpactTaxMin,
-            fees.raffleSaleImpactTaxMax,
+            get_nft_fees_field::<96>(akitaDAO),
+            get_nft_fees_field::<104>(akitaDAO),
         ));
         self.salt.set(tx::tx_id());
         self.find_winner_cursors.set(FindWinnerCursors { index: 0, amountIndex: 1 });
@@ -848,7 +847,7 @@ impl Raffle {
             global::round() >= self.raffle_round.get() + BEACON_LAG_ROUNDS,
             "errNetm"
         );
-        let vrf_beacon = get_other_app_list(self.akita_dao().get()).vrfBeacon;
+        let vrf_beacon = get_other_app_list_field::<0>(self.akita_dao().get());
         let seed: Bytes = __puya_client_AkitaRaffleAbi::get(AppId(vrf_beacon), self.raffle_round.get(), self.salt.get()).submit_ret();
         if seed.len() == 0 {
             logged_assert!(

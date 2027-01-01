@@ -238,12 +238,26 @@ pub fn get_akita_app_list(akita_dao: u64) -> AkitaAppList {
     AkitaAppList::arc4_decode(app_global_bytes(akita_dao, GS_KEY_AKITA_APP_LIST))
 }
 
+/// Extract a single `u64` field from the DAO `aal` app list, preserving the
+/// strict 96-byte payload length check from the full `AkitaAppList` decode.
+pub fn get_akita_app_list_field<const OFFSET: u64>(akita_dao: u64) -> u64 {
+    let bytes = app_global_bytes(akita_dao, GS_KEY_AKITA_APP_LIST);
+    assert(bytes.len() == 96);
+    bytes.extract_u64(OFFSET)
+}
+
 pub fn get_plugin_app_list(akita_dao: u64) -> PluginAppList {
     PluginAppList::arc4_decode(app_global_bytes(akita_dao, GS_KEY_PLUGIN_APP_LIST))
 }
 
 pub fn get_other_app_list(akita_dao: u64) -> OtherAppList {
     OtherAppList::arc4_decode(app_global_bytes(akita_dao, GS_KEY_OTHER_APP_LIST))
+}
+
+pub fn get_other_app_list_field<const OFFSET: u64>(akita_dao: u64) -> u64 {
+    let bytes = app_global_bytes(akita_dao, GS_KEY_OTHER_APP_LIST);
+    assert(bytes.len() == 56);
+    bytes.extract_u64(OFFSET)
 }
 
 pub fn require_akita_dao_wallet(akita_dao: u64) {
@@ -424,7 +438,7 @@ pub fn plugin_principal(wallet: u64, wallet_factory: u64) -> Principal {
 }
 
 pub fn plugin_principal_of(akita_dao: u64, wallet: u64) -> Principal {
-    plugin_principal(wallet, get_akita_app_list(akita_dao).wallet)
+    plugin_principal(wallet, get_akita_app_list_field::<88>(akita_dao))
 }
 
 #[inline(always)]
@@ -443,8 +457,8 @@ pub fn ESCROW_GET_SELECTOR() -> puya_sdk::Bytes {
 }
 
 pub fn legacy_wallet_of(akita_dao: u64, address: Address) -> u64 {
-    let escrow_factory = get_other_app_list(akita_dao).escrow;
-    let wallet_factory = get_akita_app_list(akita_dao).wallet;
+    let escrow_factory = get_other_app_list_field::<24>(akita_dao);
+    let wallet_factory = get_akita_app_list_field::<88>(akita_dao);
 
     begin_app_call(None, escrow_factory, None);
     app_arg_bytes(ESCROW_GET_SELECTOR());

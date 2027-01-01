@@ -12,11 +12,9 @@ use puya_sdk::{
     Arc4Codec,
     Array,
     AssetId,
-    BoxMap,
     Bytes,
     GlobalState,
     global,
-    intrinsics,
     ops,
 };
 
@@ -79,10 +77,13 @@ impl LockedTokenGuildConsensus {
 
     fn validate_guild_settings(&self) {
         let settings = self.guild_settings();
-        let mut i = 0u64;
-        while i < settings.len() {
-            self.validate_settings(settings.get(i));
-            i += 1;
+        let mut offset = 0u64;
+        let len = settings.len();
+        while offset < len {
+            self.validate_settings(GuildProposalSettings::arc4_decode_unchecked(
+                settings.extract(offset, 48),
+            ));
+            offset += 48;
         }
     }
 
@@ -141,8 +142,9 @@ impl LockedTokenGuildConsensus {
             result.participation == 0,
             "errGset"
         );
-        if self.minimum_approvals.value() > result.minimumApprovals {
-            result.minimumApprovals = self.minimum_approvals.value();
+        let minimum_approvals = self.minimum_approvals.value();
+        if minimum_approvals > result.minimumApprovals {
+            result.minimumApprovals = minimum_approvals;
         }
         result
     }
@@ -169,8 +171,9 @@ impl LockedTokenGuildConsensus {
             asset.0 > 0 && asset.total() > 0,
             "errGast"
         );
+        let decimals = asset.decimals();
         puya_sdk::logged_assert!(
-            asset.decimals() <= MAX_LOCKED_TOKEN_DECIMALS,
+            decimals <= MAX_LOCKED_TOKEN_DECIMALS,
             "errGast"
         );
         puya_sdk::logged_assert!(
@@ -179,7 +182,7 @@ impl LockedTokenGuildConsensus {
         );
         self.staking.set(staking);
         self.voting_asset.set(asset);
-        self.voting_unit.set(ops::exp(10, asset.decimals()));
+        self.voting_unit.set(ops::exp(10, decimals));
         self.minimum_approvals.set(minimumApprovals);
     }
 
@@ -196,15 +199,6 @@ impl LockedTokenGuildConsensus {
             return 0;
         }
         puya_sdk::logged_err!("errGcac");
-    }
-
-    fn proposal_voting_end(&self, proposalID: u64) -> u64 {
-        self.require_guild();
-        puya_sdk::logged_assert!(
-            self.ballots().exists(proposalID),
-            "errGprp"
-        );
-        self.ballots().get(proposalID).votingEnd
     }
 
     // READ ONLY METHODS ----------------------------------------------------------------------------
@@ -268,13 +262,21 @@ impl LockedTokenGuildConsensus {
         evidence: Bytes,
     ) {
         let _ = evidence;
-        let votingEnd = self.proposal_voting_end(proposalID);
-        self.vote_with_power(
+        self.require_guild();
+        puya_sdk::logged_assert!(
+            self.ballots().exists(proposalID),
+            "errGprp"
+        );
+        let voting_end = self.ballots().get(proposalID).votingEnd;
+        record_vote_impl(
+            self.guild().value(),
+            self.ballots(),
+            self.votes(),
             mbrPayment,
             voter,
             proposalID,
             vote,
-            self.locked_power(voter, votingEnd),
+            self.locked_power(voter, voting_end),
         );
     }
 
@@ -345,7 +347,7 @@ impl LockedTokenGuildConsensus {
             ),
             "errGpay"
         );
-        let minimumApprovals = <ConsensusActionSetMinimumApprovals as Arc4Codec>::arc4_decode(
+        let minimumApprovals = arc4::decode_unchecked::<ConsensusActionSetMinimumApprovals>(
             consensus_action_payload(data),
         )
         .minimumApprovals;

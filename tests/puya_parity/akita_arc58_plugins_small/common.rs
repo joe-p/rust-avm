@@ -37,7 +37,6 @@ pub fn get_spending_account(wallet: AppId) -> Address {
 }
 
 /// `getControlledSpendingAccount(wallet)` — asserts the spending account is rekeyed to this app.
-#[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
     puya_sdk::logged_assert!(
@@ -50,6 +49,14 @@ pub fn get_controlled_spending_account(wallet: AppId) -> Address {
 /// `rekeyAddress(rekeyBack, wallet)`.
 #[inline(always)]
 pub fn rekey_address(rekey_back: bool, wallet: AppId) -> Address {
+    if !rekey_back {
+        return Address::zero();
+    }
+    wallet.address()
+}
+
+/// Outlined `rekeyAddress` variant for contracts with several callsites.
+pub fn rekey_address_shared(rekey_back: bool, wallet: AppId) -> Address {
     if !rekey_back {
         return Address::zero();
     }
@@ -72,13 +79,11 @@ pub fn rekey_back_if_necessary(rekey_back: bool, wallet: AppId) {
 }
 
 /// `op.AppParams.getAddress(appId)` (remote application address).
-#[inline(always)]
 pub fn app_address(app_id: u64) -> Address {
     AppId(app_id).address()
 }
 
 /// `op.sha512_256('appID' || itob(appId))`.
-#[inline(always)]
 pub fn app_address_computed(app_id: u64) -> Address {
     Address::from_bytes_unchecked(crypto::sha512_256(
         Bytes::from_slice(b"appID").concat(intrinsics::itob(app_id)),
@@ -86,7 +91,6 @@ pub fn app_address_computed(app_id: u64) -> Address {
 }
 
 /// `authAddrOf(account)` — ignores the exists flag (zero address when unfunded).
-#[inline(always)]
 pub fn auth_addr_of(account: Address) -> Address {
     intrinsics::acct_params_auth_addr(account).0
 }

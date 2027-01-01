@@ -230,7 +230,7 @@ pub struct ModeratorActivityGateRegistryInfo {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MerkleAddressGateRegistryInfo {
     pub creator: Address,
-    pub name: String,
+    pub name: arc4::String,
 }
 
 #[puya_sdk::arc4_struct]
@@ -238,7 +238,7 @@ pub struct MerkleAddressGateRegistryInfo {
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct MerkleAssetGateRegistryInfo {
     pub creator: Address,
-    pub name: String,
+    pub name: arc4::String,
 }
 
 #[puya_sdk::arc4_struct]

@@ -4,7 +4,7 @@
 #![no_std]
 #![allow(non_snake_case)]
 
-use puya_sdk::arc4::{AbiAssetTransfer, AbiPayment};
+use puya_sdk::arc4::{self, AbiAssetTransfer, AbiPayment};
 use puya_sdk::gtxn::{AppCallTxn, AssetTransferTxn, PaymentTxn, TransactionBase};
 use puya_sdk::{
     Address,
@@ -91,19 +91,18 @@ impl Subscriptions {
     }
 
     fn incrementStreakOnPayment(&self, key: SubscriptionKey) {
-        let sub = self.subscriptions.get(key);
-        let current_window_start = self.getLatestWindowStart(sub.startDate, sub.interval);
-        let last_window_start = self.getPreviousWindowStart(current_window_start, sub.interval);
-        if sub.lastPayment < last_window_start {
-            let mut updated = sub;
-            updated.streak = 1;
-            self.subscriptions.set(key, updated);
+        let sub = self.subscriptions.box_at(key);
+        let startDate = sub.field_startDate().get();
+        let interval = sub.field_interval().get();
+        let lastPayment = sub.field_lastPayment().get();
+        let current_window_start = self.getLatestWindowStart(startDate, interval);
+        let last_window_start = self.getPreviousWindowStart(current_window_start, interval);
+        if lastPayment < last_window_start {
+            sub.field_streak().set(1);
             return;
         }
-        if sub.lastPayment < current_window_start {
-            let mut updated = sub;
-            updated.streak = sub.streak + 1;
-            self.subscriptions.set(key, updated);
+        if lastPayment < current_window_start {
+            sub.field_streak().set(sub.field_streak().get() + 1);
         }
     }
 
@@ -122,17 +121,19 @@ impl Subscriptions {
     }
 
     fn getAmounts(&self, amount: u64) -> Amounts {
-        let fees = get_subscription_fees(self.akita_dao().value());
+        let dao = self.akita_dao().value();
+        let payment_percentage = subscription_payment_percentage(dao);
         let mut akita_fee: u64 = 0;
-        if fees.paymentPercentage > 0 {
-            akita_fee = calc_percent(amount, fees.paymentPercentage);
+        if payment_percentage > 0 {
+            akita_fee = calc_percent(amount, payment_percentage);
             if akita_fee == 0 && amount > 0 {
                 akita_fee = 2;
             }
         }
+        let trigger_percentage = subscription_trigger_percentage(dao);
         let mut trigger_fee: u64 = 0;
-        if fees.triggerPercentage > 0 {
-            trigger_fee = calc_percent(amount, fees.triggerPercentage);
+        if trigger_percentage > 0 {
+            trigger_fee = calc_percent(amount, trigger_percentage);
             if trigger_fee == 0 && amount > 0 {
                 trigger_fee = 1;
             }
@@ -203,19 +204,20 @@ impl Subscriptions {
                 self.services.exists(box_key),
                 "errSdne"
             );
-            let service = self.services.get(box_key);
+            let service = self.services.box_at(box_key);
             puya_sdk::logged_assert!(
-                service.status == SERVICE_STATUS_ACTIVE,
+                service.field_status().get() == SERVICE_STATUS_ACTIVE,
                 "errSnac"
             );
-            puya_sdk::logged_assert!(service.asset == asset, "errAsam");
-            amount = service.amount;
-            interval = service.interval;
-            gateID = service.gateID;
-            if service.payoutAddress != global::zero_address() {
-                payout_target = service.payoutAddress;
+            puya_sdk::logged_assert!(service.field_asset().get() == asset, "errAsam");
+            amount = service.field_amount().get();
+            interval = service.field_interval().get();
+            gateID = service.field_gateID().get();
+            let payoutAddress = service.field_payoutAddress().get();
+            if payoutAddress != global::zero_address() {
+                payout_target = payoutAddress;
             }
-            if service.passes > 0 {
+            if service.field_passes().get() > 0 {
                 mbr_amount += costs.passes;
             }
         }
@@ -325,7 +327,7 @@ impl Subscriptions {
                 id: sub.serviceID,
             };
             if !self.services.exists(service_key)
-                || self.services.get(service_key).status == SERVICE_STATUS_SHUTDOWN
+                || self.services.box_at(service_key).field_status().get() == SERVICE_STATUS_SHUTDOWN
             {
                 return false;
             }
@@ -394,7 +396,7 @@ impl Subscriptions {
             self.services.exists(service_key),
             "errSdne"
         );
-        let gateID = self.services.get(service_key).gateID;
+        let gateID = self.services.box_at(service_key).field_gateID().get();
         if !gated {
             puya_sdk::logged_assert!(gateID == 0, "errHgte");
         }
@@ -479,7 +481,7 @@ impl Subscriptions {
             self.services.exists(service_key),
             "errSdne"
         );
-        self.services.get(service_key).gateID
+        self.services.box_at(service_key).field_gateID().get()
     }
 
     fn triggerCtx(&self, key: SubscriptionKey, p: Principal) -> GateCtx {
@@ -522,7 +524,7 @@ impl Subscriptions {
                 id: sub.serviceID,
             };
             if self.services.exists(service_key) {
-                let payout_address = self.services.get(service_key).payoutAddress;
+                let payout_address = self.services.box_at(service_key).field_payoutAddress().get();
                 if payout_address != global::zero_address() {
                     payout_target = payout_address;
                 }
@@ -541,10 +543,9 @@ impl Subscriptions {
             AbiPayment::new(payout_target, amounts.leftOver).submit();
         }
         self.incrementStreakOnPayment(key);
-        let mut updated = self.subscriptions.get(key);
-        updated.escrowed = updated.escrowed - sub.amount;
-        updated.lastPayment = global::latest_timestamp();
-        self.subscriptions.set(key, updated);
+        let boxed = self.subscriptions.box_at(key);
+        boxed.field_escrowed().set(boxed.field_escrowed().get() - sub.amount);
+        boxed.field_lastPayment().set(global::latest_timestamp());
     }
 
     fn newServiceImpl(
@@ -577,7 +578,7 @@ impl Subscriptions {
         );
 
         let dao = self.akita_dao().value();
-        let service_creation_fee = get_subscription_fees(dao).serviceCreationFee;
+        let service_creation_fee = subscription_service_creation_fee(dao);
         let costs = self.mbr();
         let mut required_amount = service_creation_fee + costs.services;
         if needs_services_list_box_mbr {
@@ -613,8 +614,8 @@ impl Subscriptions {
                 passes,
                 gateID,
                 payoutAddress,
-                title,
-                description: String::empty(),
+                title: arc4::String::from_native(title),
+                description: arc4::String::empty(),
                 bannerImage,
                 highlightMessage,
                 highlightColor,
@@ -626,7 +627,7 @@ impl Subscriptions {
 
     fn serviceCost(&self, referrer: Address) -> u64 {
         let dao = self.akita_dao().value();
-        let service_creation_fee = get_subscription_fees(dao).serviceCreationFee;
+        let service_creation_fee = subscription_service_creation_fee(dao);
         let costs = self.mbr();
         let mut required_amount = service_creation_fee + costs.services;
         if !self.serviceslist.exists(tx::sender()) {
@@ -648,9 +649,9 @@ impl Subscriptions {
                 self.services.exists(box_key),
                 "errSdne"
             );
-            let service = self.services.get(box_key);
-            gateID = service.gateID;
-            if service.passes > 0 {
+            let service = self.services.box_at(box_key);
+            gateID = service.field_gateID().get();
+            if service.field_passes().get() > 0 {
                 mbr_amount += costs.passes;
             }
         }
@@ -750,13 +751,13 @@ impl Subscriptions {
             "errBdln"
         );
         let service = self.services.get(key);
-        let mut desc_bytes = service.description.as_bytes();
+        let mut desc_bytes = service.description.native().as_bytes();
         puya_sdk::logged_assert!(offset <= desc_bytes.len(), "errBofs");
         if offset < desc_bytes.len() {
             desc_bytes = desc_bytes.extract(0, offset);
         }
         let mut updated = service;
-        updated.description = String::from_bytes_unchecked(desc_bytes.concat(data));
+        updated.description = arc4::String::from_native(String::from_bytes_unchecked(desc_bytes.concat(data)));
         self.services.set(key, updated);
     }
 
@@ -775,7 +776,7 @@ impl Subscriptions {
             "errTtlg"
         );
         let mut service = self.services.get(key);
-        service.title = title;
+        service.title = arc4::String::from_native(title);
         self.services.set(key, service);
     }
 
@@ -794,10 +795,9 @@ impl Subscriptions {
             self.services.exists(key),
             "errSdne"
         );
-        let mut service = self.services.get(key);
-        service.highlightMessage = highlightMessage;
-        service.highlightColor = highlightColor;
-        self.services.set(key, service);
+        let service = self.services.box_at(key);
+        service.field_highlightMessage().set(highlightMessage);
+        service.field_highlightColor().set(highlightColor);
     }
 
     #[puya_sdk::method]
@@ -811,7 +811,7 @@ impl Subscriptions {
             "errSdne"
         );
         puya_sdk::logged_assert!(
-            self.services.get(key).status != SERVICE_STATUS_SHUTDOWN,
+            self.services.box_at(key).field_status().get() != SERVICE_STATUS_SHUTDOWN,
             "errFshd"
         );
         if self.featured.exists(tx::sender()) {
@@ -854,13 +854,12 @@ impl Subscriptions {
             self.services.exists(box_key),
             "errSdne"
         );
-        let mut service = self.services.get(box_key);
+        let service = self.services.box_at(box_key);
         puya_sdk::logged_assert!(
-            service.status == SERVICE_STATUS_DRAFT,
+            service.field_status().get() == SERVICE_STATUS_DRAFT,
             "errSndr"
         );
-        service.status = SERVICE_STATUS_ACTIVE;
-        self.services.set(box_key, service);
+        service.field_status().set(SERVICE_STATUS_ACTIVE);
     }
 
     #[puya_sdk::method]
@@ -873,13 +872,12 @@ impl Subscriptions {
             self.services.exists(box_key),
             "errSdne"
         );
-        let mut service = self.services.get(box_key);
+        let service = self.services.box_at(box_key);
         puya_sdk::logged_assert!(
-            service.status == SERVICE_STATUS_ACTIVE,
+            service.field_status().get() == SERVICE_STATUS_ACTIVE,
             "errSnac"
         );
-        service.status = SERVICE_STATUS_PAUSED;
-        self.services.set(box_key, service);
+        service.field_status().set(SERVICE_STATUS_PAUSED);
     }
 
     #[puya_sdk::method]
@@ -892,13 +890,12 @@ impl Subscriptions {
             self.services.exists(box_key),
             "errSdne"
         );
-        let mut service = self.services.get(box_key);
+        let service = self.services.box_at(box_key);
         puya_sdk::logged_assert!(
-            service.status == SERVICE_STATUS_PAUSED,
+            service.field_status().get() == SERVICE_STATUS_PAUSED,
             "errSnpa"
         );
-        service.status = SERVICE_STATUS_ACTIVE;
-        self.services.set(box_key, service);
+        service.field_status().set(SERVICE_STATUS_ACTIVE);
     }
 
     #[puya_sdk::method]
@@ -911,13 +908,12 @@ impl Subscriptions {
             self.services.exists(box_key),
             "errSdne"
         );
-        let mut service = self.services.get(box_key);
+        let service = self.services.box_at(box_key);
         puya_sdk::logged_assert!(
-            service.status != SERVICE_STATUS_SHUTDOWN,
+            service.field_status().get() != SERVICE_STATUS_SHUTDOWN,
             "errSshd"
         );
-        service.status = SERVICE_STATUS_SHUTDOWN;
-        self.services.set(box_key, service);
+        service.field_status().set(SERVICE_STATUS_SHUTDOWN);
     }
 
     #[puya_sdk::method]
@@ -1168,15 +1164,14 @@ impl Subscriptions {
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
-        let mut sub = self.subscriptions.get(sub_key);
-        puya_sdk::logged_assert!(sub.asset == 0, "errAsam");
+        let sub = self.subscriptions.box_at(sub_key);
+        puya_sdk::logged_assert!(sub.field_asset().get() == 0, "errAsam");
         assert_safe_payment(payment, tx::sender());
         puya_sdk::logged_assert!(
             payment.receiver() == global::current_application_address(),
             "errIpay"
         );
-        sub.escrowed = sub.escrowed + payment.amount();
-        self.subscriptions.set(sub_key, sub);
+        sub.field_escrowed().set(sub.field_escrowed().get() + payment.amount());
     }
 
     #[puya_sdk::method]
@@ -1189,15 +1184,14 @@ impl Subscriptions {
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
-        let mut sub = self.subscriptions.get(sub_key);
-        puya_sdk::logged_assert!(sub.asset == assetXfer.xfer_asset().0, "errAsam");
+        let sub = self.subscriptions.box_at(sub_key);
+        puya_sdk::logged_assert!(sub.field_asset().get() == assetXfer.xfer_asset().0, "errAsam");
         assert_safe_asset_transfer(assetXfer, tx::sender());
         puya_sdk::logged_assert!(
             assetXfer.asset_receiver() == global::current_application_address(),
             "errIare"
         );
-        sub.escrowed = sub.escrowed + assetXfer.asset_amount();
-        self.subscriptions.set(sub_key, sub);
+        sub.field_escrowed().set(sub.field_escrowed().get() + assetXfer.asset_amount());
     }
 
     #[puya_sdk::method]
@@ -1210,15 +1204,16 @@ impl Subscriptions {
             self.subscriptions.exists(sub_key),
             "errUdne"
         );
-        let mut sub = self.subscriptions.get(sub_key);
-        puya_sdk::logged_assert!(sub.escrowed >= amount, "errNefn");
-        if sub.asset != 0 {
-            AbiAssetTransfer::new(AssetId(sub.asset), tx::sender(), amount).submit();
+        let sub = self.subscriptions.box_at(sub_key);
+        let escrowed = sub.field_escrowed().get();
+        puya_sdk::logged_assert!(escrowed >= amount, "errNefn");
+        let asset = sub.field_asset().get();
+        if asset != 0 {
+            AbiAssetTransfer::new(AssetId(asset), tx::sender(), amount).submit();
         } else {
             AbiPayment::new(tx::sender(), amount).submit();
         }
-        sub.escrowed = sub.escrowed - amount;
-        self.subscriptions.set(sub_key, sub);
+        sub.field_escrowed().set(escrowed - amount);
     }
 
     #[puya_sdk::method]
@@ -1240,7 +1235,7 @@ impl Subscriptions {
                 address: sub.recipient,
                 id: sub.serviceID,
             };
-            let passes = self.services.get(service_key).passes;
+            let passes = self.services.box_at(service_key).field_passes().get();
             if passes > 0 {
                 let _ = self.passes.delete(sub_key);
                 mbr_refund += self.passesCharged(sub.startDate);
@@ -1311,7 +1306,10 @@ impl Subscriptions {
             self.subscriptions.exists(key),
             "errUdne"
         );
-        puya_sdk::logged_assert!(self.subscriptions.get(key).gateID != 0, "errNgtd");
+        puya_sdk::logged_assert!(
+            self.subscriptions.box_at(key).field_gateID().get() != 0,
+            "errNgtd"
+        );
         puya_sdk::logged_assert!(!self.principals.exists(key), "errPexs");
         let dao = self.akita_dao().value();
         let wallet = legacy_wallet_of(dao, key.address);
@@ -1336,14 +1334,14 @@ impl Subscriptions {
             self.subscriptions.exists(key),
             "errUdne"
         );
-        let sub = self.subscriptions.get(key);
-        let current_window_start = self.getLatestWindowStart(sub.startDate, sub.interval);
-        if sub.lastPayment
-            < self.getPreviousWindowStart(current_window_start, sub.interval)
+        let sub = self.subscriptions.box_at(key);
+        let startDate = sub.field_startDate().get();
+        let interval = sub.field_interval().get();
+        let current_window_start = self.getLatestWindowStart(startDate, interval);
+        if sub.field_lastPayment().get()
+            < self.getPreviousWindowStart(current_window_start, interval)
         {
-            let mut updated = sub;
-            updated.streak = 0;
-            self.subscriptions.set(key, updated);
+            sub.field_streak().set(0);
         }
     }
 
@@ -1357,9 +1355,9 @@ impl Subscriptions {
             self.subscriptions.exists(subscriptions_key),
             "errUdne"
         );
-        let sub = self.subscriptions.get(subscriptions_key);
-        let service_id = sub.serviceID;
-        let recipient = sub.recipient;
+        let sub = self.subscriptions.box_at(subscriptions_key);
+        let service_id = sub.field_serviceID().get();
+        let recipient = sub.field_recipient().get();
         puya_sdk::logged_assert!(service_id > 0, "errNodn");
         let service_key = ServicesKey {
             address: recipient,
@@ -1369,13 +1367,14 @@ impl Subscriptions {
             self.services.exists(service_key),
             "errSdne"
         );
-        let service = self.services.get(service_key);
+        let service = self.services.box_at(service_key);
         puya_sdk::logged_assert!(
-            service.status != SERVICE_STATUS_SHUTDOWN,
+            service.field_status().get() != SERVICE_STATUS_SHUTDOWN,
             "errSshd"
         );
+        let passes = service.field_passes().get();
         puya_sdk::logged_assert!(
-            service.passes > 0 && service.passes >= addresses.len(),
+            passes > 0 && passes >= addresses.len(),
             "errPcof"
         );
         let len = addresses.len();
@@ -1435,7 +1434,7 @@ impl Subscriptions {
     pub fn isShutdown(&self, address: Address, id: u64) -> bool {
         let key = ServicesKey { address, id };
         self.services.exists(key)
-            && self.services.get(key).status == SERVICE_STATUS_SHUTDOWN
+            && self.services.box_at(key).field_status().get() == SERVICE_STATUS_SHUTDOWN
     }
 
     #[puya_sdk::method(name = "newServiceCost", readonly)]
@@ -1589,8 +1588,8 @@ impl Subscriptions {
         let sub = self.subscriptions.get(key);
         let mut status: u8 = SERVICE_STATUS_NONE;
         let mut payout_address = sub.recipient;
-        let mut title = String::empty();
-        let mut description = String::empty();
+        let mut title = arc4::String::empty();
+        let mut description = arc4::String::empty();
         let mut banner_image = FixedBytes::<36>::zero();
         let mut highlight_message: u8 = HIGHLIGHT_MESSAGE_NONE;
         let mut highlight_color = FixedBytes::<3>::from_slice(b"000");

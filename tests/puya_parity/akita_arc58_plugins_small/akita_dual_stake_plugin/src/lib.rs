@@ -106,7 +106,7 @@ impl DualStakePlugin {
             itxn::field_asset_receiver(appId.address());
             itxn::field_asset_amount(asaAmount);
             itxn::field_xfer_asset(AssetId(asaID));
-            itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
+            itxn::field_rekey_to(rekey_address_shared(rekeyBack, wallet));
             itxn::field_fee(0);
             itxn::submit();
             return;
@@ -124,7 +124,7 @@ impl DualStakePlugin {
         itxn::field_sender(sender);
         itxn::field_receiver(appId.address());
         itxn::field_amount(amount);
-        itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
+        itxn::field_rekey_to(rekey_address_shared(rekeyBack, wallet));
         itxn::field_fee(0);
         itxn::submit();
     }
@@ -153,7 +153,7 @@ impl DualStakePlugin {
         itxn::field_sender(sender);
         itxn::field_application_id(appId);
         itxn::field_application_args(DUAL_STAKE_REDEEM());
-        itxn::field_rekey_to(rekey_address(rekeyBack, wallet));
+        itxn::field_rekey_to(rekey_address_shared(rekeyBack, wallet));
         itxn::field_fee(0);
         itxn::submit();
     }

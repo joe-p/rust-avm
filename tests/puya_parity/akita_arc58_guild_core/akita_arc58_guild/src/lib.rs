@@ -20,6 +20,32 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     puya_sdk::abort()
 }
 
+/// Pass-through ARC-4 codec used to read raw ABI return bytes without flattening a
+/// multi-field struct into scalar stack values at the call boundary.
+#[derive(Copy, Clone)]
+struct RawAbiBytes(Bytes);
+
+impl Arc4Codec for RawAbiBytes {
+    const IS_DYNAMIC: bool = false;
+    const FIXED_LEN: u64 = 0;
+
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self(bytes)
+    }
+
+    fn arc4_encode(self) -> Bytes {
+        self.0
+    }
+
+    fn arc4_default() -> Self {
+        Self(Bytes::empty())
+    }
+
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self(bytes)
+    }
+}
+
 fn invalidAction() -> ! {
     puya_sdk::log(Bytes::from_str("ERR:errGacn"));
     puya_sdk::abort()
@@ -232,12 +258,12 @@ impl Guild {
         }
     }
 
-    fn algoFee(&self, cost: GuildProposalCostInfo) -> u64 {
-        if cost.feeAsset == 0 { cost.fee } else { 0 }
+    fn algoFee(&self, cost: Bytes) -> u64 {
+        if cost.extract_u64(64) == 0 { cost.extract_u64(16) } else { 0 }
     }
 
-    fn tokenFee(&self, cost: GuildProposalCostInfo) -> u64 {
-        if cost.feeAsset == 0 { 0 } else { cost.fee }
+    fn tokenFee(&self, cost: Bytes) -> u64 {
+        if cost.extract_u64(64) == 0 { 0 } else { cost.extract_u64(16) }
     }
 
     fn requireAsset(&self, asset: u64) {
@@ -344,10 +370,10 @@ impl Guild {
             return;
         }
         self.reserved.set(self.reserved.get() - held);
-        self.proposals.modify(proposalID, |mut p| {
-            p.feesPaid = 0;
-            p
-        });
+        self.proposals
+            .box_at(proposalID)
+            .field_feesPaid()
+            .set(0u64);
         if held > spent {
             self.refund(payer, held - spent);
         }
@@ -397,6 +423,7 @@ impl Guild {
             .submit_ret::<u64>()
     }
 
+    #[inline(never)]
     fn isUpdateGuildAction(&self, t: u8) -> bool {
         let value = t as u64;
         (value >= GUILD_ACTION_SET_PROPOSAL_SETTINGS as u64
@@ -425,65 +452,72 @@ impl Guild {
             || t == GUILD_ACTION_DELETE_ESCROW
     }
 
-    fn classSettings(&self, t: u8) -> GuildProposalSettings {
+    fn raw_settings_global<K: puya_sdk::StorageKey>(
+        state: GlobalState<GuildProposalSettings, K>,
+    ) -> Bytes {
+        intrinsics::app_global_get_bytes(state.key())
+    }
+
+    fn classSettings(&self, t: u8) -> Bytes {
         if self.isUpdateGuildAction(t) {
-            return self.update_guild_proposal_settings.get();
+            return Self::raw_settings_global(self.update_guild_proposal_settings);
         }
         match t {
             GUILD_ACTION_UPGRADE_APP | GUILD_ACTION_UPDATE_WALLET | GUILD_ACTION_CHANGE_ADMIN => {
-                self.upgrade_app_proposal_settings.get()
+                Self::raw_settings_global(self.upgrade_app_proposal_settings)
             }
             GUILD_ACTION_ADD_PLUGIN
             | GUILD_ACTION_ADD_NAMED_PLUGIN
-            | GUILD_ACTION_SET_PLUGIN_SETTINGS => self.add_plugin_proposal_settings.get(),
-            GUILD_ACTION_REMOVE_EXECUTION => self.remove_execution_proposal_settings.get(),
-            GUILD_ACTION_REMOVE_PLUGIN | GUILD_ACTION_REMOVE_NAMED_PLUGIN => {
-                self.remove_plugin_proposal_settings.get()
+            | GUILD_ACTION_SET_PLUGIN_SETTINGS => {
+                Self::raw_settings_global(self.add_plugin_proposal_settings)
             }
-            GUILD_ACTION_ADD_ALLOWANCES => self.add_allowances_proposal_settings.get(),
-            GUILD_ACTION_REMOVE_ALLOWANCES => self.remove_allowances_proposal_settings.get(),
-            GUILD_ACTION_NEW_ESCROW => self.new_escrow_proposal_settings.get(),
+            GUILD_ACTION_REMOVE_EXECUTION => {
+                Self::raw_settings_global(self.remove_execution_proposal_settings)
+            }
+            GUILD_ACTION_REMOVE_PLUGIN | GUILD_ACTION_REMOVE_NAMED_PLUGIN => {
+                Self::raw_settings_global(self.remove_plugin_proposal_settings)
+            }
+            GUILD_ACTION_ADD_ALLOWANCES => {
+                Self::raw_settings_global(self.add_allowances_proposal_settings)
+            }
+            GUILD_ACTION_REMOVE_ALLOWANCES => {
+                Self::raw_settings_global(self.remove_allowances_proposal_settings)
+            }
+            GUILD_ACTION_NEW_ESCROW => Self::raw_settings_global(self.new_escrow_proposal_settings),
             GUILD_ACTION_TOGGLE_ESCROW_LOCK
             | GUILD_ACTION_RECLAIM
-            | GUILD_ACTION_DELETE_ESCROW => self.toggle_escrow_lock_proposal_settings.get(),
+            | GUILD_ACTION_DELETE_ESCROW => {
+                Self::raw_settings_global(self.toggle_escrow_lock_proposal_settings)
+            }
             _ => invalidAction()
         }
     }
 
-    fn strongerSettings(
-        &self,
-        a: GuildProposalSettings,
-        b: GuildProposalSettings,
-    ) -> GuildProposalSettings {
-        GuildProposalSettings {
-            fee: if a.fee > b.fee { a.fee } else { b.fee },
-            power: if a.power > b.power { a.power } else { b.power },
-            duration: if a.duration > b.duration {
-                a.duration
-            } else {
-                b.duration
-            },
-            participation: if a.participation > b.participation {
-                a.participation
-            } else {
-                b.participation
-            },
-            approval: if a.approval > b.approval {
-                a.approval
-            } else {
-                b.approval
-            },
-            minimumApprovals: if a.minimumApprovals > b.minimumApprovals {
-                a.minimumApprovals
-            } else {
-                b.minimumApprovals
-            },
-        }
+    #[inline(never)]
+    fn strongerSettings(&self, a: Bytes, b: Bytes) -> Bytes {
+        let af = a.extract_u64(0);
+        let bf = b.extract_u64(0);
+        let ap = a.extract_u64(8);
+        let bp = b.extract_u64(8);
+        let ad = a.extract_u64(16);
+        let bd = b.extract_u64(16);
+        let apart = a.extract_u64(24);
+        let bpart = b.extract_u64(24);
+        let aapp = a.extract_u64(32);
+        let bapp = b.extract_u64(32);
+        let amin = a.extract_u64(40);
+        let bmin = b.extract_u64(40);
+        Bytes::from_u64(if af > bf { af } else { bf })
+            .concat(Bytes::from_u64(if ap > bp { ap } else { bp }))
+            .concat(Bytes::from_u64(if ad > bd { ad } else { bd }))
+            .concat(Bytes::from_u64(if apart > bpart { apart } else { bpart }))
+            .concat(Bytes::from_u64(if aapp > bapp { aapp } else { bapp }))
+            .concat(Bytes::from_u64(if amin > bmin { amin } else { bmin }))
     }
 
-    fn getProposalSettings(&self, t: u8, data: Bytes) -> GuildProposalSettings {
+    fn getProposalSettings(&self, t: u8, data: Bytes) -> Bytes {
         if t == GUILD_ACTION_CONSENSUS {
-            return self.getConsensusActionSettings(self.consensusActionCode(data));
+            return self.consensus_action_settings_bytes(self.consensusActionCode(data));
         }
         if t == GUILD_ACTION_EXECUTE_PLUGIN {
             let action = arc4::decode::<GuildProposalExecution>(data);
@@ -492,24 +526,24 @@ impl Guild {
                 escrow: action.escrow,
             };
             logged_assert!(self.plugins.exists(key), "errGacn");
-            return self.plugins.get(key);
+            return intrinsics::box_get(self.plugins.box_key(key)).0;
         }
         if t == GUILD_ACTION_SET_PROPOSAL_SETTINGS {
             let update = arc4::decode::<GuildProposalSetSettings>(data);
             let target = update.actionType;
             if self.isConfigurableAction(target) {
                 return self.strongerSettings(
-                    self.update_guild_proposal_settings.get(),
+                    Self::raw_settings_global(self.update_guild_proposal_settings),
                     self.classSettings(target),
                 );
             }
-            return self.update_guild_proposal_settings.get();
+            return Self::raw_settings_global(self.update_guild_proposal_settings);
         }
         if t == GUILD_ACTION_SET_CONSENSUS_ACTION_SETTINGS {
             let action = arc4::decode::<GuildProposalConsensusActionSettings>(data);
             return self.strongerSettings(
-                self.update_guild_proposal_settings.get(),
-                self.getConsensusActionSettings(action.code),
+                Self::raw_settings_global(self.update_guild_proposal_settings),
+                self.consensus_action_settings_bytes(action.code),
             );
         }
         if t == GUILD_ACTION_SET_PLUGIN_SETTINGS {
@@ -520,11 +554,11 @@ impl Guild {
             };
             if self.plugins.exists(key) {
                 return self.strongerSettings(
-                    self.add_plugin_proposal_settings.get(),
-                    self.plugins.get(key),
+                    Self::raw_settings_global(self.add_plugin_proposal_settings),
+                    intrinsics::box_get(self.plugins.box_key(key)).0,
                 );
             }
-            return self.add_plugin_proposal_settings.get();
+            return Self::raw_settings_global(self.add_plugin_proposal_settings);
         }
         self.classSettings(t)
     }
@@ -544,18 +578,23 @@ impl Guild {
         if !raisesMinimum && !raisesParticipation && !raisesApproval {
             return;
         }
-        let ballot = self.getBallot(proposalID);
-        let decisive = ballot.votes.approvals + ballot.votes.rejections;
+        let ballot = self.get_ballot_raw(proposalID);
+        arc4::validate_bytes::<GuildConsensusBallot>(ballot);
+        let approvals = ballot.extract_u64(49);
+        let decisives = ballot.extract_u64(57);
+        let abstains = ballot.extract_u64(65);
+        let eligiblePower = ballot.extract_u64(9);
+        let decisive = approvals + decisives;
         logged_assert!(
-            !raisesMinimum || next.minimumApprovals <= ballot.votes.approvals,
+            !raisesMinimum || next.minimumApprovals <= approvals,
             "errGlko"
         );
         logged_assert!(
             !raisesParticipation
                 || self.productAtLeast(
-                    decisive + ballot.votes.abstains,
+                    decisive + abstains,
                     ONE_HUNDRED_PERCENT,
-                    ballot.eligiblePower,
+                    eligiblePower,
                     next.participation
                 ),
             "errGlko"
@@ -563,7 +602,7 @@ impl Guild {
         logged_assert!(
             !raisesApproval
                 || self.productAtLeast(
-                    ballot.votes.approvals,
+                    approvals,
                     ONE_HUNDRED_PERCENT,
                     decisive,
                     next.approval
@@ -652,7 +691,7 @@ impl Guild {
                 );
             }
             GUILD_ACTION_SET_PROPOSAL_SETTINGS => {
-                let update = arc4::decode::<GuildProposalSetSettings>(data);
+                let update = arc4::decode_unchecked::<GuildProposalSetSettings>(data);
                 self.validateSettings(update.settings);
                 logged_assert!(
                     self.isConfigurableAction(update.actionType),
@@ -667,7 +706,7 @@ impl Guild {
                 );
             }
             GUILD_ACTION_SET_CONSENSUS_ACTION_SETTINGS => {
-                let action = arc4::decode::<GuildProposalConsensusActionSettings>(data);
+                let action = arc4::decode_unchecked::<GuildProposalConsensusActionSettings>(data);
                 self.validateSettings(action.settings);
             }
             GUILD_ACTION_SET_FEE_ASSET => {
@@ -688,7 +727,7 @@ impl Guild {
                 );
             }
             GUILD_ACTION_SET_PLUGIN_SETTINGS => {
-                let update = arc4::decode::<GuildProposalSetPluginSettings>(data);
+                let update = arc4::decode_unchecked::<GuildProposalSetPluginSettings>(data);
                 let key = GuildPluginKey {
                     plugin: update.plugin,
                     escrow: update.escrow,
@@ -701,7 +740,7 @@ impl Guild {
                 self.validateUpgrade(upgrade);
             }
             GUILD_ACTION_EXECUTE_PLUGIN => {
-                let execution = arc4::decode::<GuildProposalExecution>(data);
+                let execution = arc4::decode_unchecked::<GuildProposalExecution>(data);
                 logged_assert!(
                     execution.groups.len() > 0 && execution.firstValid <= execution.lastValid,
                     "errGacn"
@@ -897,7 +936,11 @@ impl Guild {
         proposalID: u64,
     ) {
         self.validateSettings(settings);
-        self.requireAttainable(proposalID, self.classSettings(t), settings);
+        self.requireAttainable(
+            proposalID,
+            GuildProposalSettings::from_bytes_unchecked(self.classSettings(t)),
+            settings,
+        );
         if self.isUpdateGuildAction(t) {
             self.update_guild_proposal_settings.set(settings);
             return;
@@ -1179,10 +1222,11 @@ impl Guild {
         evidence: Bytes,
     ) -> u64 {
         logged_assert!(self.fee_asset.get() != 0, "errGpay");
+        let cost = self.proposal_cost_bytes(actions);
         self.requireTokenPayment(
             feePayment,
             self.fee_asset.get(),
-            self.tokenFee(self.proposalCost(actions)),
+            self.tokenFee(cost),
         );
         self.draftProposal(
             payment,
@@ -1215,9 +1259,10 @@ impl Guild {
         actions: DynamicArray<(u8, Bytes)>,
         evidence: Bytes,
     ) -> u64 {
-        let cost = self.proposalCost(actions);
+        let cost = self.proposal_cost_bytes(actions);
+        let total = cost.extract_u64(0);
         let bootstrap = self.state.get().as_u64() == GUILD_STATE_DRAFT;
-        let fee: u64 = if bootstrap { 0 } else { cost.total };
+        let fee: u64 = if bootstrap { 0 } else { total };
         logged_assert!(tokensPaid == self.tokenFee(cost), "errGpay");
         logged_assert!(
             payment.receiver() == global::current_application_address()
@@ -1231,7 +1276,7 @@ impl Guild {
             self.governancePower(
                 tx::sender(),
                 evidence,
-                global::latest_timestamp() + cost.duration,
+                global::latest_timestamp() + cost.extract_u64(32),
             )
         };
         let id = self.createOrUpdateProposal(
@@ -1242,13 +1287,13 @@ impl Guild {
             tokensPaid,
             if fee > 0 { payment.sender() } else { tx::sender() },
             if tokensPaid > 0 { tokenPayer } else { tx::sender() },
-            cost.power,
+            cost.extract_u64(24),
             proposerPower,
         );
         if !bootstrap {
             self.reserved
                 .set(self.reserved.get() + self.draftReserve(fee, actions));
-            self.reserveTokens(cost.feeAsset, tokensPaid);
+            self.reserveTokens(cost.extract_u64(64), tokensPaid);
         }
         id
     }
@@ -1271,9 +1316,9 @@ impl Guild {
         logged_assert!(self.validEditOrSubmit(id), "errGpst");
         let previous = self.proposals.get(id);
         self.requireCurrentFeeAsset(previous);
-        let cost = self.proposalCost(actions);
+        let cost = self.proposal_cost_bytes(actions);
         logged_assert!(
-            cost.total <= previous.feesPaid
+            cost.extract_u64(0) <= previous.feesPaid
                 && self.tokenFee(cost) <= previous.feeTokensPaid,
             "errGpay"
         );
@@ -1281,7 +1326,7 @@ impl Guild {
         let proposerPower = self.governancePower(
             tx::sender(),
             evidence,
-            global::latest_timestamp() + cost.duration,
+            global::latest_timestamp() + cost.extract_u64(32),
         );
         self.createOrUpdateProposal(
             id,
@@ -1291,7 +1336,7 @@ impl Guild {
             previous.feeTokensPaid,
             previous.payer,
             previous.feeTokenPayer,
-            cost.power,
+            cost.extract_u64(24),
             proposerPower,
         );
         self.reserved.set(
@@ -1312,37 +1357,38 @@ impl Guild {
         logged_assert!(self.validEditOrSubmit(id), "errGpst");
         let previous = self.proposals.get(id);
         self.requireCurrentFeeAsset(previous);
-        let cost = self.proposalCost(actions);
+        let cost = self.proposal_cost_bytes(actions);
+        let total = cost.extract_u64(0);
         logged_assert!(
-            cost.total > previous.feesPaid
+            total > previous.feesPaid
                 && self.tokenFee(cost) <= previous.feeTokensPaid,
             "errGpay"
         );
         logged_assert!(payment.sender() == previous.payer, "errGpyr");
         logged_assert!(
             payment.receiver() == global::current_application_address()
-                && payment.amount() == cost.total - previous.feesPaid,
+                && payment.amount() == total - previous.feesPaid,
             "errGpay"
         );
         self.validateActions(actions);
         let proposerPower = self.governancePower(
             tx::sender(),
             evidence,
-            global::latest_timestamp() + cost.duration,
+            global::latest_timestamp() + cost.extract_u64(32),
         );
         self.createOrUpdateProposal(
             id,
             cid,
             actions,
-            cost.total,
+            total,
             previous.feeTokensPaid,
             previous.payer,
             previous.feeTokenPayer,
-            cost.power,
+            cost.extract_u64(24),
             proposerPower,
         );
         self.reserved.set(
-            self.reserved.get() + self.draftReserve(cost.total, actions)
+            self.reserved.get() + self.draftReserve(total, actions)
                 - self.draftReserve(previous.feesPaid, previous.actions),
         );
     }
@@ -1360,7 +1406,8 @@ impl Guild {
         logged_assert!(self.validEditOrSubmit(id), "errGpst");
         let previous = self.proposals.get(id);
         self.requireCurrentFeeAsset(previous);
-        let cost = self.proposalCost(actions);
+        let cost = self.proposal_cost_bytes(actions);
+        let total = cost.extract_u64(0);
         let tokenFee = self.tokenFee(cost);
         logged_assert!(
             tokenFee > previous.feeTokensPaid,
@@ -1375,8 +1422,8 @@ impl Guild {
             previous.feeAsset,
             tokenFee - previous.feeTokensPaid,
         );
-        let feesPaid: u64 = if cost.total > previous.feesPaid {
-            cost.total
+        let feesPaid: u64 = if total > previous.feesPaid {
+            total
         } else {
             previous.feesPaid
         };
@@ -1393,7 +1440,7 @@ impl Guild {
         let proposerPower = self.governancePower(
             tx::sender(),
             evidence,
-            global::latest_timestamp() + cost.duration,
+            global::latest_timestamp() + cost.extract_u64(32),
         );
         self.createOrUpdateProposal(
             id,
@@ -1403,7 +1450,7 @@ impl Guild {
             tokenFee,
             previous.payer,
             feePayment.sender(),
-            cost.power,
+            cost.extract_u64(24),
             proposerPower,
         );
         self.reserved.set(
@@ -1454,24 +1501,26 @@ impl Guild {
         logged_assert!(self.validEditOrSubmit(proposalID), "errGpst");
         let proposal = self.proposals.get(proposalID);
         self.requireCurrentFeeAsset(proposal);
-        let cost = self.proposalCost(proposal.actions);
+        let cost = self.proposal_cost_bytes(proposal.actions);
+        let total = cost.extract_u64(0);
         let tokenFee = self.tokenFee(cost);
+        let duration = cost.extract_u64(32);
         logged_assert!(
-            proposal.feesPaid >= cost.total && proposal.feeTokensPaid >= tokenFee,
+            proposal.feesPaid >= total && proposal.feeTokensPaid >= tokenFee,
             "errGpay"
         );
         logged_assert!(
             self.governancePower(
                 tx::sender(),
                 evidence,
-                global::latest_timestamp() + cost.duration
-            ) >= cost.power,
+                global::latest_timestamp() + duration
+            ) >= cost.extract_u64(24),
             "errGpwr"
         );
         let requirements = GuildConsensusRequirements {
-            participation: cost.participation,
-            approval: cost.approval,
-            minimumApprovals: cost.minimumApprovals,
+            participation: cost.extract_u64(40),
+            approval: cost.extract_u64(48),
+            minimumApprovals: cost.extract_u64(56),
         };
         let consensus = self.consensus.get();
         let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR())
@@ -1480,25 +1529,23 @@ impl Guild {
             .txns((AbiPayment::new(consensus.address(), ballotMbr),))
             .args((
                 proposalID,
-                global::latest_timestamp() + cost.duration,
+                global::latest_timestamp() + duration,
                 requirements,
             ))
             .submit();
 
         let algoFee = self.algoFee(cost);
-        let held: u64 = cost.total - (self.proposalMbr(proposal.actions) + ballotMbr + algoFee);
-        let surplus: u64 = proposal.feesPaid - cost.total;
+        let held: u64 = total - (self.proposalMbr(proposal.actions) + ballotMbr + algoFee);
+        let surplus: u64 = proposal.feesPaid - total;
         self.reserved
             .set(self.reserved.get() - ballotMbr - algoFee - surplus);
         self.releaseTokens(proposal.feeAsset, proposal.feeTokensPaid);
         let votingTs = global::latest_timestamp();
-        self.proposals.modify(proposalID, move |mut p| {
-            p.feesPaid = held;
-            p.feeTokensPaid = 0;
-            p.votingTs = votingTs;
-            p.status = PROPOSAL_STATUS_VOTING;
-            p
-        });
+        let proposalBox = self.proposals.box_at(proposalID);
+        proposalBox.field_feesPaid().set(held);
+        proposalBox.field_feeTokensPaid().set(0u64);
+        proposalBox.field_votingTs().set(votingTs);
+        proposalBox.field_status().set(PROPOSAL_STATUS_VOTING);
         self.refund(proposal.payer, surplus);
         self.refundTokens(
             proposal.feeTokenPayer,
@@ -1567,15 +1614,15 @@ impl Guild {
                 .args((proposalID,))
                 .submit_ret::<GuildConsensusResult>();
         if result.approved {
-            self.proposals.modify(proposalID, |mut p| {
-                p.status = PROPOSAL_STATUS_APPROVED;
-                p
-            });
+            self.proposals
+                .box_at(proposalID)
+                .field_status()
+                .set(PROPOSAL_STATUS_APPROVED);
         } else {
-            self.proposals.modify(proposalID, |mut p| {
-                p.status = PROPOSAL_STATUS_REJECTED;
-                p
-            });
+            self.proposals
+                .box_at(proposalID)
+                .field_status()
+                .set(PROPOSAL_STATUS_REJECTED);
             self.releaseReserve(proposalID, proposal.payer, proposal.feesPaid, 0);
         }
     }
@@ -1624,10 +1671,10 @@ impl Guild {
             "errGpst"
         );
         logged_assert!(tx::sender() == proposal.creator, "errGcrt");
-        self.proposals.modify(proposalID, |mut p| {
-            p.status = PROPOSAL_STATUS_INVALID;
-            p
-        });
+        self.proposals
+            .box_at(proposalID)
+            .field_status()
+            .set(PROPOSAL_STATUS_INVALID);
         self.releaseReserve(proposalID, proposal.payer, proposal.feesPaid, 0);
     }
 
@@ -1645,10 +1692,10 @@ impl Guild {
         }
 
         self.validateEachAction(proposal.actions);
-        self.proposals.modify(proposalID, |mut p| {
-            p.status = PROPOSAL_STATUS_EXECUTED;
-            p
-        });
+        self.proposals
+            .box_at(proposalID)
+            .field_status()
+            .set(PROPOSAL_STATUS_EXECUTED);
         let held = proposal.feesPaid;
         let freeBefore = self.freeBalance();
         let wallet = self.wallet.get();
@@ -1659,7 +1706,7 @@ impl Guild {
             let data = action.1;
             match t {
                 GUILD_ACTION_UPGRADE_APP => {
-                    let upgrade = arc4::decode::<GuildProposalUpgradeApp>(data);
+                    let upgrade = arc4::decode_unchecked::<GuildProposalUpgradeApp>(data);
                     self.validateUpgrade(upgrade);
                     let key = upgrade.executionKey.as_bytes();
                     logged_assert!(!self.executions.exists(key), "errGacn");
@@ -1672,7 +1719,7 @@ impl Guild {
                     );
                 }
                 GUILD_ACTION_EXECUTE_PLUGIN => {
-                    let execution = arc4::decode::<GuildProposalExecution>(data);
+                    let execution = arc4::decode_unchecked::<GuildProposalExecution>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_ADD_EXECUTION_KEY())
                         .args((
                             execution.executionKey,
@@ -1683,7 +1730,7 @@ impl Guild {
                         .submit();
                 }
                 GUILD_ACTION_REMOVE_EXECUTION => {
-                    let action = arc4::decode::<GuildProposalRemoveExecution>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalRemoveExecution>(data);
                     let key = action.executionKey.as_bytes();
                     if self.executions.exists(key) {
                         let metadata = self.executions.get(key);
@@ -1697,7 +1744,7 @@ impl Guild {
                     }
                 }
                 GUILD_ACTION_ADD_PLUGIN => {
-                    let plugin = arc4::decode::<GuildProposalAddPlugin>(data);
+                    let plugin = arc4::decode_unchecked::<GuildProposalAddPlugin>(data);
                     self.addPlugin(GuildProposalAddNamedPlugin {
                         name: String::empty(),
                         plugin: plugin.plugin,
@@ -1721,11 +1768,11 @@ impl Guild {
                     });
                 }
                 GUILD_ACTION_ADD_NAMED_PLUGIN => {
-                    let plugin = arc4::decode::<GuildProposalAddNamedPlugin>(data);
+                    let plugin = arc4::decode_unchecked::<GuildProposalAddNamedPlugin>(data);
                     self.addPlugin(plugin);
                 }
                 GUILD_ACTION_REMOVE_PLUGIN => {
-                    let action = arc4::decode::<GuildProposalRemovePlugin>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalRemovePlugin>(data);
                     self.removePlugin(GuildProposalRemoveNamedPlugin {
                         name: String::empty(),
                         plugin: action.plugin,
@@ -1734,11 +1781,11 @@ impl Guild {
                     });
                 }
                 GUILD_ACTION_REMOVE_NAMED_PLUGIN => {
-                    let action = arc4::decode::<GuildProposalRemoveNamedPlugin>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalRemoveNamedPlugin>(data);
                     self.removePlugin(action);
                 }
                 GUILD_ACTION_SET_PLUGIN_SETTINGS => {
-                    let action = arc4::decode::<GuildProposalSetPluginSettings>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalSetPluginSettings>(data);
                     let key = GuildPluginKey {
                         plugin: action.plugin,
                         escrow: action.escrow,
@@ -1747,51 +1794,51 @@ impl Guild {
                     self.plugins.set(key, action.settings);
                 }
                 GUILD_ACTION_ADD_ALLOWANCES => {
-                    let action = arc4::decode::<GuildProposalAddAllowances>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalAddAllowances>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_ADD_ALLOWANCES())
                         .args((action.escrow, action.allowances))
                         .submit();
                 }
                 GUILD_ACTION_REMOVE_ALLOWANCES => {
-                    let action = arc4::decode::<GuildProposalRemoveAllowances>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalRemoveAllowances>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_REMOVE_ALLOWANCES())
                         .args((action.escrow, action.assets))
                         .submit();
                 }
                 GUILD_ACTION_NEW_ESCROW => {
-                    let action = arc4::decode::<GuildProposalNewEscrow>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalNewEscrow>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_NEW_ESCROW())
                         .args((action.escrow, action.address))
                         .submit();
                 }
                 GUILD_ACTION_TOGGLE_ESCROW_LOCK => {
-                    let action = arc4::decode::<GuildProposalToggleEscrowLock>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalToggleEscrowLock>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_TOGGLE_ESCROW_LOCK())
                         .args((action.escrow,))
                         .submit();
                 }
                 GUILD_ACTION_RECLAIM => {
-                    let action = arc4::decode::<GuildProposalReclaim>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalReclaim>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_RECLAIM())
                         .args((action.escrow, action.reclaims))
                         .submit();
                 }
                 GUILD_ACTION_DELETE_ESCROW => {
-                    let action = arc4::decode::<GuildProposalDeleteEscrow>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalDeleteEscrow>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_DELETE_ESCROW())
                         .args((action.escrow,))
                         .submit();
                 }
                 GUILD_ACTION_SET_PROPOSAL_SETTINGS => {
-                    let action = arc4::decode::<GuildProposalSetSettings>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalSetSettings>(data);
                     self.setSettingsForAction(action.actionType, action.settings, proposalID);
                 }
                 GUILD_ACTION_SET_PROPOSAL_ACTION_LIMIT => {
-                    let limit = arc4::decode::<GuildProposalSetActionLimit>(data).limit;
+                    let limit = arc4::decode_unchecked::<GuildProposalSetActionLimit>(data).limit;
                     self.proposal_action_limit.set(limit);
                 }
                 GUILD_ACTION_NEW_WALLET => {
-                    let action = arc4::decode::<GuildProposalNewWallet>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalNewWallet>(data);
                     let _ = self.createWallet(action.nickname, action.salt);
                 }
                 GUILD_ACTION_CONSENSUS => {
@@ -1803,7 +1850,7 @@ impl Guild {
                         .submit();
                 }
                 GUILD_ACTION_SET_CONSENSUS_ACTION_SETTINGS => {
-                    let action = arc4::decode::<GuildProposalConsensusActionSettings>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalConsensusActionSettings>(data);
                     self.validateSettings(action.settings);
                     self.requireAttainable(
                         proposalID,
@@ -1822,7 +1869,7 @@ impl Guild {
                         .submit();
                 }
                 GUILD_ACTION_CHANGE_ADMIN => {
-                    let action = arc4::decode::<GuildProposalChangeAdmin>(data);
+                    let action = arc4::decode_unchecked::<GuildProposalChangeAdmin>(data);
                     AbiCall::new(wallet, SEL_ACCOUNT_CHANGE_ADMIN())
                         .args((action.admin,))
                         .submit();
@@ -1840,7 +1887,7 @@ impl Guild {
                     self.plugin_set_locked.set(1);
                 }
                 GUILD_ACTION_SET_FEE_ASSET => {
-                    let asset = arc4::decode::<GuildProposalSetFeeAsset>(data).asset;
+                    let asset = arc4::decode_unchecked::<GuildProposalSetFeeAsset>(data).asset;
                     self.applyFeeAsset(asset);
                 }
                 _ => {
@@ -1858,10 +1905,10 @@ impl Guild {
         let refund: u64 = if freeAfter > baseline { freeAfter - baseline } else { 0 };
         if held > 0 {
             self.reserved.set(self.reserved.get() - held);
-            self.proposals.modify(proposalID, |mut p| {
-                p.feesPaid = 0;
-                p
-            });
+            self.proposals
+                .box_at(proposalID)
+                .field_feesPaid()
+                .set(0u64);
         }
         self.refund(proposal.payer, refund);
     }
@@ -1980,8 +2027,7 @@ impl Guild {
             .submit_ret::<u64>()
     }
 
-    #[puya_sdk::method(readonly)]
-    pub fn proposalCost(&self, actions: DynamicArray<(u8, Bytes)>) -> GuildProposalCostInfo {
+    fn proposal_cost_bytes(&self, actions: DynamicArray<(u8, Bytes)>) -> Bytes {
         let consensus = self.consensus.get();
         let ballotMbr: u64 = AbiCall::new(consensus, SEL_CONSENSUS_BALLOT_MBR())
             .submit_ret::<u64>();
@@ -2002,8 +2048,9 @@ impl Guild {
         while i < actions.len() {
             let action = actions.get(i);
             let settings = self.getProposalSettings(action.0, action.1);
-            info.total += settings.fee;
-            info.fee += settings.fee;
+            let fee = settings.extract_u64(0);
+            info.total += fee;
+            info.fee += fee;
 
             if action.0 == GUILD_ACTION_UPGRADE_APP {
                 mbr += GUILD_EXECUTION_MBR;
@@ -2037,39 +2084,50 @@ impl Guild {
             } else if action.0 == GUILD_ACTION_CONSENSUS {
                 mbr += self.consensusActionMbr(action.1);
             } else if action.0 == GUILD_ACTION_SET_CONSENSUS_ACTION_SETTINGS {
-                let code = arc4::decode::<GuildProposalConsensusActionSettings>(action.1).code;
+                let code =
+                    arc4::decode_unchecked::<GuildProposalConsensusActionSettings>(action.1).code;
                 if !self.consensus_actions.exists(code) {
                     mbr += GUILD_CONSENSUS_ACTION_SETTINGS_MBR;
                 }
             }
 
-            if settings.power > info.power {
-                info.power = settings.power;
+            let power = settings.extract_u64(8);
+            if power > info.power {
+                info.power = power;
             }
-            if settings.duration > info.duration {
-                info.duration = settings.duration;
+            let duration = settings.extract_u64(16);
+            if duration > info.duration {
+                info.duration = duration;
             }
-            if settings.participation > info.participation {
-                info.participation = settings.participation;
+            let participation = settings.extract_u64(24);
+            if participation > info.participation {
+                info.participation = participation;
             }
-            if settings.approval > info.approval {
-                info.approval = settings.approval;
+            let approval = settings.extract_u64(32);
+            if approval > info.approval {
+                info.approval = approval;
             }
-            if settings.minimumApprovals > info.minimumApprovals {
-                info.minimumApprovals = settings.minimumApprovals;
+            let minimumApprovals = settings.extract_u64(40);
+            if minimumApprovals > info.minimumApprovals {
+                info.minimumApprovals = minimumApprovals;
             }
             i += 1;
         }
 
         info.mbr = mbr;
-        info.total = mbr + self.algoFee(info);
+        info.total = mbr + if info.feeAsset == 0 { info.fee } else { 0 };
         if self.state.get().as_u64() == GUILD_STATE_DRAFT
             && tx::sender() == self.creator.get()
         {
             info.total = 0;
             info.fee = 0;
         }
-        info
+        info.arc4_encode()
+    }
+
+    #[puya_sdk::method(readonly)]
+    pub fn proposalCost(&self, actions: DynamicArray<(u8, Bytes)>) -> GuildProposalCostInfo {
+        GuildProposalCostInfo::from_bytes_unchecked(self.proposal_cost_bytes(actions))
     }
 
     #[puya_sdk::method(readonly)]
@@ -2078,11 +2136,18 @@ impl Guild {
         self.proposals.get(proposalID)
     }
 
-    #[puya_sdk::method(readonly)]
-    pub fn getBallot(&self, proposalID: u64) -> GuildConsensusBallot {
+    fn get_ballot_raw(&self, proposalID: u64) -> Bytes {
         AbiCall::new(self.consensus.get(), SEL_CONSENSUS_GET_BALLOT())
             .args((proposalID,))
-            .submit_ret::<GuildConsensusBallot>()
+            .submit_ret::<RawAbiBytes>()
+            .0
+    }
+
+    #[puya_sdk::method(readonly)]
+    pub fn getBallot(&self, proposalID: u64) -> GuildConsensusBallot {
+        let raw = self.get_ballot_raw(proposalID);
+        arc4::validate_bytes::<GuildConsensusBallot>(raw);
+        GuildConsensusBallot::from_bytes_unchecked(raw)
     }
 
     #[puya_sdk::method(readonly)]
@@ -2092,12 +2157,16 @@ impl Guild {
         self.executions.get(key)
     }
 
+    fn consensus_action_settings_bytes(&self, code: u64) -> Bytes {
+        if self.consensus_actions.exists(code) {
+            return intrinsics::box_get(self.consensus_actions.box_key(code)).0;
+        }
+        Self::raw_settings_global(self.update_guild_proposal_settings)
+    }
+
     #[puya_sdk::method(readonly)]
     pub fn getConsensusActionSettings(&self, code: u64) -> GuildProposalSettings {
-        if self.consensus_actions.exists(code) {
-            return self.consensus_actions.get(code);
-        }
-        self.update_guild_proposal_settings.get()
+        GuildProposalSettings::from_bytes_unchecked(self.consensus_action_settings_bytes(code))
     }
 
     #[puya_sdk::method(readonly)]

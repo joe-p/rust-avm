@@ -60,6 +60,10 @@ pub struct ContractTraitRecord<'tcx> {
     pub methods: Vec<TraitMethodEntry<'tcx>>,
     pub dispatch_def_id: Option<DefId>,
     pub dispatch_instance: Option<Instance<'tcx>>,
+    /// Hidden guardless dispatch companion generated for traits whose ABI methods are all
+    /// default-`NoOp`, default-`Disallow` methods (used by the contract router fast path).
+    pub dispatch_unchecked_def_id: Option<DefId>,
+    pub dispatch_unchecked_instance: Option<Instance<'tcx>>,
     pub has_create: bool,
 }
 
@@ -98,6 +102,38 @@ impl<'tcx> ContractTraits<'tcx> {
     pub fn has_create(&self) -> bool {
         self.records.iter().any(|record| record.has_create)
     }
+
+    /// Iterates all ABI methods declared by discovered traits (including supertraits).
+    pub fn methods(&self) -> impl Iterator<Item = &TraitMethodEntry<'tcx>> {
+        self.records.iter().flat_map(|record| record.methods.iter())
+    }
+
+    /// `true` iff no discovered trait ABI method allows a non-default (`!NoOp`) completion.
+    pub fn have_non_default_oc(&self) -> bool {
+        self.methods()
+            .any(|method| !is_default_noop_oc(&method.attr.on_completions))
+    }
+
+    /// `true` iff there is at least one trait ABI method and every one is a default-`NoOp`,
+    /// default-`Disallow` method. In this shape the contract router has already asserted
+    /// `NoOp` and `ApplicationID != 0` before the trait fallback, so the generated guardless
+    /// dispatch companion can be called directly.
+    pub fn all_methods_default_disallow(&self) -> bool {
+        let mut any = false;
+        for method in self.methods() {
+            any = true;
+            if method.attr.create_mode != "disallow"
+                || !is_default_noop_oc(&method.attr.on_completions)
+            {
+                return false;
+            }
+        }
+        any
+    }
+}
+
+fn is_default_noop_oc(on_completions: &[String]) -> bool {
+    on_completions.len() == 1 && on_completions[0] == "NoOp"
 }
 
 /// Finds the local `#[contract]` shell struct (last definition wins, matching ARC-56 scan
@@ -197,6 +233,8 @@ fn collect_state_order<'tcx>(
         methods: Vec::new(),
         dispatch_def_id: None,
         dispatch_instance: None,
+        dispatch_unchecked_def_id: None,
+        dispatch_unchecked_instance: None,
         has_create: false,
     });
     for supertrait in contract_supertraits(tcx, typing_env, trait_ref) {
@@ -319,14 +357,22 @@ pub fn discover_contract_traits<'tcx>(
         let mut fn_methods: Vec<DefId> = Vec::new();
         let mut method_entries: Vec<TraitMethodEntry<'tcx>> = Vec::new();
         let mut dispatch_def_id = None;
+        let mut dispatch_unchecked_def_id = None;
         for item in tcx.associated_items(trait_did).in_definition_order() {
             if !item.is_fn() {
                 continue;
             }
             let method_did = item.def_id;
-            if tcx.item_name(method_did).as_str() == "__puya_contract_trait_dispatch" {
-                dispatch_def_id = Some(method_did);
-                continue;
+            match tcx.item_name(method_did).as_str() {
+                "__puya_contract_trait_dispatch" => {
+                    dispatch_def_id = Some(method_did);
+                    continue;
+                }
+                "__puya_contract_trait_dispatch_unchecked" => {
+                    dispatch_unchecked_def_id = Some(method_did);
+                    continue;
+                }
+                _ => {}
             }
             fn_methods.push(method_did);
             if let Some(attr) = attrs::abi_method_attr(tcx, method_did) {
@@ -438,25 +484,30 @@ pub fn discover_contract_traits<'tcx>(
         let has_create = method_entries.iter().any(|entry| {
             matches!(entry.attr.create_mode.as_str(), "require" | "allow")
         });
+        let resolve_dispatch = |dispatch_did: DefId, method_name: &str, diagnostics: &mut Vec<ContractTraitDiagnostic>| {
+            match Instance::try_resolve(tcx, typing_env, dispatch_did, trait_ref.args) {
+                Ok(Some(instance)) => Some(instance),
+                Ok(None) | Err(_) => {
+                    diagnostics.push(ContractTraitDiagnostic {
+                        span: tcx.def_span(trait_did),
+                        message: format!(
+                            "failed to resolve `{method_name}` for contract trait `{trait_path}` on contract `{contract_path}`"
+                        ),
+                    });
+                    None
+                }
+            }
+        };
         let mut dispatch_instance = None;
+        let mut dispatch_unchecked_instance = None;
         if !method_entries.is_empty() {
             match dispatch_def_id {
                 Some(dispatch_did) => {
-                    match Instance::try_resolve(tcx, typing_env, dispatch_did, trait_ref.args) {
-                        Ok(Some(instance)) => dispatch_instance = Some(instance),
-                        Ok(None) => diagnostics.push(ContractTraitDiagnostic {
-                            span: tcx.def_span(trait_did),
-                            message: format!(
-                                "failed to resolve `__puya_contract_trait_dispatch` for contract trait `{trait_path}` on contract `{contract_path}`"
-                            ),
-                        }),
-                        Err(_) => diagnostics.push(ContractTraitDiagnostic {
-                            span: tcx.def_span(trait_did),
-                            message: format!(
-                                "failed to resolve `__puya_contract_trait_dispatch` for contract trait `{trait_path}` on contract `{contract_path}`"
-                            ),
-                        }),
-                    }
+                    dispatch_instance = resolve_dispatch(
+                        dispatch_did,
+                        "__puya_contract_trait_dispatch",
+                        &mut diagnostics,
+                    );
                 }
                 None => diagnostics.push(ContractTraitDiagnostic {
                     span: tcx.def_span(trait_did),
@@ -465,12 +516,21 @@ pub fn discover_contract_traits<'tcx>(
                     ),
                 }),
             }
+            if let Some(dispatch_unchecked_did) = dispatch_unchecked_def_id {
+                dispatch_unchecked_instance = resolve_dispatch(
+                    dispatch_unchecked_did,
+                    "__puya_contract_trait_dispatch_unchecked",
+                    &mut diagnostics,
+                );
+            }
         }
 
         record.storage = storage_entries;
         record.methods = method_entries;
         record.dispatch_def_id = dispatch_def_id;
         record.dispatch_instance = dispatch_instance;
+        record.dispatch_unchecked_def_id = dispatch_unchecked_def_id;
+        record.dispatch_unchecked_instance = dispatch_unchecked_instance;
         record.has_create = has_create;
     }
 

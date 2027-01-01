@@ -174,6 +174,78 @@ pub struct PluginInfo {
     pub start: u64,
 }
 
+/// Raw-bytes view of an ARC-4 `PluginInfo` element. Strictly validates identically to
+/// `PluginInfo::arc4_validate`, but returns one `Bytes` so callers extract only needed fields (C3).
+#[derive(Copy, Clone)]
+pub struct RawPluginInfo(pub Bytes);
+
+impl RawPluginInfo {
+    #[inline(always)]
+    pub fn start(self) -> u64 {
+        self.0.extract_u64(PluginInfo::offset_start)
+    }
+
+    #[inline(always)]
+    pub fn use_execution_key(self) -> bool {
+        let bit = PluginInfo::offset_useExecutionKey * 8 + PluginInfo::__PUYA_LAYOUT.0[7].1;
+        self.0.get_bit(bit)
+    }
+}
+
+impl Arc4Codec for RawPluginInfo {
+    const IS_DYNAMIC: bool = PluginInfo::IS_DYNAMIC;
+    const FIXED_LEN: u64 = PluginInfo::FIXED_LEN;
+    const IS_BOOL: bool = false;
+
+    fn arc4_decode(bytes: Bytes) -> Self {
+        <Self as Arc4Codec>::arc4_validate(bytes);
+        Self(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.0
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self(Bytes::empty())
+    }
+
+    fn arc4_validate(bytes: Bytes) {
+        <PluginInfo as Arc4Codec>::arc4_validate(bytes);
+    }
+}
+
+/// Pre-encoded ARC-4 argument wrapper: `arc4_encode` returns the bytes unchanged so a
+/// validated outer `ApplicationArgs` slot can be forwarded verbatim to an inner ABI call.
+#[derive(Copy, Clone)]
+pub struct RawAbiArg(pub Bytes);
+
+impl Arc4Codec for RawAbiArg {
+    const IS_DYNAMIC: bool = true;
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.0
+    }
+
+    #[inline(always)]
+    fn arc4_decode(bytes: Bytes) -> Self {
+        Self(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self(Bytes::empty())
+    }
+}
+
 #[puya_sdk::arc4_struct]
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct PluginKey {
@@ -390,19 +462,16 @@ pub fn SEL_HYPER_SWAP_WITHDRAW() -> puya_sdk::Bytes {
 // Wallet / plugin helpers
 // ============================================================================
 
-#[inline(always)]
 pub fn app_global_bytes_ignoring_existence(app_id: AppId, key: &[u8]) -> Bytes {
     let (value, _) = intrinsics::app_global_get_ex_bytes(app_id.0, Bytes::from_slice(key));
     value
 }
 
-#[inline(always)]
 pub fn app_global_u64_ignoring_existence(app_id: AppId, key: &[u8]) -> u64 {
     let (value, _) = intrinsics::app_global_get_ex_u64(app_id.0, Bytes::from_slice(key));
     value
 }
 
-#[inline(always)]
 pub fn get_spending_account(wallet: AppId) -> Address {
     Address::from_bytes_unchecked(app_global_bytes_ignoring_existence(
         wallet,
@@ -410,7 +479,6 @@ pub fn get_spending_account(wallet: AppId) -> Address {
     ))
 }
 
-#[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
     puya_sdk::logged_assert!(
@@ -420,7 +488,6 @@ pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     sender
 }
 
-#[inline(always)]
 pub fn rekey_address(rekey_back: bool, wallet: AppId) -> Address {
     if rekey_back {
         wallet.address()
@@ -429,26 +496,38 @@ pub fn rekey_address(rekey_back: bool, wallet: AppId) -> Address {
     }
 }
 
-#[inline(always)]
 pub fn get_rekey_index(wallet: AppId) -> u64 {
     app_global_u64_ignoring_existence(wallet, KEY_REKEY_INDEX)
 }
 
-#[inline(always)]
 pub fn grant_info(
     wallet: AppId,
     plugin: u64,
     caller: Address,
     escrow: String,
-) -> PluginInfo {
-    let mut keys = DynamicArray::<PluginKey>::new();
-    keys.push(PluginKey {
+) -> RawPluginInfo {
+    let keys = DynamicArray::<PluginKey>::from((PluginKey {
         plugin,
         caller,
         escrow,
-    });
-    let infos: DynamicArray<PluginInfo> =
-        __puya_client_Arc58Registry::get_plugins(wallet, keys).submit_ret();
+    },));
+    let infos: DynamicArray<RawPluginInfo> =
+        __puya_client_Arc58Registry::get_plugins(wallet, keys)
+            .into_inner()
+            .submit_ret();
+    infos.get(0)
+}
+
+/// Strict `PluginKey` validation + raw pass-through variant used where the already-validated
+/// canonical `current_plugin` bytes are available and only plugin/caller are needed locally.
+pub fn grant_info_raw(wallet: AppId, key_raw: Bytes) -> RawPluginInfo {
+    let keys = DynamicArray::<PluginKey>::from_bytes_unchecked(
+        Bytes::from_slice(&[0u8, 1, 0, 2]).concat(key_raw),
+    );
+    let infos: DynamicArray<RawPluginInfo> =
+        __puya_client_Arc58Registry::get_plugins(wallet, keys)
+            .into_inner()
+            .submit_ret();
     infos.get(0)
 }
 
@@ -477,7 +556,7 @@ pub fn grant_context(wallet: AppId) -> GrantContext {
         get_spending_account(wallet).auth_address() == global::current_application_address(),
         "errGctx"
     );
-    let start = grant_info(wallet, key.plugin, key.caller, key.escrow).start;
+    let start = grant_info(wallet, key.plugin, key.caller, key.escrow).start();
     puya_sdk::logged_assert!(start != 0, "errGctx");
     GrantContext {
         key,
@@ -486,7 +565,6 @@ pub fn grant_context(wallet: AppId) -> GrantContext {
     }
 }
 
-#[inline(always)]
 pub fn is_admin_approved(wallet: AppId, key: PluginKey) -> bool {
     if key.escrow.len() != 0 {
         return false;
@@ -495,17 +573,15 @@ pub fn is_admin_approved(wallet: AppId, key: PluginKey) -> bool {
         return true;
     }
     key.caller == Address::zero()
-        && grant_info(wallet, key.plugin, key.caller, key.escrow).useExecutionKey
+        && grant_info(wallet, key.plugin, key.caller, key.escrow).use_execution_key()
 }
 
-#[inline(always)]
 pub fn is_admin_grant(wallet: AppId, grant: &GrantContext) -> bool {
     grant.key.caller == wallet.address()
         && grant.key.escrow.len() == 0
         && grant.caller_type == CALLER_TYPE_ADMIN
 }
 
-#[inline(always)]
 pub fn is_admin_window(wallet: AppId, grant: &GrantContext) -> bool {
     if grant.key.caller == wallet.address() {
         is_admin_grant(wallet, grant)
@@ -514,7 +590,6 @@ pub fn is_admin_window(wallet: AppId, grant: &GrantContext) -> bool {
     }
 }
 
-#[inline(always)]
 pub fn meta_record_key(account: Address, key: Bytes) -> Bytes {
     puya_sdk::logged_assert!(
         key.len() > 0 && key.len() <= MAX_RECORD_KEY_BYTES,
@@ -523,13 +598,11 @@ pub fn meta_record_key(account: Address, key: Bytes) -> Bytes {
     account.as_bytes().concat(key)
 }
 
-#[inline(always)]
 pub fn policy_record_key(plugin: u64, caller: Address, escrow: String) -> Bytes {
     let id = crypto::sha256((plugin, caller, escrow).arc4_encode());
     Bytes::from_slice(&[0u8]).concat(id.extract(0, MAX_RECORD_KEY_BYTES - 1))
 }
 
-#[inline(always)]
 pub fn policy_owner(wallet: AppId) -> Address {
     Address::from_bytes_unchecked(app_global_bytes_ignoring_existence(
         wallet,
@@ -543,52 +616,38 @@ pub struct MetaRecordRead {
     pub data: Bytes,
 }
 
-pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> MetaRecordRead {
+pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> Bytes {
     let id = meta_record_key(account, key);
     let name = Bytes::from_slice(b"m").concat(id);
     let (length, exists) = puya_sdk::app_box::len(registry, name);
     if !exists {
-        return MetaRecordRead {
-            exists: false,
-            revision: 0,
-            data: Bytes::empty(),
-        };
+        return Bytes::empty();
     }
     let size = length - RECORD_HEADER_BYTES;
     puya_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
     let (value, _) = puya_sdk::app_box::get(registry, name);
-    let (revision, data): (u64, Bytes) = arc4::decode(value);
-    MetaRecordRead {
-        exists: true,
-        revision,
-        data,
-    }
+    let (_revision, data): (u64, Bytes) = arc4::decode(value);
+    data
 }
 
 pub fn policy_body(wallet: AppId, grant: &GrantContext, registry: AppId) -> Bytes {
     let owner = policy_owner(wallet);
     let key = policy_record_key(grant.key.plugin, grant.key.caller, grant.key.escrow);
-    let record = read_meta_record(registry, owner, key);
-    puya_sdk::logged_assert!(
-        record.exists && record.data.len() >= GRANT_POLICY_HEADER_BYTES,
-        "errGpms"
-    );
-    puya_sdk::logged_assert!(record.data.extract_u64(0) == grant.start, "errGpst");
-    record.data.extract_from(GRANT_POLICY_HEADER_BYTES)
+    let data = read_meta_record(registry, owner, key);
+    puya_sdk::logged_assert!(data.len() >= GRANT_POLICY_HEADER_BYTES, "errGpms");
+    puya_sdk::logged_assert!(data.extract_u64(0) == grant.start, "errGpst");
+    data.extract_from(GRANT_POLICY_HEADER_BYTES)
 }
 
-#[inline(always)]
 pub fn get_akita_dao_wallet(akita_dao: AppId) -> AppId {
     AppId(app_global_u64_ignoring_existence(akita_dao, KEY_DAO_WALLET))
 }
 
-#[inline(always)]
 pub fn get_akita_app_list(akita_dao: AppId) -> AkitaAppList {
     let bytes = app_global_bytes_ignoring_existence(akita_dao, KEY_DAO_APP_LIST);
     arc4::decode_unchecked::<AkitaAppList>(bytes)
 }
 
-#[inline(always)]
 pub fn hyper_swap_mbr() -> HyperSwapMBRData {
     HyperSwapMBRData {
         offers: OFFERS_MBR + OFFER_REFUNDS_MBR + OFFER_REGISTRY_MBR,

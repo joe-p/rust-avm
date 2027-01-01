@@ -104,10 +104,13 @@ impl SubscriptionGuildConsensus {
 
     fn validate_guild_settings(&self) {
         let settings = self.guild_settings();
-        let mut i = 0u64;
-        while i < settings.len() {
-            self.validate_settings(settings.get(i));
-            i += 1;
+        let mut offset = 0u64;
+        let len = settings.len();
+        while offset < len {
+            self.validate_settings(GuildProposalSettings::arc4_decode_unchecked(
+                settings.extract(offset, 48),
+            ));
+            offset += 48;
         }
     }
 
@@ -328,8 +331,9 @@ impl SubscriptionGuildConsensus {
             result.participation == 0,
             "errGset"
         );
-        if self.minimum_approvals.value() > result.minimumApprovals {
-            result.minimumApprovals = self.minimum_approvals.value();
+        let minimum_approvals = self.minimum_approvals.value();
+        if minimum_approvals > result.minimumApprovals {
+            result.minimumApprovals = minimum_approvals;
         }
         result
     }
@@ -605,7 +609,10 @@ impl SubscriptionGuildConsensus {
         evidence: Bytes,
     ) {
         self.require_guild();
-        self.vote_with_power(
+        record_vote_impl(
+            self.guild().value(),
+            self.ballots(),
+            self.votes(),
             mbrPayment,
             voter,
             proposalID,
@@ -702,7 +709,7 @@ impl SubscriptionGuildConsensus {
         let payload = consensus_action_payload(data);
         if code == SUBSCRIPTION_ACTION_SET_MINIMUM_APPROVALS {
             let minimumApprovals =
-                <ConsensusActionSetMinimumApprovals as Arc4Codec>::arc4_decode(payload)
+                arc4::decode_unchecked::<ConsensusActionSetMinimumApprovals>(payload)
                     .minimumApprovals;
             puya_sdk::logged_assert!(
                 minimumApprovals <= self.demonstrated_approvals(proposalID),
@@ -715,16 +722,16 @@ impl SubscriptionGuildConsensus {
             let balanceBefore = global::current_application_address().balance();
             let minBalanceBefore = global::current_application_address().min_balance();
             let offerings =
-                <SubscriptionConsensusConfiguration as Arc4Codec>::arc4_decode(payload);
+                arc4::decode_unchecked::<SubscriptionConsensusConfiguration>(payload);
             self.add_offerings(offerings);
             self.refund_unused(mbrPayment, balanceBefore, minBalanceBefore);
         } else if code == SUBSCRIPTION_ACTION_SET_OFFERING_WEIGHT {
             let action =
-                <SubscriptionActionSetOfferingWeight as Arc4Codec>::arc4_decode(payload);
+                arc4::decode_unchecked::<SubscriptionActionSetOfferingWeight>(payload);
             self.set_offering_weight(action.serviceID, action.weight);
         } else if code == SUBSCRIPTION_ACTION_REMOVE_OFFERING {
             let serviceID =
-                <SubscriptionActionRemoveOffering as Arc4Codec>::arc4_decode(payload).serviceID;
+                arc4::decode_unchecked::<SubscriptionActionRemoveOffering>(payload).serviceID;
             self.remove_offering(serviceID);
         } else {
             puya_sdk::logged_err!("errGcac");

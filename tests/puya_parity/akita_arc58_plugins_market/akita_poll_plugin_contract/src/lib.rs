@@ -5,7 +5,7 @@
 #![allow(non_snake_case)]
 
 use puya_sdk::arc4::Arc4Codec;
-use puya_sdk::{Address, AppId, Array, Bytes, GlobalState, String};
+use puya_sdk::{Address, AppId, Array, Bytes, GlobalState, String, TxnType, intrinsics, itxn, tx};
 
 #[path = "../../common.rs"]
 mod common;
@@ -30,6 +30,12 @@ impl AkitaBaseState for PollPluginContract {}
     name = "PollPluginContract",
 )]
 impl PollPluginContract {
+    fn assert_poll_creator(&self, poll_app_id: AppId) {
+        puya_sdk::logged_assert!(
+            poll_app_id.creator() == self.factory.value().address(),
+            "errNplf"
+        );
+    }
     #[puya_sdk::method(create = "require")]
     pub fn create(&self, version: String, factory: u64, akitaDAO: u64) {
         self.version().set(version);
@@ -65,16 +71,20 @@ impl PollPluginContract {
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         let receiver = factory.address();
         emit_payment(true, sender, receiver, amount);
-        emit_app_call(
-            false,
-            true,
-            sender,
-            factory,
-            true,
-            rekeyTo,
-            SEL_POLL_FACTORY_NEW(),
-            (r#type, endTime, maxSelected, question, options, gateID),
-        );
+        intrinsics::itxn_next();
+        itxn::field_type_enum(TxnType::ApplicationCall);
+        itxn::field_application_id(factory);
+        itxn::field_sender(sender);
+        itxn::field_rekey_to(rekeyTo);
+        itxn::field_application_args(SEL_POLL_FACTORY_NEW());
+        // Pass through the already-router-validated ABI argument bytes verbatim.
+        itxn::field_application_args(tx::application_args(3));
+        itxn::field_application_args(tx::application_args(4));
+        itxn::field_application_args(tx::application_args(5));
+        itxn::field_application_args(tx::application_args(6));
+        itxn::field_application_args(tx::application_args(7));
+        itxn::field_application_args(tx::application_args(8));
+        itxn::field_fee(0);
         submit_inner();
         abi_return::<u64>()
     }
@@ -88,10 +98,7 @@ impl PollPluginContract {
         addresses: Array<Address>,
     ) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        puya_sdk::logged_assert!(
-            AppId(pollAppID).creator() == self.factory.value().address(),
-            "errNplf"
-        );
+        self.assert_poll_creator(AppId(pollAppID));
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         app_call_void(
             true,
@@ -114,10 +121,7 @@ impl PollPluginContract {
         args: Array<Bytes>,
     ) {
         let sender = get_controlled_spending_account(AppId(wallet));
-        puya_sdk::logged_assert!(
-            AppId(pollAppID).creator() == self.factory.value().address(),
-            "errNplf"
-        );
+        self.assert_poll_creator(AppId(pollAppID));
 
         let rekeyTo = rekey_address(rekeyBack, AppId(wallet));
         let receiver = AppId(pollAppID).address();

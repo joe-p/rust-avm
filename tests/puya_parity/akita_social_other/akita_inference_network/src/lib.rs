@@ -66,6 +66,80 @@ pub struct InferenceNetwork {
 }
 
 impl AkitaBaseState for InferenceNetwork {}
+
+// Raw-bytes views over box-encoded structs: matches the reference's lazy field
+// extraction and keeps helper returns/parameters to a single value (C3).
+#[derive(Copy, Clone)]
+struct ProviderView(Bytes);
+
+impl ProviderView {
+    #[inline(always)]
+    fn owner(self) -> Address { Address::from_bytes_unchecked(self.0.extract(0, 32)) }
+    #[inline(always)]
+    fn claimer(self) -> Address { Address::from_bytes_unchecked(self.0.extract(32, 32)) }
+    #[inline(always)]
+    fn payout(self) -> Address { Address::from_bytes_unchecked(self.0.extract(64, 32)) }
+    #[inline(always)]
+    fn bond(self) -> u64 { self.0.extract_u64(96) }
+    #[inline(always)]
+    fn bond_asset(self) -> u64 { self.0.extract_u64(104) }
+    #[inline(always)]
+    fn status(self) -> u64 { self.0.extract_u64(112) }
+    #[inline(always)]
+    fn unbond_at(self) -> u64 { self.0.extract_u64(120) }
+}
+
+#[derive(Copy, Clone)]
+struct PoolView(Bytes);
+
+impl PoolView {
+    #[inline(always)]
+    fn sponsor(self) -> Address { Address::from_bytes_unchecked(self.0.extract(0, 32)) }
+    #[inline(always)]
+    fn allocator(self) -> Address { Address::from_bytes_unchecked(self.0.extract(32, 32)) }
+    #[inline(always)]
+    fn merchant(self) -> Address { Address::from_bytes_unchecked(self.0.extract(64, 32)) }
+    #[inline(always)]
+    fn asset(self) -> u64 { self.0.extract_u64(96) }
+    #[inline(always)]
+    fn balance(self) -> u64 { self.0.extract_u64(104) }
+    #[inline(always)]
+    fn service_id(self) -> u64 { self.0.extract_u64(112) }
+    #[inline(always)]
+    fn per_payment(self) -> u64 { self.0.extract_u64(120) }
+    #[inline(always)]
+    fn credit(self) -> u64 { self.0.extract_u64(128) }
+}
+
+#[derive(Copy, Clone)]
+struct TicketView(Bytes);
+
+impl TicketView {
+    #[inline(always)]
+    fn payer(self) -> Address { Address::from_bytes_unchecked(self.0.extract(0, 32)) }
+    #[inline(always)]
+    fn principal(self) -> Address { Address::from_bytes_unchecked(self.0.extract(32, 32)) }
+    #[inline(always)]
+    fn depositor(self) -> Address { Address::from_bytes_unchecked(self.0.extract(64, 32)) }
+    #[inline(always)]
+    fn wallet(self) -> u64 { self.0.extract_u64(96) }
+    #[inline(always)]
+    fn provider(self) -> u64 { self.0.extract_u64(104) }
+    #[inline(always)]
+    fn asset(self) -> u64 { self.0.extract_u64(112) }
+    #[inline(always)]
+    fn amount(self) -> u64 { self.0.extract_u64(120) }
+    #[inline(always)]
+    fn fee_percentage(self) -> u64 { self.0.extract_u64(128) }
+    #[inline(always)]
+    fn expires_at(self) -> u64 { self.0.extract_u64(136) }
+    #[inline(always)]
+    fn pool(self) -> u64 { self.0.extract_u64(144) }
+    #[inline(always)]
+    fn subscription(self) -> u64 { self.0.extract_u64(152) }
+    #[inline(always)]
+    fn last_payment(self) -> u64 { self.0.extract_u64(160) }
+}
 impl FeeGeneratorState for InferenceNetwork {}
 
 #[puya_sdk::contract(
@@ -206,7 +280,7 @@ impl InferenceNetwork {
     }
 
     fn require_owner(&self, provider: u64) -> Address {
-        let owner = self.must_get_provider(provider).owner;
+        let owner = self.must_get_provider(provider).owner();
         puya_sdk::logged_assert!(tx::sender() == owner, "errInow");
         owner
     }
@@ -253,7 +327,7 @@ impl InferenceNetwork {
         lastPayment: u64,
     ) -> FixedBytes<32> {
         puya_sdk::logged_assert!(
-            self.must_get_provider(provider).status == PROVIDER_ACTIVE,
+            self.must_get_provider(provider).status() == PROVIDER_ACTIVE,
             "errInpi"
         );
         puya_sdk::logged_assert!(
@@ -306,7 +380,7 @@ impl InferenceNetwork {
     fn pool_ticket(
         &self,
         pool: u64,
-        info: Pool,
+        info: PoolView,
         member: Address,
         wallet: u64,
         depositor: Address,
@@ -326,7 +400,7 @@ impl InferenceNetwork {
             subscriber: subscription.address,
             subscription: subscription.id,
         };
-        let mut credit = info.credit;
+        let mut credit = info.credit();
         let mut used: u64 = 0;
         if self.usage.exists(key) {
             let u = self.usage.get(key);
@@ -342,7 +416,7 @@ impl InferenceNetwork {
             credit -= INFERENCE_TICKET_MBR;
         }
         puya_sdk::logged_assert!(
-            maxPrice <= info.balance && used + maxPrice <= info.perPayment,
+            maxPrice <= info.balance() && used + maxPrice <= info.per_payment(),
             "errInpx"
         );
         self.usage.set(
@@ -352,7 +426,7 @@ impl InferenceNetwork {
                 used: used + maxPrice,
             },
         );
-        let new_balance = info.balance - maxPrice;
+        let new_balance = info.balance() - maxPrice;
         self.pools.modify(pool, move |mut p| {
             p.credit = credit;
             p.balance = new_balance;
@@ -364,7 +438,7 @@ impl InferenceNetwork {
             wallet,
             depositor,
             provider,
-            info.asset,
+            info.asset(),
             maxPrice,
             request,
             pool,
@@ -373,7 +447,7 @@ impl InferenceNetwork {
         )
     }
 
-    fn paid_subscription(&self, info: Pool, subscription: SubscriptionKey) -> u64 {
+    fn paid_subscription(&self, info: PoolView, subscription: SubscriptionKey) -> u64 {
         let subscriptions = get_akita_app_list(self.akita_dao().value()).subscriptions;
         let sub: SubscriptionInfoWithExistence =
             AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION())
@@ -381,14 +455,14 @@ impl InferenceNetwork {
                 .submit_ret();
         puya_sdk::logged_assert!(
             sub.exists
-                && sub.serviceID == info.serviceID
-                && sub.recipient == info.merchant
+                && sub.serviceID == info.service_id()
+                && sub.recipient == info.merchant()
                 && sub.interval != 0
                 && sub.startDate <= global::latest_timestamp(),
             "errInns"
         );
         let shutdown = AbiCall::new(AppId(subscriptions), SEL_SUBSCRIPTIONS_IS_SHUTDOWN())
-            .args((info.merchant, info.serviceID))
+            .args((info.merchant(), info.service_id()))
             .submit_ret::<bool>();
         puya_sdk::logged_assert!(
             !shutdown && subscription_paid_up(sub.startDate, sub.interval, sub.lastPayment),
@@ -397,43 +471,43 @@ impl InferenceNetwork {
         sub.lastPayment
     }
 
-    fn refund(&self, info: Ticket, amount: u64) {
-        if info.depositor == Address::zero() {
-            self.pools.modify(info.pool, |mut p| {
+    fn refund(&self, info: TicketView, amount: u64) {
+        if info.depositor() == Address::zero() {
+            self.pools.modify(info.pool(), |mut p| {
                 p.credit = p.credit + INFERENCE_TICKET_MBR;
                 p
             });
-        } else if info.pool == 0 && self.can_receive(info.depositor, 0) {
-            AbiPayment::new(info.depositor, INFERENCE_TICKET_MBR).submit();
-        } else if self.can_receive(info.principal, 0) {
-            AbiPayment::new(info.principal, INFERENCE_TICKET_MBR).submit();
+        } else if info.pool() == 0 && self.can_receive(info.depositor(), 0) {
+            AbiPayment::new(info.depositor(), INFERENCE_TICKET_MBR).submit();
+        } else if self.can_receive(info.principal(), 0) {
+            AbiPayment::new(info.principal(), INFERENCE_TICKET_MBR).submit();
         } else {
             self.unclaimed_deposits
                 .set(self.unclaimed_deposits.value() + INFERENCE_TICKET_MBR);
         }
-        if info.pool == 0 {
-            if self.can_receive(info.payer, info.asset) {
-                self.send(info.payer, info.asset, amount);
-            } else if self.can_receive(info.principal, info.asset) {
-                self.send(info.principal, info.asset, amount);
+        if info.pool() == 0 {
+            if self.can_receive(info.payer(), info.asset()) {
+                self.send(info.payer(), info.asset(), amount);
+            } else if self.can_receive(info.principal(), info.asset()) {
+                self.send(info.principal(), info.asset(), amount);
             } else {
-                self.assets.modify(info.asset, move |mut a| {
+                self.assets.modify(info.asset(), move |mut a| {
                     a.fees = a.fees + amount;
                     a
                 });
             }
             return;
         }
-        self.pools.modify(info.pool, move |mut p| {
+        self.pools.modify(info.pool(), move |mut p| {
             p.balance = p.balance + amount;
             p
         });
         let key = UsageKey {
-            pool: info.pool,
-            subscriber: info.payer,
-            subscription: info.subscription,
+            pool: info.pool(),
+            subscriber: info.payer(),
+            subscription: info.subscription(),
         };
-        if self.usage.get(key).lastPayment == info.lastPayment {
+        if self.usage.get(key).lastPayment == info.last_payment() {
             let used = self.usage.get(key).used;
             let new_used = if used > amount { used - amount } else { 0 };
             self.usage.modify(key, move |mut u| {
@@ -455,25 +529,31 @@ impl InferenceNetwork {
         holds && !frozen
     }
 
-    fn must_get_pool(&self, pool: u64) -> Pool {
-        puya_sdk::logged_assert!(self.pools.exists(pool), "errInno");
-        self.pools.get(pool)
+    fn must_get_pool(&self, pool: u64) -> PoolView {
+        let key = self.pools.box_key(pool);
+        let (raw, exists) = intrinsics::box_get(key);
+        puya_sdk::logged_assert!(exists, "errInno");
+        PoolView(raw)
     }
 
-    fn require_sponsor(&self, pool: u64) -> Pool {
+    fn require_sponsor(&self, pool: u64) -> PoolView {
         let info = self.must_get_pool(pool);
-        puya_sdk::logged_assert!(tx::sender() == info.sponsor, "errInsp");
+        puya_sdk::logged_assert!(tx::sender() == info.sponsor(), "errInsp");
         info
     }
 
-    fn must_get_ticket(&self, ticket: FixedBytes<32>) -> Ticket {
-        puya_sdk::logged_assert!(self.tickets.exists(ticket), "errInnt");
-        self.tickets.get(ticket)
+    fn must_get_ticket(&self, ticket: FixedBytes<32>) -> TicketView {
+        let key = self.tickets.box_key(ticket);
+        let (raw, exists) = intrinsics::box_get(key);
+        puya_sdk::logged_assert!(exists, "errInnt");
+        TicketView(raw)
     }
 
-    fn must_get_provider(&self, provider: u64) -> Provider {
-        puya_sdk::logged_assert!(self.providers.exists(provider), "errInnp");
-        self.providers.get(provider)
+    fn must_get_provider(&self, provider: u64) -> ProviderView {
+        let key = self.providers.box_key(provider);
+        let (raw, exists) = intrinsics::box_get(key);
+        puya_sdk::logged_assert!(exists, "errInnp");
+        ProviderView(raw)
     }
 
     fn escrow_opt_in_cost(&self, asset: u64) -> u64 {
@@ -565,7 +645,7 @@ impl InferenceNetwork {
     #[puya_sdk::method(events = ["InferenceProviderStatus"])]
     pub fn setProviderStatus(&self, provider: u64, status: u64) {
         self.require_admin();
-        let current = self.must_get_provider(provider).status;
+        let current = self.must_get_provider(provider).status();
         puya_sdk::logged_assert!(
             (status == PROVIDER_ACTIVE
                 && (current == PROVIDER_PENDING || current == PROVIDER_PAUSED))
@@ -589,15 +669,15 @@ impl InferenceNetwork {
     pub fn slash(&self, provider: u64, amount: u64, receiver: Address) {
         self.require_admin();
         let info = self.must_get_provider(provider);
-        puya_sdk::logged_assert!(amount <= info.bond, "errInsh");
+        puya_sdk::logged_assert!(amount <= info.bond(), "errInsh");
         self.providers.modify(provider, move |mut p| {
-            p.bond = info.bond - amount;
+            p.bond = info.bond() - amount;
             p
         });
-        self.send(receiver, info.bondAsset, amount);
+        self.send(receiver, info.bond_asset(), amount);
         arc4::emit(InferenceSlashed {
             provider,
-            asset: info.bondAsset,
+            asset: info.bond_asset(),
             amount,
             receiver,
         });
@@ -758,12 +838,12 @@ impl InferenceNetwork {
     pub fn addBond(&self, provider: u64, bond: Transaction) {
         let info = self.must_get_provider(provider);
         puya_sdk::logged_assert!(
-            info.status != PROVIDER_UNBONDING && info.status != PROVIDER_EXITED,
+            info.status() != PROVIDER_UNBONDING && info.status() != PROVIDER_EXITED,
             "errInub"
         );
-        let amount = self.receive(bond, info.bondAsset);
+        let amount = self.receive(bond, info.bond_asset());
         self.providers.modify(provider, move |mut p| {
-            p.bond = info.bond + amount;
+            p.bond = info.bond() + amount;
             p
         });
     }
@@ -889,9 +969,9 @@ impl InferenceNetwork {
     #[puya_sdk::method]
     pub fn fundPool(&self, pool: u64, transfer: Transaction) {
         let info = self.must_get_pool(pool);
-        let amount = self.receive(transfer, info.asset);
+        let amount = self.receive(transfer, info.asset());
         self.pools.modify(pool, move |mut p| {
-            p.balance = info.balance + amount;
+            p.balance = info.balance() + amount;
             p
         });
     }
@@ -901,7 +981,7 @@ impl InferenceNetwork {
         let info = self.must_get_pool(pool);
         let amount = self.receive(payment, 0);
         self.pools.modify(pool, move |mut p| {
-            p.credit = info.credit + amount;
+            p.credit = info.credit() + amount;
             p
         });
     }
@@ -936,7 +1016,7 @@ impl InferenceNetwork {
         self.require_storage_payment(payment, 0);
         if !allowed && listed {
             self.pool_providers.delete(key);
-            AbiPayment::new(info.sponsor, INFERENCE_POOL_PROVIDER_MBR).submit();
+            AbiPayment::new(info.sponsor(), INFERENCE_POOL_PROVIDER_MBR).submit();
         }
     }
 
@@ -944,16 +1024,16 @@ impl InferenceNetwork {
     pub fn withdrawPool(&self, pool: u64, amount: u64, credit: u64) {
         let info = self.require_sponsor(pool);
         puya_sdk::logged_assert!(
-            amount <= info.balance && credit <= info.credit,
+            amount <= info.balance() && credit <= info.credit(),
             "errInpx"
         );
         self.pools.modify(pool, move |mut p| {
-            p.balance = info.balance - amount;
-            p.credit = info.credit - credit;
+            p.balance = info.balance() - amount;
+            p.credit = info.credit() - credit;
             p
         });
-        self.send(info.sponsor, info.asset, amount);
-        self.send(info.sponsor, 0, credit);
+        self.send(info.sponsor(), info.asset(), amount);
+        self.send(info.sponsor(), 0, credit);
     }
 
     #[puya_sdk::method(events = ["InferenceTicketOpened"])]
@@ -1001,7 +1081,7 @@ impl InferenceNetwork {
     ) -> FixedBytes<32> {
         let info = self.must_get_pool(pool);
         puya_sdk::logged_assert!(
-            info.allocator != Address::zero() && tx::sender() == info.allocator,
+            info.allocator() != Address::zero() && tx::sender() == info.allocator(),
             "errInpd"
         );
         puya_sdk::logged_assert!(
@@ -1035,37 +1115,37 @@ impl InferenceNetwork {
     #[puya_sdk::method(events = ["InferenceTicketSettled"])]
     pub fn settle(&self, ticket: FixedBytes<32>, cost: u64) -> u64 {
         let info = self.must_get_ticket(ticket);
-        let provider = self.must_get_provider(info.provider);
+        let provider = self.must_get_provider(info.provider());
         puya_sdk::logged_assert!(
-            tx::sender() == provider.claimer,
+            tx::sender() == provider.claimer(),
             "errIncl"
         );
         puya_sdk::logged_assert!(
-            provider.status != PROVIDER_FROZEN,
+            provider.status() != PROVIDER_FROZEN,
             "errInfz"
         );
         puya_sdk::logged_assert!(
-            global::latest_timestamp() < info.expiresAt,
+            global::latest_timestamp() < info.expires_at(),
             "errInex"
         );
-        puya_sdk::logged_assert!(cost <= info.amount, "errInol");
+        puya_sdk::logged_assert!(cost <= info.amount(), "errInol");
 
-        let fee = divw(cost, info.feePercentage, INFERENCE_FEE_DIVISOR);
+        let fee = divw(cost, info.fee_percentage(), INFERENCE_FEE_DIVISOR);
         let paid = cost - fee;
         if fee > 0 {
-            self.assets.modify(info.asset, move |mut a| {
+            self.assets.modify(info.asset(), move |mut a| {
                 a.fees = a.fees + fee;
                 a
             });
         }
         self.tickets.delete(ticket);
-        self.send(provider.payout, info.asset, paid);
-        self.refund(info, info.amount - cost);
+        self.send(provider.payout(), info.asset(), paid);
+        self.refund(info, info.amount() - cost);
         arc4::emit(InferenceTicketSettled {
             ticket,
-            principal: info.principal,
-            wallet: info.wallet,
-            provider: info.provider,
+            principal: info.principal(),
+            wallet: info.wallet(),
+            provider: info.provider(),
             cost,
             paid,
             fee,
@@ -1077,16 +1157,16 @@ impl InferenceNetwork {
     pub fn refundExpired(&self, ticket: FixedBytes<32>) {
         let info = self.must_get_ticket(ticket);
         puya_sdk::logged_assert!(
-            global::latest_timestamp() >= info.expiresAt,
+            global::latest_timestamp() >= info.expires_at(),
             "errInnx"
         );
         self.tickets.delete(ticket);
-        self.refund(info, info.amount);
+        self.refund(info, info.amount());
         arc4::emit(InferenceTicketSettled {
             ticket,
-            principal: info.principal,
-            wallet: info.wallet,
-            provider: info.provider,
+            principal: info.principal(),
+            wallet: info.wallet(),
+            provider: info.provider(),
             cost: 0,
             paid: 0,
             fee: 0,
@@ -1097,7 +1177,7 @@ impl InferenceNetwork {
 
     #[puya_sdk::method(readonly)]
     pub fn getProvider(&self, provider: u64) -> Provider {
-        self.must_get_provider(provider)
+        arc4::decode_unchecked::<Provider>(self.must_get_provider(provider).0)
     }
 
     #[puya_sdk::method(readonly)]
@@ -1107,12 +1187,12 @@ impl InferenceNetwork {
 
     #[puya_sdk::method(readonly)]
     pub fn getTicket(&self, ticket: FixedBytes<32>) -> Ticket {
-        self.must_get_ticket(ticket)
+        arc4::decode_unchecked::<Ticket>(self.must_get_ticket(ticket).0)
     }
 
     #[puya_sdk::method(readonly)]
     pub fn getPool(&self, pool: u64) -> Pool {
-        self.must_get_pool(pool)
+        arc4::decode_unchecked::<Pool>(self.must_get_pool(pool).0)
     }
 
     #[puya_sdk::method(readonly)]

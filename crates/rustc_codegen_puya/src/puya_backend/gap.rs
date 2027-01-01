@@ -10,8 +10,8 @@ use std::fmt::Write as _;
 use puya_common::{Address, AvmBytesEncoding};
 use puya_ir::visitor::{IrVisitor, walk_node_mut};
 use puya_ir::{
-    terminator_targets, AVMOp, BasicBlock, IntrinsicImmediate, IrNode, IrNodeKind, IrType,
-    Program, Register, Subroutine,
+    AVMOp, BasicBlock, IntrinsicImmediate, IrNode, IrNodeKind, IrType, Program, Register,
+    Subroutine, terminator_targets,
 };
 
 /// Maximum byte length of AVM stack byte strings (also bounds constant folding
@@ -172,14 +172,16 @@ struct CanonEncoder {
     out: String,
     regs: HashMap<Register, u32>,
     next_reg: u32,
+    wildcard_external_invokes: bool,
 }
 
 impl CanonEncoder {
-    fn new() -> Self {
+    fn with_wildcard_external_invokes(wildcard_external_invokes: bool) -> Self {
         Self {
             out: String::new(),
             regs: HashMap::new(),
             next_reg: 0,
+            wildcard_external_invokes,
         }
     }
 
@@ -236,10 +238,7 @@ impl CanonEncoder {
                 teal_alias,
                 ir_type,
             } => {
-                let _ = write!(
-                    self.out,
-                    "UInt64({value},{teal_alias:?},{ir_type:?})"
-                );
+                let _ = write!(self.out, "UInt64({value},{teal_alias:?},{ir_type:?})");
             }
             IrNodeKind::BigUIntConstant { value, ir_type } => {
                 let _ = write!(self.out, "BigUInt({value:?},{ir_type:?})");
@@ -494,6 +493,8 @@ impl CanonEncoder {
                 let _ = write!(self.out, "Invoke({parameters_count},{returns_count},");
                 if target_id == self_id {
                     self.out.push_str("SELF");
+                } else if self.wildcard_external_invokes {
+                    self.out.push_str("EXT");
                 } else {
                     let _ = write!(self.out, "EXT{target_id:?}");
                 }
@@ -600,20 +601,11 @@ impl CanonEncoder {
         let _ = write!(self.out, "|types={:?}", node.value_types);
     }
 
-    fn emit_block(
-        &mut self,
-        block: &BasicBlock,
-        block_map: &HashMap<usize, usize>,
-        self_id: &str,
-    ) {
+    fn emit_block(&mut self, block: &BasicBlock, block_map: &HashMap<usize, usize>, self_id: &str) {
         let _ = write!(self.out, "Block{{phis={}", block.phis.len());
         for phi in &block.phis {
             let reg_idx = self.reg_idx(&phi.register);
-            let _ = write!(
-                self.out,
-                "(phi=R{reg_idx}:{:?}",
-                phi.register.ir_type
-            );
+            let _ = write!(self.out, "(phi=R{reg_idx}:{:?}", phi.register.ir_type);
             let mut args: Vec<_> = phi
                 .args
                 .iter()
@@ -644,13 +636,17 @@ impl CanonEncoder {
 }
 
 fn canonical_subroutine_key(sub: &Subroutine) -> String {
+    canonical_subroutine_key_with_wildcard(sub, false)
+}
+
+fn canonical_subroutine_key_with_wildcard(sub: &Subroutine, wildcard: bool) -> String {
     let block_ids = canonical_block_order(sub);
     let mut block_map: HashMap<usize, usize> = HashMap::new();
     for (idx, id) in block_ids.iter().enumerate() {
         block_map.insert(*id, idx);
     }
 
-    let mut enc = CanonEncoder::new();
+    let mut enc = CanonEncoder::with_wildcard_external_invokes(wildcard);
     for param in &sub.parameters {
         enc.reg_idx(param);
     }
@@ -690,6 +686,1869 @@ fn canonical_subroutine_key(sub: &Subroutine) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Sink guarded constant-offset byte extractions to their single use block
+// ---------------------------------------------------------------------------
+
+fn constant_u64_def(
+    node: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+    visiting: &mut HashSet<Register>,
+) -> Option<u64> {
+    match &node.kind {
+        IrNodeKind::UInt64Constant { value, .. } => Some(*value),
+        IrNodeKind::Register(reg) => {
+            if !visiting.insert(reg.clone()) {
+                return None;
+            }
+            let result = defs
+                .get(reg)
+                .and_then(|source| constant_u64_def(source, defs, visiting));
+            visiting.remove(reg);
+            result
+        }
+        _ => None,
+    }
+}
+
+fn len_proof_base(
+    node: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+    visiting: &mut HashSet<Register>,
+) -> Option<Register> {
+    match &node.kind {
+        IrNodeKind::Intrinsic {
+            op: AVMOp::Len,
+            args,
+            ..
+        } if args.len() == 1 => match &args[0].kind {
+            IrNodeKind::Register(base) => Some(base.clone()),
+            _ => None,
+        },
+        IrNodeKind::Register(reg) => {
+            if !visiting.insert(reg.clone()) {
+                return None;
+            }
+            let result = defs
+                .get(reg)
+                .and_then(|source| len_proof_base(source, defs, visiting));
+            visiting.remove(reg);
+            result
+        }
+        _ => None,
+    }
+}
+
+fn condition_proves_min_len(
+    condition: &IrNode,
+    base: &Register,
+    min_len: u64,
+    defs: &HashMap<Register, IrNode>,
+) -> bool {
+    let condition_source = match &condition.kind {
+        IrNodeKind::Register(reg) => defs.get(reg),
+        _ => Some(condition),
+    };
+    let Some(IrNodeKind::Intrinsic { op, args, .. }) = condition_source.map(|node| &node.kind)
+    else {
+        return false;
+    };
+    if args.len() != 2 {
+        return false;
+    }
+    let const_arg = |idx: usize, defs: &HashMap<Register, IrNode>| {
+        let mut visiting = HashSet::new();
+        constant_u64_def(&args[idx], defs, &mut visiting)
+    };
+    let len_arg = |idx: usize, defs: &HashMap<Register, IrNode>| {
+        let mut visiting = HashSet::new();
+        len_proof_base(&args[idx], defs, &mut visiting)
+    };
+    match op {
+        AVMOp::Eq => {
+            (len_arg(0, defs).as_ref() == Some(base)
+                && const_arg(1, defs).is_some_and(|value| value >= min_len))
+                || (len_arg(1, defs).as_ref() == Some(base)
+                    && const_arg(0, defs).is_some_and(|value| value >= min_len))
+        }
+        AVMOp::Gte => {
+            len_arg(0, defs).as_ref() == Some(base)
+                && const_arg(1, defs).is_some_and(|value| value >= min_len)
+        }
+        AVMOp::Lte => {
+            len_arg(1, defs).as_ref() == Some(base)
+                && const_arg(0, defs).is_some_and(|value| value >= min_len)
+        }
+        _ => false,
+    }
+}
+
+fn has_dominating_length_guard(
+    sub: &Subroutine,
+    def_block_id: usize,
+    def_op_idx: usize,
+    base: &Register,
+    min_len: u64,
+    defs: &HashMap<Register, IrNode>,
+) -> bool {
+    let Some(block) = sub.body.iter().find(|block| block.id == def_block_id) else {
+        return false;
+    };
+    // Same-block guards cover the common strict ABI argument validation before
+    // tuple decode; keep the pass conservative rather than moving a trapping
+    // extraction ahead of its guard.
+    block.ops[..def_op_idx.min(block.ops.len())]
+        .iter()
+        .any(|op| match &op.kind {
+            IrNodeKind::Assert { condition, .. } => {
+                condition_proves_min_len(condition, base, min_len, defs)
+            }
+            _ => false,
+        })
+}
+
+fn extract_op_parts(
+    source: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+) -> Option<(Register, u64, u64)> {
+    match &source.kind {
+        IrNodeKind::Intrinsic {
+            op: AVMOp::Extract,
+            immediates,
+            args,
+            ..
+        } if args.len() == 1 && immediates.len() == 2 => {
+            let IrNodeKind::Register(base) = &args[0].kind else {
+                return None;
+            };
+            let offset = usize::try_from(immediates[0].as_int()?).ok()?;
+            let len = usize::try_from(immediates[1].as_int()?).ok()?;
+            if len == 0 {
+                return None;
+            }
+            Some((base.clone(), offset as u64, len as u64))
+        }
+        IrNodeKind::Intrinsic {
+            op: AVMOp::Extract3,
+            args,
+            ..
+        } if args.len() == 3 => {
+            let IrNodeKind::Register(base) = &args[0].kind else {
+                return None;
+            };
+            let mut visiting = HashSet::new();
+            let offset = constant_u64_def(&args[1], defs, &mut visiting)?;
+            let mut visiting = HashSet::new();
+            let len = constant_u64_def(&args[2], defs, &mut visiting)?;
+            if len == 0 {
+                return None;
+            }
+            Some((base.clone(), offset, len))
+        }
+        _ => None,
+    }
+}
+
+fn resolve_extract_chain(
+    defs: &HashMap<Register, IrNode>,
+    base: Register,
+    mut offset: u64,
+    len: u64,
+    flattened_parents: &mut HashSet<Register>,
+) -> (Register, u64, u64, u64) {
+    let mut base = base;
+    let mut visiting: HashSet<Register> = HashSet::new();
+    let Some(mut max_end) = offset.checked_add(len) else {
+        return (base, offset, len, u64::MAX);
+    };
+    for _ in 0..8 {
+        if !visiting.insert(base.clone()) {
+            break;
+        }
+        let Some(source) = defs.get(&base) else {
+            break;
+        };
+        let Some((parent_base, parent_offset, parent_len)) = extract_op_parts(source, defs) else {
+            break;
+        };
+        if offset
+            .checked_add(len)
+            .is_none_or(|child_end| child_end > parent_len)
+        {
+            break;
+        }
+        let Some(new_max_end) = parent_offset.checked_add(max_end.max(parent_len)) else {
+            break;
+        };
+        let Some(new_offset) = offset.checked_add(parent_offset) else {
+            break;
+        };
+        flattened_parents.insert(base.clone());
+        offset = new_offset;
+        max_end = new_max_end;
+        base = parent_base;
+    }
+    (base, offset, len, max_end)
+}
+
+fn make_extract_source(original: &IrNode, base: &Register, offset: u64, len: u64) -> IrNode {
+    let loc = original.source_location.clone();
+    let value_types = original.value_types.clone();
+    let base_node = IrNode::new_with_types(
+        loc.clone(),
+        IrNodeKind::Register(base.clone()),
+        vec![base.ir_type.clone()],
+    );
+    if offset <= u64::from(u8::MAX) && len <= u64::from(u8::MAX) {
+        IrNode::new_with_types(
+            loc,
+            IrNodeKind::Intrinsic {
+                op: AVMOp::Extract,
+                immediates: vec![
+                    IntrinsicImmediate::Int(offset as i128),
+                    IntrinsicImmediate::Int(len as i128),
+                ],
+                args: vec![base_node],
+                error_message: None,
+                op_signature_args: 1,
+                op_signature_returns: 1,
+            },
+            value_types,
+        )
+    } else {
+        let offset_node = uint64_constant_node(offset, loc.clone());
+        let len_node = uint64_constant_node(len, loc.clone());
+        IrNode::intrinsic(
+            loc,
+            AVMOp::Extract3,
+            Vec::new(),
+            vec![base_node, offset_node, len_node],
+            None,
+            Some(value_types),
+        )
+    }
+}
+
+fn make_extract_uint_source(original: &IrNode, op: AVMOp, base: &Register, offset: u64) -> IrNode {
+    let loc = original.source_location.clone();
+    let base_node = IrNode::new_with_types(
+        loc.clone(),
+        IrNodeKind::Register(base.clone()),
+        vec![base.ir_type.clone()],
+    );
+    let offset_node = uint64_constant_node(offset, loc.clone());
+    IrNode::intrinsic(
+        loc,
+        op,
+        Vec::new(),
+        vec![base_node, offset_node],
+        None,
+        Some(original.value_types.clone()),
+    )
+}
+
+fn make_getbyte_source(original: &IrNode, base: &Register, index: u64) -> IrNode {
+    let loc = original.source_location.clone();
+    let base_node = IrNode::new_with_types(
+        loc.clone(),
+        IrNodeKind::Register(base.clone()),
+        vec![base.ir_type.clone()],
+    );
+    let index_node = uint64_constant_node(index, loc.clone());
+    IrNode::intrinsic(
+        loc,
+        AVMOp::Getbyte,
+        Vec::new(),
+        vec![base_node, index_node],
+        None,
+        Some(original.value_types.clone()),
+    )
+}
+
+fn guarded_slice_op(
+    source: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+    flattened_parents: &mut HashSet<Register>,
+) -> Option<(Register, u64, u64, IrNode, bool)> {
+    if let Some((base, offset, len)) = extract_op_parts(source, defs) {
+        let (base, offset, len, max_end) =
+            resolve_extract_chain(defs, base, offset, len, flattened_parents);
+        let new_source = make_extract_source(source, &base, offset, len);
+        return Some((base, max_end, len, new_source, false));
+    }
+    let IrNodeKind::Intrinsic { op, args, .. } = &source.kind else {
+        return None;
+    };
+    let register_arg = |node: &IrNode| match &node.kind {
+        IrNodeKind::Register(reg) => Some(reg.clone()),
+        _ => None,
+    };
+    match op {
+        AVMOp::ExtractUint16 | AVMOp::ExtractUint32 | AVMOp::ExtractUint64 if args.len() == 2 => {
+            let width = match op {
+                AVMOp::ExtractUint16 => 2,
+                AVMOp::ExtractUint32 => 4,
+                AVMOp::ExtractUint64 => 8,
+                _ => unreachable!(),
+            };
+            let base = register_arg(&args[0])?;
+            let original_base = base.clone();
+            let mut visiting = HashSet::new();
+            let offset = constant_u64_def(&args[1], defs, &mut visiting)?;
+            let (base, offset, len, max_end) =
+                resolve_extract_chain(defs, base, offset, width, flattened_parents);
+            let non_flattened = base == original_base;
+            let new_source = make_extract_uint_source(source, *op, &base, offset);
+            Some((base, max_end, len, new_source, non_flattened))
+        }
+        AVMOp::Getbyte if args.len() == 2 => {
+            let base = register_arg(&args[0])?;
+            let original_base = base.clone();
+            let mut visiting = HashSet::new();
+            let index = constant_u64_def(&args[1], defs, &mut visiting)?;
+            let (base, offset, len, max_end) =
+                resolve_extract_chain(defs, base, index, 1, flattened_parents);
+            let non_flattened = base == original_base;
+            let new_source = make_getbyte_source(source, &base, offset);
+            Some((base, max_end, len, new_source, non_flattened))
+        }
+        _ => None,
+    }
+}
+
+/// Sinks guarded constant-offset `extract`/`extract3` assignments from their
+/// definition block into the single block that consumes them. This removes
+/// long cross-block live ranges created by decoding large fixed ARC-4 tuples
+/// (and similar byte slicing), shrinking frame pre-allocation slots and the
+/// number of frame/stack shuffles in the memory IR.
+#[allow(dead_code)]
+pub fn sink_guarded_byte_extracts(program: &mut Program) -> usize {
+    fn process_subroutine(sub: &mut Subroutine, next_id: &mut usize) -> usize {
+        let defs = collect_unique_defs(sub);
+        let block_map: HashMap<usize, &BasicBlock> =
+            sub.body.iter().map(|block| (block.id, block)).collect();
+        let mut flattened_parents: HashSet<Register> = HashSet::new();
+        struct SinkCandidate {
+            def_block_id: usize,
+            target: Register,
+            use_block_id: usize,
+            source: IrNode,
+            new_target: Register,
+        }
+        let mut candidates: Vec<SinkCandidate> = Vec::new();
+        for block in &sub.body {
+            for (op_idx, op) in block.ops.iter().enumerate() {
+                let IrNodeKind::Assignment { targets, source } = &op.kind else {
+                    continue;
+                };
+                if targets.len() != 1 {
+                    continue;
+                }
+                let target = &targets[0];
+                let Some((base_reg, max_required, _len, new_source, non_flattened_extension)) =
+                    guarded_slice_op(source, &defs, &mut flattened_parents)
+                else {
+                    continue;
+                };
+                if max_required > 4096 {
+                    continue;
+                }
+                if !has_dominating_length_guard(
+                    sub,
+                    block.id,
+                    op_idx,
+                    &base_reg,
+                    max_required,
+                    &defs,
+                ) {
+                    continue;
+                }
+                let mut use_blocks: HashSet<usize> = HashSet::new();
+                let mut used_in_phi = false;
+                for candidate_block in &sub.body {
+                    for phi in &candidate_block.phis {
+                        if phi.args.iter().any(|arg| &arg.value == target) {
+                            used_in_phi = true;
+                        }
+                    }
+                    for op in &candidate_block.ops {
+                        if count_register_reads_in_node(op, target) > 0 {
+                            use_blocks.insert(candidate_block.id);
+                        }
+                    }
+                    if let Some(term) = &candidate_block.terminator
+                        && count_register_reads_in_node(term, target) > 0
+                    {
+                        use_blocks.insert(candidate_block.id);
+                    }
+                }
+                if used_in_phi || use_blocks.len() != 1 || use_blocks.contains(&block.id) {
+                    continue;
+                }
+                let use_block_id = *use_blocks.iter().next().unwrap();
+                let Some(use_block) = block_map.get(&use_block_id).copied() else {
+                    continue;
+                };
+                if non_flattened_extension {
+                    let node_has_call = |node: &IrNode| {
+                        fn visit(node: &IrNode) -> bool {
+                            if matches!(&node.kind, IrNodeKind::InvokeSubroutine { .. }) {
+                                return true;
+                            }
+                            puya_ir::visitor::child_nodes(node).into_iter().any(visit)
+                        }
+                        visit(node)
+                    };
+                    if use_block.ops.iter().any(node_has_call)
+                        || use_block.terminator.as_ref().is_some_and(node_has_call)
+                    {
+                        continue;
+                    }
+                }
+                let new_target = Register::new(
+                    format!("__puya_sunk_extract_{}", *next_id),
+                    0,
+                    target.ir_type.clone(),
+                    target.source_location.clone(),
+                );
+                *next_id += 1;
+                candidates.push(SinkCandidate {
+                    def_block_id: block.id,
+                    target: target.clone(),
+                    use_block_id,
+                    source: new_source,
+                    new_target,
+                });
+            }
+        }
+        let mut applied = 0usize;
+        for candidate in candidates {
+            // Replace all reads of the original target in its single use block.
+            let Some(use_block_idx) = sub.body.iter().position(|b| b.id == candidate.use_block_id)
+            else {
+                continue;
+            };
+            let new_reg_node = IrNode::new_with_types(
+                candidate.new_target.source_location.clone(),
+                IrNodeKind::Register(candidate.new_target.clone()),
+                vec![candidate.new_target.ir_type.clone()],
+            );
+            let mut replaced = 0usize;
+            {
+                let use_block = &mut sub.body[use_block_idx];
+                let replace_in_node = |node: &mut IrNode, replaced: &mut usize| {
+                    walk_node_mut(node, &mut |node| {
+                        if let IrNodeKind::Register(reg) = &node.kind
+                            && *reg == candidate.target
+                        {
+                            *node = IrNode::new_with_types(
+                                new_reg_node.source_location.clone(),
+                                IrNodeKind::Register(candidate.new_target.clone()),
+                                new_reg_node.value_types.clone(),
+                            );
+                            *replaced += 1;
+                        }
+                    });
+                };
+                for op in &mut use_block.ops {
+                    replace_in_node(op, &mut replaced);
+                }
+                if let Some(term) = &mut use_block.terminator {
+                    replace_in_node(term, &mut replaced);
+                }
+            }
+            if replaced == 0 {
+                continue;
+            }
+            let new_assignment = IrNode::new(
+                candidate.source.source_location.clone(),
+                IrNodeKind::Assignment {
+                    targets: vec![candidate.new_target.clone()],
+                    source: Box::new(candidate.source),
+                },
+            );
+            sub.body[use_block_idx].ops.insert(0, new_assignment);
+            if let Some(def_block) = sub.body.iter_mut().find(|b| b.id == candidate.def_block_id) {
+                def_block.ops.retain(|op| {
+                    !matches!(
+                        &op.kind,
+                        IrNodeKind::Assignment { targets, .. }
+                            if targets.len() == 1 && targets[0] == candidate.target
+                    )
+                });
+            }
+            applied += 1;
+        }
+        if applied > 0 {
+            // Remove now-unused pure extraction assignments left behind by
+            // flattening nested extract chains.
+            loop {
+                let mut removed_any = false;
+                let mut uses: HashMap<Register, usize> = HashMap::new();
+                for block in &sub.body {
+                    for phi in &block.phis {
+                        for arg in &phi.args {
+                            *uses.entry(arg.value.clone()).or_default() += 1;
+                        }
+                    }
+                    for op in &block.ops {
+                        collect_register_read_counts(op, &mut uses);
+                    }
+                    if let Some(term) = &block.terminator {
+                        collect_register_read_counts(term, &mut uses);
+                    }
+                }
+                for block in &mut sub.body {
+                    let before = block.ops.len();
+                    block.ops.retain(|op| {
+                        let IrNodeKind::Assignment { targets, source } = &op.kind else {
+                            return true;
+                        };
+                        if targets.len() != 1
+                            || !flattened_parents.contains(&targets[0])
+                            || uses.get(&targets[0]).copied().unwrap_or(0) > 0
+                        {
+                            return true;
+                        }
+                        !matches!(
+                            &source.kind,
+                            IrNodeKind::Intrinsic {
+                                op: AVMOp::Extract | AVMOp::Extract3,
+                                ..
+                            }
+                        )
+                    });
+                    if block.ops.len() != before {
+                        removed_any = true;
+                    }
+                }
+                if !removed_any {
+                    break;
+                }
+            }
+        }
+        applied
+    }
+    let mut total = 0usize;
+    let mut next_id = 0usize;
+    total += process_subroutine(&mut program.main, &mut next_id);
+    for sub in &mut program.subroutines {
+        total += process_subroutine(sub, &mut next_id);
+    }
+    total
+}
+
+// ---------------------------------------------------------------------------
+// Chained selector Switch merging (inherent match + inlined trait fallback)
+// ---------------------------------------------------------------------------
+
+fn is_app_arg0_txna(node: &IrNode) -> bool {
+    matches!(
+        &node.kind,
+        IrNodeKind::Intrinsic {
+            op: AVMOp::Txna,
+            immediates,
+            args,
+            ..
+        } if args.is_empty()
+            && immediates.len() == 2
+            && matches!(&immediates[0], IntrinsicImmediate::Str(field) if field == "ApplicationArgs")
+            && matches!(immediates[1], IntrinsicImmediate::Int(0))
+    )
+}
+
+fn selector_provenance(
+    node: &IrNode,
+    defs: &HashMap<Register, IrNode>,
+    visiting: &mut HashSet<Register>,
+) -> Option<String> {
+    if is_app_arg0_txna(node) {
+        return Some("txna.ApplicationArgs.0".to_string());
+    }
+    match &node.kind {
+        IrNodeKind::Register(reg) => {
+            if !visiting.insert(reg.clone()) {
+                return None;
+            }
+            let result = defs
+                .get(reg)
+                .and_then(|source| selector_provenance(source, defs, visiting));
+            visiting.remove(reg);
+            result
+        }
+        _ => None,
+    }
+}
+
+fn selectors_equivalent(first: &IrNode, second: &IrNode, defs: &HashMap<Register, IrNode>) -> bool {
+    if first.frozen_key() == second.frozen_key() {
+        return true;
+    }
+    let mut visiting = HashSet::new();
+    match (
+        selector_provenance(first, defs, &mut visiting),
+        selector_provenance(second, defs, &mut visiting),
+    ) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn count_register_reads_in_node(node: &IrNode, reg: &Register) -> usize {
+    let mut count = usize::from(matches!(&node.kind, IrNodeKind::Register(r) if r == reg));
+    for child in puya_ir::visitor::child_nodes(node) {
+        count += count_register_reads_in_node(child, reg);
+    }
+    count
+}
+
+fn collect_register_read_counts(node: &IrNode, counts: &mut HashMap<Register, usize>) {
+    if let IrNodeKind::Register(reg) = &node.kind {
+        *counts.entry(reg.clone()).or_default() += 1;
+    }
+    for child in puya_ir::visitor::child_nodes(node) {
+        collect_register_read_counts(child, counts);
+    }
+}
+
+struct SwitchMerge {
+    switch_block_idx: usize,
+    intermediate_block_ids: Vec<usize>,
+    new_cases: Vec<(IrNode, usize)>,
+    new_default: usize,
+    retained_target_ids: Vec<usize>,
+    dropped_target_ids: Vec<usize>,
+}
+
+fn find_chained_selector_switch(
+    sub: &Subroutine,
+    defs: &HashMap<Register, IrNode>,
+) -> Option<SwitchMerge> {
+    let by_id: HashMap<usize, &BasicBlock> =
+        sub.body.iter().map(|block| (block.id, block)).collect();
+    for (switch_block_idx, switch_block) in sub.body.iter().enumerate() {
+        let Some(IrNodeKind::Switch {
+            value: first_value,
+            cases: first_cases,
+            default: first_default,
+        }) = switch_block.terminator.as_ref().map(|term| &term.kind)
+        else {
+            continue;
+        };
+        let switch_block_id = switch_block.id;
+        let mut intermediate_block_ids = Vec::new();
+        let mut prev_id = switch_block_id;
+        let mut next_id = *first_default;
+        let mut final_block_id = None;
+        for _ in 0..8 {
+            if next_id == switch_block_id || intermediate_block_ids.contains(&next_id) {
+                break;
+            }
+            let Some(block) = by_id.get(&next_id).copied() else {
+                break;
+            };
+            if !block.phis.is_empty()
+                || block.predecessors.len() != 1
+                || block.predecessors[0] != prev_id
+            {
+                break;
+            }
+            if block.ops.is_empty()
+                && let Some(IrNodeKind::Goto { target }) =
+                    block.terminator.as_ref().map(|term| &term.kind)
+            {
+                intermediate_block_ids.push(block.id);
+                prev_id = block.id;
+                next_id = *target;
+                continue;
+            }
+            if matches!(
+                block.terminator.as_ref().map(|term| &term.kind),
+                Some(IrNodeKind::Switch { .. })
+            ) {
+                final_block_id = Some(block.id);
+                break;
+            }
+            break;
+        }
+        let Some(second_block_id) = final_block_id else {
+            continue;
+        };
+        let Some(second_block) = by_id.get(&second_block_id).copied() else {
+            continue;
+        };
+        // Intermediate selector block may load the selector once (or be empty
+        // if the selector is already available). Reject other side effects.
+        let selector_target_reg = match second_block.ops.as_slice() {
+            [] => None,
+            [op] => match &op.kind {
+                IrNodeKind::Assignment { targets, source } if targets.len() == 1 => {
+                    if !(is_app_arg0_txna(source)
+                        || matches!(&source.kind, IrNodeKind::Register(_)))
+                    {
+                        continue;
+                    }
+                    Some(targets[0].clone())
+                }
+                _ => continue,
+            },
+            _ => continue,
+        };
+        let Some(IrNodeKind::Switch {
+            value: second_value,
+            cases: second_cases,
+            default: second_default,
+        }) = second_block.terminator.as_ref().map(|term| &term.kind)
+        else {
+            continue;
+        };
+        if !selectors_equivalent(first_value, second_value, defs) {
+            continue;
+        }
+        if let Some(reg) = &selector_target_reg {
+            let mut uses = 0usize;
+            for block in &sub.body {
+                for phi in &block.phis {
+                    for arg in &phi.args {
+                        uses += usize::from(&arg.value == reg);
+                    }
+                }
+                for op in &block.ops {
+                    uses += count_register_reads_in_node(op, reg);
+                }
+                if let Some(term) = &block.terminator {
+                    uses += count_register_reads_in_node(term, reg);
+                }
+            }
+            // One use is the second Switch scrutinee itself.
+            if uses != 1 {
+                continue;
+            }
+        }
+        let mut first_targets: HashSet<usize> = first_cases.iter().map(|(_, t)| *t).collect();
+        first_targets.insert(switch_block_id);
+        let all_intermediates: Vec<usize> = intermediate_block_ids
+            .iter()
+            .copied()
+            .chain(std::iter::once(second_block_id))
+            .collect();
+        for id in &all_intermediates {
+            first_targets.insert(*id);
+        }
+        let second_targets: Vec<usize> = second_cases
+            .iter()
+            .map(|(_, t)| *t)
+            .chain(std::iter::once(*second_default))
+            .collect();
+        if second_targets
+            .iter()
+            .any(|target| first_targets.contains(target))
+        {
+            continue;
+        }
+        let mut seen_cases: HashSet<puya_ir::models::FrozenNode> = first_cases
+            .iter()
+            .map(|(case, _)| case.frozen_key())
+            .collect();
+        let mut new_cases = first_cases.clone();
+        let mut retained_targets: HashSet<usize> = HashSet::new();
+        retained_targets.insert(*second_default);
+        for (case, target) in second_cases {
+            if seen_cases.insert(case.frozen_key()) {
+                new_cases.push((case.clone(), *target));
+                retained_targets.insert(*target);
+            }
+        }
+        let retained_target_ids: Vec<usize> = second_targets
+            .iter()
+            .copied()
+            .filter(|target| retained_targets.contains(target))
+            .collect();
+        let dropped_target_ids: Vec<usize> = second_targets
+            .iter()
+            .copied()
+            .filter(|target| !retained_targets.contains(target))
+            .collect();
+        intermediate_block_ids.push(second_block_id);
+        return Some(SwitchMerge {
+            switch_block_idx,
+            intermediate_block_ids,
+            new_cases,
+            new_default: *second_default,
+            retained_target_ids,
+            dropped_target_ids,
+        });
+    }
+    None
+}
+
+/// Merges a selector `Switch` whose default falls through (possibly through
+/// empty single-predecessor `Goto` blocks) to another `Switch` on the same
+/// selector value (or an equivalent `txna ApplicationArgs 0` reload) into one
+/// combined switch. This folds the inherent selector dispatch and the inlined
+/// guardless trait-dispatch switch into a single `match`.
+///
+/// Duplicate case keys keep the first switch's target (explicit inherent
+/// overrides win). Targets shared between the two switches, phis on the
+/// intermediate blocks, and non-trivial intermediate ops are skipped.
+#[allow(dead_code)]
+pub fn merge_chained_selector_switches(program: &mut Program) -> usize {
+    fn process_subroutine(sub: &mut Subroutine) -> usize {
+        let mut total = 0usize;
+        loop {
+            let defs = collect_unique_defs(sub);
+            let Some(merge) = find_chained_selector_switch(sub, &defs) else {
+                break;
+            };
+            let switch_block_id = sub.body[merge.switch_block_idx].id;
+            let first_value = match sub.body[merge.switch_block_idx]
+                .terminator
+                .as_ref()
+                .map(|term| &term.kind)
+            {
+                Some(IrNodeKind::Switch { value, .. }) => (**value).clone(),
+                _ => break,
+            };
+            let loc = sub.body[merge.switch_block_idx]
+                .terminator
+                .as_ref()
+                .and_then(|term| term.source_location.clone());
+            let new_switch = IrNode::new(
+                loc,
+                IrNodeKind::Switch {
+                    value: Box::new(first_value),
+                    cases: merge.new_cases,
+                    default: merge.new_default,
+                },
+            );
+            sub.body[merge.switch_block_idx].terminator = Some(new_switch);
+            let removed_ids: HashSet<usize> =
+                merge.intermediate_block_ids.iter().copied().collect();
+            for &target_id in &merge.retained_target_ids {
+                let Some(target) = sub.body.iter_mut().find(|block| block.id == target_id) else {
+                    continue;
+                };
+                let mut replaced = false;
+                for pred in &mut target.predecessors {
+                    if removed_ids.contains(pred) {
+                        *pred = switch_block_id;
+                        replaced = true;
+                    }
+                }
+                let mut deduped: Vec<usize> = Vec::new();
+                for pred in target.predecessors.drain(..) {
+                    if !deduped.contains(&pred) {
+                        deduped.push(pred);
+                    }
+                }
+                target.predecessors = deduped;
+                if replaced && !target.predecessors.contains(&switch_block_id) {
+                    target.predecessors.push(switch_block_id);
+                }
+                for phi in &mut target.phis {
+                    let mut rewritten = false;
+                    for arg in &mut phi.args {
+                        if removed_ids.contains(&arg.through) {
+                            arg.through = switch_block_id;
+                            rewritten = true;
+                        }
+                    }
+                    if rewritten {
+                        let mut seen = HashSet::new();
+                        phi.args.retain(|arg| seen.insert(arg.through));
+                    }
+                }
+            }
+            for &target_id in &merge.dropped_target_ids {
+                let Some(target) = sub.body.iter_mut().find(|block| block.id == target_id) else {
+                    continue;
+                };
+                target
+                    .predecessors
+                    .retain(|pred| !removed_ids.contains(pred));
+                for phi in &mut target.phis {
+                    phi.args.retain(|arg| !removed_ids.contains(&arg.through));
+                }
+            }
+            sub.body.retain(|block| !removed_ids.contains(&block.id));
+            total += 1;
+        }
+        if total > 0 {
+            // Drop blocks made unreachable by the merge (e.g. duplicate
+            // trait-selector fallback targets), keeping predecessor/phi lists
+            // consistent for any still-reachable successors.
+            let by_id: HashMap<usize, &BasicBlock> =
+                sub.body.iter().map(|block| (block.id, block)).collect();
+            let mut reachable = HashSet::new();
+            let mut stack = Vec::new();
+            if let Some(entry) = sub.body.first() {
+                stack.push(entry.id);
+            }
+            while let Some(id) = stack.pop() {
+                if !reachable.insert(id) {
+                    continue;
+                }
+                if let Some(block) = by_id.get(&id)
+                    && let Some(term) = &block.terminator
+                {
+                    for succ in terminator_targets(term) {
+                        if by_id.contains_key(&succ) && !reachable.contains(&succ) {
+                            stack.push(succ);
+                        }
+                    }
+                }
+            }
+            let unreachable: HashSet<usize> = sub
+                .body
+                .iter()
+                .map(|block| block.id)
+                .filter(|id| !reachable.contains(id))
+                .collect();
+            if !unreachable.is_empty() {
+                for target in &mut sub.body {
+                    if !reachable.contains(&target.id) {
+                        continue;
+                    }
+                    target
+                        .predecessors
+                        .retain(|pred| !unreachable.contains(pred));
+                    for phi in &mut target.phis {
+                        phi.args.retain(|arg| !unreachable.contains(&arg.through));
+                    }
+                }
+                sub.body.retain(|block| reachable.contains(&block.id));
+            }
+        }
+        total
+    }
+    let mut total = process_subroutine(&mut program.main);
+    for sub in &mut program.subroutines {
+        total += process_subroutine(sub);
+    }
+    total
+}
+
+// ---------------------------------------------------------------------------
+// Shared outer loops for monomorphized `dyn_body_validate_elem` validators
+// ---------------------------------------------------------------------------
+
+/// One external subroutine invocation inside a validator subroutine body, in
+/// the same canonical block/operation traversal order used by `CanonEncoder`.
+struct ValidatorInvokeSite {
+    top_level: bool,
+    block_id: usize,
+    op_idx: usize,
+    target_id: String,
+    parameters_count: usize,
+    args: Vec<IrNode>,
+    source_location: Option<puya_common::SourceLocation>,
+}
+
+fn scan_external_invokes_in_node(
+    node: &IrNode,
+    self_id: &str,
+    top_level: bool,
+    block_id: usize,
+    op_idx: usize,
+    sites: &mut Vec<ValidatorInvokeSite>,
+) {
+    if let IrNodeKind::InvokeSubroutine {
+        target_id,
+        parameters_count,
+        returns_count,
+        args,
+    } = &node.kind
+        && target_id != self_id
+    {
+        // Only void-returning calls are eligible; mark others as non-top-level
+        // so the caller skips the group.
+        let returns_ok = node.value_types.is_empty() && *returns_count == 0;
+        sites.push(ValidatorInvokeSite {
+            top_level: top_level && returns_ok,
+            block_id,
+            op_idx,
+            target_id: target_id.clone(),
+            parameters_count: *parameters_count,
+            args: args.clone(),
+            source_location: node.source_location.clone(),
+        });
+        return;
+    }
+    for child in puya_ir::visitor::child_nodes(node) {
+        scan_external_invokes_in_node(child, self_id, false, block_id, op_idx, sites);
+    }
+}
+
+fn collect_external_invoke_sites(sub: &Subroutine) -> Vec<ValidatorInvokeSite> {
+    let block_ids = canonical_block_order(sub);
+    let mut sites = Vec::new();
+    for block_id in block_ids {
+        let Some(block) = sub.body.iter().find(|block| block.id == block_id) else {
+            continue;
+        };
+        for (op_idx, op) in block.ops.iter().enumerate() {
+            let top_level = matches!(&op.kind, IrNodeKind::InvokeSubroutine { .. });
+            scan_external_invokes_in_node(op, &sub.id, top_level, block_id, op_idx, &mut sites);
+        }
+        if let Some(term) = &block.terminator {
+            scan_external_invokes_in_node(term, &sub.id, false, block_id, 0, &mut sites);
+        }
+    }
+    sites
+}
+
+fn collect_program_reachable_subroutines(program: &Program) -> HashSet<String> {
+    let mut by_id: HashMap<&str, &Subroutine> = HashMap::new();
+    for sub in &program.subroutines {
+        by_id.insert(sub.id.as_str(), sub);
+    }
+    let collect_targets = |node: &IrNode, out: &mut Vec<String>| {
+        fn visit(node: &IrNode, out: &mut Vec<String>) {
+            if let IrNodeKind::InvokeSubroutine { target_id, .. } = &node.kind {
+                out.push(target_id.clone());
+            }
+            for child in puya_ir::visitor::child_nodes(node) {
+                visit(child, out);
+            }
+        }
+        visit(node, out);
+    };
+    let mut pending: Vec<String> = Vec::new();
+    for block in &program.main.body {
+        for op in &block.ops {
+            collect_targets(op, &mut pending);
+        }
+        if let Some(term) = &block.terminator {
+            collect_targets(term, &mut pending);
+        }
+    }
+    let mut reachable = HashSet::new();
+    while let Some(id) = pending.pop() {
+        if !reachable.insert(id.clone()) {
+            continue;
+        }
+        let Some(sub) = by_id.get(id.as_str()) else {
+            continue;
+        };
+        for block in &sub.body {
+            for op in &block.ops {
+                collect_targets(op, &mut pending);
+            }
+            if let Some(term) = &block.terminator {
+                collect_targets(term, &mut pending);
+            }
+        }
+    }
+    reachable
+}
+
+fn validator_merge_eligible(sub: &Subroutine) -> bool {
+    let is_validator = sub.id.starts_with("dyn_body_validate_elem")
+        || sub.short_name.starts_with("dyn_body_validate_elem");
+    if !is_validator {
+        return false;
+    }
+    if !sub.explicit_returns.is_empty() || sub.parameters.iter().any(|param| param.implicit_return)
+    {
+        return false;
+    }
+    let sites = collect_external_invoke_sites(sub);
+    sites.len() == 1
+        && sites[0].top_level
+        && sites[0].target_id != sub.id
+        && !sites[0].args.is_empty()
+}
+
+struct ValidatorMergePlan {
+    canonical_id: String,
+    tag_register: Register,
+    dispatcher: Subroutine,
+    replace_block_id: usize,
+    replace_op_idx: usize,
+    old_args: Vec<IrNode>,
+    old_source_location: Option<puya_common::SourceLocation>,
+}
+
+/// Merges `dyn_body_validate_elem` monomorphizations that have identical outer
+/// head/tail validation loops and differ only in the per-element validator
+/// subroutine they invoke. All callers call one shared outer loop (with a
+/// constant variant tag added as its last argument) which dispatches to a
+/// small per-element dispatcher subroutine.
+///
+/// Returns the number of duplicate outer loops eliminated.
+#[allow(dead_code)]
+pub fn share_validator_outer_loops(program: &mut Program) -> usize {
+    let reachable = collect_program_reachable_subroutines(program);
+    let sub_by_id: HashMap<String, &Subroutine> = program
+        .subroutines
+        .iter()
+        .map(|sub| (sub.id.clone(), sub))
+        .collect();
+
+    let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+    for (idx, sub) in program.subroutines.iter().enumerate() {
+        if !reachable.contains(&sub.id) || !validator_merge_eligible(sub) {
+            continue;
+        }
+        let key = canonical_subroutine_key_with_wildcard(sub, true);
+        if !groups.contains_key(&key) {
+            order.push(key.clone());
+        }
+        groups.entry(key).or_default().push(idx);
+    }
+
+    struct PlannedGroup {
+        canonical_idx: usize,
+        member_indices: Vec<usize>,
+        targets: Vec<String>,
+        param_types: Vec<IrType>,
+        canonical_site: ValidatorInvokeSite,
+    }
+    let mut planned: Vec<PlannedGroup> = Vec::new();
+    for key in order {
+        let Some(indices) = groups.get(&key) else {
+            continue;
+        };
+        if indices.len() < 2 {
+            continue;
+        }
+        // Verify every member invokes a void-returning subroutine with the same
+        // parameter signature and that the target subroutine exists.
+        let mut targets = Vec::new();
+        let mut param_types: Option<Vec<IrType>> = None;
+        let mut valid = true;
+        for &idx in indices {
+            let sub = &program.subroutines[idx];
+            let site = collect_external_invoke_sites(sub).into_iter().next();
+            let Some(site) = site else {
+                valid = false;
+                break;
+            };
+            let Some(target) = sub_by_id.get(&site.target_id) else {
+                valid = false;
+                break;
+            };
+            if !target.explicit_returns.is_empty()
+                || target.parameters.iter().any(|param| param.implicit_return)
+                || target.parameters.len() != site.parameters_count
+                || target.parameters.len() != site.args.len()
+            {
+                valid = false;
+                break;
+            }
+            let types: Vec<IrType> = target
+                .parameters
+                .iter()
+                .map(|param| param.ir_type.clone())
+                .collect();
+            match &param_types {
+                None => param_types = Some(types),
+                Some(expected) if *expected == types => {}
+                Some(_) => {
+                    valid = false;
+                    break;
+                }
+            }
+            targets.push(site.target_id.clone());
+        }
+        let Some(param_types) = param_types else {
+            continue;
+        };
+        if !valid || targets.windows(2).all(|pair| pair[0] == pair[1]) {
+            continue;
+        }
+        // Restrict to one differing invoke site (the only external call for
+        // `dyn_body_validate_elem`). `validator_merge_eligible` already ensures
+        // exactly one site per member.
+        let canonical_idx = indices[0];
+        let canonical_sub = &program.subroutines[canonical_idx];
+        let canonical_site = collect_external_invoke_sites(canonical_sub)
+            .into_iter()
+            .next()
+            .expect("eligible validator has one invoke site");
+        planned.push(PlannedGroup {
+            canonical_idx,
+            member_indices: indices.clone(),
+            targets,
+            param_types,
+            canonical_site,
+        });
+    }
+
+    if planned.is_empty() {
+        return 0;
+    }
+
+    let mut existing_ids: HashSet<String> = program
+        .subroutines
+        .iter()
+        .map(|sub| sub.id.clone())
+        .collect();
+    existing_ids.insert(program.main.id.clone());
+
+    let mut member_redirects: HashMap<String, (String, u64)> = HashMap::new();
+    let mut plans: Vec<ValidatorMergePlan> = Vec::new();
+    let mut removed = vec![false; program.subroutines.len()];
+
+    for (group_idx, group) in planned.into_iter().enumerate() {
+        let canonical_sub = &program.subroutines[group.canonical_idx];
+        let canonical_id = canonical_sub.id.clone();
+        let canonical_loc = canonical_sub.source_location.clone();
+        let tag_name = format!("__puya_shared_validator_tag_{group_idx}");
+        let tag_register = Register::new(tag_name, 0, IrType::uint64(), canonical_loc.clone());
+        let dispatcher_id = {
+            let base = format!("__puya_shared_validator_dispatch_{group_idx}");
+            let mut candidate = base.clone();
+            let mut suffix = 1usize;
+            while existing_ids.contains(&candidate) {
+                candidate = format!("{base}_{suffix}");
+                suffix += 1;
+            }
+            existing_ids.insert(candidate.clone());
+            candidate
+        };
+
+        // Build dispatcher parameters: variant tag followed by forwarded
+        // element-validation arguments.
+        let mut dispatcher_params = vec![tag_register.clone()];
+        for (idx, ir_type) in group.param_types.iter().enumerate() {
+            dispatcher_params.push(Register::new(
+                format!("__puya_validator_arg_{group_idx}_{idx}"),
+                0,
+                ir_type.clone(),
+                canonical_loc.clone(),
+            ));
+        }
+        let arg_params = dispatcher_params[1..].to_vec();
+        let num_variants = group.member_indices.len();
+        let check_blocks: Vec<usize> = (0..num_variants.saturating_sub(1)).collect();
+        let call_start = check_blocks.len();
+        let call_blocks: Vec<usize> = (0..num_variants).map(|i| call_start + i).collect();
+        let exit_block = call_start + num_variants;
+        let mut blocks: Vec<BasicBlock> = (0..=exit_block)
+            .map(|id| BasicBlock::new(id, canonical_loc.clone()))
+            .collect();
+
+        let uint64_type = IrType::uint64();
+        let bool_type = IrType::bool_();
+        let tag_node = IrNode::new(
+            canonical_loc.clone(),
+            IrNodeKind::Register(tag_register.clone()),
+        );
+        for (i, &block_id) in check_blocks.iter().enumerate() {
+            let cmp_reg = Register::new(
+                format!("__puya_validator_cmp_{group_idx}_{i}"),
+                0,
+                bool_type.clone(),
+                canonical_loc.clone(),
+            );
+            let case = IrNode::new(
+                canonical_loc.clone(),
+                IrNodeKind::UInt64Constant {
+                    value: i as u64,
+                    teal_alias: None,
+                    ir_type: uint64_type.clone(),
+                },
+            );
+            let eq = IrNode::intrinsic(
+                canonical_loc.clone(),
+                AVMOp::Eq,
+                Vec::new(),
+                vec![tag_node.clone(), case],
+                None,
+                Some(vec![bool_type.clone()]),
+            );
+            let assign = IrNode::new(
+                canonical_loc.clone(),
+                IrNodeKind::Assignment {
+                    targets: vec![cmp_reg.clone()],
+                    source: Box::new(eq),
+                },
+            );
+            let zero_target = if i + 1 < check_blocks.len() {
+                check_blocks[i + 1]
+            } else {
+                call_blocks[num_variants - 1]
+            };
+            let term = IrNode::new(
+                canonical_loc.clone(),
+                IrNodeKind::ConditionalBranch {
+                    condition: Box::new(IrNode::new(
+                        canonical_loc.clone(),
+                        IrNodeKind::Register(cmp_reg),
+                    )),
+                    non_zero: call_blocks[i],
+                    zero: zero_target,
+                },
+            );
+            let block = &mut blocks[block_id];
+            block.ops.push(assign);
+            block.terminator = Some(term);
+            if i + 1 < check_blocks.len() {
+                blocks[check_blocks[i + 1]].predecessors.push(block_id);
+            }
+            blocks[call_blocks[i]].predecessors.push(block_id);
+            if i + 1 == check_blocks.len() {
+                blocks[call_blocks[num_variants - 1]]
+                    .predecessors
+                    .push(block_id);
+            }
+        }
+        for (i, &block_id) in call_blocks.iter().enumerate() {
+            let invoke = IrNode::new(
+                canonical_loc.clone(),
+                IrNodeKind::InvokeSubroutine {
+                    target_id: group.targets[i].clone(),
+                    parameters_count: arg_params.len(),
+                    returns_count: 0,
+                    args: arg_params
+                        .iter()
+                        .map(|param| {
+                            IrNode::new(canonical_loc.clone(), IrNodeKind::Register(param.clone()))
+                        })
+                        .collect(),
+                },
+            );
+            let goto = IrNode::new(
+                canonical_loc.clone(),
+                IrNodeKind::Goto { target: exit_block },
+            );
+            let block = &mut blocks[block_id];
+            block.ops.push(invoke);
+            block.terminator = Some(goto);
+            blocks[exit_block].predecessors.push(block_id);
+        }
+        blocks[exit_block].terminator = Some(IrNode::new(
+            canonical_loc.clone(),
+            IrNodeKind::SubroutineReturn { result: Vec::new() },
+        ));
+        let dispatcher = Subroutine::new(
+            dispatcher_id.clone(),
+            dispatcher_id.clone(),
+            canonical_loc.clone(),
+            dispatcher_params,
+            Vec::new(),
+            blocks,
+            None,
+        );
+
+        for (tag, &member_idx) in group.member_indices.iter().enumerate() {
+            let member_id = program.subroutines[member_idx].id.clone();
+            member_redirects.insert(member_id, (canonical_id.clone(), tag as u64));
+            if member_idx != group.canonical_idx {
+                removed[member_idx] = true;
+            }
+        }
+
+        plans.push(ValidatorMergePlan {
+            canonical_id,
+            tag_register,
+            dispatcher,
+            replace_block_id: group.canonical_site.block_id,
+            replace_op_idx: group.canonical_site.op_idx,
+            old_args: group.canonical_site.args,
+            old_source_location: group.canonical_site.source_location,
+        });
+    }
+
+    let mut dispatchers = Vec::new();
+    for plan in plans {
+        let Some(idx) = program
+            .subroutines
+            .iter()
+            .position(|sub| sub.id == plan.canonical_id)
+        else {
+            continue;
+        };
+        let canonical = &mut program.subroutines[idx];
+        canonical.parameters.push(plan.tag_register.clone());
+        canonical.inline = Some(false);
+        let dispatcher_id = plan.dispatcher.id.clone();
+        let dispatcher_arity = plan.dispatcher.parameters.len();
+        if let Some(block) = canonical
+            .body
+            .iter_mut()
+            .find(|block| block.id == plan.replace_block_id)
+            && let Some(op) = block.ops.get_mut(plan.replace_op_idx)
+        {
+            let tag_node = IrNode::new(
+                plan.old_source_location.clone(),
+                IrNodeKind::Register(plan.tag_register.clone()),
+            );
+            let mut args = Vec::with_capacity(plan.old_args.len() + 1);
+            args.push(tag_node);
+            args.extend(plan.old_args);
+            *op = IrNode::new(
+                plan.old_source_location.clone(),
+                IrNodeKind::InvokeSubroutine {
+                    target_id: dispatcher_id,
+                    parameters_count: dispatcher_arity,
+                    returns_count: 0,
+                    args,
+                },
+            );
+        }
+        dispatchers.push(plan.dispatcher);
+    }
+
+    let mut idx = 0usize;
+    program.subroutines.retain(|_| {
+        let keep = !removed.get(idx).copied().unwrap_or(false);
+        idx += 1;
+        keep
+    });
+    program.subroutines.extend(dispatchers);
+
+    if !member_redirects.is_empty() {
+        let rewrite = |node: &mut IrNode| {
+            walk_node_mut(node, &mut |node| {
+                if let IrNodeKind::InvokeSubroutine {
+                    target_id,
+                    parameters_count,
+                    args,
+                    ..
+                } = &mut node.kind
+                    && let Some((canonical_id, tag)) = member_redirects.get(target_id)
+                {
+                    *target_id = canonical_id.clone();
+                    *parameters_count += 1;
+                    args.push(IrNode::new(
+                        node.source_location.clone(),
+                        IrNodeKind::UInt64Constant {
+                            value: *tag,
+                            teal_alias: None,
+                            ir_type: IrType::uint64(),
+                        },
+                    ));
+                }
+            });
+        };
+        for block in &mut program.main.body {
+            for op in &mut block.ops {
+                rewrite(op);
+            }
+            if let Some(term) = &mut block.terminator {
+                rewrite(term);
+            }
+        }
+        for sub in &mut program.subroutines {
+            for block in &mut sub.body {
+                for op in &mut block.ops {
+                    rewrite(op);
+                }
+                if let Some(term) = &mut block.terminator {
+                    rewrite(term);
+                }
+            }
+        }
+    }
+
+    removed.iter().filter(|removed| **removed).count()
+}
+
+// ---------------------------------------------------------------------------
+// Redundant box_len existence check followed by box_read on the same key
+// ---------------------------------------------------------------------------
+
+fn node_modifies_boxes(node: &IrNode) -> bool {
+    let mut modifies = false;
+    let mut visit = |node: &IrNode, modifies: &mut bool| match &node.kind {
+        IrNodeKind::BoxWrite { .. } | IrNodeKind::InvokeSubroutine { .. } => {
+            *modifies = true;
+        }
+        IrNodeKind::Intrinsic { op, .. } => {
+            if matches!(
+                op,
+                AVMOp::BoxPut
+                    | AVMOp::BoxDel
+                    | AVMOp::BoxCreate
+                    | AVMOp::BoxReplace
+                    | AVMOp::BoxSplice
+                    | AVMOp::BoxResize
+                    | AVMOp::AppBoxPut
+                    | AVMOp::AppBoxDel
+                    | AVMOp::AppBoxCreate
+                    | AVMOp::AppBoxReplace
+                    | AVMOp::AppBoxSplice
+                    | AVMOp::AppBoxResize
+            ) {
+                *modifies = true;
+            }
+        }
+        _ => {}
+    };
+    // `IrNode` itself is immutable here; use a recursive walk over children.
+    fn walk(node: &IrNode, visit: &mut impl FnMut(&IrNode, &mut bool), modifies: &mut bool) {
+        visit(node, modifies);
+        if *modifies {
+            return;
+        }
+        for child in puya_ir::visitor::child_nodes(node) {
+            walk(child, visit, modifies);
+        }
+    }
+    walk(node, &mut visit, &mut modifies);
+    modifies
+}
+
+fn node_contains_box_read_with_key(node: &IrNode, key: &puya_ir::models::FrozenNode) -> bool {
+    match &node.kind {
+        IrNodeKind::BoxRead { key: read_key, .. } => read_key.frozen_key() == *key,
+        _ => puya_ir::visitor::child_nodes(node)
+            .into_iter()
+            .any(|child| node_contains_box_read_with_key(child, key)),
+    }
+}
+
+fn replace_box_reads_with_register(
+    node: &mut IrNode,
+    key: &puya_ir::models::FrozenNode,
+    value_reg: &Register,
+) -> usize {
+    let mut count = 0usize;
+    walk_node_mut(node, &mut |node| {
+        if let IrNodeKind::BoxRead { key: read_key, .. } = &node.kind
+            && read_key.frozen_key() == *key
+        {
+            *node = IrNode::new_with_types(
+                node.source_location.clone(),
+                IrNodeKind::Register(value_reg.clone()),
+                node.value_types.clone(),
+            );
+            count += 1;
+        }
+    });
+    count
+}
+
+fn compute_block_dominators(sub: &Subroutine) -> HashMap<usize, HashSet<usize>> {
+    let by_id: HashMap<usize, &BasicBlock> =
+        sub.body.iter().map(|block| (block.id, block)).collect();
+    let Some(entry) = sub.body.first().map(|block| block.id) else {
+        return HashMap::new();
+    };
+    let mut reachable = HashSet::new();
+    let mut stack = vec![entry];
+    while let Some(id) = stack.pop() {
+        if !reachable.insert(id) {
+            continue;
+        }
+        if let Some(block) = by_id.get(&id)
+            && let Some(term) = &block.terminator
+        {
+            for succ in terminator_targets(term) {
+                if by_id.contains_key(&succ) && !reachable.contains(&succ) {
+                    stack.push(succ);
+                }
+            }
+        }
+    }
+    let mut dom: HashMap<usize, HashSet<usize>> = HashMap::new();
+    for &id in &reachable {
+        if id == entry {
+            dom.insert(id, HashSet::from([id]));
+        } else {
+            dom.insert(id, reachable.clone());
+        }
+    }
+    loop {
+        let mut changed = false;
+        for &id in &reachable {
+            if id == entry {
+                continue;
+            }
+            let preds: Vec<usize> = by_id
+                .get(&id)
+                .map(|block| {
+                    block
+                        .predecessors
+                        .iter()
+                        .copied()
+                        .filter(|pred| reachable.contains(pred))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut new_dom: Option<HashSet<usize>> = None;
+            for pred in preds {
+                if let Some(pred_dom) = dom.get(&pred) {
+                    new_dom = Some(match new_dom {
+                        None => pred_dom.clone(),
+                        Some(current) => current.intersection(pred_dom).copied().collect(),
+                    });
+                }
+            }
+            if let Some(mut new_dom) = new_dom {
+                new_dom.insert(id);
+                if dom.get(&id) != Some(&new_dom) {
+                    dom.insert(id, new_dom);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    dom
+}
+
+struct BoxLenReadCandidate {
+    branch_block_id: usize,
+    box_len_op_idx: usize,
+    key: puya_ir::models::FrozenNode,
+    read_ops: Vec<(usize, usize)>,
+}
+
+/// Replaces `if box_len(key).exists { ... box_read(key) ... }` shapes with a
+/// single `box_get(key)` whose value is carried into the true branch. This
+/// keeps the exact same `exists` condition/error path while removing the
+/// redundant second box lookup and existence assertion.
+#[allow(dead_code)]
+pub fn fold_redundant_box_len_and_read(program: &mut Program) -> usize {
+    let mut total = 0usize;
+    fn process_subroutine(sub: &mut Subroutine) -> usize {
+        let dom = compute_block_dominators(sub);
+        let used = puya_ir::register_read_collector::collect_used_registers(&sub.body);
+        let block_map: HashMap<usize, usize> = sub
+            .body
+            .iter()
+            .enumerate()
+            .map(|(idx, block)| (block.id, idx))
+            .collect();
+        let mut candidates: Vec<BoxLenReadCandidate> = Vec::new();
+        for branch_block in &sub.body {
+            let Some(IrNodeKind::ConditionalBranch {
+                condition,
+                non_zero,
+                zero,
+            }) = branch_block.terminator.as_ref().map(|term| &term.kind)
+            else {
+                continue;
+            };
+            let IrNodeKind::Register(exists_reg) = &condition.kind else {
+                continue;
+            };
+            let _ = zero;
+            for (op_idx, op) in branch_block.ops.iter().enumerate() {
+                let IrNodeKind::Assignment { targets, source } = &op.kind else {
+                    continue;
+                };
+                if targets.len() != 2 || targets[1] != *exists_reg {
+                    continue;
+                }
+                let IrNodeKind::Intrinsic {
+                    op: AVMOp::BoxLen,
+                    args,
+                    ..
+                } = &source.kind
+                else {
+                    continue;
+                };
+                if args.len() != 1 {
+                    continue;
+                }
+                let len_reg = &targets[0];
+                if used.contains(len_reg) {
+                    continue;
+                }
+                let branch_block_id = branch_block.id;
+                let then_block_id = *non_zero;
+                if then_block_id == *zero {
+                    continue;
+                }
+                if branch_block
+                    .ops
+                    .iter()
+                    .skip(op_idx + 1)
+                    .any(node_modifies_boxes)
+                {
+                    continue;
+                }
+                let Some(then_dom) = dom.get(&then_block_id) else {
+                    continue;
+                };
+                if !then_dom.contains(&branch_block_id) {
+                    continue;
+                }
+                let key = args[0].frozen_key();
+                // Collect the blocks dominated by the branch block that are
+                // reachable through the true branch.
+                let mut subgraph = HashSet::new();
+                let mut queue = VecDeque::from([then_block_id]);
+                while let Some(block_id) = queue.pop_front() {
+                    if !subgraph.insert(block_id) || block_id == branch_block_id {
+                        continue;
+                    }
+                    if !dom
+                        .get(&block_id)
+                        .is_some_and(|d| d.contains(&branch_block_id))
+                    {
+                        continue;
+                    }
+                    let Some(&block_idx) = block_map.get(&block_id) else {
+                        continue;
+                    };
+                    if let Some(term) = &sub.body[block_idx].terminator {
+                        for succ in terminator_targets(term) {
+                            if block_map.contains_key(&succ)
+                                && succ != branch_block_id
+                                && !subgraph.contains(&succ)
+                            {
+                                queue.push_back(succ);
+                            }
+                        }
+                    }
+                }
+                let block_mutates: HashMap<usize, bool> = subgraph
+                    .iter()
+                    .filter_map(|block_id| {
+                        let block = &sub.body[*block_map.get(block_id)?];
+                        Some((*block_id, block.ops.iter().any(node_modifies_boxes)))
+                    })
+                    .collect();
+                // A block is tainted if some path from the true branch to it
+                // passed through a box mutation (including a predecessor block's
+                // mutation). Tainted blocks cannot reuse a pre-branch value.
+                let mut tainted: HashSet<usize> = HashSet::new();
+                loop {
+                    let mut changed = false;
+                    for &block_id in &subgraph {
+                        if tainted.contains(&block_id) {
+                            continue;
+                        }
+                        let Some(&block_idx) = block_map.get(&block_id) else {
+                            continue;
+                        };
+                        let block = &sub.body[block_idx];
+                        let incoming_tainted = block.predecessors.iter().any(|pred| {
+                            if *pred == branch_block_id {
+                                return false;
+                            }
+                            if !subgraph.contains(pred) {
+                                return true;
+                            }
+                            tainted.contains(pred)
+                                || block_mutates.get(pred).copied().unwrap_or(true)
+                        });
+                        if incoming_tainted {
+                            tainted.insert(block_id);
+                            changed = true;
+                        }
+                    }
+                    if !changed {
+                        break;
+                    }
+                }
+                let mut read_ops = Vec::new();
+                for &block_id in &subgraph {
+                    if tainted.contains(&block_id) {
+                        continue;
+                    }
+                    let Some(&block_idx) = block_map.get(&block_id) else {
+                        continue;
+                    };
+                    let block = &sub.body[block_idx];
+                    for (idx, op) in block.ops.iter().enumerate() {
+                        if node_modifies_boxes(op) {
+                            break;
+                        }
+                        if node_contains_box_read_with_key(op, &key) {
+                            read_ops.push((block_id, idx));
+                        }
+                    }
+                }
+                if read_ops.is_empty() {
+                    continue;
+                }
+                candidates.push(BoxLenReadCandidate {
+                    branch_block_id,
+                    box_len_op_idx: op_idx,
+                    key,
+                    read_ops,
+                });
+                break;
+            }
+        }
+        let mut modified = 0usize;
+        let bytes_type = IrType::bytes();
+        let bool_type = IrType::bool_();
+        for candidate in candidates {
+            let Some(&branch_idx) = block_map.get(&candidate.branch_block_id) else {
+                continue;
+            };
+            let Some(branch_block) = sub.body.get(branch_idx) else {
+                continue;
+            };
+            let Some(op) = branch_block.ops.get(candidate.box_len_op_idx) else {
+                continue;
+            };
+            let IrNodeKind::Assignment { targets, source } = &op.kind else {
+                continue;
+            };
+            let IrNodeKind::Intrinsic {
+                op: AVMOp::BoxLen,
+                args,
+                ..
+            } = &source.kind
+            else {
+                continue;
+            };
+            if targets.len() != 2 || args.len() != 1 {
+                continue;
+            }
+            let exists_reg = targets[1].clone();
+            let key_node = args[0].clone();
+            let loc = op.source_location.clone();
+            let value_reg = Register::new(
+                format!(
+                    "__puya_hoisted_box_value_{}_{}",
+                    candidate.branch_block_id, candidate.box_len_op_idx
+                ),
+                0,
+                bytes_type.clone(),
+                loc.clone(),
+            );
+            // Replace the BoxLen source with BoxGet before mutating reads.
+            let box_get = IrNode::intrinsic(
+                loc.clone(),
+                AVMOp::BoxGet,
+                Vec::new(),
+                vec![key_node],
+                None,
+                Some(vec![bytes_type.clone(), bool_type.clone()]),
+            );
+            let new_assign = IrNode::new(
+                loc.clone(),
+                IrNodeKind::Assignment {
+                    targets: vec![value_reg.clone(), exists_reg],
+                    source: Box::new(box_get),
+                },
+            );
+            sub.body[branch_idx].ops[candidate.box_len_op_idx] = new_assign;
+            let mut replaced = 0usize;
+            for (block_id, op_idx) in candidate.read_ops {
+                let Some(&block_idx) = block_map.get(&block_id) else {
+                    continue;
+                };
+                let Some(op) = sub.body[block_idx].ops.get_mut(op_idx) else {
+                    continue;
+                };
+                replaced += replace_box_reads_with_register(op, &candidate.key, &value_reg);
+            }
+            if replaced > 0 {
+                modified += 1;
+            }
+        }
+        modified
+    }
+    total += process_subroutine(&mut program.main);
+    for sub in &mut program.subroutines {
+        total += process_subroutine(sub);
+    }
+    total
+}
+
+// ---------------------------------------------------------------------------
 // Crypto constant folding
 // ---------------------------------------------------------------------------
 
@@ -719,13 +2578,15 @@ pub fn fold_crypto_intrinsics(program: &mut Program) {
 }
 
 /// Runs all puya-rs Puya IR gap prepasses (constant folding, zero-byte
-/// `bzero` recovery, equality-chain match folding, then ICF).
+/// `bzero` recovery, equality-chain match folding, ICF, then shared outer loops
+/// for monomorphized element validators).
 #[allow(dead_code)]
 pub fn run_gap_passes(program: &mut Program) {
     fold_constant_avm_ops(program);
     rewrite_zero_constants_to_bzero(program);
     fold_eq_chains_to_match(program);
     fold_identical_subroutines(program);
+    share_validator_outer_loops(program);
 }
 
 fn is_materialized_hash_op(op: AVMOp) -> bool {
@@ -1112,10 +2973,7 @@ fn try_fold_bounded_mask(
     Some(replacement)
 }
 
-fn bytes_constant_node(
-    value: Vec<u8>,
-    location: Option<puya_common::SourceLocation>,
-) -> IrNode {
+fn bytes_constant_node(value: Vec<u8>, location: Option<puya_common::SourceLocation>) -> IrNode {
     let ir_type = IrType::bytes();
     IrNode::new(
         location,
@@ -1186,9 +3044,7 @@ fn fold_constant_children(
             }
             changed
         }
-        IrNodeKind::ArrayLength { base, .. } => {
-            fold_constant_node(base, defs, key_regs, false)
-        }
+        IrNodeKind::ArrayLength { base, .. } => fold_constant_node(base, defs, key_regs, false),
         IrNodeKind::ArrayPop { base, .. } => fold_constant_node(base, defs, key_regs, false),
         IrNodeKind::ArrayConcat {
             base,
@@ -1239,9 +3095,7 @@ fn fold_constant_children(
             }
             changed
         }
-        IrNodeKind::DecodeBytes { value, .. } => {
-            fold_constant_node(value, defs, key_regs, false)
-        }
+        IrNodeKind::DecodeBytes { value, .. } => fold_constant_node(value, defs, key_regs, false),
         IrNodeKind::ReadSlot { slot } => fold_constant_node(slot, defs, key_regs, false),
         IrNodeKind::WriteSlot { slot, value } => {
             let mut changed = fold_constant_node(slot, defs, key_regs, false);
@@ -1303,9 +3157,7 @@ fn fold_constant_children(
             }
             changed
         }
-        IrNodeKind::ProgramExit { result } => {
-            fold_constant_node(result, defs, key_regs, false)
-        }
+        IrNodeKind::ProgramExit { result } => fold_constant_node(result, defs, key_regs, false),
         IrNodeKind::Register(_)
         | IrNodeKind::Undefined { .. }
         | IrNodeKind::UInt64Constant { .. }
@@ -1576,7 +3428,14 @@ fn parse_cmp_block(
         IrNodeKind::Register(cond_reg) if *cond_reg == cmp_reg => {}
         _ => return None,
     }
-    Some((scrutinee, test_id, *non_zero, *zero, constant, numeric_bytes))
+    Some((
+        scrutinee,
+        test_id,
+        *non_zero,
+        *zero,
+        constant,
+        numeric_bytes,
+    ))
 }
 
 fn parse_eq_chain_link(ctx: &ChainCtx<'_>, entry_id: usize) -> Option<EqChainLink> {
@@ -1584,8 +3443,7 @@ fn parse_eq_chain_link(ctx: &ChainCtx<'_>, entry_id: usize) -> Option<EqChainLin
     if !entry.phis.is_empty() {
         return None;
     }
-    let Some(IrNodeKind::Goto { target: cmp_id }) =
-        entry.terminator.as_ref().map(|t| &t.kind)
+    let Some(IrNodeKind::Goto { target: cmp_id }) = entry.terminator.as_ref().map(|t| &t.kind)
     else {
         return None;
     };
@@ -1597,14 +3455,8 @@ fn parse_eq_chain_link(ctx: &ChainCtx<'_>, entry_id: usize) -> Option<EqChainLin
         && targets.len() == 1
         && is_literal_case_constant(source)
         && ctx.reads.get(&targets[0]).copied() == Some(1)
-        && let Some((
-            scrutinee,
-            test_id,
-            arm_target,
-            next_target,
-            _,
-            numeric_bytes,
-        )) = parse_cmp_block(ctx, cmp_id, Some(&targets[0]), Some(entry_id))
+        && let Some((scrutinee, test_id, arm_target, next_target, _, numeric_bytes)) =
+            parse_cmp_block(ctx, cmp_id, Some(&targets[0]), Some(entry_id))
     {
         let constant = (**source).clone();
         if numeric_bytes && !is_four_byte_constant(&constant) {
@@ -1623,14 +3475,8 @@ fn parse_eq_chain_link(ctx: &ChainCtx<'_>, entry_id: usize) -> Option<EqChainLin
     }
 
     // Shape B: compare block itself is the chain entry (inline literal constant).
-    if let Some((
-        scrutinee,
-        test_id,
-        arm_target,
-        next_target,
-        constant,
-        numeric_bytes,
-    )) = parse_cmp_block(ctx, entry_id, None, None)
+    if let Some((scrutinee, test_id, arm_target, next_target, constant, numeric_bytes)) =
+        parse_cmp_block(ctx, entry_id, None, None)
     {
         if numeric_bytes && !is_four_byte_constant(&constant) {
             return None;
@@ -1757,7 +3603,10 @@ fn apply_eq_chain(sub: &mut Subroutine, chain: &[EqChainLink]) -> bool {
     let Some(head) = sub.body.iter_mut().find(|block| block.id == head_id) else {
         return false;
     };
-    let location = head.terminator.as_ref().and_then(|t| t.source_location.clone());
+    let location = head
+        .terminator
+        .as_ref()
+        .and_then(|t| t.source_location.clone());
     head.ops.clear();
     let cases = chain
         .iter()
@@ -1879,8 +3728,7 @@ fn is_key_type(ir_type: &IrType) -> bool {
     matches!(
         ir_type,
         IrType::Primitive(
-            puya_ir::types_::PrimitiveIrType::BoxKey
-                | puya_ir::types_::PrimitiveIrType::StateKey
+            puya_ir::types_::PrimitiveIrType::BoxKey | puya_ir::types_::PrimitiveIrType::StateKey
         )
     )
 }
@@ -2440,7 +4288,11 @@ impl<'a> ConstEvaluator<'a> {
                             return None;
                         }
                         let mask = 1u64 << index;
-                        let result = if bit == 0 { value & !mask } else { value | mask };
+                        let result = if bit == 0 {
+                            value & !mask
+                        } else {
+                            value | mask
+                        };
                         Some(ConstVal::Uint(result))
                     }
                     ConstVal::Bytes(base) => {
@@ -2567,27 +4419,81 @@ fn immediate_usize(immediates: &[IntrinsicImmediate], idx: usize) -> Option<usiz
 // ---------------------------------------------------------------------------
 
 const SHA256_IV: [u32; 8] = [
-    0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a,
-    0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19,
+    0x6a09_e667,
+    0xbb67_ae85,
+    0x3c6e_f372,
+    0xa54f_f53a,
+    0x510e_527f,
+    0x9b05_688c,
+    0x1f83_d9ab,
+    0x5be0_cd19,
 ];
 
 const SHA256_K: [u32; 64] = [
-    0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5,
-    0x3956_c25b, 0x59f1_11f1, 0x923f_82a4, 0xab1c_5ed5,
-    0xd807_aa98, 0x1283_5b01, 0x2431_85be, 0x550c_7dc3,
-    0x72be_5d74, 0x80de_b1fe, 0x9bdc_06a7, 0xc19b_f174,
-    0xe49b_69c1, 0xefbe_4786, 0x0fc1_9dc6, 0x240c_a1cc,
-    0x2de9_2c6f, 0x4a74_84aa, 0x5cb0_a9dc, 0x76f9_88da,
-    0x983e_5152, 0xa831_c66d, 0xb003_27c8, 0xbf59_7fc7,
-    0xc6e0_0bf3, 0xd5a7_9147, 0x06ca_6351, 0x1429_2967,
-    0x27b7_0a85, 0x2e1b_2138, 0x4d2c_6dfc, 0x5338_0d13,
-    0x650a_7354, 0x766a_0abb, 0x81c2_c92e, 0x9272_2c85,
-    0xa2bf_e8a1, 0xa81a_664b, 0xc24b_8b70, 0xc76c_51a3,
-    0xd192_e819, 0xd699_0624, 0xf40e_3585, 0x106a_a070,
-    0x19a4_c116, 0x1e37_6c08, 0x2748_774c, 0x34b0_bcb5,
-    0x391c_0cb3, 0x4ed8_aa4a, 0x5b9c_ca4f, 0x682e_6ff3,
-    0x748f_82ee, 0x78a5_636f, 0x84c8_7814, 0x8cc7_0208,
-    0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
+    0x428a_2f98,
+    0x7137_4491,
+    0xb5c0_fbcf,
+    0xe9b5_dba5,
+    0x3956_c25b,
+    0x59f1_11f1,
+    0x923f_82a4,
+    0xab1c_5ed5,
+    0xd807_aa98,
+    0x1283_5b01,
+    0x2431_85be,
+    0x550c_7dc3,
+    0x72be_5d74,
+    0x80de_b1fe,
+    0x9bdc_06a7,
+    0xc19b_f174,
+    0xe49b_69c1,
+    0xefbe_4786,
+    0x0fc1_9dc6,
+    0x240c_a1cc,
+    0x2de9_2c6f,
+    0x4a74_84aa,
+    0x5cb0_a9dc,
+    0x76f9_88da,
+    0x983e_5152,
+    0xa831_c66d,
+    0xb003_27c8,
+    0xbf59_7fc7,
+    0xc6e0_0bf3,
+    0xd5a7_9147,
+    0x06ca_6351,
+    0x1429_2967,
+    0x27b7_0a85,
+    0x2e1b_2138,
+    0x4d2c_6dfc,
+    0x5338_0d13,
+    0x650a_7354,
+    0x766a_0abb,
+    0x81c2_c92e,
+    0x9272_2c85,
+    0xa2bf_e8a1,
+    0xa81a_664b,
+    0xc24b_8b70,
+    0xc76c_51a3,
+    0xd192_e819,
+    0xd699_0624,
+    0xf40e_3585,
+    0x106a_a070,
+    0x19a4_c116,
+    0x1e37_6c08,
+    0x2748_774c,
+    0x34b0_bcb5,
+    0x391c_0cb3,
+    0x4ed8_aa4a,
+    0x5b9c_ca4f,
+    0x682e_6ff3,
+    0x748f_82ee,
+    0x78a5_636f,
+    0x84c8_7814,
+    0x8cc7_0208,
+    0x90be_fffa,
+    0xa450_6ceb,
+    0xbef9_a3f7,
+    0xc671_78f2,
 ];
 
 fn sha256(data: &[u8]) -> [u8; 32] {
@@ -2678,26 +4584,86 @@ const SHA512_256_IV: [u64; 8] = [
 ];
 
 const SHA512_K: [u64; 80] = [
-    0x428a_2f98_d728_ae22, 0x7137_4491_23ef_65cd, 0xb5c0_fbcf_ec4d_3b2f, 0xe9b5_dba5_8189_dbbc,
-    0x3956_c25b_f348_b538, 0x59f1_11f1_b605_d019, 0x923f_82a4_af19_4f9b, 0xab1c_5ed5_da6d_8118,
-    0xd807_aa98_a303_0242, 0x1283_5b01_4570_6fbe, 0x2431_85be_4ee4_b28c, 0x550c_7dc3_d5ff_b4e2,
-    0x72be_5d74_f27b_896f, 0x80de_b1fe_3b16_96b1, 0x9bdc_06a7_25c7_1235, 0xc19b_f174_cf69_2694,
-    0xe49b_69c1_9ef1_4ad2, 0xefbe_4786_384f_25e3, 0x0fc1_9dc6_8b8c_d5b5, 0x240c_a1cc_77ac_9c65,
-    0x2de9_2c6f_592b_0275, 0x4a74_84aa_6ea6_e483, 0x5cb0_a9dc_bd41_fbd4, 0x76f9_88da_8311_53b5,
-    0x983e_5152_ee66_dfab, 0xa831_c66d_2db4_3210, 0xb003_27c8_98fb_213f, 0xbf59_7fc7_beef_0ee4,
-    0xc6e0_0bf3_3da8_8fc2, 0xd5a7_9147_930a_a725, 0x06ca_6351_e003_826f, 0x1429_2967_0a0e_6e70,
-    0x27b7_0a85_46d2_2ffc, 0x2e1b_2138_5c26_c926, 0x4d2c_6dfc_5ac4_2aed, 0x5338_0d13_9d95_b3df,
-    0x650a_7354_8baf_63de, 0x766a_0abb_3c77_b2a8, 0x81c2_c92e_47ed_aee6, 0x9272_2c85_1482_353b,
-    0xa2bf_e8a1_4cf1_0364, 0xa81a_664b_bc42_3001, 0xc24b_8b70_d0f8_9791, 0xc76c_51a3_0654_be30,
-    0xd192_e819_d6ef_5218, 0xd699_0624_5565_a910, 0xf40e_3585_5771_202a, 0x106a_a070_32bb_d1b8,
-    0x19a4_c116_b8d2_d0c8, 0x1e37_6c08_5141_ab53, 0x2748_774c_df8e_eb99, 0x34b0_bcb5_e19b_48a8,
-    0x391c_0cb3_c5c9_5a63, 0x4ed8_aa4a_e341_8acb, 0x5b9c_ca4f_7763_e373, 0x682e_6ff3_d6b2_b8a3,
-    0x748f_82ee_5def_b2fc, 0x78a5_636f_4317_2f60, 0x84c8_7814_a1f0_ab72, 0x8cc7_0208_1a64_39ec,
-    0x90be_fffa_2363_1e28, 0xa450_6ceb_de82_bde9, 0xbef9_a3f7_b2c6_7915, 0xc671_78f2_e372_532b,
-    0xca27_3ece_ea26_619c, 0xd186_b8c7_21c0_c207, 0xeada_7dd6_cde0_eb1e, 0xf57d_4f7f_ee6e_d178,
-    0x06f0_67aa_7217_6fba, 0x0a63_7dc5_a2c8_98a6, 0x113f_9804_bef9_0dae, 0x1b71_0b35_131c_471b,
-    0x28db_77f5_2304_7d84, 0x32ca_ab7b_40c7_2493, 0x3c9e_be0a_15c9_bebc, 0x431d_67c4_9c10_0d4c,
-    0x4cc5_d4be_cb3e_42b6, 0x597f_299c_fc65_7e2a, 0x5fcb_6fab_3ad6_faec, 0x6c44_198c_4a47_5817,
+    0x428a_2f98_d728_ae22,
+    0x7137_4491_23ef_65cd,
+    0xb5c0_fbcf_ec4d_3b2f,
+    0xe9b5_dba5_8189_dbbc,
+    0x3956_c25b_f348_b538,
+    0x59f1_11f1_b605_d019,
+    0x923f_82a4_af19_4f9b,
+    0xab1c_5ed5_da6d_8118,
+    0xd807_aa98_a303_0242,
+    0x1283_5b01_4570_6fbe,
+    0x2431_85be_4ee4_b28c,
+    0x550c_7dc3_d5ff_b4e2,
+    0x72be_5d74_f27b_896f,
+    0x80de_b1fe_3b16_96b1,
+    0x9bdc_06a7_25c7_1235,
+    0xc19b_f174_cf69_2694,
+    0xe49b_69c1_9ef1_4ad2,
+    0xefbe_4786_384f_25e3,
+    0x0fc1_9dc6_8b8c_d5b5,
+    0x240c_a1cc_77ac_9c65,
+    0x2de9_2c6f_592b_0275,
+    0x4a74_84aa_6ea6_e483,
+    0x5cb0_a9dc_bd41_fbd4,
+    0x76f9_88da_8311_53b5,
+    0x983e_5152_ee66_dfab,
+    0xa831_c66d_2db4_3210,
+    0xb003_27c8_98fb_213f,
+    0xbf59_7fc7_beef_0ee4,
+    0xc6e0_0bf3_3da8_8fc2,
+    0xd5a7_9147_930a_a725,
+    0x06ca_6351_e003_826f,
+    0x1429_2967_0a0e_6e70,
+    0x27b7_0a85_46d2_2ffc,
+    0x2e1b_2138_5c26_c926,
+    0x4d2c_6dfc_5ac4_2aed,
+    0x5338_0d13_9d95_b3df,
+    0x650a_7354_8baf_63de,
+    0x766a_0abb_3c77_b2a8,
+    0x81c2_c92e_47ed_aee6,
+    0x9272_2c85_1482_353b,
+    0xa2bf_e8a1_4cf1_0364,
+    0xa81a_664b_bc42_3001,
+    0xc24b_8b70_d0f8_9791,
+    0xc76c_51a3_0654_be30,
+    0xd192_e819_d6ef_5218,
+    0xd699_0624_5565_a910,
+    0xf40e_3585_5771_202a,
+    0x106a_a070_32bb_d1b8,
+    0x19a4_c116_b8d2_d0c8,
+    0x1e37_6c08_5141_ab53,
+    0x2748_774c_df8e_eb99,
+    0x34b0_bcb5_e19b_48a8,
+    0x391c_0cb3_c5c9_5a63,
+    0x4ed8_aa4a_e341_8acb,
+    0x5b9c_ca4f_7763_e373,
+    0x682e_6ff3_d6b2_b8a3,
+    0x748f_82ee_5def_b2fc,
+    0x78a5_636f_4317_2f60,
+    0x84c8_7814_a1f0_ab72,
+    0x8cc7_0208_1a64_39ec,
+    0x90be_fffa_2363_1e28,
+    0xa450_6ceb_de82_bde9,
+    0xbef9_a3f7_b2c6_7915,
+    0xc671_78f2_e372_532b,
+    0xca27_3ece_ea26_619c,
+    0xd186_b8c7_21c0_c207,
+    0xeada_7dd6_cde0_eb1e,
+    0xf57d_4f7f_ee6e_d178,
+    0x06f0_67aa_7217_6fba,
+    0x0a63_7dc5_a2c8_98a6,
+    0x113f_9804_bef9_0dae,
+    0x1b71_0b35_131c_471b,
+    0x28db_77f5_2304_7d84,
+    0x32ca_ab7b_40c7_2493,
+    0x3c9e_be0a_15c9_bebc,
+    0x431d_67c4_9c10_0d4c,
+    0x4cc5_d4be_cb3e_42b6,
+    0x597f_299c_fc65_7e2a,
+    0x5fcb_6fab_3ad6_faec,
+    0x6c44_198c_4a47_5817,
 ];
 
 fn sha512_core(iv: [u64; 8], data: &[u8]) -> [u64; 8] {
@@ -2780,12 +4746,30 @@ fn sha512_256(data: &[u8]) -> [u8; 32] {
 }
 
 const KECCAK_RC: [u64; 24] = [
-    0x0000_0000_0000_0001, 0x0000_0000_0000_8082, 0x8000_0000_0000_808a, 0x8000_0000_8000_8000,
-    0x0000_0000_0000_808b, 0x0000_0000_8000_0001, 0x8000_0000_8000_8081, 0x8000_0000_0000_8009,
-    0x0000_0000_0000_008a, 0x0000_0000_0000_0088, 0x0000_0000_8000_8009, 0x0000_0000_8000_000a,
-    0x0000_0000_8000_808b, 0x8000_0000_0000_008b, 0x8000_0000_0000_8089, 0x8000_0000_0000_8003,
-    0x8000_0000_0000_8002, 0x8000_0000_0000_0080, 0x0000_0000_0000_800a, 0x8000_0000_8000_000a,
-    0x8000_0000_8000_8081, 0x8000_0000_0000_8080, 0x0000_0000_8000_0001, 0x8000_0000_8000_8008,
+    0x0000_0000_0000_0001,
+    0x0000_0000_0000_8082,
+    0x8000_0000_0000_808a,
+    0x8000_0000_8000_8000,
+    0x0000_0000_0000_808b,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8009,
+    0x0000_0000_0000_008a,
+    0x0000_0000_0000_0088,
+    0x0000_0000_8000_8009,
+    0x0000_0000_8000_000a,
+    0x0000_0000_8000_808b,
+    0x8000_0000_0000_008b,
+    0x8000_0000_0000_8089,
+    0x8000_0000_0000_8003,
+    0x8000_0000_0000_8002,
+    0x8000_0000_0000_0080,
+    0x0000_0000_0000_800a,
+    0x8000_0000_8000_000a,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8080,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8008,
 ];
 
 const KECCAK_RHO: [u32; 24] = [
@@ -2818,7 +4802,13 @@ fn keccak_f1600(state: &mut [u64; 25]) {
         }
 
         for y in (0..25).step_by(5) {
-            let t = [state[y], state[y + 1], state[y + 2], state[y + 3], state[y + 4]];
+            let t = [
+                state[y],
+                state[y + 1],
+                state[y + 2],
+                state[y + 3],
+                state[y + 4],
+            ];
             for x in 0..5 {
                 state[y + x] = t[x] ^ ((!t[(x + 1) % 5]) & t[(x + 2) % 5]);
             }
@@ -2835,7 +4825,12 @@ fn keccak_sponge_256(data: &[u8], domain_sep: u8) -> [u8; 32] {
 
     let mut offset = 0;
     while data.len() - offset >= RATE {
-        for (i, chunk) in data[offset..offset + RATE].as_chunks::<8>().0.iter().enumerate() {
+        for (i, chunk) in data[offset..offset + RATE]
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .enumerate()
+        {
             state[i] ^= u64::from_le_bytes(*chunk);
         }
         keccak_f1600(&mut state);
@@ -3014,10 +5009,7 @@ mod tests {
             predecessors: vec![],
             phis: vec![],
             ops,
-            terminator: Some(IrNode::new(
-                None,
-                IrNodeKind::SubroutineReturn { result },
-            )),
+            terminator: Some(IrNode::new(None, IrNodeKind::SubroutineReturn { result })),
         };
         Subroutine::new(
             "main",
@@ -3096,14 +5088,7 @@ mod tests {
                 ),
                 assign(
                     &call_result,
-                    IrNode::invoke(
-                        None,
-                        id,
-                        1,
-                        1,
-                        vec![uint64.clone()],
-                        vec![reg_node(&next)],
-                    ),
+                    IrNode::invoke(None, id, 1, 1, vec![uint64.clone()], vec![reg_node(&next)]),
                 ),
             ],
             terminator: Some(IrNode::new(
@@ -3126,12 +5111,7 @@ mod tests {
 
     #[test]
     fn matches_known_hash_vectors() {
-        let hex = |bytes: &[u8]| {
-            bytes
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<String>()
-        };
+        let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
         assert_eq!(
             hex(&sha256(b"Hello World")),
             "a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e"
@@ -3193,12 +5173,9 @@ mod tests {
 
     #[test]
     fn icf_preserves_no_inline_semantics() {
-        let no_inline_a =
-            simple_arithmetic_sub("noinline_a", "noinline_a", "first", Some(false));
-        let no_inline_b =
-            simple_arithmetic_sub("noinline_b", "noinline_b", "second", Some(false));
-        let inlineable =
-            simple_arithmetic_sub("inlineable", "inlineable", "third", None);
+        let no_inline_a = simple_arithmetic_sub("noinline_a", "noinline_a", "first", Some(false));
+        let no_inline_b = simple_arithmetic_sub("noinline_b", "noinline_b", "second", Some(false));
+        let inlineable = simple_arithmetic_sub("inlineable", "inlineable", "third", None);
         let mut program = make_program(
             main_calling(&["noinline_a", "noinline_b", "inlineable"]),
             vec![no_inline_a, no_inline_b, inlineable],
@@ -3229,15 +5206,20 @@ mod tests {
         assert_eq!(program.subroutines.len(), 1);
         assert_eq!(program.subroutines[0].id, "rec_a");
         // Self calls inside the survivor are untouched; main's call to rec_b was rewritten.
-        let main_target = program.main.body[0].ops.iter().find_map(|op| match &op.kind {
-            IrNodeKind::Assignment { source, .. } => match &source.kind {
-                IrNodeKind::InvokeSubroutine { target_id, .. } if target_id.starts_with("rec") => {
-                    Some(target_id.clone())
-                }
+        let main_target = program.main.body[0]
+            .ops
+            .iter()
+            .find_map(|op| match &op.kind {
+                IrNodeKind::Assignment { source, .. } => match &source.kind {
+                    IrNodeKind::InvokeSubroutine { target_id, .. }
+                        if target_id.starts_with("rec") =>
+                    {
+                        Some(target_id.clone())
+                    }
+                    _ => None,
+                },
                 _ => None,
-            },
-            _ => None,
-        });
+            });
         assert_eq!(main_target.as_deref(), Some("rec_a"));
         validate(&program);
     }
@@ -3330,7 +5312,11 @@ mod tests {
             let target = Register::new(format!("hash_{name}"), 0, hash_type.clone(), None);
             ops.push(assign(
                 &target,
-                intrinsic(*op, vec![reg_node(&const_reg)], Some(vec![hash_type.clone()])),
+                intrinsic(
+                    *op,
+                    vec![reg_node(&const_reg)],
+                    Some(vec![hash_type.clone()]),
+                ),
             ));
             results.push((idx, target));
         }
@@ -3360,9 +5346,7 @@ mod tests {
                 })
                 .expect("hash assignment must exist");
             match &assignment.kind {
-                IrNodeKind::BytesConstant {
-                    value, ir_type, ..
-                } => {
+                IrNodeKind::BytesConstant { value, ir_type, .. } => {
                     assert_eq!(value, &expected[idx]);
                     assert_eq!(*ir_type, IrType::bytes());
                 }
@@ -3385,7 +5369,10 @@ mod tests {
         let hash_reg = Register::new("hash_result", 0, hash_type.clone(), None);
 
         let ops = vec![
-            assign(&value_reg, uint_const(0x0102_0304_0506_0708, uint64.clone())),
+            assign(
+                &value_reg,
+                uint_const(0x0102_0304_0506_0708, uint64.clone()),
+            ),
             assign(
                 &itob_reg,
                 intrinsic(
@@ -3432,7 +5419,9 @@ mod tests {
             .ops
             .iter()
             .find_map(|op| match &op.kind {
-                IrNodeKind::Assignment { targets, source } if *targets == vec![hash_reg.clone()] => {
+                IrNodeKind::Assignment { targets, source }
+                    if *targets == vec![hash_reg.clone()] =>
+                {
                     Some(source.as_ref())
                 }
                 _ => None,
@@ -3453,7 +5442,9 @@ mod tests {
                 .ops
                 .iter()
                 .find_map(|op| match &op.kind {
-                    IrNodeKind::Assignment { targets, source } if *targets == vec![target.clone()] => {
+                    IrNodeKind::Assignment { targets, source }
+                        if *targets == vec![target.clone()] =>
+                    {
                         Some(source.as_ref())
                     }
                     _ => None,
@@ -3511,18 +5502,26 @@ mod tests {
         fold_crypto_intrinsics(&mut program);
 
         let source_of = |program: &Program, target: &Register| -> Option<IrNode> {
-            program.main.body[0].ops.iter().find_map(|op| match &op.kind {
-                IrNodeKind::Assignment { targets, source } if *targets == vec![target.clone()] => {
-                    Some((**source).clone())
-                }
-                _ => None,
-            })
+            program.main.body[0]
+                .ops
+                .iter()
+                .find_map(|op| match &op.kind {
+                    IrNodeKind::Assignment { targets, source }
+                        if *targets == vec![target.clone()] =>
+                    {
+                        Some((**source).clone())
+                    }
+                    _ => None,
+                })
         };
 
         let sha512_source = source_of(&program, &sha512_reg).expect("sha512 assignment");
         assert!(matches!(
             sha512_source.kind,
-            IrNodeKind::Intrinsic { op: AVMOp::Sha512, .. }
+            IrNodeKind::Intrinsic {
+                op: AVMOp::Sha512,
+                ..
+            }
         ));
 
         for (target, expected) in [(&cmp_eq, 1u64), (&cmp_bad, 0u64)] {
@@ -3599,14 +5598,7 @@ mod tests {
                 phis: vec![],
                 ops: vec![assign(
                     &Register::new("res", 0, hash_type.clone(), None),
-                    IrNode::invoke(
-                        None,
-                        "hash_b",
-                        0,
-                        1,
-                        vec![hash_type.clone()],
-                        vec![],
-                    ),
+                    IrNode::invoke(None, "hash_b", 0, 1, vec![hash_type.clone()], vec![]),
                 )],
                 terminator: Some(IrNode::new(
                     None,
@@ -3639,15 +5631,7 @@ mod tests {
 
     #[test]
     fn handles_malformed_ir_without_panicking() {
-        let empty_sub = Subroutine::new(
-            "empty",
-            "empty",
-            None,
-            vec![],
-            vec![],
-            vec![],
-            None,
-        );
+        let empty_sub = Subroutine::new("empty", "empty", None, vec![], vec![], vec![], None);
         let mut cyclic_blocks = vec![BasicBlock {
             id: 0,
             label: None,
@@ -3673,14 +5657,16 @@ mod tests {
                 &Register::new("h", 0, IrType::bytes(), None),
                 intrinsic(
                     AVMOp::Sha256,
-                    vec![reg_node(&Register::new("missing", 0, IrType::bytes(), None))],
+                    vec![reg_node(&Register::new(
+                        "missing",
+                        0,
+                        IrType::bytes(),
+                        None,
+                    ))],
                     Some(vec![IrType::sized_bytes(32)]),
                 ),
             )],
-            terminator: Some(IrNode::new(
-                None,
-                IrNodeKind::Goto { target: 999 },
-            )),
+            terminator: Some(IrNode::new(None, IrNodeKind::Goto { target: 999 })),
         };
         cyclic_blocks.push(unknown_target);
         let cyclic_sub = Subroutine::new(
@@ -3790,7 +5776,10 @@ mod tests {
         let value_source = source_of(&program, &value);
         assert!(matches!(
             value_source.kind,
-            IrNodeKind::Intrinsic { op: AVMOp::Bzero, .. }
+            IrNodeKind::Intrinsic {
+                op: AVMOp::Bzero,
+                ..
+            }
         ));
     }
 
@@ -3881,7 +5870,11 @@ mod tests {
             assign(&len_reg, uint_const(8, uint64.clone())),
             assign(
                 &bzero_reg,
-                intrinsic(AVMOp::Bzero, vec![reg_node(&len_reg)], Some(vec![IrType::bytes()])),
+                intrinsic(
+                    AVMOp::Bzero,
+                    vec![reg_node(&len_reg)],
+                    Some(vec![IrType::bytes()]),
+                ),
             ),
             assign(
                 &getbyte_reg,
@@ -3929,7 +5922,9 @@ mod tests {
             }
         }
         match &source_of(&program, &concat_reg).kind {
-            IrNodeKind::Intrinsic { op: AVMOp::Concat, .. } => {}
+            IrNodeKind::Intrinsic {
+                op: AVMOp::Concat, ..
+            } => {}
             other => panic!("expected preserved Concat origin, got {other:?}"),
         }
     }
@@ -4125,14 +6120,12 @@ mod tests {
                         vec![bytes_const(&[1, 2, 3, 4])],
                     ),
                 )],
-                terminator: Some(
-                    IrNode::new(
-                        None,
-                        IrNodeKind::SubroutineReturn {
-                            result: vec![reg_node(&main_result)],
-                        },
-                    ),
-                ),
+                terminator: Some(IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn {
+                        result: vec![reg_node(&main_result)],
+                    },
+                )),
             }],
             Some(false),
         );
@@ -4179,7 +6172,6 @@ mod tests {
         // Running again is a no-op.
         assert_eq!(fold_eq_chains_to_match(&mut program), 0);
     }
-
 
     fn fold_ops(ops: Vec<IrNode>) -> Program {
         let main = Subroutine::new(
@@ -4449,10 +6441,7 @@ mod tests {
                 &getbit,
                 intrinsic(
                     AVMOp::Getbit,
-                    vec![
-                        bytes_const(&[0x80]),
-                        uint_const(0, uint64.clone()),
-                    ],
+                    vec![bytes_const(&[0x80]), uint_const(0, uint64.clone())],
                     Some(vec![bool_t.clone()]),
                 ),
             ),
@@ -4460,10 +6449,7 @@ mod tests {
                 &getbit_oob,
                 intrinsic(
                     AVMOp::Getbit,
-                    vec![
-                        bytes_const(&[0x80]),
-                        uint_const(8, uint64.clone()),
-                    ],
+                    vec![bytes_const(&[0x80]), uint_const(8, uint64.clone())],
                     Some(vec![bool_t]),
                 ),
             ),
@@ -4612,8 +6598,18 @@ mod tests {
             vec![bytes_const(&huge), bytes_const(&huge)],
         );
         let ops = vec![
-            n_eq_u, n_neq_u, n_lt_u, n_lte_u, n_gt_u, n_gte_u, n_eq_bytes, n_neq_bytes,
-            n_eq_numeric, n_lt_numeric, n_huge_eq, n_huge_lt,
+            n_eq_u,
+            n_neq_u,
+            n_lt_u,
+            n_lte_u,
+            n_gt_u,
+            n_gte_u,
+            n_eq_bytes,
+            n_neq_bytes,
+            n_eq_numeric,
+            n_lt_numeric,
+            n_huge_eq,
+            n_huge_lt,
         ];
         let mut program = fold_ops(ops);
         fold_constant_avm_ops(&mut program);
@@ -4705,10 +6701,7 @@ mod tests {
                 &sub_underflow,
                 intrinsic(
                     AVMOp::Sub,
-                    vec![
-                        uint_const(0, uint64.clone()),
-                        uint_const(1, uint64.clone()),
-                    ],
+                    vec![uint_const(0, uint64.clone()), uint_const(1, uint64.clone())],
                     Some(vec![uint64.clone()]),
                 ),
             ),
@@ -4727,10 +6720,7 @@ mod tests {
                 &div_zero,
                 intrinsic(
                     AVMOp::DivFloor,
-                    vec![
-                        uint_const(5, uint64.clone()),
-                        uint_const(0, uint64.clone()),
-                    ],
+                    vec![uint_const(5, uint64.clone()), uint_const(0, uint64.clone())],
                     Some(vec![uint64.clone()]),
                 ),
             ),
@@ -4738,10 +6728,7 @@ mod tests {
                 &mod_zero,
                 intrinsic(
                     AVMOp::Mod,
-                    vec![
-                        uint_const(5, uint64.clone()),
-                        uint_const(0, uint64.clone()),
-                    ],
+                    vec![uint_const(5, uint64.clone()), uint_const(0, uint64.clone())],
                     Some(vec![uint64.clone()]),
                 ),
             ),
@@ -4793,10 +6780,7 @@ mod tests {
                 &exp_undefined,
                 intrinsic(
                     AVMOp::Exp,
-                    vec![
-                        uint_const(0, uint64.clone()),
-                        uint_const(0, uint64.clone()),
-                    ],
+                    vec![uint_const(0, uint64.clone()), uint_const(0, uint64.clone())],
                     Some(vec![uint64.clone()]),
                 ),
             ),
@@ -4910,10 +6894,7 @@ mod tests {
                     Some(vec![bytes.clone()]),
                 ),
             ),
-            assign(
-                &bzero_len,
-                uint_const(4, uint64.clone()),
-            ),
+            assign(&bzero_len, uint_const(4, uint64.clone())),
             assign(
                 &bzero_huge,
                 intrinsic(
@@ -4994,7 +6975,10 @@ mod tests {
                 &masked32,
                 intrinsic(
                     AVMOp::BitwiseAnd,
-                    vec![reg_node(&extracted), uint_const(0xffff_ffff, uint64.clone())],
+                    vec![
+                        reg_node(&extracted),
+                        uint_const(0xffff_ffff, uint64.clone()),
+                    ],
                     Some(vec![uint64.clone()]),
                 ),
             ),
@@ -5042,7 +7026,10 @@ mod tests {
                 &masked_nested,
                 intrinsic(
                     AVMOp::BitwiseAnd,
-                    vec![reg_node(&bounded_by_mask), uint_const(0xffff, uint64.clone())],
+                    vec![
+                        reg_node(&bounded_by_mask),
+                        uint_const(0xffff, uint64.clone()),
+                    ],
                     Some(vec![uint64.clone()]),
                 ),
             ),
@@ -5103,12 +7090,20 @@ mod tests {
         );
         let mut program = make_program(main, vec![]);
         fold_constant_avm_ops(&mut program);
-        assert!(matches!(&source_of(&program, &masked16).kind, IrNodeKind::Register(r) if *r == extracted));
-        assert!(matches!(&source_of(&program, &masked32).kind, IrNodeKind::Register(r) if *r == extracted));
+        assert!(
+            matches!(&source_of(&program, &masked16).kind, IrNodeKind::Register(r) if *r == extracted)
+        );
+        assert!(
+            matches!(&source_of(&program, &masked32).kind, IrNodeKind::Register(r) if *r == extracted)
+        );
         assert_stays_intrinsic(&program, &masked_narrow, AVMOp::BitwiseAnd);
-        assert!(matches!(&source_of(&program, &masked_getbyte).kind, IrNodeKind::Register(r) if *r == getbyte));
+        assert!(
+            matches!(&source_of(&program, &masked_getbyte).kind, IrNodeKind::Register(r) if *r == getbyte)
+        );
         assert_stays_intrinsic(&program, &masked_getbyte_narrow, AVMOp::BitwiseAnd);
-        assert!(matches!(&source_of(&program, &masked_nested).kind, IrNodeKind::Register(r) if *r == bounded_by_mask));
+        assert!(
+            matches!(&source_of(&program, &masked_nested).kind, IrNodeKind::Register(r) if *r == bounded_by_mask)
+        );
         assert_stays_intrinsic(&program, &bounded_by_mask, AVMOp::BitwiseAnd);
         assert_stays_intrinsic(&program, &unbounded_nested, AVMOp::BitwiseAnd);
         assert_stays_intrinsic(&program, &masked_ambiguous, AVMOp::BitwiseAnd);
@@ -5177,5 +7172,492 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn shares_validator_outer_loops_differing_only_in_element_validator() {
+        let bytes = IrType::bytes();
+        let make_target = |id: &str| {
+            let param = Register::new("value", 0, bytes.clone(), None);
+            let block = BasicBlock {
+                id: 0,
+                label: None,
+                comment: None,
+                source_location: None,
+                predecessors: vec![],
+                phis: vec![],
+                ops: vec![],
+                terminator: Some(IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn { result: vec![] },
+                )),
+            };
+            Subroutine::new(id, id, None, vec![param], vec![], vec![block], None)
+        };
+        let make_validator = |id: &str, target: &str| {
+            let param = Register::new("body", 0, bytes.clone(), None);
+            let block = BasicBlock {
+                id: 0,
+                label: None,
+                comment: None,
+                source_location: None,
+                predecessors: vec![],
+                phis: vec![],
+                ops: vec![IrNode::invoke(
+                    None,
+                    target,
+                    1,
+                    0,
+                    vec![],
+                    vec![reg_node(&param)],
+                )],
+                terminator: Some(IrNode::new(
+                    None,
+                    IrNodeKind::SubroutineReturn { result: vec![] },
+                )),
+            };
+            Subroutine::new(id, id, None, vec![param], vec![], vec![block], None)
+        };
+        let uint64 = IrType::uint64();
+        let block = BasicBlock {
+            id: 0,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![],
+            phis: vec![],
+            ops: vec![
+                IrNode::invoke(
+                    None,
+                    "dyn_body_validate_elem_a",
+                    1,
+                    0,
+                    vec![],
+                    vec![bytes_const(&[1, 2])],
+                ),
+                IrNode::invoke(
+                    None,
+                    "dyn_body_validate_elem_b",
+                    1,
+                    0,
+                    vec![],
+                    vec![bytes_const(&[3, 4])],
+                ),
+            ],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::SubroutineReturn {
+                    result: vec![uint_const(1, uint64.clone())],
+                },
+            )),
+        };
+        let main = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![],
+            vec![uint64],
+            vec![block],
+            Some(false),
+        );
+        let mut program = make_program(
+            main,
+            vec![
+                make_validator("dyn_body_validate_elem_a", "arc4_validate_a"),
+                make_validator("dyn_body_validate_elem_b", "arc4_validate_b"),
+                make_target("arc4_validate_a"),
+                make_target("arc4_validate_b"),
+            ],
+        );
+        let merged = share_validator_outer_loops(&mut program);
+        assert_eq!(merged, 1);
+        let dyn_validate: Vec<&Subroutine> = program
+            .subroutines
+            .iter()
+            .filter(|sub| sub.id.starts_with("dyn_body_validate_elem"))
+            .collect();
+        assert_eq!(dyn_validate.len(), 1);
+        assert_eq!(dyn_validate[0].parameters.len(), 2);
+        let dispatch = program
+            .subroutines
+            .iter()
+            .find(|sub| sub.id.starts_with("__puya_shared_validator_dispatch"))
+            .expect("dispatcher exists");
+        assert!(dispatch.validate_with_ssa().is_ok());
+        let canonical_id = dyn_validate[0].id.clone();
+        let main_invokes: Vec<(&str, Vec<u64>)> = program.main.body[0]
+            .ops
+            .iter()
+            .filter_map(|op| match &op.kind {
+                IrNodeKind::InvokeSubroutine {
+                    target_id, args, ..
+                } => {
+                    let tags = args
+                        .iter()
+                        .filter_map(|arg| match &arg.kind {
+                            IrNodeKind::UInt64Constant { value, .. } => Some(*value),
+                            _ => None,
+                        })
+                        .collect();
+                    Some((target_id.as_str(), tags))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            main_invokes,
+            vec![
+                (canonical_id.as_str(), vec![0]),
+                (canonical_id.as_str(), vec![1]),
+            ]
+        );
+        validate(&program);
+    }
+
+    #[test]
+    fn folds_box_len_existence_check_followed_by_box_read() {
+        let bytes = IrType::bytes();
+        let bool_type = IrType::bool_();
+        let uint64 = IrType::uint64();
+        let key = Register::new("box_key", 0, bytes.clone(), None);
+        let len_reg = Register::new("box_len", 0, uint64.clone(), None);
+        let exists = Register::new("box_exists", 0, bool_type.clone(), None);
+        let raw = Register::new("box_value", 0, bytes.clone(), None);
+        let then_block = BasicBlock {
+            id: 1,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![0],
+            phis: vec![],
+            ops: vec![assign(
+                &raw,
+                IrNode::new(
+                    None,
+                    IrNodeKind::BoxRead {
+                        key: Box::new(reg_node(&key)),
+                        value_type: bytes.clone(),
+                        exists_assertion_message: String::new(),
+                        declared_num_bytes: None,
+                    },
+                ),
+            )],
+            terminator: Some(IrNode::new(None, IrNodeKind::Goto { target: 2 })),
+        };
+        let exit_block = BasicBlock {
+            id: 2,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![0, 1],
+            phis: vec![],
+            ops: vec![],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::SubroutineReturn {
+                    result: vec![uint_const(1, uint64.clone())],
+                },
+            )),
+        };
+        let entry_block = BasicBlock {
+            id: 0,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![],
+            phis: vec![],
+            ops: vec![
+                assign(&key, bytes_const(&[0xaa])),
+                IrNode::new(
+                    None,
+                    IrNodeKind::Assignment {
+                        targets: vec![len_reg.clone(), exists.clone()],
+                        source: Box::new(IrNode::intrinsic(
+                            None,
+                            AVMOp::BoxLen,
+                            Vec::new(),
+                            vec![reg_node(&key)],
+                            None,
+                            Some(vec![uint64.clone(), bool_type.clone()]),
+                        )),
+                    },
+                ),
+            ],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::ConditionalBranch {
+                    condition: Box::new(reg_node(&exists)),
+                    non_zero: 1,
+                    zero: 2,
+                },
+            )),
+        };
+        let main = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![],
+            vec![uint64],
+            vec![entry_block, then_block, exit_block],
+            Some(false),
+        );
+        let mut program = make_program(main, vec![]);
+        let folded = fold_redundant_box_len_and_read(&mut program);
+        assert_eq!(folded, 1);
+        let mut saw_box_get = false;
+        let mut saw_box_read = false;
+        let mut saw_box_len = false;
+        for block in &mut program.main.body {
+            for op in &mut block.ops {
+                walk_node_mut(op, &mut |node| match &node.kind {
+                    IrNodeKind::Intrinsic { op, .. } => match *op {
+                        AVMOp::BoxGet => saw_box_get = true,
+                        AVMOp::BoxLen => saw_box_len = true,
+                        _ => {}
+                    },
+                    IrNodeKind::BoxRead { .. } => saw_box_read = true,
+                    _ => {}
+                });
+            }
+        }
+        assert!(saw_box_get);
+        assert!(!saw_box_len);
+        assert!(!saw_box_read);
+        program.main.validate_with_ssa().expect("valid SSA");
+    }
+
+    #[test]
+    fn merges_chained_selector_switches_and_drops_duplicate_trait_cases() {
+        let bytes = IrType::bytes();
+        let uint64 = IrType::uint64();
+        let make_txna = || {
+            IrNode::intrinsic(
+                None,
+                AVMOp::Txna,
+                vec![
+                    IntrinsicImmediate::Str("ApplicationArgs".to_string()),
+                    IntrinsicImmediate::Int(0),
+                ],
+                vec![],
+                None,
+                Some(vec![bytes.clone()]),
+            )
+        };
+        let sel1 = Register::new("sel1", 0, bytes.clone(), None);
+        let sel2 = Register::new("sel2", 0, bytes.clone(), None);
+        let case = |value: &[u8]| bytes_const(value);
+        let ret_block = |id: usize, preds: Vec<usize>| BasicBlock {
+            id,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: preds,
+            phis: vec![],
+            ops: vec![],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::SubroutineReturn {
+                    result: vec![uint_const(1, uint64.clone())],
+                },
+            )),
+        };
+        let block0 = BasicBlock {
+            id: 0,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![],
+            phis: vec![],
+            ops: vec![assign(&sel1, make_txna())],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::Switch {
+                    value: Box::new(reg_node(&sel1)),
+                    cases: vec![(case(&[0xaa]), 2), (case(&[0xdd]), 3)],
+                    default: 1,
+                },
+            )),
+        };
+        let block1 = BasicBlock {
+            id: 1,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![0],
+            phis: vec![],
+            ops: vec![assign(&sel2, make_txna())],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::Switch {
+                    value: Box::new(reg_node(&sel2)),
+                    cases: vec![(case(&[0xdd]), 4), (case(&[0xbb]), 5)],
+                    default: 6,
+                },
+            )),
+        };
+        let main = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![],
+            vec![uint64.clone()],
+            vec![
+                block0,
+                block1,
+                ret_block(2, vec![0]),
+                ret_block(3, vec![0]),
+                ret_block(4, vec![1]),
+                ret_block(5, vec![1]),
+                ret_block(6, vec![1]),
+            ],
+            Some(false),
+        );
+        let mut program = make_program(main, vec![]);
+        let merged = merge_chained_selector_switches(&mut program);
+        assert_eq!(merged, 1);
+        let block_ids: Vec<usize> = program.main.body.iter().map(|b| b.id).collect();
+        assert!(!block_ids.contains(&1));
+        assert!(!block_ids.contains(&4));
+        let block0 = program.main.body.iter().find(|b| b.id == 0).unwrap();
+        match block0.terminator.as_ref().unwrap().kind.clone() {
+            IrNodeKind::Switch { cases, default, .. } => {
+                let selectors: Vec<u64> = cases
+                    .iter()
+                    .filter_map(|(case, _)| match &case.kind {
+                        IrNodeKind::BytesConstant { value, .. } if value.len() == 1 => {
+                            Some(u64::from(value[0]))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(selectors, vec![0xaa, 0xdd, 0xbb]);
+                assert_eq!(cases.len(), 3);
+                assert_eq!(default, 6);
+            }
+            other => panic!("expected merged Switch terminator, got {other:?}"),
+        }
+        for target in [2usize, 3, 5, 6] {
+            let block = program.main.body.iter().find(|b| b.id == target).unwrap();
+            assert_eq!(block.predecessors, vec![0]);
+        }
+        program.main.validate_with_ssa().expect("valid SSA");
+    }
+
+    #[test]
+    fn sinks_guarded_extract_into_its_single_use_block() {
+        let bytes = IrType::bytes();
+        let uint64 = IrType::uint64();
+        let bool_type = IrType::bool_();
+        let base = Register::new("base", 0, bytes.clone(), None);
+        let len_reg = Register::new("len", 0, uint64.clone(), None);
+        let cmp = Register::new("cmp", 0, bool_type.clone(), None);
+        let extracted = Register::new("extracted", 0, bytes.clone(), None);
+        let value = Register::new("value", 0, uint64.clone(), None);
+        let block0 = BasicBlock {
+            id: 0,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![],
+            phis: vec![],
+            ops: vec![
+                assign(&base, bytes_const(&[1, 2, 3, 4, 5, 6, 7, 8])),
+                assign(
+                    &len_reg,
+                    intrinsic(
+                        AVMOp::Len,
+                        vec![reg_node(&base)],
+                        Some(vec![uint64.clone()]),
+                    ),
+                ),
+                assign(
+                    &cmp,
+                    intrinsic(
+                        AVMOp::Eq,
+                        vec![reg_node(&len_reg), uint_const(8, uint64.clone())],
+                        Some(vec![bool_type.clone()]),
+                    ),
+                ),
+                IrNode::new(
+                    None,
+                    IrNodeKind::Assert {
+                        condition: Box::new(reg_node(&cmp)),
+                        message: None,
+                        explicit: true,
+                    },
+                ),
+                assign(
+                    &extracted,
+                    IrNode::intrinsic(
+                        None,
+                        AVMOp::Extract,
+                        vec![IntrinsicImmediate::Int(0), IntrinsicImmediate::Int(8)],
+                        vec![reg_node(&base)],
+                        None,
+                        Some(vec![bytes.clone()]),
+                    ),
+                ),
+            ],
+            terminator: Some(IrNode::new(None, IrNodeKind::Goto { target: 1 })),
+        };
+        let block1 = BasicBlock {
+            id: 1,
+            label: None,
+            comment: None,
+            source_location: None,
+            predecessors: vec![0],
+            phis: vec![],
+            ops: vec![assign(
+                &value,
+                intrinsic(
+                    AVMOp::Btoi,
+                    vec![reg_node(&extracted)],
+                    Some(vec![uint64.clone()]),
+                ),
+            )],
+            terminator: Some(IrNode::new(
+                None,
+                IrNodeKind::SubroutineReturn {
+                    result: vec![reg_node(&value)],
+                },
+            )),
+        };
+        let main = Subroutine::new(
+            "main",
+            "main",
+            None,
+            vec![],
+            vec![uint64],
+            vec![block0, block1],
+            Some(false),
+        );
+        let mut program = make_program(main, vec![]);
+        let sunk = sink_guarded_byte_extracts(&mut program);
+        assert_eq!(sunk, 1);
+        let block0 = program.main.body.iter().find(|b| b.id == 0).unwrap();
+        assert!(!block0.ops.iter().any(|op| matches!(
+            &op.kind,
+            IrNodeKind::Assignment { targets, source }
+                if targets.len() == 1
+                    && targets[0] == extracted
+                    && matches!(
+                        &source.kind,
+                        IrNodeKind::Intrinsic { op: AVMOp::Extract, .. }
+                    )
+        )));
+        let block1 = program.main.body.iter().find(|b| b.id == 1).unwrap();
+        assert!(matches!(
+            block1.ops.first().map(|op| &op.kind),
+            Some(IrNodeKind::Assignment {
+                targets,
+                source,
+            }) if targets.len() == 1
+                && targets[0].name.starts_with("__puya_sunk_extract_")
+                && matches!(
+                    &source.kind,
+                    IrNodeKind::Intrinsic { op: AVMOp::Extract, .. }
+                )
+        ));
+        program.main.validate_with_ssa().expect("valid SSA");
     }
 }

@@ -151,19 +151,66 @@ fn dyn_body_validate_elem<T: Arc4Codec>(body: Bytes, count: u64) {
     let total_len = body.len();
     intrinsics::assert(total_len >= head_len);
     let mut expected_tail = head_len;
-    let mut i = 0u64;
-    while i < count {
-        let start = body.extract_u16(i * 2) as u64;
+    let mut head_off = 0u64;
+    let mut remaining = count;
+    while remaining > 0 {
+        let start = body.extract_u16(head_off) as u64;
         intrinsics::assert(start == expected_tail);
-        let next_idx = i + 1;
-        let end = if next_idx < count {
-            body.extract_u16(next_idx * 2) as u64
-        } else {
-            total_len
-        };
+        let next_off = head_off + 2;
+        // Valid dynamic ARC-4 elements encode to >= 2 bytes, so the next head
+        // entry is in bounds whenever `count >= 1`; use a branchless select as
+        // in `dyn_body_get` to avoid a loop-carried branch block.
+        let end = intrinsics::select_u64(
+            total_len,
+            body.extract_u16(next_off) as u64,
+            remaining > 1,
+        );
         T::arc4_validate(body.substring(start, end));
         expected_tail = end;
-        i = next_idx;
+        head_off = next_off;
+        remaining -= 1;
+    }
+}
+
+/// Strict validation loop for dynamic arrays whose element encoding is a 2-byte
+/// length-prefixed byte sequence (`Bytes`, `String`, `DynamicBytes`, `u8[]`, ...).
+/// Non-generic so byte/string/u8 array element monomorphizations share one subroutine.
+#[inline(never)]
+fn dyn_body_validate_byte_seq(body: Bytes, count: u64) {
+    if count == 0 {
+        intrinsics::assert(body.is_empty());
+        return;
+    }
+    let head_len = count * 2;
+    let total_len = body.len();
+    intrinsics::assert(total_len >= head_len);
+    let mut expected_tail = head_len;
+    let mut head_off = 0u64;
+    let mut remaining = count;
+    while remaining > 0 {
+        let start = body.extract_u16(head_off) as u64;
+        intrinsics::assert(start == expected_tail);
+        let next_off = head_off + 2;
+        let end = intrinsics::select_u64(
+            total_len,
+            body.extract_u16(next_off) as u64,
+            remaining > 1,
+        );
+        let elem = body.substring(start, end);
+        let declared = elem.extract_u16(0) as u64;
+        intrinsics::assert(declared + 2 == elem.len());
+        expected_tail = end;
+        head_off = next_off;
+        remaining -= 1;
+    }
+}
+
+#[inline(always)]
+fn dyn_body_validate_typed<T: Arc4Codec>(body: Bytes, count: u64) {
+    if T::IS_ARC4_BYTE_SEQ {
+        dyn_body_validate_byte_seq(body, count);
+    } else {
+        dyn_body_validate_elem::<T>(body, count);
     }
 }
 
@@ -184,7 +231,7 @@ fn bool_array_validate(bytes: Bytes) {
 #[inline(always)]
 fn dyn_array_validate_elem<T: Arc4Codec>(bytes: Bytes) {
     let count = bytes.extract_u16(0) as u64;
-    dyn_body_validate_elem::<T>(bytes.extract_from(2), count);
+    dyn_body_validate_typed::<T>(bytes.extract_from(2), count);
 }
 
 fn bool_array_push(data: Bytes, val: bool) -> Bytes {
@@ -441,7 +488,7 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
 
     pub fn from_bytes(bytes: Bytes) -> Self {
         if N > 0 && T::IS_DYNAMIC {
-            dyn_body_validate_elem::<T>(bytes, N as u64);
+            dyn_body_validate_typed::<T>(bytes, N as u64);
         } else {
             intrinsics::assert(bytes.len() == Self::BYTE_LEN);
         }
@@ -453,7 +500,7 @@ impl<T: Arc4Codec, const N: usize> FixedArray<T, N> {
 
     pub fn validate(&self) {
         if N > 0 && T::IS_DYNAMIC {
-            dyn_body_validate_elem::<T>(self.data, N as u64);
+            dyn_body_validate_typed::<T>(self.data, N as u64);
         } else {
             intrinsics::assert(self.data.len() == Self::BYTE_LEN);
         }
@@ -612,7 +659,7 @@ impl<T: Arc4Codec, const N: usize> Arc4Codec for FixedArray<T, N> {
     #[inline(always)]
     fn arc4_validate(bytes: Bytes) {
         if N > 0 && T::IS_DYNAMIC {
-            dyn_body_validate_elem::<T>(bytes, N as u64);
+            dyn_body_validate_typed::<T>(bytes, N as u64);
         } else {
             intrinsics::assert(bytes.len() == Self::BYTE_LEN);
         }
@@ -1275,6 +1322,7 @@ impl<T: Arc4Codec> Add for Array<T> {
 impl<T: Arc4Codec> Arc4Codec for Array<T> {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = !T::IS_BOOL && !T::IS_DYNAMIC && T::FIXED_LEN == 1;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {
@@ -1510,6 +1558,7 @@ impl<T: Arc4Codec> Add for ImmutableArray<T> {
 impl<T: Arc4Codec> Arc4Codec for ImmutableArray<T> {
     const IS_DYNAMIC: bool = true;
     const FIXED_LEN: u64 = 0;
+    const IS_ARC4_BYTE_SEQ: bool = !T::IS_BOOL && !T::IS_DYNAMIC && T::FIXED_LEN == 1;
 
     #[inline(always)]
     fn arc4_decode(bytes: Bytes) -> Self {

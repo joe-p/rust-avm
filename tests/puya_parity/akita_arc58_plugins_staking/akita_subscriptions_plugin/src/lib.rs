@@ -254,7 +254,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn optIn(&self, wallet: u64, rekeyBack: bool, asset: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
 
         begin_app_call(Some(sender), appId, None);
@@ -331,7 +331,7 @@ impl SubscriptionsPlugin {
             && txn.app_args(0) == LOAD_DESCRIPTION_SELECTOR();
         puya_sdk::logged_assert!(valid, "errIcor");
 
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
 
         begin_app_call(Some(sender), appId, None);
@@ -410,7 +410,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn updateServiceTitle(&self, wallet: u64, rekeyBack: bool, id: u64, title: String) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_UPDATE_SERVICE_TITLE());
@@ -429,7 +429,7 @@ impl SubscriptionsPlugin {
         highlightColor: FixedBytes<3>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_UPDATE_SERVICE_HIGHLIGHT());
@@ -442,7 +442,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn setFeaturedService(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
 
         begin_app_call(Some(sender), appId, None);
@@ -463,7 +463,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn clearFeaturedService(&self, wallet: u64, rekeyBack: bool) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_CLEAR_FEATURED_SERVICE());
@@ -480,7 +480,7 @@ impl SubscriptionsPlugin {
         data: Bytes,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_SET_SERVICE_DESCRIPTION());
@@ -493,7 +493,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn pauseService(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_PAUSE_SERVICE());
@@ -504,7 +504,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn shutdownService(&self, wallet: u64, rekeyBack: bool, index: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_SHUTDOWN_SERVICE());
@@ -515,7 +515,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn block(&self, wallet: u64, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_payment(Some(sender), appAddr, BLOCKS_MBR, None);
@@ -528,7 +528,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn unblock(&self, wallet: u64, rekeyBack: bool, address: Address) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_UNBLOCK());
@@ -551,7 +551,7 @@ impl SubscriptionsPlugin {
     ) {
         let sender = get_controlled_spending_account(wallet);
         let hint = wallet;
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
 
         begin_app_call(Some(sender), appId, None);
@@ -567,7 +567,7 @@ impl SubscriptionsPlugin {
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
         if args.len() > 0 {
-            let gate = get_akita_app_list(self.akita_dao().get()).gate;
+            let gate = get_akita_app_list_field::<40>(self.akita_dao().get());
             begin_app_call(Some(sender), appId, None);
             app_selector(SUB_GET_SERVICE());
             app_arg(recipient);
@@ -646,12 +646,12 @@ impl SubscriptionsPlugin {
         args: GateArgs,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let key = SubscriptionKey { address, id };
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
         if args.len() > 0 {
-            let gate = get_akita_app_list(self.akita_dao().get()).gate;
+            let gate = get_akita_app_list_field::<40>(self.akita_dao().get());
             let hint = wallet;
 
             begin_app_call(Some(sender), appId, None);
@@ -690,7 +690,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn fundTriggerPayment(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
         let key = SubscriptionKey {
             address: sender,
@@ -730,7 +730,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn deposit(&self, wallet: u64, rekeyBack: bool, asset: u64, id: u64, amount: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let appAddr = AppId(appId).address();
         let rekeyTo = rekey_address(rekeyBack, wallet);
 
@@ -752,7 +752,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn withdraw(&self, wallet: u64, rekeyBack: bool, id: u64, amount: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_WITHDRAW());
@@ -764,7 +764,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn unsubscribe(&self, wallet: u64, rekeyBack: bool, id: u64) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_UNSUBSCRIBE());
@@ -775,7 +775,7 @@ impl SubscriptionsPlugin {
     #[puya_sdk::method]
     pub fn streakCheck(&self, wallet: u64, rekeyBack: bool, key: SubscriptionKey) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_STREAK_CHECK());
@@ -792,7 +792,7 @@ impl SubscriptionsPlugin {
         addresses: Array<Address>,
     ) {
         let sender = get_controlled_spending_account(wallet);
-        let appId = get_akita_app_list(self.akita_dao().get()).subscriptions;
+        let appId = get_akita_app_list_field::<32>(self.akita_dao().get());
         let rekeyTo = rekey_address(rekeyBack, wallet);
         begin_app_call(Some(sender), appId, Some(rekeyTo));
         app_selector(SUB_SET_PASSES());

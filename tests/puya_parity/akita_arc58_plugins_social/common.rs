@@ -457,6 +457,54 @@ pub struct PluginInfo {
     pub start: u64,
 }
 
+/// Raw-bytes view of an ARC-4 `PluginInfo` element. Strictly validates identically to
+/// `PluginInfo::arc4_validate`, but returns one `Bytes` so callers extract only needed fields (C3).
+#[derive(Copy, Clone)]
+pub struct RawPluginInfo(pub Bytes);
+
+impl RawPluginInfo {
+    #[inline(always)]
+    pub fn start(self) -> u64 {
+        self.0.extract_u64(PluginInfo::offset_start)
+    }
+
+    #[inline(always)]
+    pub fn use_execution_key(self) -> bool {
+        let bit = PluginInfo::offset_useExecutionKey * 8 + PluginInfo::__PUYA_LAYOUT.0[7].1;
+        self.0.get_bit(bit)
+    }
+}
+
+impl Arc4Codec for RawPluginInfo {
+    const IS_DYNAMIC: bool = PluginInfo::IS_DYNAMIC;
+    const FIXED_LEN: u64 = PluginInfo::FIXED_LEN;
+    const IS_BOOL: bool = false;
+
+    fn arc4_decode(bytes: Bytes) -> Self {
+        <Self as Arc4Codec>::arc4_validate(bytes);
+        Self(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_decode_unchecked(bytes: Bytes) -> Self {
+        Self(bytes)
+    }
+
+    #[inline(always)]
+    fn arc4_encode(self) -> Bytes {
+        self.0
+    }
+
+    #[inline(always)]
+    fn arc4_default() -> Self {
+        Self(Bytes::empty())
+    }
+
+    fn arc4_validate(bytes: Bytes) {
+        <PluginInfo as Arc4Codec>::arc4_validate(bytes);
+    }
+}
+
 pub type PayWallPayOption = (u8, u64, u64);
 
 #[puya_sdk::arc4_struct]
@@ -607,12 +655,10 @@ pub fn app_global_bytes(app_id: u64, key: &[u8]) -> Bytes {
     intrinsics::app_global_get_ex_bytes(app_id, Bytes::from_slice(key)).0
 }
 
-#[inline(always)]
 pub fn get_spending_account(wallet: AppId) -> Address {
     Address::from_bytes_unchecked(app_global_bytes(wallet.0, KEY_SPENDING_ADDRESS))
 }
 
-#[inline(always)]
 pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     let sender = get_spending_account(wallet);
     puya_sdk::logged_assert!(
@@ -622,7 +668,6 @@ pub fn get_controlled_spending_account(wallet: AppId) -> Address {
     sender
 }
 
-#[inline(always)]
 pub fn rekey_address(rekey_back: bool, wallet: AppId) -> Address {
     if rekey_back {
         wallet.address()
@@ -657,7 +702,6 @@ pub fn app_address_computed(app_id: u64) -> Address {
     ))
 }
 
-#[inline(always)]
 pub fn is_genuine_wallet(wallet: u64, wallet_factory: u64) -> bool {
     if wallet == 0 || wallet_factory == 0 {
         return false;
@@ -724,7 +768,6 @@ pub fn plugin_principal_full(wallet: AppId, wallet_factory: u64) -> (Address, u6
     (principal, hint, spender)
 }
 
-#[inline(always)]
 pub fn gate_ctx_arg(dao: u64, wallet: AppId) -> Bytes {
     let wallet_factory = akita_app_list_u64(dao, 11);
     let (principal, hint, spender) = plugin_principal_full(wallet, wallet_factory);
@@ -761,7 +804,6 @@ pub fn get_rekey_index(wallet: AppId) -> u64 {
     app_global_u64(wallet.0, KEY_REKEY_INDEX)
 }
 
-#[inline(always)]
 pub fn get_escrow_name(wallet: AppId) -> String {
     let bytes = app_global_bytes(wallet.0, KEY_CURRENT_PLUGIN);
     let key = arc4::decode::<PluginKey>(bytes);
@@ -801,33 +843,25 @@ pub fn policy_record_key(plugin: u64, caller: Address, escrow: String) -> Bytes 
     Bytes::from_slice(&[0]).concat(id.extract(0, MAX_RECORD_KEY_BYTES - 1))
 }
 
-pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> MetaRecordRead {
+pub fn read_meta_record(registry: AppId, account: Address, key: Bytes) -> Bytes {
     let id = meta_record_key(account, key);
     let name = Bytes::from_slice(b"m").concat(id);
     let (length, exists) = intrinsics::app_box_len(registry, name);
     if !exists {
-        return MetaRecordRead {
-            exists: false,
-            revision: 0,
-            data: Bytes::empty(),
-        };
+        return Bytes::empty();
     }
     let size = length - RECORD_HEADER_BYTES;
     puya_sdk::logged_assert!(size <= MAX_INLINE_RECORD_BYTES, "errMrsl");
     let (value, _) = intrinsics::app_box_get(registry, name);
     let record = arc4::decode::<(u64, Bytes)>(value);
-    MetaRecordRead {
-        exists: true,
-        revision: record.0,
-        data: record.1,
-    }
+    record.1
 }
 
 pub fn policy_owner(wallet: AppId) -> Address {
     Address::from_bytes_unchecked(app_global_bytes(wallet.0, KEY_CONTROLLED_ADDRESS))
 }
 
-pub fn arc58_get_plugins(wallet: AppId, keys: DynamicArray<PluginKey>) -> DynamicArray<PluginInfo> {
+pub fn arc58_get_plugins(wallet: AppId, keys: DynamicArray<PluginKey>) -> DynamicArray<RawPluginInfo> {
     itxn::begin();
     itxn::field_type_enum(TxnType::ApplicationCall);
     itxn::field_application_id(wallet);
@@ -835,21 +869,20 @@ pub fn arc58_get_plugins(wallet: AppId, keys: DynamicArray<PluginKey>) -> Dynami
     itxn::field_application_args(keys.arc4_encode());
     itxn::field_fee(0);
     itxn::submit();
-    arc4::abi_return::<DynamicArray<PluginInfo>>()
+    arc4::abi_return::<DynamicArray<RawPluginInfo>>()
 }
 
-pub fn grant_info(wallet: AppId, plugin: u64, caller: Address, escrow: String) -> PluginInfo {
-    let mut keys = DynamicArray::<PluginKey>::new();
-    keys.push(PluginKey {
+pub fn grant_info(wallet: AppId, plugin: u64, caller: Address, escrow: String) -> RawPluginInfo {
+    let keys = DynamicArray::<PluginKey>::from((PluginKey {
         plugin,
         caller,
         escrow,
-    });
+    },));
     arc58_get_plugins(wallet, keys).get(0)
 }
 
 pub fn grant_start(wallet: AppId, plugin: u64, caller: Address, escrow: String) -> u64 {
-    grant_info(wallet, plugin, caller, escrow).start
+    grant_info(wallet, plugin, caller, escrow).start()
 }
 
 pub struct GrantContext {
@@ -894,7 +927,7 @@ pub fn is_admin_approved(wallet: AppId, key: PluginKey) -> bool {
         return true;
     }
     key.caller == Address::zero()
-        && grant_info(wallet, key.plugin, key.caller, key.escrow).useExecutionKey
+        && grant_info(wallet, key.plugin, key.caller, key.escrow).use_execution_key()
 }
 
 pub fn is_admin_grant(wallet: AppId, grant: &GrantContext) -> bool {
@@ -914,13 +947,10 @@ pub fn is_admin_window(wallet: AppId, grant: &GrantContext) -> bool {
 pub fn policy_body(wallet: AppId, grant: &GrantContext, registry: AppId) -> Bytes {
     let owner = policy_owner(wallet);
     let key = policy_record_key(grant.key.plugin, grant.key.caller, grant.key.escrow);
-    let record = read_meta_record(registry, owner, key);
-    puya_sdk::logged_assert!(
-        record.exists && record.data.len() >= GRANT_POLICY_HEADER_BYTES,
-        "errGpms"
-    );
-    puya_sdk::logged_assert!(record.data.extract_u64(0) == grant.start, "errGpst");
-    record.data.extract_from(GRANT_POLICY_HEADER_BYTES)
+    let data = read_meta_record(registry, owner, key);
+    puya_sdk::logged_assert!(data.len() >= GRANT_POLICY_HEADER_BYTES, "errGpms");
+    puya_sdk::logged_assert!(data.extract_u64(0) == grant.start, "errGpst");
+    data.extract_from(GRANT_POLICY_HEADER_BYTES)
 }
 
 // ============================================================================
@@ -1026,7 +1056,6 @@ pub fn check_tip_mbr_requirements(dao: u64, creator: Address, wallet: u64) -> ti
 // Inner transaction helpers
 // ============================================================================
 
-#[inline(always)]
 pub fn emit_payment(
     first: bool,
     with_sender: bool,
@@ -1053,7 +1082,6 @@ pub fn emit_payment(
     itxn::field_fee(0);
 }
 
-#[inline(always)]
 pub fn emit_asset_transfer(
     first: bool,
     with_sender: bool,
@@ -1082,7 +1110,6 @@ pub fn emit_asset_transfer(
     itxn::field_fee(0);
 }
 
-#[inline(always)]
 pub fn emit_app_call(
     first: bool,
     app_id: AppId,
@@ -1110,7 +1137,6 @@ pub fn emit_app_call(
     itxn::field_fee(fee);
 }
 
-#[inline(always)]
 pub fn emit_gate_must_check_for(
     first: bool,
     sender: Address,
@@ -1134,22 +1160,18 @@ pub fn emit_gate_must_check_for(
     itxn::field_fee(0);
 }
 
-#[inline(always)]
 pub fn push_arg<T: Arc4Codec>(value: T) {
     itxn::field_application_args(value.arc4_encode());
 }
 
-#[inline(always)]
 pub fn submit_inner() {
     intrinsics::itxn_submit();
 }
 
-#[inline(always)]
 pub fn abi_return<T: Arc4Codec>() -> T {
     arc4::abi_return::<T>()
 }
 
-#[inline(always)]
 pub fn calc_percent(a: u64, p: u64) -> u64 {
     puya_sdk::assert_msg(p <= DIVISOR, "errIpct");
     let (hi, lo) = puya_sdk::ops::mulw(a, p);
@@ -1158,14 +1180,13 @@ pub fn calc_percent(a: u64, p: u64) -> u64 {
     q_lo
 }
 
-pub fn get_escrow_info(wallet: AppId, escrow: String) -> EscrowInfo {
-    let mut names = DynamicArray::<String>::new();
-    names.push(escrow);
+pub fn get_escrow_info(wallet: AppId, escrow: String) -> Address {
+    let names = DynamicArray::<String>::from((escrow,));
     emit_app_call(true, wallet, SEL_GET_ESCROWS(), false, Address::zero(), false, Address::zero(), 0);
     push_arg(names);
     submit_inner();
     let infos: DynamicArray<EscrowInfo> = abi_return();
-    infos.get(0)
+    infos.get(0).1
 }
 
 // ============================================================================

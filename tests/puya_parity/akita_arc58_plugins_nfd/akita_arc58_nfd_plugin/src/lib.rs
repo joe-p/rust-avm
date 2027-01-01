@@ -61,24 +61,30 @@ impl NFDPlugin {
         );
     }
 
-    fn running_grant(&self, wallet: AppId) -> PluginKey {
+    fn running_grant(&self, wallet: AppId) -> (u64, Address, Bytes) {
         let (value, exists) =
             intrinsics::app_global_get_ex_bytes(wallet.0, Bytes::from_slice(KEY_CURRENT_PLUGIN));
         puya_sdk::logged_assert!(exists, "errGctx");
-        let key: PluginKey = arc4::decode(value);
-        puya_sdk::logged_assert!(key.plugin == global::current_application_id().0, "errGctx");
-        key
+        puya_sdk::assert(value.len() >= 42);
+        puya_sdk::assert(value.extract_u16(40) == 42);
+        puya_sdk::assert((value.extract_u16(42) as u64) + 44 == value.len());
+        let plugin = value.extract_u64(0);
+        let caller = Address::from_bytes_unchecked(value.extract(8, 32));
+        puya_sdk::logged_assert!(plugin == global::current_application_id().0, "errGctx");
+        (plugin, caller, value)
     }
 
     fn require_scoped_grant(&self, wallet: AppId) {
-        let key = self.running_grant(wallet);
-        if key.caller != Address::zero() {
+        let (plugin, caller, raw_key) = self.running_grant(wallet);
+        if caller != Address::zero() {
             return;
         }
-        let info = grant_info(wallet, key.plugin, key.caller, key.escrow);
-        puya_sdk::logged_assert!(info.useExecutionKey, "errNopg");
+        let info = grant_info_raw(wallet, raw_key);
+        let _ = plugin;
+        puya_sdk::logged_assert!(info.use_execution_key(), "errNopg");
     }
 
+    #[inline(never)]
     fn standard_price_raises(&self, time: u64) -> u64 {
         if time < NFD_STANDARD_PRICE_START {
             0
@@ -132,16 +138,20 @@ impl NFDPlugin {
         let app_id = self.registry.get();
         let app_addr = app_id.address();
 
-        let minted = __puya_client_NfdRegistry::mint_nfd(
+        let minted = arc4::AbiCall::new(
             app_id,
-            AbiPayment::new(app_addr, amount).sender(sender),
-            nfdName,
-            reservedFor,
-            linkOnMint,
+            puya_sdk::selector!("mintNfd(pay,string,address,bool)uint64"),
         )
+        .txns((AbiPayment::new(app_addr, amount).sender(sender),))
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(3)),
+            reservedFor,
+            RawAbiArg(puya_sdk::tx::application_args(6)),
+        ))
         .sender(sender)
         .fee(InnerTxnFee::Pooled)
-        .submit_ret();
+        .submit_ret::<u64>();
+        let _ = (nfdName, linkOnMint);
         self.hand_back(sender, rekeyBack, wallet);
         minted
     }
@@ -157,10 +167,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::delete_fields(appId, fieldNames)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("deleteFields(byte[][])void"),
+        )
+        .args((RawAbiArg(puya_sdk::tx::application_args(4)),))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = fieldNames;
     }
 
     #[puya_sdk::method(name = "updateFields")]
@@ -180,10 +195,15 @@ impl NFDPlugin {
                 .sender(sender)
                 .submit();
         }
-        __puya_client_NfdInstance::update_fields(appId, fieldAndVals)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("updateFields(byte[][])void"),
+        )
+        .args((RawAbiArg(puya_sdk::tx::application_args(4)),))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = fieldAndVals;
     }
 
     #[puya_sdk::method(name = "linkNfdAddress")]
@@ -220,15 +240,19 @@ impl NFDPlugin {
                 .sender(sender)
                 .submit();
         }
-        __puya_client_NfdRegistry::link_nfd_address(
+        arc4::AbiCall::new(
             self.registry.get(),
-            nfdName,
-            appId.0,
-            sender,
+            puya_sdk::selector!("linkNfdAddress(string,uint64,address)void"),
         )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            appId,
+            sender,
+        ))
         .sender(sender)
         .applications(appId)
         .submit();
+        let _ = nfdName;
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -244,15 +268,19 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdRegistry::unlink_nfd_address(
+        arc4::AbiCall::new(
             self.registry.get(),
-            nfdName,
-            appId.0,
-            address,
+            puya_sdk::selector!("unlinkNfdAddress(string,uint64,address)void"),
         )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            appId,
+            address,
+        ))
         .sender(sender)
         .applications(appId)
         .submit();
+        let _ = nfdName;
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -268,15 +296,19 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdRegistry::set_address_primary_nfd(
+        arc4::AbiCall::new(
             self.registry.get(),
-            nfdName,
-            appId.0,
-            address,
+            puya_sdk::selector!("setAddressPrimaryNfd(string,uint64,address)void"),
         )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            appId,
+            address,
+        ))
         .sender(sender)
         .applications(appId)
         .submit();
+        let _ = nfdName;
         self.hand_back(sender, rekeyBack, wallet);
     }
 
@@ -292,10 +324,18 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::offer_for_sale(appId, sellAmount, reservedFor)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("offerForSale(uint64,address)void"),
+        )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            RawAbiArg(puya_sdk::tx::application_args(5)),
+        ))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = (sellAmount, reservedFor);
     }
 
     #[puya_sdk::method(name = "cancelSale")]
@@ -321,10 +361,18 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::post_offer(appId, offer, note)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("postOffer(uint64,string)void"),
+        )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            RawAbiArg(puya_sdk::tx::application_args(5)),
+        ))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = (offer, note);
     }
 
     #[puya_sdk::method]
@@ -364,10 +412,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::update_hash(appId, hash)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("updateHash(byte[])void"),
+        )
+        .args((RawAbiArg(puya_sdk::tx::application_args(4)),))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = hash;
     }
 
     #[puya_sdk::method(name = "contractLock")]
@@ -381,10 +434,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::contract_lock(appId, lock)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("contractLock(bool)void"),
+        )
+        .args((RawAbiArg(puya_sdk::tx::application_args(4)),))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = lock;
     }
 
     #[puya_sdk::method(name = "segmentLock")]
@@ -399,10 +457,18 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::segment_lock(appId, lock, usdPrice)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("segmentLock(bool,uint64)void"),
+        )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            RawAbiArg(puya_sdk::tx::application_args(5)),
+        ))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = (lock, usdPrice);
     }
 
     #[puya_sdk::method(name = "vaultOptInLock")]
@@ -416,10 +482,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::vault_opt_in_lock(appId, lock)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("vaultOptInLock(bool)void"),
+        )
+        .args((RawAbiArg(puya_sdk::tx::application_args(4)),))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = lock;
     }
 
     #[puya_sdk::method(name = "vaultOptIn")]
@@ -433,10 +504,15 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::vault_opt_in(appId, assets)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("vaultOptIn(uint64[])void"),
+        )
+        .args((RawAbiArg(puya_sdk::tx::application_args(4)),))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = assets;
     }
 
     #[puya_sdk::method(name = "vaultSend")]
@@ -454,17 +530,21 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::vault_send(
+        arc4::AbiCall::new(
             appId,
-            amount,
-            receiver,
-            note,
-            asset,
-            otherAssets,
+            puya_sdk::selector!("vaultSend(uint64,address,string,uint64,uint64[])void"),
         )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            RawAbiArg(puya_sdk::tx::application_args(5)),
+            RawAbiArg(puya_sdk::tx::application_args(6)),
+            RawAbiArg(puya_sdk::tx::application_args(7)),
+            RawAbiArg(puya_sdk::tx::application_args(8)),
+        ))
         .sender(sender)
         .rekey_to(rekey_address(rekeyBack, wallet))
         .submit();
+        let _ = (amount, receiver, note, asset, otherAssets);
     }
 
     #[puya_sdk::method]
@@ -613,9 +693,17 @@ impl NFDPlugin {
         let sender = get_controlled_spending_account(wallet);
         self.require_scoped_grant(wallet);
         puya_sdk::logged_assert!(self.is_nfd(appId), "errNnfd");
-        __puya_client_NfdInstance::set_primary_address(appId, fieldName, address)
-            .sender(sender)
-            .rekey_to(rekey_address(rekeyBack, wallet))
-            .submit();
+        arc4::AbiCall::new(
+            appId,
+            puya_sdk::selector!("setPrimaryAddress(string,address)void"),
+        )
+        .args((
+            RawAbiArg(puya_sdk::tx::application_args(4)),
+            address,
+        ))
+        .sender(sender)
+        .rekey_to(rekey_address(rekeyBack, wallet))
+        .submit();
+        let _ = fieldName;
     }
 }

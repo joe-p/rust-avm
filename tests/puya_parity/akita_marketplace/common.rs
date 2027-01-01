@@ -498,9 +498,7 @@ pub fn key(s: &[u8]) -> Bytes {
 }
 
 pub fn calc_percent_checked(a: u64, p: u64) -> u64 {
-    if p > DIVISOR {
-        puya_sdk::logged_err!("errIpct");
-    }
+    puya_sdk::assert_msg(p <= DIVISOR, "errIpct");
     let (hi, lo) = ops::mulw(a, p);
     let (q_hi, q_lo, _, _) = ops::divmodw(hi, lo, 0, DIVISOR);
     assert(q_hi == 0);
@@ -745,7 +743,6 @@ pub fn resolve_principal_ctx(
     }
 }
 
-#[inline(always)]
 pub fn principal_of(akita_dao: u64, hint: u64) -> Principal {
     resolve_principal_ctx(
         get_akita_app_list(akita_dao).wallet,
@@ -867,9 +864,8 @@ pub fn gate_check_ctx(
 
 #[inline(always)]
 pub fn get_prize_box_owner(akita_dao: u64, prize_box: u64) -> Address {
-    if AppId(prize_box).creator() != AppId(get_akita_app_list(akita_dao).prize_box).address() {
-        puya_sdk::logged_err!("errNapb");
-    }
+    let expected_creator = AppId(get_akita_app_list(akita_dao).prize_box).address();
+    puya_sdk::assert_msg(AppId(prize_box).creator() == expected_creator, "errNapb");
     let (raw, _) = intrinsics::app_global_get_ex_bytes(prize_box, key(PRIZE_BOX_KEY_OWNER));
     Address::from_bytes_unchecked(raw)
 }
@@ -891,7 +887,6 @@ pub fn disbursement_cost(count: u64) -> u64 {
     (MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR) * count
 }
 
-#[inline(always)]
 pub fn rewards_opt_in_cost(akita_dao: u64, asset: u64) -> u64 {
     if asset != 0 {
         let rewards_app = get_akita_app_list(akita_dao).rewards;
@@ -929,9 +924,7 @@ pub fn create_instant_disbursement(
     close_out: bool,
     reclaim_to: Address,
 ) -> (u64, u64) {
-    if asset == 0 && close_out {
-        puya_sdk::logged_err!("errNcca");
-    }
+    puya_sdk::assert_msg(asset != 0 || !close_out, "errNcca");
     let rewards_app = get_akita_app_list(akita_dao).rewards;
     let rewards_addr = app_address(rewards_app);
     let mbr = MIN_DISBURSEMENTS_MBR + (USER_ALLOCATION_MBR * allocations.len());
@@ -1108,7 +1101,6 @@ pub fn assert_safe_payment(txn: PaymentTransaction, sender: Address) {
     }
 }
 
-#[inline(always)]
 pub fn assert_safe_asset_transfer(txn: AssetTransferTransaction, sender: Address) {
     if txn.sender() != sender {
         puya_sdk::logged_err!("errIpms");
@@ -1396,26 +1388,30 @@ pub fn opt_akita_escrow_in_and_send(
 // Sunset / abstracted account helpers
 // ---------------------------------------------------------------------------
 pub fn sunset_auth() {
-    let caller = tx::sender();
-    let authorized = caller == global::creator_address()
-        || caller == puya_sdk::template_var::<Address>("SUNSET_CALLER");
-    if !authorized {
+    if !(tx::sender() == global::creator_address()
+        || tx::sender() == puya_sdk::template_var::<Address>("SUNSET_CALLER"))
+    {
         puya_sdk::log(Bytes::from_str("ERR:errNdao"));
         puya_sdk::abort();
     }
 }
 
+#[inline(never)]
 pub fn box_delete_all(boxes: Array<Bytes>) {
+    sunset_auth();
+    let n = boxes.len();
     let mut i = 0u64;
-    while i < boxes.len() {
+    while i < n {
         intrinsics::box_del(boxes.get(i));
         i += 1;
     }
 }
 
+#[inline(never)]
 pub fn itxn_asset_close_outs(closes: Array<(Address, u64)>) {
+    let n = closes.len();
     let mut i = 0u64;
-    while i < closes.len() {
+    while i < n {
         let c = closes.get(i);
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetTransfer);
@@ -1427,9 +1423,11 @@ pub fn itxn_asset_close_outs(closes: Array<(Address, u64)>) {
     }
 }
 
+#[inline(never)]
 pub fn itxn_delete_assets(assets: Array<u64>) {
+    let n = assets.len();
     let mut i = 0u64;
-    while i < assets.len() {
+    while i < n {
         itxn::begin();
         itxn::field_type_enum(TxnType::AssetConfig);
         itxn::field_config_asset(AssetId(assets.get(i)));
@@ -1439,17 +1437,20 @@ pub fn itxn_delete_assets(assets: Array<u64>) {
     }
 }
 
+#[inline(never)]
 pub fn itxn_delete_escrows(escrow_factory: u64, escrow_ids: Array<u64>) {
+    let n = escrow_ids.len();
     let mut i = 0u64;
-    while i < escrow_ids.len() {
+    while i < n {
         AbiCall::new(AppId(escrow_factory), SEL_ESCROW_FACTORY_DELETE()).args((escrow_ids.get(i),)).submit();
         i += 1;
     }
 }
 
 pub fn itxn_reclaim_wallet_escrows(wallet: u64, reclaims: Array<(String, u64, u64, bool)>) {
+    let n = reclaims.len();
     let mut i = 0u64;
-    while i < reclaims.len() {
+    while i < n {
         let r = reclaims.get(i);
         let mut wallet_reclaims = Array::<(u64, u64, bool)>::new();
         wallet_reclaims.push((r.1, r.2, r.3));

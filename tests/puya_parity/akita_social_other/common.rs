@@ -148,128 +148,104 @@ pub const CALLER_TYPE_GLOBAL: u64 = 1;
 // Selectors for cross-contract calls
 // ============================================================================
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_GATE_MUST_CHECK() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_GATE_MUST_CHECK_FOR() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<GateAbiMarker as GateAbi>::must_check_for)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_ARC58_CAN_CALL() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_can_call)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_ARC58_REKEY_TO_PLUGIN() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_rekey_to_plugin)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_ARC58_VERIFY_AUTH_ADDRESS() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_verify_auth_address)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_ARC58_GET_ESCROWS() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<Arc58AbiMarker as Arc58Abi>::arc58_get_escrows)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_OPTIN_PLUGIN_OPT_IN() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<OptinPluginAbiMarker as OptinPluginAbi>::opt_in)
 }
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SOCIAL_GET_META() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_meta)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SOCIAL_UPDATE_FOLLOWER_META() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::update_follower_meta)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SOCIAL_GET_POST() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_post)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SOCIAL_SET_POST_MODERATION() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::set_post_moderation)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SOCIAL_GET_SOCIAL_IMPACT_INPUTS() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SocialAbiMarker as SocialAbi>::get_social_impact_inputs)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_MODERATION_IS_BANNED() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<ModerationAbiMarker as ModerationAbi>::is_banned)
 }
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SUBSCRIPTIONS_GET_SUBSCRIPTION() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::get_subscription)
 }
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_NFD_READ_FIELD() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<NfdAbiMarker as NfdAbi>::read_field)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_NFD_REGISTRY_IS_VALID_NFD_APP_ID() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<NfdRegistryAbiMarker as NfdRegistryAbi>::is_valid_nfd_app_id)
 }
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_META_VERIFY() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::verify)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_META_ADD_ROOT() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::add_root)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_META_DELETE_ROOT() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<MetaAbiMarker as MetaAbi>::delete_root)
 }
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_STAKING_GET_APP_WEIGHTED_STAKE() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::get_app_weighted_stake)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_STAKING_APP_STAKE_COST() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::app_stake_cost)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_STAKING_COMMIT_APP_SOFT_STAKE() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::commit_app_soft_stake)
 }
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_STAKING_CHECKPOINT_APP_SOFT_STAKE() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<StakingAbiMarker as StakingAbi>::checkpoint_app_soft_stake)
 }
 
-#[inline(always)]
 #[allow(non_snake_case)]
 pub fn SEL_SUBSCRIPTIONS_IS_SHUTDOWN() -> puya_sdk::Bytes {
     puya_sdk::arc4::method_selector(<SubscriptionsAbiMarker as SubscriptionsAbi>::is_shutdown)

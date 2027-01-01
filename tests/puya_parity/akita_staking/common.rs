@@ -292,7 +292,6 @@ pub struct AssetInfo {
 // Shared helpers (`utils/functions.ts`, `escrow/factory.algo.ts`)
 // ============================================================================
 
-#[inline(always)]
 pub fn assert_plain_payment(payment: PaymentTransaction) {
     puya_sdk::logged_assert!(
         payment.close_remainder_to() == global::zero_address(),
@@ -301,14 +300,12 @@ pub fn assert_plain_payment(payment: PaymentTransaction) {
     puya_sdk::logged_assert!(payment.rekey_to() == global::zero_address(), "errNrky");
 }
 
-#[inline(always)]
 pub fn assert_exact_payment(payment: PaymentTransaction, receiver: Address, amount: u64) {
     assert_plain_payment(payment);
     puya_sdk::logged_assert!(payment.receiver() == receiver, "errIpmr");
     puya_sdk::logged_assert!(payment.amount() == amount, "errIpma");
 }
 
-#[inline(always)]
 pub fn assert_safe_asset_transfer(asset_xfer: AssetTransferTxn, sender: Address) {
     puya_sdk::logged_assert!(asset_xfer.sender() == sender, "errIpms");
     puya_sdk::logged_assert!(
@@ -332,7 +329,6 @@ pub fn sponsor_cost(payer: Address, owner: Address) -> u64 {
     if payer == owner { 0 } else { PAYER_RECORD_MBR }
 }
 
-#[inline(always)]
 pub fn record_payer(record: Bytes, payer: Address, owner: Address) {
     if payer != owner {
         intrinsics::box_put(payer_record_key(record), payer.as_bytes());
@@ -345,7 +341,6 @@ pub fn can_receive_algo(receiver: Address, amount: u64) -> bool {
     funded || amount >= global::min_balance()
 }
 
-#[inline(always)]
 pub fn release_deposit(record: Bytes, owner: Address, amount: u64) -> (Address, u64) {
     let key = payer_record_key(record);
     let (payer_bytes, sponsored) = intrinsics::box_get(key);
@@ -368,7 +363,6 @@ pub fn bytes16(acc: Address) -> Bytes {
     acc.as_bytes().substring(0, 16)
 }
 
-#[inline(always)]
 pub fn get_funder(app_id: u64) -> FunderInfo {
     let (funder_bytes, _) =
         intrinsics::app_global_get_ex_bytes(app_id, Bytes::from_slice(GLOBAL_STATE_KEY_FUNDER));

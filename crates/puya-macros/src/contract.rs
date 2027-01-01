@@ -401,6 +401,40 @@ pub fn expand_selector(input: TokenStream) -> TokenStream {
         .expect("valid selector literal")
 }
 
+/// Conservative syntactic check for fields whose ARC-4 encoding is always dynamic.
+/// Dynamic six-field structs are safe candidates for automatic inlining because inlining
+/// lets downstream validation/encode passes fold decode->encode round trips; static
+/// six-field codecs stay outlined on their (potentially repeatedly called) decode/encode
+/// paths to avoid cloning fixed field extraction at every call site.
+fn arc4_field_ty_looks_dynamic(ty: &str) -> bool {
+    let compact: String = ty.chars().filter(|c| !c.is_whitespace()).collect();
+    const EXACT_DYNAMIC_NAMES: &[&str] = &[
+        "String",
+        "NativeString",
+        "Bytes",
+        "DynamicBytes",
+        "BigUInt",
+    ];
+    const DYNAMIC_GENERIC_NAMES: &[&str] = &["Array", "DynamicArray", "ImmutableArray"];
+    let matches_name = |name: &str| {
+        compact == name
+            || compact
+                .strip_prefix(name)
+                .is_some_and(|rest| rest.starts_with("::"))
+            || compact
+                .strip_suffix(name)
+                .is_some_and(|rest| rest.ends_with("::"))
+    };
+    let matches_generic = |name: &str| {
+        compact
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with('<'))
+            || compact.contains(&format!("::{name}<"))
+    };
+    EXACT_DYNAMIC_NAMES.iter().any(|name| matches_name(name))
+        || DYNAMIC_GENERIC_NAMES.iter().any(|name| matches_generic(name))
+}
+
 /// Expands `#[puya_macros::arc4_struct]` on a struct with named fields:
 /// - Attaches `#[doc(alias = "__puya_arc4_struct")]` for ARC-56 metadata & cross-module disambiguation.
 /// - Generates exact ARC-4 `Arc4Codec` (consecutive `bool` bit-packing, static + dynamic
@@ -616,27 +650,25 @@ impl<P: puya_sdk::BoxResizeHook> puya_sdk::BoxResizeHook for {hook_name}<P> {{
 
     // Six-field structs are commonly reused configuration/tuple payloads where the
     // generated ARC-4 head/tail layout validation + encode/decode bodies expand to a
-    // large amount of repeated instruction sequences. Keep those codec methods as real
-    // subroutines instead of `#[inline(always)]` so Rust MIR does not clone the whole
-    // codec into every call site. Smaller structs stay inline to avoid call-frame
-    // overhead, and larger/complex structs stay inline because outlining them adds
-    // runtime call/argument overhead that can push large deployment/action paths over
-    // their opcode budget.
-    let outline_codec = n == 6;
-    let enc_attr = if outline_codec {
-        "#[inline(never)]"
+    // large amount of repeated instruction sequences. Keep static six-field codecs as
+    // outlined subroutines on encode/decode paths so Rust MIR does not clone the whole
+    // codec into every call site; let validation (a cheap length assertion) and dynamic
+    // six-field codecs stay on the automatic inlining path so single-use decode->encode
+    // round trips can fold without leaving call overhead. Smaller structs stay fully
+    // inline, and larger/complex structs stay inline because outlining them adds runtime
+    // call/argument overhead that can push large deployment/action paths over their
+    // opcode budget.
+    let has_dynamic_field = fields
+        .iter()
+        .any(|(_, _, ty)| arc4_field_ty_looks_dynamic(ty));
+    let (enc_attr, dec_attr, val_attr) = if n == 6 {
+        if has_dynamic_field {
+            ("", "", "")
+        } else {
+            ("#[inline(never)]", "#[inline(never)]", "")
+        }
     } else {
-        "#[inline(always)]"
-    };
-    let dec_attr = if outline_codec {
-        "#[inline(never)]"
-    } else {
-        "#[inline(always)]"
-    };
-    let val_attr = if outline_codec {
-        "#[inline(never)]"
-    } else {
-        "#[inline(always)]"
+        ("#[inline(always)]", "#[inline(always)]", "#[inline(always)]")
     };
     let impls = format!(
         r#"
@@ -2186,6 +2218,28 @@ fn expand_contract_trait(tokens: &[TokenTree], trait_pos: usize) -> TokenStream 
             DispatchSelector::Var("__puya_selector"),
         );
         dispatch.push_str("}\n");
+        let all_default_disallow = specs.iter().all(|spec| {
+            spec.create_mode == CreateMode::Disallow
+                && spec.on_completions.len() == 1
+                && spec.on_completions[0] == "NoOp"
+        });
+        if all_default_disallow {
+            dispatch.push_str(
+                "#[doc(hidden)]\n#[allow(unused_mut, unused_variables, dead_code)]\nfn __puya_contract_trait_dispatch_unchecked(&mut self, __puya_selector: puya_sdk::Bytes) -> bool {\n",
+            );
+            emit_bucket_dispatch(
+                &mut dispatch,
+                "Self",
+                &spec_refs,
+                true,
+                true,
+                true,
+                true,
+                "        ",
+                DispatchSelector::Var("__puya_selector"),
+            );
+            dispatch.push_str("}\n");
+        }
         let dispatch_ts: TokenStream = dispatch
             .parse()
             .expect("valid contract trait dispatch method");
@@ -3336,6 +3390,12 @@ fn emit_standard_trait_dispatch_check(code: &mut String, contract_name: &str, in
     ));
 }
 
+fn emit_checked_trait_dispatch_check(code: &mut String, contract_name: &str, indent: &str) {
+    code.push_str(&format!(
+        "{indent}{{ let mut __puya_traits_self = {contract_name}::__puya_init(); if puya_sdk::intrinsics::__puya_contract_traits_dispatch_checked::<{contract_name}>(&mut __puya_traits_self, puya_sdk::tx::app_arg(0)) {{ return 1; }} }}\n"
+    ));
+}
+
 fn emit_standard_trait_fallback(code: &mut String, contract_name: &str, indent: &str) {
     emit_standard_trait_dispatch_check(code, contract_name, indent);
     code.push_str(&format!("{indent}puya_sdk::abort();\n"));
@@ -3608,6 +3668,261 @@ fn emit_special_oc_group_route(
 /// once before the default OC assertion/abort so trait-contributed non-default
 /// `OnCompletion` routes are reachable while explicit default overrides still win.
 #[allow(clippy::too_many_arguments)]
+fn emit_generic_default_abi_dispatch_rest(
+    code: &mut String,
+    contract_name: &str,
+    default_group: Option<&OcMethodGroup<'_>>,
+    use_self_ref: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    let Some(default_group) = default_group else {
+        emit_standard_trait_dispatch_check(code, contract_name, indent);
+        code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+        return;
+    };
+    // Keep explicit default (NoOp) selector dispatch ahead of trait dispatch for default
+    // calls so explicit overrides win, but let trait-contributed non-default `OnCompletion`
+    // routes run before the fallback trap. The final miss path always aborts; the former
+    // trailing default-OC assertion only distinguished two already-trapping paths and
+    // forced the completion value (and its dup/bury spill) to stay live across dispatch.
+    let default_oc_cond = generate_oc_condition_with_expr(
+        "puya_sdk::tx::on_completion()",
+        &default_group.on_completions,
+    );
+    code.push_str(&format!("{indent}if {default_oc_cond} {{\n"));
+    let inner_indent = format!("{indent}    ");
+    emit_oc_group_dispatch(
+        code,
+        contract_name,
+        &default_group.methods,
+        use_self_ref,
+        false,
+        false,
+        false,
+        &inner_indent,
+        selector,
+    );
+    code.push_str(&format!("{indent}}}\n"));
+    emit_standard_trait_dispatch_check(code, contract_name, indent);
+    code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+}
+
+/// Fast default-group dispatch when all implemented contract traits are default-`NoOp` and
+/// default-`Disallow`: the caller has already asserted `OnCompletion == NoOp`, and the
+/// guardless checked trait dispatcher is only reachable when `ApplicationID != 0`.
+#[allow(clippy::too_many_arguments)]
+fn emit_fast_trait_ready_dispatch_rest(
+    code: &mut String,
+    contract_name: &str,
+    default_group: Option<&OcMethodGroup<'_>>,
+    use_self_ref: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    let Some(default_group) = default_group else {
+        code.push_str(&format!(
+            "{indent}if puya_sdk::tx::application_id() != 0 {{\n"
+        ));
+        let inner_indent = format!("{indent}    ");
+        emit_checked_trait_dispatch_check(code, contract_name, &inner_indent);
+        code.push_str(&format!("{indent}}}\n"));
+        code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+        return;
+    };
+    let allow: Vec<&AbiMethodSpec> = default_group
+        .methods
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Allow)
+        .collect();
+    let require: Vec<&AbiMethodSpec> = default_group
+        .methods
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Require)
+        .collect();
+    let disallow: Vec<&AbiMethodSpec> = default_group
+        .methods
+        .iter()
+        .copied()
+        .filter(|m| m.create_mode == CreateMode::Disallow)
+        .collect();
+
+    if !allow.is_empty() {
+        emit_bucket_dispatch(
+            code,
+            contract_name,
+            &allow,
+            use_self_ref,
+            false,
+            false,
+            false,
+            indent,
+            selector,
+        );
+    }
+
+    match (require.is_empty(), disallow.is_empty()) {
+        (false, false) => {
+            code.push_str(&format!(
+                "{indent}if puya_sdk::tx::application_id() == 0 {{\n"
+            ));
+            let inner_indent = format!("{indent}    ");
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &require,
+                use_self_ref,
+                false,
+                false,
+                false,
+                &inner_indent,
+                selector,
+            );
+            code.push_str(&format!("{inner_indent}puya_sdk::abort();\n"));
+            code.push_str(&format!("{indent}}} else {{\n"));
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &disallow,
+                use_self_ref,
+                false,
+                false,
+                false,
+                &inner_indent,
+                selector,
+            );
+            emit_checked_trait_dispatch_check(code, contract_name, &inner_indent);
+            code.push_str(&format!("{inner_indent}puya_sdk::abort();\n"));
+            code.push_str(&format!("{indent}}}\n"));
+        }
+        (false, true) => {
+            code.push_str(&format!(
+                "{indent}puya_sdk::assert(puya_sdk::tx::application_id() == 0);\n"
+            ));
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &require,
+                use_self_ref,
+                false,
+                false,
+                false,
+                indent,
+                selector,
+            );
+            code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+        }
+        (true, false) => {
+            code.push_str(&format!(
+                "{indent}puya_sdk::assert(puya_sdk::tx::application_id() != 0);\n"
+            ));
+            emit_bucket_dispatch(
+                code,
+                contract_name,
+                &disallow,
+                use_self_ref,
+                false,
+                false,
+                false,
+                indent,
+                selector,
+            );
+            emit_checked_trait_dispatch_check(code, contract_name, indent);
+            code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+        }
+        (true, true) => {
+            // Only default-`Allow` methods (if any) exist in the default group.
+            code.push_str(&format!(
+                "{indent}if puya_sdk::tx::application_id() != 0 {{\n"
+            ));
+            let inner_indent = format!("{indent}    ");
+            emit_checked_trait_dispatch_check(code, contract_name, &inner_indent);
+            code.push_str(&format!("{indent}}}\n"));
+            code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+        }
+    }
+}
+
+/// Fast default-group dispatch when all traits are default-`NoOp`, keeping the existing
+/// guarded trait dispatcher for create-mode checks when the traits are not all
+/// default-`Disallow` (or when there are no trait methods).
+#[allow(clippy::too_many_arguments)]
+fn emit_fast_oc_only_dispatch_rest(
+    code: &mut String,
+    contract_name: &str,
+    default_group: Option<&OcMethodGroup<'_>>,
+    use_self_ref: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    if let Some(default_group) = default_group {
+        emit_oc_group_dispatch(
+            code,
+            contract_name,
+            &default_group.methods,
+            use_self_ref,
+            false,
+            false,
+            false,
+            indent,
+            selector,
+        );
+    }
+    emit_standard_trait_dispatch_check(code, contract_name, indent);
+    code.push_str(&format!("{indent}puya_sdk::abort();\n"));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_fast_oc_asserted_dispatch_rest(
+    code: &mut String,
+    contract_name: &str,
+    default_group: Option<&OcMethodGroup<'_>>,
+    use_self_ref: bool,
+    indent: &str,
+    selector: DispatchSelector<'_>,
+) {
+    // All trait ABI methods are default-NoOp only: assert once up front like the reference
+    // router, then branch on whether every trait method is also default-Disallow so the
+    // guardless checked trait dispatcher can be used only after ApplicationID != 0 is known.
+    code.push_str(&format!(
+        "{indent}puya_sdk::assert(puya_sdk::tx::on_completion() == puya_sdk::OnCompletion::NoOp as u64);\n"
+    ));
+    let all_disallow = format!(
+        "puya_sdk::intrinsics::__puya_contract_traits_all_default_disallow::<{contract_name}>()"
+    );
+    code.push_str(&format!("{indent}if {all_disallow} {{\n"));
+    let inner_indent = format!("{indent}    ");
+    emit_fast_trait_ready_dispatch_rest(
+        code,
+        contract_name,
+        default_group,
+        use_self_ref,
+        &inner_indent,
+        selector,
+    );
+    code.push_str(&format!("{indent}}} else {{\n"));
+    emit_fast_oc_only_dispatch_rest(
+        code,
+        contract_name,
+        default_group,
+        use_self_ref,
+        &inner_indent,
+        selector,
+    );
+    code.push_str(&format!("{indent}}}\n"));
+}
+
+/// Emits grouped ARC-4 ABI selector dispatch for non-bool standard contract routers.
+///
+/// Explicit non-default `OnCompletion` method groups route by selector first. The remaining
+/// default-`NoOp` dispatch branches on compile-time contract-trait metadata: when no trait
+/// contributes a non-default completion action the reference-style single `OnCompletion`
+/// assertion is used, and when all trait methods are default-`Disallow` the trait fallback
+/// uses the guardless checked dispatcher only after `ApplicationID != 0`. Otherwise the
+/// generic wrapper keeps trait non-default `OnCompletion` routes reachable (RC-002).
+#[allow(clippy::too_many_arguments)]
 fn emit_grouped_abi_dispatch(
     code: &mut String,
     contract_name: &str,
@@ -3640,39 +3955,30 @@ fn emit_grouped_abi_dispatch(
         );
     }
 
-    let Some(default_idx) = default_idx else {
-        emit_standard_trait_dispatch_check(code, contract_name, indent);
-        code.push_str(&format!("{indent}puya_sdk::abort();\n"));
-        return;
-    };
-    let default_group = &groups[default_idx];
-    // Keep explicit default (NoOp) selector dispatch ahead of trait dispatch for default
-    // calls so explicit overrides win, but let trait-contributed non-default `OnCompletion`
-    // routes run before the default `NoOp` assertion traps.
-    code.push_str(&format!(
-        "{indent}let __puya_default_oc = puya_sdk::tx::on_completion();\n"
-    ));
-    let default_oc_cond = generate_oc_condition_with_expr(
-        "__puya_default_oc",
-        &default_group.on_completions,
+    let default_group = default_idx.map(|idx| &groups[idx]);
+    let have_non_default_oc = format!(
+        "puya_sdk::intrinsics::__puya_contract_traits_have_non_default_oc::<{contract_name}>()"
     );
-    code.push_str(&format!("{indent}if {default_oc_cond} {{\n"));
+    code.push_str(&format!("{indent}if !({have_non_default_oc}) {{\n"));
     let inner_indent = format!("{indent}    ");
-    emit_oc_group_dispatch(
+    emit_fast_oc_asserted_dispatch_rest(
         code,
         contract_name,
-        &default_group.methods,
+        default_group,
         use_self_ref,
-        false,
-        false,
-        false,
+        &inner_indent,
+        selector,
+    );
+    code.push_str(&format!("{indent}}} else {{\n"));
+    emit_generic_default_abi_dispatch_rest(
+        code,
+        contract_name,
+        default_group,
+        use_self_ref,
         &inner_indent,
         selector,
     );
     code.push_str(&format!("{indent}}}\n"));
-    emit_standard_trait_dispatch_check(code, contract_name, indent);
-    code.push_str(&format!("{indent}puya_sdk::assert({default_oc_cond});\n"));
-    code.push_str(&format!("{indent}puya_sdk::abort();\n"));
 }
 
 /// Emits grouped dispatch for a contract trait's default dispatcher.

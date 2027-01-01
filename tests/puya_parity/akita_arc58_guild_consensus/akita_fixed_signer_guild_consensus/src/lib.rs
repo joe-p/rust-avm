@@ -126,10 +126,13 @@ impl FixedSignerGuildConsensus {
 
     fn validate_guild_settings(&self) {
         let settings = self.guild_settings();
-        let mut i = 0u64;
-        while i < settings.len() {
-            self.validate_settings(settings.get(i));
-            i += 1;
+        let mut offset = 0u64;
+        let len = settings.len();
+        while offset < len {
+            self.validate_settings(GuildProposalSettings::arc4_decode_unchecked(
+                settings.extract(offset, 48),
+            ));
+            offset += 48;
         }
     }
 
@@ -140,21 +143,18 @@ impl FixedSignerGuildConsensus {
         );
     }
 
-    fn power_for_mode(&self, mode: arc4::UInt8) -> u64 {
-        let m = mode.as_u64();
-        if m == WEIGHT_MODE_EQUAL {
-            return self.member_count.value();
-        }
-        if m == WEIGHT_MODE_ASSIGNED {
-            return self.eligible_power.value();
-        }
-        0
+    fn weight_mode_value(&self) -> arc4::UInt8 {
+        let (raw, exists) =
+            intrinsics::app_global_get_ex_bytes(0, self.weight_mode.key());
+        puya_sdk::assert(exists);
+        arc4::UInt8::from_bytes_unchecked(raw)
     }
 
     fn create_member(&self, account: Address, weight: u64) {
         puya_sdk::logged_assert!(account != global::zero_address(), "errGmem");
         puya_sdk::logged_assert!(weight > 0, "errGwgt");
         puya_sdk::logged_assert!(!self.members.exists(account), "errGmex");
+        let member_count = self.member_count.value();
         let mut slot = 0u64;
         if !self.member_weights.exists() {
             let _ = self.member_weights.create(8);
@@ -162,7 +162,7 @@ impl FixedSignerGuildConsensus {
             let size = self.member_weights.length();
             let slots = size / 8;
             slot = slots;
-            if self.member_count.value() < slots {
+            if member_count < slots {
                 slot = 0;
                 while slot < slots
                     && intrinsics::btoi(self.member_weights.extract(slot * 8, 8)) != 0
@@ -189,7 +189,7 @@ impl FixedSignerGuildConsensus {
         if weight > self.maximum_member_weight.value() {
             self.maximum_member_weight.set(weight);
         }
-        self.member_count.set(self.member_count.value() + 1);
+        self.member_count.set(member_count + 1);
         self.eligible_power.set(self.eligible_power.value() + weight);
     }
 
@@ -207,7 +207,7 @@ impl FixedSignerGuildConsensus {
         );
         if self.member_count.value() > 0 {
             puya_sdk::logged_assert!(
-                self.weight_mode.value() == mode,
+                self.weight_mode_value() == mode,
                 "errGtyp"
             );
         }
@@ -243,7 +243,7 @@ impl FixedSignerGuildConsensus {
         let remainingCount = self.member_count.value() - 1;
         let remainingAssignedPower = self.eligible_power.value() - self.members.get(member).weight;
         puya_sdk::logged_assert!(remainingCount > 0, "errGthr");
-        let mode = self.weight_mode.value().as_u64();
+        let mode = self.weight_mode_value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
             puya_sdk::logged_assert!(
                 remainingCount >= self.threshold.value(),
@@ -259,7 +259,7 @@ impl FixedSignerGuildConsensus {
 
     fn validate_member_weight(&self, member: Address, weight: u64) {
         puya_sdk::logged_assert!(
-            self.weight_mode.value().as_u64() == WEIGHT_MODE_ASSIGNED && weight > 0,
+            self.weight_mode_value().as_u64() == WEIGHT_MODE_ASSIGNED && weight > 0,
             "errGwgt"
         );
         puya_sdk::logged_assert!(self.members.exists(member), "errGmmi");
@@ -285,8 +285,17 @@ impl FixedSignerGuildConsensus {
             m == WEIGHT_MODE_EQUAL || m == WEIGHT_MODE_ASSIGNED,
             "errGwgt"
         );
+        let member_count = self.member_count.value();
+        if member_count == 0 {
+            return;
+        }
+        let power = if m == WEIGHT_MODE_EQUAL {
+            member_count
+        } else {
+            self.eligible_power.value()
+        };
         puya_sdk::logged_assert!(
-            self.member_count.value() == 0 || self.threshold.value() <= self.power_for_mode(mode),
+            self.threshold.value() <= power,
             "errGthr"
         );
     }
@@ -295,7 +304,7 @@ impl FixedSignerGuildConsensus {
         if !self.members.exists(account) {
             return 0;
         }
-        let mode = self.weight_mode.value().as_u64();
+        let mode = self.weight_mode_value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
             return 1;
         }
@@ -306,7 +315,7 @@ impl FixedSignerGuildConsensus {
     }
 
     fn total_member_power(&self) -> u64 {
-        let mode = self.weight_mode.value().as_u64();
+        let mode = self.weight_mode_value().as_u64();
         if mode == WEIGHT_MODE_EQUAL {
             return self.member_count.value();
         }
@@ -321,18 +330,20 @@ impl FixedSignerGuildConsensus {
         requirements: GuildConsensusRequirements,
     ) -> GuildConsensusRequirements {
         let mut result = requirements;
-        if self.threshold.value() > result.minimumApprovals {
-            result.minimumApprovals = self.threshold.value();
+        let threshold = self.threshold.value();
+        if threshold > result.minimumApprovals {
+            result.minimumApprovals = threshold;
         }
         result
     }
 
     fn validate_configuration(&self) {
         let eligible_power = self.total_member_power();
+        let threshold = self.threshold.value();
         puya_sdk::logged_assert!(
             self.member_count.value() > 0
-                && self.threshold.value() > 0
-                && self.threshold.value() <= eligible_power,
+                && threshold > 0
+                && threshold <= eligible_power,
             "errGthr"
         );
     }
@@ -565,7 +576,7 @@ impl FixedSignerGuildConsensus {
     pub fn validate_settings(&self, settings: GuildProposalSettings) {
         validate_settings_base(settings);
         if self.member_count.value() > 0 {
-            let maximum = if self.weight_mode.value().as_u64() == WEIGHT_MODE_EQUAL {
+            let maximum = if self.weight_mode_value().as_u64() == WEIGHT_MODE_EQUAL {
                 1
             } else {
                 self.maximum_member_weight.value()
@@ -639,7 +650,7 @@ impl FixedSignerGuildConsensus {
             proposalID,
             ObjectEEB10897 {
                 epoch: self.membership_epoch.value(),
-                mode: self.weight_mode.value(),
+                mode: self.weight_mode_value(),
             },
         );
         self.active_ballots().set(self.active_ballots().value() + 1);
@@ -798,24 +809,20 @@ impl FixedSignerGuildConsensus {
         let code = consensus_action_code(data);
         let payload = consensus_action_payload(data);
         if code == FIXED_SIGNER_ACTION_ADD_MEMBERS {
-            let action =
-                <FixedSignerActionAddMembers as Arc4Codec>::arc4_decode(payload);
+            let action = arc4::decode_unchecked::<FixedSignerActionAddMembers>(payload);
             self.configure_members(mbrPayment, action.mode, action.members);
         } else if code == FIXED_SIGNER_ACTION_REMOVE_MEMBER {
-            let member =
-                <FixedSignerActionRemoveMember as Arc4Codec>::arc4_decode(payload).member;
+            let member = arc4::decode_unchecked::<FixedSignerActionRemoveMember>(payload).member;
             self.remove_member(member);
         } else if code == FIXED_SIGNER_ACTION_SET_MEMBER_WEIGHT {
-            let action =
-                <FixedSignerActionSetMemberWeight as Arc4Codec>::arc4_decode(payload);
+            let action = arc4::decode_unchecked::<FixedSignerActionSetMemberWeight>(payload);
             self.set_member_weight(action.member, action.weight);
         } else if code == FIXED_SIGNER_ACTION_SET_THRESHOLD {
             let threshold =
-                <FixedSignerActionSetThreshold as Arc4Codec>::arc4_decode(payload).threshold;
+                arc4::decode_unchecked::<FixedSignerActionSetThreshold>(payload).threshold;
             self.set_threshold(threshold, proposalID);
         } else if code == FIXED_SIGNER_ACTION_SET_WEIGHT_MODE {
-            let mode =
-                <FixedSignerActionSetWeightMode as Arc4Codec>::arc4_decode(payload).mode;
+            let mode = arc4::decode_unchecked::<FixedSignerActionSetWeightMode>(payload).mode;
             self.set_weight_mode(mode);
         } else if code == FIXED_SIGNER_ACTION_LOCK_MEMBERSHIP {
             self.lock_membership();

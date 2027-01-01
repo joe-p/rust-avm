@@ -1049,12 +1049,12 @@ pub fn wide_ratio(a: u64, b: u64, c: u64) -> u64 {
 }
 
 pub fn calc_percent(a: u64, p: u64) -> u64 {
-    puya_sdk::logged_assert!(p <= DIVISOR, "errIpct");
+    puya_sdk::assert_msg!(p <= DIVISOR, "errIpct");
     wide_ratio(a, p, DIVISOR)
 }
 
 pub fn percentage_of(a: u64, b: u64) -> u64 {
-    puya_sdk::logged_assert!(a < b, "errIpoa");
+    puya_sdk::assert_msg!(a < b, "errIpoa");
     wide_ratio(a, DIVISOR, b)
 }
 

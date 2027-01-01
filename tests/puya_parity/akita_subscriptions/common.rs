@@ -181,8 +181,8 @@ pub struct Service {
     pub passes: u64,
     pub gateID: u64,
     pub payoutAddress: Address,
-    pub title: String,
-    pub description: String,
+    pub title: arc4::String,
+    pub description: arc4::String,
     pub bannerImage: FixedBytes<36>,
     pub highlightMessage: u8,
     pub highlightColor: FixedBytes<3>,
@@ -234,8 +234,8 @@ pub struct SubscriptionInfoWithDetails {
     pub serviceID: u64,
     pub status: u8,
     pub payoutAddress: Address,
-    pub title: String,
-    pub description: String,
+    pub title: arc4::String,
+    pub description: arc4::String,
     pub bannerImage: FixedBytes<36>,
     pub highlightMessage: u8,
     pub highlightColor: FixedBytes<3>,
@@ -396,23 +396,22 @@ pub fn get_akita_dao_wallet_id(dao: u64) -> u64 {
     app_global_u64(dao, DAO_KEY_WALLET)
 }
 
-pub fn get_akita_app_list(dao: u64) -> AkitaAppList {
+fn akita_app_list_field(dao: u64, offset: u64) -> u64 {
     let b = app_global_bytes(dao, DAO_KEY_AKITA_APP_LIST);
     assert(b.len() == 96);
-    AkitaAppList {
-        staking: b.extract_u64(0),
-        rewards: b.extract_u64(8),
-        pool: b.extract_u64(16),
-        prizeBox: b.extract_u64(24),
-        subscriptions: b.extract_u64(32),
-        gate: b.extract_u64(40),
-        auction: b.extract_u64(48),
-        hyperSwap: b.extract_u64(56),
-        raffle: b.extract_u64(64),
-        metaMerkles: b.extract_u64(72),
-        marketplace: b.extract_u64(80),
-        wallet: b.extract_u64(88),
-    }
+    b.extract_u64(offset)
+}
+
+pub fn akita_app_list_rewards(dao: u64) -> u64 {
+    akita_app_list_field(dao, 8)
+}
+
+pub fn akita_app_list_gate(dao: u64) -> u64 {
+    akita_app_list_field(dao, 40)
+}
+
+pub fn akita_app_list_wallet(dao: u64) -> u64 {
+    akita_app_list_field(dao, 88)
 }
 
 pub fn get_other_app_list(dao: u64) -> OtherAppList {
@@ -429,14 +428,18 @@ pub fn get_other_app_list(dao: u64) -> OtherAppList {
     }
 }
 
-pub fn get_plugin_app_list(dao: u64) -> PluginAppList {
+fn plugin_app_list_field(dao: u64, offset: u64) -> u64 {
     let b = app_global_bytes(dao, DAO_KEY_PLUGIN_APP_LIST);
     assert(b.len() == 24);
-    PluginAppList {
-        optin: b.extract_u64(0),
-        revenueManager: b.extract_u64(8),
-        update: b.extract_u64(16),
-    }
+    b.extract_u64(offset)
+}
+
+pub fn plugin_app_list_update(dao: u64) -> u64 {
+    plugin_app_list_field(dao, 16)
+}
+
+pub fn plugin_app_list_revenue_manager(dao: u64) -> u64 {
+    plugin_app_list_field(dao, 8)
 }
 
 pub fn get_wallet_fees(dao: u64) -> WalletFees {
@@ -448,14 +451,22 @@ pub fn get_wallet_fees(dao: u64) -> WalletFees {
     }
 }
 
-pub fn get_subscription_fees(dao: u64) -> SubscriptionFees {
+fn subscription_fee_field(dao: u64, offset: u64) -> u64 {
     let b = app_global_bytes(dao, DAO_KEY_SUBSCRIPTION_FEES);
     assert(b.len() == 24);
-    SubscriptionFees {
-        serviceCreationFee: b.extract_u64(0),
-        paymentPercentage: b.extract_u64(8),
-        triggerPercentage: b.extract_u64(16),
-    }
+    b.extract_u64(offset)
+}
+
+pub fn subscription_service_creation_fee(dao: u64) -> u64 {
+    subscription_fee_field(dao, 0)
+}
+
+pub fn subscription_payment_percentage(dao: u64) -> u64 {
+    subscription_fee_field(dao, 8)
+}
+
+pub fn subscription_trigger_percentage(dao: u64) -> u64 {
+    subscription_fee_field(dao, 16)
 }
 
 // --- Payment / transfer assertions ----------------------------------------------------------
@@ -766,15 +777,15 @@ pub fn gate_ctx(p: Principal) -> GateCtx {
 }
 
 pub fn principal_of(dao: u64, hint: u64) -> Principal {
-    resolve_principal(get_akita_app_list(dao).wallet, hint)
+    resolve_principal(akita_app_list_wallet(dao), hint)
 }
 
 pub fn quote_referrer_of(dao: u64, hint: u64) -> Address {
-    quote_referrer(get_akita_app_list(dao).wallet, hint)
+    quote_referrer(akita_app_list_wallet(dao), hint)
 }
 
 pub fn owns_at_rest_of(dao: u64, wallet: u64, account: Address) -> bool {
-    owns_at_rest(get_akita_app_list(dao).wallet, wallet, account)
+    owns_at_rest(akita_app_list_wallet(dao), wallet, account)
 }
 
 pub fn at_rest_principal_of(
@@ -783,7 +794,7 @@ pub fn at_rest_principal_of(
     wallet: u64,
     stored: Address,
 ) -> Address {
-    at_rest_principal(get_akita_app_list(dao).wallet, account, wallet, stored)
+    at_rest_principal(akita_app_list_wallet(dao), account, wallet, stored)
 }
 
 // --- Legacy registry helpers ----------------------------------------------------------------
@@ -802,9 +813,8 @@ pub fn legacy_wallet_id(escrow_factory: u64, wallet_factory: u64, address: Addre
 }
 
 pub fn legacy_wallet_of(dao: u64, address: Address) -> u64 {
-    let apps = get_akita_app_list(dao);
     let escrow_factory = get_other_app_list(dao).escrow;
-    legacy_wallet_id(escrow_factory, apps.wallet, address)
+    legacy_wallet_id(escrow_factory, akita_app_list_wallet(dao), address)
 }
 
 pub fn legacy_origin_or(wallet_id: u64, or: Address) -> Address {
@@ -853,7 +863,7 @@ pub fn referrer_or_zero_address(wallet_id: u64) -> Address {
 
 pub fn gate_check(gate_idx: u64, dao: u64, caller: Address, id: u64) -> bool {
     let gate_txn = Transaction::from_group_index(gate_idx);
-    gate_txn.app_id().0 == get_akita_app_list(dao).gate
+    gate_txn.app_id().0 == akita_app_list_gate(dao)
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
@@ -864,7 +874,7 @@ pub fn gate_check(gate_idx: u64, dao: u64, caller: Address, id: u64) -> bool {
 
 pub fn gate_check_ctx(gate_idx: u64, dao: u64, ctx: GateCtx, id: u64) -> bool {
     let gate_txn = Transaction::from_group_index(gate_idx);
-    gate_txn.app_id().0 == get_akita_app_list(dao).gate
+    gate_txn.app_id().0 == akita_app_list_gate(dao)
         && gate_txn.on_completion() == OnCompletion::NoOp as u64
         && gate_txn.num_app_args() == 4
         && gate_txn.app_args(0)
@@ -880,7 +890,7 @@ pub fn split_opt_in_count(escrow: Address, asset: u64) -> u64 {
 }
 
 pub fn cost_instant_disbursement(dao: u64, asset: u64, allocations_length: u64) -> u64 {
-    let rewards_app = get_akita_app_list(dao).rewards;
+    let rewards_app = akita_app_list_rewards(dao);
     let mut cost = MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR * allocations_length;
     if asset != 0
         && !AppId(rewards_app)
@@ -995,7 +1005,7 @@ pub fn create_instant_disbursement(
         asset != 0 || !close_out,
         "errNcca"
     );
-    let rewards_app = get_akita_app_list(dao).rewards;
+    let rewards_app = akita_app_list_rewards(dao);
     let mbr = MIN_DISBURSEMENTS_MBR + USER_ALLOCATION_MBR * allocations.len();
     let mut cost = mbr;
     let id: u64;
@@ -1086,7 +1096,7 @@ pub fn opt_akita_escrow_in_and_send(
     amount: u64,
 ) -> u64 {
     let wallet_id = get_akita_dao_wallet_id(dao);
-    let revenue_manager = get_plugin_app_list(dao).revenueManager;
+    let revenue_manager = plugin_app_list_revenue_manager(dao);
     let id = get_escrow_id(dao, escrow.name);
     puya_sdk::logged_assert!(id == escrow.app, "errWesc");
     let escrow_address = AppId(escrow.app).address();
@@ -1199,9 +1209,9 @@ pub trait FeeGeneratorBase: FeeGeneratorState {
             tx::sender() == AppId(wallet_id).address(),
             "errNdao"
         );
-        let plugins = get_plugin_app_list(dao);
+        let update_plugin = plugin_app_list_update(dao);
         puya_sdk::logged_assert!(
-            global::caller_application_id().0 == plugins.update,
+            global::caller_application_id().0 == update_plugin,
             "errIupg"
         );
         self.version().set(newVersion);
