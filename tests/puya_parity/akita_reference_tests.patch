@@ -5,7 +5,7 @@ diff --git a/projects/akita-sc/tests/compat/lib/teal-facts.ts b/projects/akita-s
        const space = l.indexOf(' ')
        return space < 0 ? { op: l, rest: '' } : { op: l.slice(0, space), rest: l.slice(space + 1) }
      })
-+  // instruction indices inside `__puya_contract_trait_dispatch_*` (top-level labels have no `@`)
++  // instruction indices inside trait dispatch helpers/blocks (top-level function labels have no `@`)
 +  const inTraitDispatch: boolean[] = []
 +  const funcStartAt: number[] = []
 +  {
@@ -15,12 +15,12 @@ diff --git a/projects/akita-sc/tests/compat/lib/teal-facts.ts b/projects/akita-s
 +    for (const l of lines) {
 +      if (l.endsWith(':')) {
 +        const label = l.slice(0, -1)
-+        if (!label.includes('@')) {
-+          current = label
-+          currentStart = idx
-+        }
++        current = label
++        if (!label.includes('@')) currentStart = idx
 +      } else {
-+        inTraitDispatch[idx] = current.startsWith('__puya_contract_trait_dispatch_')
++        inTraitDispatch[idx] =
++          current.startsWith('__puya_contract_trait_dispatch_') ||
++          current.startsWith('main_trait_dispatch_')
 +        funcStartAt[idx] = currentStart
 +        idx++
 +      }
@@ -29,7 +29,7 @@ diff --git a/projects/akita-sc/tests/compat/lib/teal-facts.ts b/projects/akita-s
  
    /** byte constants pushed by one instruction (resolving bytec refs) */
    const pushedBytes = (i: number): Buffer[] => {
-@@ -122,9 +143,44 @@
+@@ -122,9 +143,91 @@
      return []
    }
  
@@ -65,6 +65,43 @@ diff --git a/projects/akita-sc/tests/compat/lib/teal-facts.ts b/projects/akita-s
 +    return []
 +  }
 +
++  const shuffleOps = new Set(['dup', 'swap', 'uncover', 'cover', 'bury'])
++  /**
++   * Routes matched by a `match` whose selector was moved through stack-shuffle ops
++   * (e.g. puya-rs `txna ApplicationArgs 0; dup; bury N; pushbytess S...; uncover 2; match`).
++   */
++  const matchRoutesAt = (m: number): Buffer[] => {
++    if (instrs[m]?.op !== 'match') return []
++    const labels = instrs[m].rest.replace(/\s\/\/.*$/, '').split(/\s+/).filter(Boolean).length
++    if (labels === 0) return []
++    const out: Buffer[] = []
++    let sawArg0 = false
++    let sawScrutinee = false
++    let j = m - 1
++    for (let steps = 0; j >= funcStartAt[m] && steps < 16; j--, steps++) {
++      const { op } = instrs[j]
++      if (isArg0(j)) {
++        sawArg0 = true
++        continue
++      }
++      if (op === 'dig' || op === 'frame_dig') {
++        sawScrutinee = true
++        continue
++      }
++      if (shuffleOps.has(op)) continue
++      const pushed = pushedBytes(j)
++      if (pushed.length > 0) {
++        if (out.length >= labels) return []
++        out.unshift(...pushed)
++        continue
++      }
++      break
++    }
++    if (out.length !== labels) return []
++    if (!sawArg0 && !sawScrutinee && !inTraitDispatch[m]) return []
++    return out
++  }
++
    for (let i = 0; i < instrs.length; i++) {
 -    if (!isArg0(i)) continue
 -    for (const b of routesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
@@ -72,7 +109,17 @@ diff --git a/projects/akita-sc/tests/compat/lib/teal-facts.ts b/projects/akita-s
 +      for (const b of routesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
 +    } else if (instrs[i].op === 'dig' || instrs[i].op === 'frame_dig') {
 +      for (const b of dispatchRoutesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
++    } else if (instrs[i].op === 'match') {
++      for (const b of matchRoutesAt(i)) if (b.length === 4) routes.add(b.toString('hex'))
 +    }
++  }
++
++  // Trait fallback `dup; bytec/pushbytes X; ==` compares the already-loaded selector on stack.
++  for (let i = 1; i < instrs.length - 1; i++) {
++    if (!inTraitDispatch[i]) continue
++    if (instrs[i].op !== 'dup') continue
++    const pushed = pushedBytes(i + 1)
++    if (pushed.length === 1 && instrs[i + 2]?.op === '==') routes.add(pushed[0].toString('hex'))
    }
  
    // creation routes: `txn ApplicationID; bz L` → the first router match after L
@@ -164,37 +211,35 @@ diff --git a/projects/akita-sc/smart_contracts/auction/principal-abi.test.ts b/p
      // re-pinned 2026-11-25 for the entrant cap removal (a raffle reserves no weights boxes: creation funds only the
      // child's totals box, and the child declares one global byte slice less), from a whole-tree compile. The size and
      // hash of every program of a release are in release/manifest.json.
-+    // puya-rs pins this suite's compiled RaffleFactory artifact (3,997 B) rather than the Puya-TS
++    // puya-rs pins this suite's compiled RaffleFactory artifact (3,687 B) rather than the Puya-TS
 +    // whole-tree bytes; release/manifest.json records the same puya-rs hashes for the overlaid set.
      const bytes = approval(raffleFactory)
 -    expect(bytes.length).toBe(3_751)
 -    expect(createHash('sha256').update(bytes).digest('hex')).toBe('56c5f5a9cfe20ce792f28fa7b16f117335df02a7321e5ed6e743544f4020a4be')
-+    expect(bytes.length).toBe(3_997)
-+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('de24682a8ac99a249b06678c46bd407bdf85e97365d7a948a5d13cc58b4fe5d8')
++    expect(bytes.length).toBe(3_687)
++    expect(createHash('sha256').update(bytes).digest('hex')).toBe('304975b9929bd1456b4a23e491899f7fdbf08dfdf8b8814951dbd6ddd83fc3c8')
    })
  })
  
 diff --git a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts b/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
 --- a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
 +++ b/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/rollout.e2e.spec.ts
-@@ -380,7 +380,9 @@
+@@ -380,6 +380,8 @@
      expect(creatorBefore.pages - creatorAfter.pages).toBe(before.extraProgramPages)
      expect([creatorBefore.uints - creatorAfter.uints, creatorBefore.bytes - creatorAfter.bytes]).toEqual([before.globalInts, before.globalBytes])
      expect(plan.sponsoredMbrAfter).toBe(sponsoredMbr(live.extraProgramPages, live.globalInts, live.globalBytes))
--    expect(plan.sponsoredMbrAfter).toBe(3_592_500n)
-+    // puya-rs's compiled AkitaDAO is 12,887 B (7 pages / extraProgramPages 6) instead of Puya-TS's
-+    // 10,866 B (6 pages / extraProgramPages 5): one extra sponsored page = +100,000 µAlgo.
-+    expect(plan.sponsoredMbrAfter).toBe(3_692_500n)
++    // puya-rs's compiled AkitaDAO is 10,914 B (6 pages / extraProgramPages 5), matching Puya-TS's
++    // page count (reference size 10,866 B): sponsored MBR is the same 3,592,500 µAlgo.
+     expect(plan.sponsoredMbrAfter).toBe(3_592_500n)
  
      // The proposal of this upgrade carried the plugin's proposal-read note (the deployed DAO had no isUpgradeLease).
-     const proposal = await universe.dao.getProposal(result.proposalId!)
 @@ -442,8 +444,8 @@
    })
  
    test('Phase 2 factory path: the factory upgrade and its child push land in ONE group', async () => {
 -    // RaffleFactory + Raffle plan to 14 txns (factory = 2 upload chunks since K6, + the 8,106 B child in 5
 -    // since AUD-C6; 4 chunks hold 8,104 B).
-+    // RaffleFactory + Raffle plan to 13 txns (factory = 2 upload chunks since K6, + the puya-rs 7,833 B
++    // RaffleFactory + Raffle plan to 13 txns (factory = 2 upload chunks since K6, + the puya-rs 7,732 B
 +    // child in 4 chunks; 4 chunks hold 8,104 B).
      // StakingPoolFactory + StakingPool plan to exactly 16 today (see the update-plugin section of
      // IMPLEMENTATION-LOG.md); --split-children is the fallback.
@@ -217,7 +262,7 @@ diff --git a/projects/akita-sc/smart_contracts/arc58/plugins/update-akita-dao/ro
        expect(plan.groups.length).toBeGreaterThan(0)
 -      // K6 shrank RaffleFactory to 2 upload chunks. AUD-C6 took the Raffle child to 8,106 B, two bytes past
 -      // 4 chunks (4 x 2,026 = 8,104), so it uploads in 5: factory 5 + Raffle child 7 + wrap 2 = 14 txns, atomic
-+      // K6 shrank RaffleFactory to 2 upload chunks. The puya-rs Raffle child is 7,833 B, which fits the
++      // K6 shrank RaffleFactory to 2 upload chunks. The puya-rs Raffle child is 7,732 B, which fits the
 +      // 4 upload chunks (4 x 2,026 = 8,104): factory 5 + Raffle child 6 + wrap 2 = 13 txns, atomic
        // (rollout.e2e.spec.ts asserts the same number on LocalNet)
 -      if (target.name === 'RaffleFactory') expect(plan).toEqual({ groups: [{ app: true, child: true, txns: 14 }], atomic: true })
@@ -234,8 +279,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 8923,
 -        "sha256": "563faadca582e47ff01c3f315671d0f8ec661081628f934c13d1c861a01c475d"
-+        "bytes": 9185,
-+        "sha256": "9006624269916a32a86a8229be141d9334570315007cd026e09950472da76189"
++        "bytes": 8832,
++        "sha256": "43ba77ee224d23cd1c891893dcb76cf6b0a499fdcdeb9af6a40948287dfb8f97"
        },
        "clear": {
          "bytes": 4,
@@ -245,8 +290,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 283,
 -        "sha256": "561652a1657251aa550e5e1a35f659b4905d041fee48e57caef1ab4598e4888d"
-+        "bytes": 263,
-+        "sha256": "ca9bc15070f9cf87b0b2c9e9d94a24021551a85a1a7e88112eec54368de4488d"
++        "bytes": 257,
++        "sha256": "0b49a44b1adb9c5938e80e8b5213e055daa89905db3fe57391616a757751ef5c"
        },
        "clear": {
          "bytes": 4,
@@ -256,8 +301,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3618,
 -        "sha256": "53f886a6eb117e7b2e4fa95a342352e1fdba3b6e085a53642a9827d3f125c53a"
-+        "bytes": 3597,
-+        "sha256": "85d5ffd751a49a9457d22eb5ce9c54a1c5219136e2991d56f4f4ef2c65f57204"
++        "bytes": 3582,
++        "sha256": "59c6c1d7d267b62b818d33cd56fb02c1458d614ca7048a66356410b17a5ed8b3"
        },
        "clear": {
          "bytes": 4,
@@ -267,8 +312,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 312,
 -        "sha256": "379dbe968d45f06241416bfb3be92a8e5944387458e2efa0fca84359af0f9051"
-+        "bytes": 371,
-+        "sha256": "94777f37c34689707f9d0911a4640e477772c185fcd7afbc58431e20b665f2a4"
++        "bytes": 365,
++        "sha256": "2ba4a082eb7abe4f36fd99123275a760e5c16d03e500f996a8590e1b7d10bf26"
        },
        "clear": {
          "bytes": 4,
@@ -278,8 +323,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 291,
 -        "sha256": "b28a673a930da000272e1b448886e13946e708290dda1c7a43dd582ee9d23578"
-+        "bytes": 294,
-+        "sha256": "487367cb52787058ec930da6da75263cf1a7cad628bb8d428133b9d982f3a5d6"
++        "bytes": 281,
++        "sha256": "b55e2a91f4d98cb043b7e8d0825690b8828f94eb1c79be93c6f652663dd67f3b"
        },
        "clear": {
          "bytes": 4,
@@ -289,39 +334,30 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 115,
 -        "sha256": "9de44b31eea1261c5e034d5f31eff2ede9608c610b878f3521c7be58e4b4ad75"
-+        "bytes": 131,
-+        "sha256": "263129270bda3008228003ab85caa84d2e5fbb4886224e84353ae46cb12358ef"
++        "bytes": 125,
++        "sha256": "b26d38a8e9c365edf64fb2de0f6160a6929544e07ef673e0c29b4da10b4bfbd9"
        },
        "clear": {
          "bytes": 4,
-@@ -82,20 +82,20 @@
+@@ -82,8 +82,8 @@
      "arc58/dao/AkitaDAO": {
        "name": "AkitaDAO",
        "approval": {
 -        "bytes": 10866,
 -        "sha256": "442ff53fab4c50038fa12491ec4e2a6eba94e4a0eafd07d875ad37b7d9fc00bb"
--      },
--      "clear": {
--        "bytes": 4,
--        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
--      },
--      "extraPages": 5
-+        "bytes": 12887,
-+        "sha256": "241e20cac6fb83438f28e6ae218269d8378c83df235c3fd7002662bbab373eb8"
-+      },
-+      "clear": {
-+        "bytes": 4,
-+        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
-+      },
-+      "extraPages": 6
-     },
++        "bytes": 10914,
++        "sha256": "fe8b634a7315a15ad5cb3256cb2ba1e5da4a0d226049a69e4bb518f0b6ca9a52"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -94,8 +94,8 @@
      "arc58/dao/AkitaDAOProposalValidator": {
        "name": "AkitaDAOProposalValidator",
        "approval": {
 -        "bytes": 4073,
 -        "sha256": "55c769b5e09413a264db2c18f2d4c571ec562344ac079570aba572339e6b199c"
-+        "bytes": 4084,
-+        "sha256": "006372e305fffa0aebccab09e6b05eb77c8067437eca17d29d4ce591b8666ef4"
++        "bytes": 3841,
++        "sha256": "b42ebe776e30824aee1955634df18d1991565f4908b6df27c74140f47209621a"
        },
        "clear": {
          "bytes": 4,
@@ -331,8 +367,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 962,
 -        "sha256": "26091f7d6f65f6a45f9ceea2d762c31591d3e282f62eb5f37ac1a9c67419a0a4"
-+        "bytes": 1114,
-+        "sha256": "a54805988dfb7cb8d53f4056657433ff703150ca0a6317138b18a67889d7bd14"
++        "bytes": 988,
++        "sha256": "3098eb75f451e33f182b8c0b69a8597a7bcfad2506d7245d8e906eace0cae0d3"
        },
        "clear": {
          "bytes": 4,
@@ -342,39 +378,30 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1399,
 -        "sha256": "b98d7133bb77f6f211146561ec009255075cee5f1110c999a5b7cae5cbfd3f28"
-+        "bytes": 1495,
-+        "sha256": "fb9c5688ac58a1e7a34c4a7b7131d55205900934e2fecf0e5d22fbe80e240060"
++        "bytes": 1488,
++        "sha256": "096352cec44110d6737ca8d2a91b21a1822a0f17b1eec9cf6ef317c28c61d4b1"
        },
        "clear": {
          "bytes": 4,
-@@ -130,20 +130,20 @@
+@@ -130,8 +130,8 @@
      "arc58/guilds/consensus/fixed-signers/FixedSignerGuildConsensus": {
        "name": "FixedSignerGuildConsensus",
        "approval": {
 -        "bytes": 5523,
 -        "sha256": "629543cfbd26857f49f7b523b2784115be8575f30972301932bb7c59300cd205"
--      },
--      "clear": {
--        "bytes": 4,
--        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
--      },
--      "extraPages": 2
-+        "bytes": 6259,
-+        "sha256": "f0870c07f040ec0d6a5d3193f077de4e8934a3dea9bf9e5e92b177ba634b0a98"
-+      },
-+      "clear": {
-+        "bytes": 4,
-+        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
-+      },
-+      "extraPages": 3
-     },
++        "bytes": 5639,
++        "sha256": "705e26378c5184f75fe86445fe4048e2039deb266d67691aed54d41c8249faa3"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -142,8 +142,8 @@
      "arc58/guilds/consensus/locked-token/LockedTokenGuildConsensus": {
        "name": "LockedTokenGuildConsensus",
        "approval": {
 -        "bytes": 3282,
 -        "sha256": "de9e08b638313a559ef58a82eff8dc6428e7a991f4644c619c2c0676da49111a"
-+        "bytes": 3796,
-+        "sha256": "5825d0711f9f1ab70d2b200d9a332b27476023f3e34474f644a331d66504a7fb"
++        "bytes": 3386,
++        "sha256": "2ff73b0269515525d66b40861cb021b34e37bdea4764e2d13b58c958167462d3"
        },
        "clear": {
          "bytes": 4,
@@ -384,8 +411,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 4687,
 -        "sha256": "083a805f9942d4a3b6b0ff40271c99a449dbbf0fce54d9c33834bd9975d0361a"
-+        "bytes": 5432,
-+        "sha256": "ef81eca96a9b861d36211321409aac7ee41c0a047e2b85f7cd7a69aaeb7c6920"
++        "bytes": 4914,
++        "sha256": "7527cc44dd83dc62f79b2da8ccb605fd2a479f0ddd02ac1d9f008028d78681e4"
        },
        "clear": {
          "bytes": 4,
@@ -395,8 +422,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 12958,
 -        "sha256": "ce51d5d8130ecaddbeadcb22bc3b76071b0898feff905254ce1696239ea3470d"
-+        "bytes": 14021,
-+        "sha256": "9f9ce22611b23b22043b8c5c70f80417220493c104d1a826c063f038854e070c"
++        "bytes": 12651,
++        "sha256": "85f8d956deb207f34d46f27c55969c8a0c30fc3ee7b9ca3dfb8e9d7c86cd174f"
        },
        "clear": {
          "bytes": 4,
@@ -406,8 +433,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2421,
 -        "sha256": "e7caa376f114e286dcc72d80c65010d8481c7a063774c5539f5f585c8a273aaf"
-+        "bytes": 2590,
-+        "sha256": "55356ac14f76e007b1881cf4a24984b55ff7348e279a0ac8e53bae8816e97e7c"
++        "bytes": 2438,
++        "sha256": "3a6da606e600abe7e7c2cbf3be6a96907a73aa4ceb4402f94186c4f2128cd98b"
        },
        "clear": {
          "bytes": 4,
@@ -417,8 +444,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 749,
 -        "sha256": "712462a8cc1ee46de2a22de30615e7bdad53b6674dc839ce14fbefa90bce039b"
-+        "bytes": 778,
-+        "sha256": "8782b6749b73db142d15f2a7b4d9357f01a5eed4c394ec2f7cd82c49aefea758"
++        "bytes": 765,
++        "sha256": "452b2c5aa39443bdf2d375509de53b3fec17d9d5a83f078c458f5e994354cbe4"
        },
        "clear": {
          "bytes": 4,
@@ -428,8 +455,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3809,
 -        "sha256": "b6d77c4dcd3de064782dd4f2025c5447735b16a5e449985f9730af299ad21e8c"
-+        "bytes": 4086,
-+        "sha256": "d0f8d7c626443e6f0ccb0a9629d2d14aaa13daa3fa173b88469ebcc509dec0c0"
++        "bytes": 3708,
++        "sha256": "928e65f754148fa5a8f0bab52d0568cd33f4647bfbd7f21b78d76bf61380ddd1"
        },
        "clear": {
          "bytes": 4,
@@ -439,8 +466,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1547,
 -        "sha256": "86b61316141deced824b121acecde4f62153fdae55d1963ef04fb4e109253fd4"
-+        "bytes": 1736,
-+        "sha256": "1b41171570ba9f9c7eed391fc61219b3adb26bb30262f602e09369fe5cfb659f"
++        "bytes": 1473,
++        "sha256": "6b9979b6f2b0b2417f9ec4e9a0e89e9abe2d9f2f4fef1c8aaa6eb1e456e6bb45"
        },
        "clear": {
          "bytes": 4,
@@ -450,8 +477,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 620,
 -        "sha256": "fd235ff31939f4672e0a7ff10d7a3af5a1e4398fee9896ed14a93023e831fa88"
-+        "bytes": 642,
-+        "sha256": "efdab879c361a77641bc434a0e7be22ac1bb572f8820dd49bc09dfc6ce802b19"
++        "bytes": 601,
++        "sha256": "40a95b26db6e96dd288e3efd1df6b4e5a40a8a94e682b332f21e64f43f672ee1"
        },
        "clear": {
          "bytes": 4,
@@ -461,8 +488,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 481,
 -        "sha256": "3036eaca358eb91bdc17d24e9d8fd161cf23e9da7ee6aa9213c7798e94a02c50"
-+        "bytes": 539,
-+        "sha256": "612f5cc8e80b9298f590b7bfb8b8f17ab2e4a3069d918e8a8e98865221870f0b"
++        "bytes": 528,
++        "sha256": "864d9e193852f9011d28cbbad4bb4f5b29ab93d21fa9d5e7782d93fc74f09069"
        },
        "clear": {
          "bytes": 4,
@@ -472,8 +499,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 5564,
 -        "sha256": "20afbfb9f0e6c8077702d3a4879314093a7ea4b94e43ba3bcdfa4633d268e001"
-+        "bytes": 5714,
-+        "sha256": "cfff0b86b06cf8156bb6f6f695dbd8e350bbbb66e2518c2ad5378c95af528553"
++        "bytes": 5554,
++        "sha256": "4fc7ea5fc851a137ed07407795be8f0a11ddc2decdf67065a525a9a166529e94"
        },
        "clear": {
          "bytes": 4,
@@ -483,8 +510,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 932,
 -        "sha256": "8b4d42ba9069a28b9d44d4956764a1027a33ae8e367859195dbd746caf25a280"
-+        "bytes": 908,
-+        "sha256": "8a00fc5c6b33a5316307ab7ff36eecf30a07334ef842eb797e32bb53f073a71d"
++        "bytes": 902,
++        "sha256": "3d8616b0a2b1f788679a9c9c7b152c032b3fb71da4cca6385420939c3966d331"
        },
        "clear": {
          "bytes": 4,
@@ -494,8 +521,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1314,
 -        "sha256": "343591c0a01fbeffc3f91d9ae175c7beb6a8618557bbdbcbaae594c188a1e739"
-+        "bytes": 1497,
-+        "sha256": "ba3a22eb02dddd742c1e1c7bfc03ac076a0c57f653cb1abb8017fd6c5edd0463"
++        "bytes": 1337,
++        "sha256": "2beb8c145236a1d1253fa0da25d6b3dcce4ef19e774a486c4995176483c645d8"
        },
        "clear": {
          "bytes": 4,
@@ -505,8 +532,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2672,
 -        "sha256": "ee3bf834f96a2460637dc8a8a650dcc7ba2927f2b49f191fa42eb6b8417a7c15"
-+        "bytes": 3274,
-+        "sha256": "81354e9f4ea1c85526761edfd637cb028c9033e0e7415f965c52634c6a91e62f"
++        "bytes": 2692,
++        "sha256": "eaaf6b037b8cf7c55da2782c27591109fecf139491eb84c28b39f2d6f6aa2f9f"
        },
        "clear": {
          "bytes": 4,
@@ -516,40 +543,30 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2650,
 -        "sha256": "05933ec069e7d845af564c0751dcd72d934cd454c968c35371641c8dcd6ea2f9"
-+        "bytes": 2929,
-+        "sha256": "50736e6a10448beec7b0dd5b7d58934261a117fb6bec4edd4014c482f000a8cf"
++        "bytes": 2595,
++        "sha256": "e27fac7c1d4d66ac5ef2ddea38d5bee737bfe589adc553eaf8c8a13f5873e396"
        },
        "clear": {
          "bytes": 4,
-@@ -401,21 +401,21 @@
+@@ -401,8 +401,8 @@
      "arc58/plugins/meta/MetaPlugin": {
        "name": "MetaPlugin",
        "approval": {
 -        "bytes": 4075,
 -        "sha256": "f4659039aaef892ceddc1ff10890780f35f7eed4f1a3d50353b3985e5c497e41"
--      },
--      "clear": {
--        "bytes": 4,
--        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
--      },
--      "extraPages": 1
-+        "bytes": 4309,
-+        "sha256": "376468917cd2ceb74c592dfc9eba4ce6fd7000b0cae97725fd541fa2113d6ff9"
-+      },
-+      "clear": {
-+        "bytes": 4,
-+        "sha256": "ebf590a0e4e35bf753f533eb6e5a8d40f36b895fea7c7d489a3a0045c011de33"
-+      },
-+      "extraPages": 2
-     },
-     "arc58/plugins/nfd/Arc58NfdInstanceMock": {
++        "bytes": 3916,
++        "sha256": "33893ba37adcb03718b1a6b3874153abbdc39463306dcd48615de08b8747e6e4"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -414,8 +414,8 @@
        "name": "Arc58NfdInstanceMock",
        "testOnly": true,
        "approval": {
 -        "bytes": 722,
 -        "sha256": "90bc17aa83a9d21d8ea9ecca99875c590d10892d5542407de2d29167588812da"
-+        "bytes": 713,
-+        "sha256": "9c50ac7efe21522a1fba7fb7b0cf96393f2867f16d65324daa64bcd879959080"
++        "bytes": 703,
++        "sha256": "007361034366f71d746e9aec40e1907716b9dc0f9e0a26b221ead94ff6b090ff"
        },
        "clear": {
          "bytes": 4,
@@ -559,8 +576,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 513,
 -        "sha256": "1204cc992e75eaf1d1916383caca5b15578c3ff7491f68396872797f8b32329b"
-+        "bytes": 508,
-+        "sha256": "8ef0715b103d8ba3cf4a9f773ddff911a74be5f45019b26f736324379d3380e5"
++        "bytes": 500,
++        "sha256": "55370d7820579d13d51c8d41cd16254a009a4c5c4c3ce7a95ba56b04d18ace30"
        },
        "clear": {
          "bytes": 4,
@@ -570,19 +587,14 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 4042,
 -        "sha256": "d0aa844656a10e95c9d80cea3a6c51898718209f3a5027de7929ffe8fa2ba362"
--      },
--      "clear": {
--        "bytes": 4,
--        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
--      },
++        "bytes": 4156,
++        "sha256": "d25e8b3d264a6c46ca94931b80d85ef897ef96ef59c3555e2271da5b03393da5"
+       },
+       "clear": {
+         "bytes": 4,
+         "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
+       },
 -      "extraPages": 1
-+        "bytes": 4717,
-+        "sha256": "ea93a262eaed0f71f2644ec916410a0de0d33f52dcb09af1be23c273ed7db9a2"
-+      },
-+      "clear": {
-+        "bytes": 4,
-+        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
-+      },
 +      "extraPages": 2
      },
      "arc58/plugins/optin/OptInPlugin": {
@@ -590,8 +602,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 288,
 -        "sha256": "a9144f90df1fecfa5b6ef60989bc902a1d069d93443073c3b0ea765a4da45f00"
-+        "bytes": 296,
-+        "sha256": "7658e2f7a607d755fa1f28ff79773e13ff2e1403b2690d62c097b03bd9a48df1"
++        "bytes": 290,
++        "sha256": "5713987a39fe9c69e53c08775b3f31a0a1e6d691fdf09085a18e3a3dfae91eab"
        },
        "clear": {
          "bytes": 4,
@@ -601,8 +613,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2478,
 -        "sha256": "b81ff5f5cb499aab79abb256b10dbd426600ee74dbd064a12312fe8f38495928"
-+        "bytes": 2536,
-+        "sha256": "b02c1599e82670b866000e351342945c1b8d24409a74892f03132cf632e25ffe"
++        "bytes": 2430,
++        "sha256": "8d4a4115198fb4594d2ac1baae0713c856f227b5f98a37790c4399e8b4aff1fe"
        },
        "clear": {
          "bytes": 4,
@@ -612,8 +624,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 998,
 -        "sha256": "e1331476707f3655e59488d0a4d1a789044d73ce3bb1a90bd178bb3d9893d78c"
-+        "bytes": 1245,
-+        "sha256": "09b13b41c60e45698e389bde8e2f1bded0265b21b7c991007bb49a825098fc19"
++        "bytes": 1007,
++        "sha256": "4971e3f836642e4f2821e23a7a0b39bbeb3f2b017984194a01824d6be9fded8a"
        },
        "clear": {
          "bytes": 4,
@@ -623,8 +635,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 4300,
 -        "sha256": "9dae55b57cf006144efc61612d7c3a2b0be46caca4a2340a0cd1c6d08c774806"
-+        "bytes": 4444,
-+        "sha256": "60bb4b042e8b187363cdb44be8088e6b462f08a121ec39261012ac218b2eebe7"
++        "bytes": 4123,
++        "sha256": "b49dc77ec4974e964d697bbf8c2fc64971d4cd0e584522a61ed2a88bf8e2c417"
        },
        "clear": {
          "bytes": 4,
@@ -634,8 +646,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 5218,
 -        "sha256": "5aa7f3efdf5e3a588fd7f521af2a52d5c632e9c6d3517e24a07d513791889362"
-+        "bytes": 5522,
-+        "sha256": "ddf46ba84c215c3c6b540ac731f8cc5d8cf9494230c160ad342762ed91df8455"
++        "bytes": 4882,
++        "sha256": "4472048e846edacb7f84f725afbf64e1f858f13caedb5653980c3561a50849d4"
        },
        "clear": {
          "bytes": 4,
@@ -645,8 +657,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2580,
 -        "sha256": "11b998dc6faccc284ee764c6285422a86d1b839af16ee016e209574123793d91"
-+        "bytes": 2805,
-+        "sha256": "8ac4e7d58770fdf03c09e5e9d7ab9a3c6487e3b5c9d9914add979b41d6b278f2"
++        "bytes": 2641,
++        "sha256": "e8bd1400699292dc42a1ec8fa923ec7397b60b30da2b34d1b225c09ba6f94b41"
        },
        "clear": {
          "bytes": 4,
@@ -656,8 +668,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 428,
 -        "sha256": "1979d170374db00178a443b898401ec099c2ffae4276ac2ee6bbfcc898c64496"
-+        "bytes": 452,
-+        "sha256": "575d42b2f13928f13bb3d90e4b0a83511b96de1a9f92f4b408303335aeab360c"
++        "bytes": 435,
++        "sha256": "8f9409df1564b6c9bd9bb05975811258d04d853cb427f24eb283dd50ac9f2982"
        },
        "clear": {
          "bytes": 4,
@@ -667,8 +679,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 7915,
 -        "sha256": "d89477636219d860ad13d878090faddc45e4caae074c7f6b8681b4a0f0d77c5e"
-+        "bytes": 7944,
-+        "sha256": "9d2b5acaa2c38e527daf1b5c31cc7dd1a841704f9e8ffcaedfe49531c8c2017c"
++        "bytes": 6976,
++        "sha256": "63daa8d3e87e8f6cef743ae15c0d43c81e17fc98a8519228164e8081346d2f40"
        },
        "clear": {
          "bytes": 4,
@@ -678,8 +690,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2698,
 -        "sha256": "d4383666fbf0787166afbad7d5cbb27fcd22814a5faafb80dc0692858c373bc6"
-+        "bytes": 2798,
-+        "sha256": "d6d928180741b8735cb69c15f8112dc0731bae0a00141a87a7d297d324b39e4c"
++        "bytes": 2705,
++        "sha256": "42bec913c994546e3345c3bc1e6eaf1194a0af640aa52036fbe927581de275f0"
        },
        "clear": {
          "bytes": 4,
@@ -689,8 +701,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1852,
 -        "sha256": "ce645c4bbb522f4af7d9fe8b787e910b99f8bfd60769dca256e676c7f08b0a20"
-+        "bytes": 1982,
-+        "sha256": "30b42709a8f0b56c6979f87eda9a43a8e4f7d6ce62079ef4c9fa157d91c86746"
++        "bytes": 1856,
++        "sha256": "e153dbb194163fb2c9d01bb8f23dacdeda2aa0366899379ae4b4c20d43b05ca9"
        },
        "clear": {
          "bytes": 4,
@@ -700,8 +712,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 4794,
 -        "sha256": "c03a05096569cfe27170c17d94f3d74f1e68bc20710157054e5597a89df7ab0d"
-+        "bytes": 4865,
-+        "sha256": "a9a6eb1e00aa9a39fcd74dd8519afdcdadabf15d3d3ecaac9981b183af9b83bc"
++        "bytes": 4637,
++        "sha256": "8bc04bc3efc6a6ae02c7522c7bf9357f691fc1afe64640e9963f0d565ef1d05f"
        },
        "clear": {
          "bytes": 4,
@@ -711,8 +723,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 522,
 -        "sha256": "c4d60fd756390c5e71132682ca41db2a38f954696e35075960d5bc005646db50"
-+        "bytes": 654,
-+        "sha256": "22f4f913ec7f5aa1b81cfae0ac72ba9f30bc734267bf20b0dd66f2614334288c"
++        "bytes": 497,
++        "sha256": "98773c366fc3c858bb77270e8bd36ef9f524848ade197f2ff0dc5a9989451cfd"
        },
        "clear": {
          "bytes": 4,
@@ -722,8 +734,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 245,
 -        "sha256": "4451d86241e9c4f485ef18cc0004c8aec7b3566079bd5634789dbfcf9b2378c9"
-+        "bytes": 243,
-+        "sha256": "065e06d4d25c2f5dc9c0f3050b1d610c06bdd1608d1102864cfde57a515a3f88"
++        "bytes": 234,
++        "sha256": "19277d429f44a0b1f09a159a8c80ce6ddeda95ed643c008dafe66bfe79a48da7"
        },
        "clear": {
          "bytes": 4,
@@ -733,8 +745,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 189,
 -        "sha256": "714e2360d35443fb8df453f515670d1ae696c90a4912dd260d616d2da43c41c5"
-+        "bytes": 202,
-+        "sha256": "519ab3dfb791700d0a6e0fb0279d2ea0094d2af13a0e84c4ffbaa3d40059545c"
++        "bytes": 194,
++        "sha256": "b51fce4055f8878abdb716dab2cf161388161e3abb92e69f131713493395d4b6"
        },
        "clear": {
          "bytes": 4,
@@ -744,8 +756,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2809,
 -        "sha256": "d44f8cd0aa7bb3ad4560ead99425b90e4e32d2d21f40d7173d376f80deaddcba"
-+        "bytes": 2960,
-+        "sha256": "2535118ab7c5d6620c8c9883ecb1d0df190700056d50e7b4f0fb7867e5f9624a"
++        "bytes": 2829,
++        "sha256": "fe8d8230421a8fecf35b17f58c5ca23b3b7318542ea7d2b3f2f4d70ad5d2bc12"
        },
        "clear": {
          "bytes": 4,
@@ -755,8 +767,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1310,
 -        "sha256": "6aa0e7b00f69883b6ed387457fb5a2789187f1adb4e0892968f27037a2ce38f8"
-+        "bytes": 1089,
-+        "sha256": "c65e4d34d70c5545ee85b3df66e27ab4f48b8989abc861c17de07d8d34216895"
++        "bytes": 1075,
++        "sha256": "fe7a1fd18d1f755b155ff32166a7f1921d6d17f811fa9a73623e1058a7cef063"
        },
        "clear": {
          "bytes": 4,
@@ -766,8 +778,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2697,
 -        "sha256": "e773db2cd06ab42e22b2c5a13b90122b388336f806d30511bc087015572c11b7"
-+        "bytes": 2700,
-+        "sha256": "84ad83ba68908544e04fcb5c577c12b7fe5320cacc2443ac3a193d8eaa9543a4"
++        "bytes": 2669,
++        "sha256": "9b1b38863096cb6301f8190f3da7aeb3941e4767f4372146496e34b919a99837"
        },
        "clear": {
          "bytes": 4,
@@ -777,8 +789,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 8521,
 -        "sha256": "bbe3696c54500e3ef5ab6708cf1a922fdc61e32032a6d7e70cd579bc72500470"
-+        "bytes": 8518,
-+        "sha256": "f18695dc7bc9f9531adc803e01c29011a42bc9cb4755fc42aa5404db9939191f"
++        "bytes": 8472,
++        "sha256": "798b1d505e73a05bbd1142c6c1c0631faa7ba8302a3ac94d50f27d89ca331bf2"
        },
        "clear": {
          "bytes": 4,
@@ -788,8 +800,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 4867,
 -        "sha256": "8816b2cf74018ced26a5ac30e902e0662a7e23e9b14ec0f6055162e3c898b155"
-+        "bytes": 4787,
-+        "sha256": "62ca00e3c24fcce55f135d8ed3fcd7b8c75000019ebf0705d61b89d3699b50c8"
++        "bytes": 4764,
++        "sha256": "05f97801f068a52c005ab77e10b093f66ad3640e9974178b6f22c622d3a4186d"
        },
        "clear": {
          "bytes": 4,
@@ -799,8 +811,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 8022,
 -        "sha256": "f4da33f11f515d10dcd718e52b51702d41b38e71af84bbb175f3950c4daad075"
-+        "bytes": 6700,
-+        "sha256": "734c1543770ea006612701bdf9e0f6105db2edf7f2862b097ee902e89a71a95f"
++        "bytes": 6687,
++        "sha256": "fd7abb78cc960a311d7ac7a2422bdbf79d0264a360fc1fdfafc3ee09582bb402"
        },
        "clear": {
          "bytes": 4,
@@ -810,8 +822,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 185,
 -        "sha256": "0af573edfbd264af45648ee52d680315502606d55bb0a8452aeea80f0c958fbb"
-+        "bytes": 191,
-+        "sha256": "f31c29f37ea6c321b0289f0a94b0e96cf02921c33c77d2dccc578f095db15468"
++        "bytes": 182,
++        "sha256": "493a88a07e71d65ee48361f7d959f3a52902271c4cbfe6c85b844313b0c37e33"
        },
        "clear": {
          "bytes": 4,
@@ -821,8 +833,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1416,
 -        "sha256": "14eace79d9be776284bd45c8bfcdd2f8fb7e719fef9ad8ce59949da7b014a035"
-+        "bytes": 1419,
-+        "sha256": "814b56f2e27b3761c566993224ab09a07bf041f52eac90080dbd17065e8a6205"
++        "bytes": 1401,
++        "sha256": "108edafe5ae7a01be70f89d5bd264d881804d8840dd7d7549516c1a94a28690e"
        },
        "clear": {
          "bytes": 4,
@@ -832,8 +844,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3320,
 -        "sha256": "b4b1ff46e9659c1cc6c69e312250a9240715c939180c0b3d922d3b750b492c48"
-+        "bytes": 3050,
-+        "sha256": "b5ffd56470e403da119174337c793d21209b46b4fe7d69a86ef2b3cc32d7ab01"
++        "bytes": 2979,
++        "sha256": "3a6ed5c757d24ca5b2e7387de571c88313e2d1d6918d77a8aa4444626cf67aac"
        },
        "clear": {
          "bytes": 4,
@@ -843,8 +855,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 803,
 -        "sha256": "8d953c4212f48574f0fd3d586785e9fb485e5afd5e7f2d12c07f956ddfdc7c5a"
-+        "bytes": 862,
-+        "sha256": "6d885e1b9f9466c18e75bf2a01ef391e6e12816a7a2c21e1154dbfb52d1b9089"
++        "bytes": 830,
++        "sha256": "3662704dcbeebc6506e5bac685601ea4dce69743b4653b32b3c8b7af88d93630"
        },
        "clear": {
          "bytes": 4,
@@ -854,8 +866,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 712,
 -        "sha256": "7afef3a7d2b6ab16838d9cd9e6f79a494a733df48a5ff01026a6b3e11b56ce9e"
-+        "bytes": 765,
-+        "sha256": "49a227a6e1383aad1c3555903d2ef40caa702d6a7f90bec1f267b14bc2f4341d"
++        "bytes": 730,
++        "sha256": "15811148f6967cfdb3c5db75debe0e56a98c60794cf9fdd8336cd1788d62bfca"
        },
        "clear": {
          "bytes": 4,
@@ -865,8 +877,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 791,
 -        "sha256": "3cc8999afd9eae9564648310bcc5a97c06ba1b0a4db330a66578c0963d522a43"
-+        "bytes": 845,
-+        "sha256": "15eade498f42eac28908d957398079a1a5c56cf95f02ebe535a69fc392601d2e"
++        "bytes": 805,
++        "sha256": "f8112349c97658cbc28693ef89b99964603265f65a2c11daa930f5101b847793"
        },
        "clear": {
          "bytes": 4,
@@ -876,8 +888,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 696,
 -        "sha256": "2542b34c306887ad417f1e50dc1f041cc1cf8fe59fe904b0a157bef933467725"
-+        "bytes": 820,
-+        "sha256": "e839d45df71c2cc2803ec30fb4a37966b493945f780032826689b53227bdca13"
++        "bytes": 771,
++        "sha256": "b8ed65eb0aeca657d20457ebb4d373aecb445cb0fc52121b248e3af74be540db"
        },
        "clear": {
          "bytes": 4,
@@ -887,8 +899,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 769,
 -        "sha256": "4518d6b3236de3c4cba0712809eee04c2088a8991d6ab42ddaf7df738737c5f0"
-+        "bytes": 903,
-+        "sha256": "97fe29ec8f87d1fe234ba8a88f2fec913c03adbec47f1174a9dc5c3aae6d6fbf"
++        "bytes": 854,
++        "sha256": "9dff4a40652a89421f46d7df23006566870d06de68e8e697770cbae8c2f3e2d4"
        },
        "clear": {
          "bytes": 4,
@@ -898,8 +910,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 801,
 -        "sha256": "1c74fae4f29d54c60f1cb50bbd83f58fea35e229355c3acca5635aab24845607"
-+        "bytes": 862,
-+        "sha256": "c0d29818f56dc86a6fe93774713cebcef4229921291dd7671933284071ea7b6a"
++        "bytes": 822,
++        "sha256": "5d35dc3ff95bd5b696f89b57a64344f23243c0e452810d55727df6e5da8d80ad"
        },
        "clear": {
          "bytes": 4,
@@ -909,19 +921,17 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 936,
 -        "sha256": "b3500d299990bde950ab527d907ab2208ec92685bf6f4e49aa03b8542f37353a"
-+        "bytes": 908,
-+        "sha256": "e9c6f19e6e94ca9922b47b47859b0b0ce34bdb268962230526e239c30834a497"
++        "bytes": 879,
++        "sha256": "877f12da8cb286b40b31ab46a14dbcd177f265acf0b89fd108464be5b78691a5"
        },
        "clear": {
          "bytes": 4,
-@@ -826,8 +826,8 @@
-     "gates/sub-gates/nfd/NFDGate": {
+@@ -827,7 +827,7 @@
        "name": "NFDGate",
        "approval": {
--        "bytes": 702,
+         "bytes": 702,
 -        "sha256": "459c5641a419438a3a3408b3fecfb2afc6e98a2a7b617efbf23f1975d575790f"
-+        "bytes": 734,
-+        "sha256": "95c33b2391cf7403e43494cdf614feb54a9b039bc2d2ebb0971ffd3d24678463"
++        "sha256": "7fac95cf4f2f37ed0b25b656b264937d20502e5882c793d01374e89203c80454"
        },
        "clear": {
          "bytes": 4,
@@ -931,8 +941,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 572,
 -        "sha256": "b3ea8907ebc081a920670f1995b2638581b607e42b040a7c90bc5ae92bbd7bdd"
-+        "bytes": 632,
-+        "sha256": "7643512598d9cbb14af2565e336eeacff1e9ece887d6ce7f221a96f207dfd088"
++        "bytes": 599,
++        "sha256": "f3d3f985421e9f66f29906caf58b6d96a9dc5bffed2711d668bbd108651df547"
        },
        "clear": {
          "bytes": 4,
@@ -942,8 +952,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 756,
 -        "sha256": "1fc92e5cbeea9caea9246eade783fbf378004f822f269ce3122461334d05ffed"
-+        "bytes": 817,
-+        "sha256": "d6418aa6971dfb646bb34a3e0e9735394fc6fcf19081ae35d3770b685cac019b"
++        "bytes": 788,
++        "sha256": "597ac6380fdb262061424cfbe2ab55b9f5375d1d968fbae49b7bd9f32337e6c2"
        },
        "clear": {
          "bytes": 4,
@@ -953,8 +963,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 736,
 -        "sha256": "86d1042edff39eb8d4e5e3623f2408c88f71b76212fdf61dfb8fb233b9d8345b"
-+        "bytes": 782,
-+        "sha256": "d133b31d7594c4c284cfdd586132dc035513a623497135c4cbced383e2f7cce1"
++        "bytes": 754,
++        "sha256": "3f7682d6b6a9507ec15ae8e068c16d3304436e934d0a28ae8d1c84626acbe027"
        },
        "clear": {
          "bytes": 4,
@@ -964,8 +974,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 739,
 -        "sha256": "f7d6493707ab21b85ff5df5d3e7f74b80fac5252a47146a9f80f43972deb8cbc"
-+        "bytes": 794,
-+        "sha256": "d29f0fd426e9cb4e8069c27e29c3e74dc080ab1231dafea524b589bd7ba512b6"
++        "bytes": 762,
++        "sha256": "d7187e203c5bc0047368e1377af854f44fee0bef0a0306ac9bb165b25fad2106"
        },
        "clear": {
          "bytes": 4,
@@ -975,8 +985,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 670,
 -        "sha256": "8356e76cade1b262fe546d5449678eacbbc7e7e4d141df2654595348e26134ae"
-+        "bytes": 713,
-+        "sha256": "6e005f9185d39898a5111cc73fdb7ba49c64e0fe6ba1fe3ee11c930ec4a3b888"
++        "bytes": 681,
++        "sha256": "88d0601232090085d30d702a5d8c16537118b7880261773817cf4a0c573294d4"
        },
        "clear": {
          "bytes": 4,
@@ -986,8 +996,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 718,
 -        "sha256": "2185bd485282124ef613b4b54e34d5261a6508516b2aca5c0c76d47730ecf793"
-+        "bytes": 763,
-+        "sha256": "3bcc2213c3c95564b30afb6e70ee48d5e9cb579245708ef2a329eb706a954081"
++        "bytes": 732,
++        "sha256": "408a5758dd4ec9756b259996218b3cd562736e88d5beb2fa83bfe5ae7f682c23"
        },
        "clear": {
          "bytes": 4,
@@ -997,8 +1007,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 982,
 -        "sha256": "1707875daedd420218bbb7401d6fb260fa036b00027d8518899cb969be54baf1"
-+        "bytes": 998,
-+        "sha256": "0d0088a60dccca1a8af70d1de6049d1867adbdf306f7f61e3e60b4d80eb8dc2c"
++        "bytes": 966,
++        "sha256": "ccf93bef4fae8c6c1604d4034f2de896b9b7d2ec1ba456b1245cf1bd04b000ff"
        },
        "clear": {
          "bytes": 4,
@@ -1008,8 +1018,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 862,
 -        "sha256": "ee5c7ea5f03ebbc5115c0cbefc822424cb6a24b6029946b62fe2b6f8c6d126d7"
-+        "bytes": 844,
-+        "sha256": "e3465a11322903ef155bcaa22e983e4e6d87e4b6f274d5203a66cdb168d2d8b5"
++        "bytes": 812,
++        "sha256": "01948dc065242f305ffb9c489e11633626593939cfcc864706139626a97bd024"
        },
        "clear": {
          "bytes": 4,
@@ -1019,8 +1029,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1840,
 -        "sha256": "85f83fe76d81ff3b4fe4d13263be03a7450c02157394be035cc4a9bfba6247aa"
-+        "bytes": 1848,
-+        "sha256": "d3ea33c4b9c845462cb1ba36eae22bbfd2fa07c84a4b4993afd31d3838337394"
++        "bytes": 1805,
++        "sha256": "a85695db7a8150e60891a2e7bc007e214f7b5768939c731c5b3bef1240e4e358"
        },
        "clear": {
          "bytes": 4,
@@ -1030,39 +1040,30 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1599,
 -        "sha256": "dcb0a891069ecc196d69f02ad4673ae1ce6881e42e9fcf86b8a4cfeaba6726d0"
-+        "bytes": 1656,
-+        "sha256": "228159f09fe67af8a5c739a442979de2899f71282e896d82be0472f227270063"
++        "bytes": 1610,
++        "sha256": "7ae7bebd191ccde9d375e85877a2876b69d6d807c53d7dee35cd9b7b1a605716"
        },
        "clear": {
          "bytes": 4,
-@@ -958,20 +958,20 @@
+@@ -958,8 +958,8 @@
      "hyper-swap/HyperSwap": {
        "name": "HyperSwap",
        "approval": {
 -        "bytes": 4056,
 -        "sha256": "ca8942acba64d41156214c06a96a990de8143f48e18bc00b785999534a68229a"
--      },
--      "clear": {
--        "bytes": 4,
--        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
--      },
--      "extraPages": 1
-+        "bytes": 4094,
-+        "sha256": "6a8ec9fc3907cbda276b915a92ca44d14f920ffe2888b92718fe8123dac0994c"
-+      },
-+      "clear": {
-+        "bytes": 4,
-+        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
-+      },
-+      "extraPages": 2
-     },
++        "bytes": 4041,
++        "sha256": "9e113e841b704a4e634fd475fb0d4e8fe2c78dde10b983bb48ef2589360fae22"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -970,8 +970,8 @@
      "inference/InferenceNetwork": {
        "name": "InferenceNetwork",
        "approval": {
 -        "bytes": 6894,
 -        "sha256": "9d68ed775b9a7c0e624a6e76c9080ab18a4592f02952ccb2b56316967a3bff94"
-+        "bytes": 6995,
-+        "sha256": "53b6ae2aa9a1b9c4c52379a097176be7671033d8de467fdb39e78a0198617c8b"
++        "bytes": 6651,
++        "sha256": "b2dc924aef3d95dc166db6a8f7437a515c078473de829057439105f58cb0aabb"
        },
        "clear": {
          "bytes": 4,
@@ -1072,8 +1073,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3326,
 -        "sha256": "a8ccdaf1091b4b903aeabb713c6826fd9c3e8cdd8ef9fb32dd478257f1fdf2f9"
-+        "bytes": 3248,
-+        "sha256": "1639916a62b6eccd1633fc542a070db1cdb3f473546d0f722123a900386b81ac"
++        "bytes": 3169,
++        "sha256": "d78875b7c731e67f242de162310737487e4759ad43c3aa2f2a8ad15762cf1bbf"
        },
        "clear": {
          "bytes": 4,
@@ -1083,8 +1084,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 5753,
 -        "sha256": "6ccd3ee6ebee42da155cb0b8907aff201309d2370827e9d5fd7db46d1f49c03c"
-+        "bytes": 6046,
-+        "sha256": "503385e483a837547c9ce4be3d9d6dc11d22b916afeba7fd7bc1d39d3ef44111"
++        "bytes": 5589,
++        "sha256": "220a505f5d2188cbe5a3e2b17f57525fbbc26929c857b861879cf95d5986f19d"
        },
        "clear": {
          "bytes": 4,
@@ -1094,8 +1095,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 5209,
 -        "sha256": "f3c85df547ba308a417df269723cfa158652a28e238975788cd01e6169336bf6"
-+        "bytes": 5262,
-+        "sha256": "18da759035b8e6094e92e213aa06cd4dbe9733ae36ba22b258799858cf4a28a1"
++        "bytes": 5202,
++        "sha256": "aadf07c8c68984c949fdf65b95ad07543890778b4958951d291701e92270abae"
        },
        "clear": {
          "bytes": 4,
@@ -1105,8 +1106,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2349,
 -        "sha256": "3a23ad59361939e084e0e7e3c1b2f632e850c98b33583b268896d3e7290748a9"
-+        "bytes": 2283,
-+        "sha256": "dca99337dce078d06a21e941cea94ba4dca301cac4a483dc3151f491623b105f"
++        "bytes": 2244,
++        "sha256": "2539005873a8ea9b9f0eaa9d634db4fe95184e3bed1adc08c009a507f6f65b99"
        },
        "clear": {
          "bytes": 4,
@@ -1116,8 +1117,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 4305,
 -        "sha256": "a6dbbbac35f1cf5b60faa454ce5cacc2ac97ad7ee9411cc12180715f70bff661"
-+        "bytes": 4337,
-+        "sha256": "644e68ad954c9dfc74bd56dd05b2035449d28f5d36bc74bbb28d14c8349332ea"
++        "bytes": 4287,
++        "sha256": "f26e63b06cb75ecf3fe79931fa5d869b442f998e3ea064a6249edd2cb6bc8419"
        },
        "clear": {
          "bytes": 4,
@@ -1127,8 +1128,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 595,
 -        "sha256": "3439261ca32ca7afff4570e7f7d5c2190d6232cffbe0b7d78d7be475f0466c69"
-+        "bytes": 597,
-+        "sha256": "8a9c60cbed4f34189dab316d7190ab54779c87244fcc019c42e894dffdc58a47"
++        "bytes": 589,
++        "sha256": "763069d5b70025e4e4abee1b5b6c2881e29f4ad96956a39420d9d1dd32785614"
        },
        "clear": {
          "bytes": 4,
@@ -1138,8 +1139,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 2150,
 -        "sha256": "b7097e6cfa0bcb8fcb048065c61834f8f749d9650d696f30b4d4535df220470f"
-+        "bytes": 2246,
-+        "sha256": "d0f61ae75842e6e0653f0bb3f0c9bfc99be21de98e1922e0a30ec273d48886d9"
++        "bytes": 2233,
++        "sha256": "4d241492aa1422f524a661747d82f4a834b24b6814d9929007efd2b2bf9703ad"
        },
        "clear": {
          "bytes": 4,
@@ -1149,8 +1150,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 8151,
 -        "sha256": "6ee9ae3e300812da8739e20f48524528862b8fc4193f333b0d71257ba5a35d79"
-+        "bytes": 7833,
-+        "sha256": "46d8a567202fcd673afaa98a4681c83a71536bf2b290af86846f63ccb1d4ee05"
++        "bytes": 7732,
++        "sha256": "e40e9b26684268aeb0ebaa1de4ced7a202f83fca55c825e1590416569e04ff1c"
        },
        "clear": {
          "bytes": 4,
@@ -1160,8 +1161,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3751,
 -        "sha256": "56c5f5a9cfe20ce792f28fa7b16f117335df02a7321e5ed6e743544f4020a4be"
-+        "bytes": 3997,
-+        "sha256": "de24682a8ac99a249b06678c46bd407bdf85e97365d7a948a5d13cc58b4fe5d8"
++        "bytes": 3687,
++        "sha256": "304975b9929bd1456b4a23e491899f7fdbf08dfdf8b8814951dbd6ddd83fc3c8"
        },
        "clear": {
          "bytes": 4,
@@ -1171,39 +1172,30 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 5243,
 -        "sha256": "72986705337c3b6807c9ba76703413748d0536db056a906072c093e951398b64"
-+        "bytes": 5099,
-+        "sha256": "73eff286bcdb6c4274673ac0cfdf69ff388332639d2d77887f0059744d4a9286"
++        "bytes": 5021,
++        "sha256": "8f7e96f8681dfc23712d378cb6274e8ef8459f89465be0f38bd8365e8b16efc6"
        },
        "clear": {
          "bytes": 4,
-@@ -1921,20 +1921,20 @@
+@@ -1921,8 +1921,8 @@
      "social/AkitaSocial": {
        "name": "AkitaSocial",
        "approval": {
 -        "bytes": 11693,
 -        "sha256": "a4210ca1cc0ded446ddf12f1a1ac2d751ac5e5f0071ed261f5b8b7b695f2b760"
--      },
--      "clear": {
--        "bytes": 4,
--        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
--      },
--      "extraPages": 5
-+        "bytes": 15145,
-+        "sha256": "db2b74f4ee921f19880b3cf583020d57c216ec7529f3ef403e7fab993c140276"
-+      },
-+      "clear": {
-+        "bytes": 4,
-+        "sha256": "ed90f0d2da1f1d1abd773c45230651a292a90edbc12a7bf859a493a12a640ce7"
-+      },
-+      "extraPages": 7
-     },
++        "bytes": 11343,
++        "sha256": "8d1610c29ee3d16e84e7825da09f828dc67eecb4830bc3a91d25889181624c2a"
+       },
+       "clear": {
+         "bytes": 4,
+@@ -1933,8 +1933,8 @@
      "social/AkitaSocialGraph": {
        "name": "AkitaSocialGraph",
        "approval": {
 -        "bytes": 2609,
 -        "sha256": "efb85e259241cdb78602d0bb40fdca149929323329c46142a425c1ce86be6b28"
-+        "bytes": 2603,
-+        "sha256": "e8f021f17d1ea42f63de95577ac0cd55b7b0ae9618f176d918edf7026b9283da"
++        "bytes": 2596,
++        "sha256": "46fbdf982bdd601e35a82a62b6006a528e52595d9af3a8e62de193ef9eec28ff"
        },
        "clear": {
          "bytes": 4,
@@ -1213,8 +1205,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3146,
 -        "sha256": "6d3965b5094f8380ed48b25e481831a784631dc009ad3e0156abd0ae7e903806"
-+        "bytes": 3167,
-+        "sha256": "ad4598810088897a0b791b2142b85ec1fa08740b9b6886cd265bc6909944e0eb"
++        "bytes": 3153,
++        "sha256": "93115fef822b085eb044ba2397d5fa86ded1cf8fbe734a747d8154d5ee67e964"
        },
        "clear": {
          "bytes": 4,
@@ -1224,8 +1216,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1525,
 -        "sha256": "5ca4a7692c2af3094eebb4ea230382479afd9db290cf1d32dd0a591cecfc707f"
-+        "bytes": 1599,
-+        "sha256": "c0991ed94aa4dda0a451786aab2b7597b15a03a9f9166a8a1442f1514fa77f3c"
++        "bytes": 1569,
++        "sha256": "89cad281ac0dc89302e386690023fb0f862ba7ef8e531507ce52abde9037e2fd"
        },
        "clear": {
          "bytes": 4,
@@ -1235,8 +1227,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 13472,
 -        "sha256": "a0374a58d827bea6548660316804048e205c5cc3f2241d75f96e20b1cc8c25c2"
-+        "bytes": 14046,
-+        "sha256": "78e92d51d250cf2c58e71fbe6f4bce1062e1429d4b33dd2ede6a7438d8e82810"
++        "bytes": 13088,
++        "sha256": "8d38d182dcefb04d7ae1e7946b10a77cbb56a1fd5f38e46fdb7c5cbaf3940ea6"
        },
        "clear": {
          "bytes": 4,
@@ -1246,8 +1238,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 3972,
 -        "sha256": "99a9c66c60937c097cf9052dd635a8d38b9cb017ece9be5599c9e7520e46cfd8"
-+        "bytes": 3735,
-+        "sha256": "cd59bf01fe5facbd6a3440d71ce3583c529f5a7ef58c120891962560e3747c13"
++        "bytes": 3719,
++        "sha256": "88a0c3513c0c8f8f3a605ba8153efb8ada904c3fb8789076cadc90050aa0008c"
        },
        "clear": {
          "bytes": 4,
@@ -1257,8 +1249,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 7302,
 -        "sha256": "bec4e00d418f3e71c4c09d1d429d351252d6fcdff7ed6db384f53991a44f270f"
-+        "bytes": 7663,
-+        "sha256": "2fc01ac758334a1035535e1e4ee7523f2cea86f62f36ee465e4db71bf3e8abf8"
++        "bytes": 7219,
++        "sha256": "3bca3e3e11c5e9458f3938670d03acc12a1f5acaa3e93c4ced69aa8ec2278e76"
        },
        "clear": {
          "bytes": 4,
@@ -1268,8 +1260,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 10818,
 -        "sha256": "4319429450dbb9095346bc25398ba128822f7457337cc0eb4b7c02427d93df0d"
-+        "bytes": 11772,
-+        "sha256": "25e105a6f3c1f7e737a683396c969d628356aa23d106e35fb1e0d6ccbc32d0fe"
++        "bytes": 10404,
++        "sha256": "af793aec3bc4c20a4f2569032b351606cb6ad74006782ac8ab3ee7e106b103f5"
        },
        "clear": {
          "bytes": 4,
@@ -1279,8 +1271,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 53,
 -        "sha256": "af6dffe881a275fa53d1bd245dfa8c34a5fb0efc032c0b2f0796110641cc26ea"
-+        "bytes": 55,
-+        "sha256": "2c111a9ab865e365a266ade28745279b58fea5cc04368494376229d2291116c7"
++        "bytes": 50,
++        "sha256": "0c0d874da3c2883b6a6cedc6a20202ed058ad7a8b819767ff25a0f424abe5a77"
        },
        "clear": {
          "bytes": 4,
@@ -1290,8 +1282,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 695,
 -        "sha256": "a54ef75a80d32346b06c69359699d5c69a704bfb6c4e6398834451f9c14f956f"
-+        "bytes": 895,
-+        "sha256": "11cf32eb5e628c32820b7e9c9c6e09aabec82a899aa36ef6dc3b03392d0574a7"
++        "bytes": 843,
++        "sha256": "70d3c495f403d44350f1e2d0c09d17492fe52c0ac519cc1a55ac0e966c925ee8"
        },
        "clear": {
          "bytes": 4,
@@ -1301,8 +1293,8 @@ diff --git a/projects/akita-sc/release/manifest.json b/projects/akita-sc/release
        "approval": {
 -        "bytes": 1111,
 -        "sha256": "7fd1f6c249286af02f1e1aa4139a0c1fe3908009cdf398b9d9d685369cd3438d"
-+        "bytes": 1193,
-+        "sha256": "137513d06aa02ac08d98dff27a3c237d6d69ae8d869897de8c9be3a10b662fd4"
++        "bytes": 1162,
++        "sha256": "85a16f8d973cfd39a6f2e80a5817442530e50253da89f6d001015d8e19840ef8"
        },
        "clear": {
          "bytes": 4,
