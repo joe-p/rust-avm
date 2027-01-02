@@ -2,21 +2,21 @@
 
 [tasks.build]
 description = "Build the AVM rustc codegen backend and cargo-puya"
-run = "cargo +nightly-2026-12-27 build --offline"
+run = "cargo +nightly-2026-12-27 build"
 
 [tasks.clippy]
 description = "Run clippy across the workspace with warnings denied"
-run = "cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings"
+run = "cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings"
 
 [tasks.test]
 description = "Run the workspace test suite"
 depends = ["build"]
-run = "cargo +nightly-2026-12-27 test --offline"
+run = "cargo +nightly-2026-12-27 test"
 
 [tasks."snapshots:update"]
 description = "Regenerate TEAL snapshot fixtures"
 depends = ["build"]
-run = "INSTA_UPDATE=always cargo +nightly-2026-12-27 test --offline -p cargo-puya --test teal_snapshots"
+run = "INSTA_UPDATE=always cargo +nightly-2026-12-27 test -p cargo-puya --test teal_snapshots"
 
 [tasks."parity:compile"]
 description = "Compile and verify Puya parity contracts into target/test-out/puya_parity"
@@ -25,7 +25,7 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 # Optional filter via `PUYA_PARITY_FILTER=<id-or-category> mise run parity:compile`.
-cargo +nightly-2026-12-27 test --offline -p cargo-puya --test puya_parity -- --nocapture
+cargo +nightly-2026-12-27 test -p cargo-puya --test puya_parity -- --nocapture
 """
 
 [tasks."parity:case"]
@@ -38,7 +38,7 @@ if [ $# -ne 1 ]; then
     echo "usage: mise run parity:case -- <contract-id-or-category>" >&2
     exit 1
 fi
-PUYA_PARITY_FILTER="$1" cargo +nightly-2026-12-27 test --offline -p cargo-puya --test puya_parity -- --nocapture
+PUYA_PARITY_FILTER="$1" cargo +nightly-2026-12-27 test -p cargo-puya --test puya_parity -- --nocapture
 """
 
 [tasks."parity:compare"]

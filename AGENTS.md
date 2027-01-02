@@ -17,13 +17,13 @@ The former custom `avm-teal-ir` crate and legacy MIR→TEAL pipeline were remove
 - **Override `RUSTUP_TOOLCHAIN`:** Some shell environments export `RUSTUP_TOOLCHAIN` (e.g. stable), which overrides `rust-toolchain.toml`. Always pass `+nightly-2026-12-27` when invoking `cargo` or `rustc` directly, and keep `cargo-puya` explicitly setting `RUSTUP_TOOLCHAIN`.
 - **Build backend before running tests:** Integration and snapshot tests load `target/debug/librustc_codegen_puya.so` directly. Whenever `rustc_codegen_puya` or the pinned `puya` submodule changes, run `build` before `test`:
   ```bash
-  cargo +nightly-2026-12-27 build --offline
-  cargo +nightly-2026-12-27 clippy --workspace --all-targets --offline -- -D warnings
-  cargo +nightly-2026-12-27 test --offline
+  cargo +nightly-2026-12-27 build
+  cargo +nightly-2026-12-27 clippy --workspace --all-targets -- -D warnings
+  cargo +nightly-2026-12-27 test
   ```
 - **Puya path dependencies & metadata check:** `crates/rustc_codegen_puya/Cargo.toml` depends on the path crates `puya-common`, `puya-ir`, `puya-mir`, `puya-teal`, and `puya-ussemble` under `puya/crates/` (never `puya-awst`/`puya-compiler`). `puya` is listed in root `Cargo.toml`'s `workspace.exclude` so its workspace resolves independently; verify with:
   ```bash
-  cargo +nightly-2026-12-27 metadata --offline --no-deps --format-version 1 >/dev/null
+  cargo +nightly-2026-12-27 metadata --no-deps --format-version 1 >/dev/null
   ```
   Keep `Cargo.lock` updated offline; no `avm-teal-ir` package/dependency should remain.
 - **Offline contract builds & zero external deps in SDK/macros:** Use `cargo-puya build --offline`, which wires Cargo to `<sysroot>/lib/rustlib/src/rust/library/vendor` so `-Z build-std=core` works with zero network access:
@@ -33,13 +33,13 @@ The former custom `avm-teal-ir` crate and legacy MIR→TEAL pipeline were remove
   Keep `puya-sdk` and `puya-macros` completely free of external `crates.io` dependencies (pure `core`/`std`/`proc_macro`) so `--offline` contract builds never fail looking for non-std crates in `library/vendor`.
 - **TEAL snapshot tests (`insta`) & Puya parity suite:** Snapshot fixture sources live as standalone `.rs` files in `tests/fixtures/` and their `.snap` outputs live in `tests/snapshots/`, driven by `crates/cargo-puya/tests/teal_snapshots.rs` using a shared `CARGO_TARGET_DIR` (`target/puya-snapshot-target`) so `core` builds once and fixtures compile in ~50ms. Update snapshots intentionally with:
   ```bash
-  INSTA_UPDATE=always cargo +nightly-2026-12-27 test --offline -p cargo-puya --test teal_snapshots
+  INSTA_UPDATE=always cargo +nightly-2026-12-27 test -p cargo-puya --test teal_snapshots
   ```
   Always inspect the generated `.snap` diff carefully before accepting. For fast targeted iteration on `tests/puya_parity/` (`crates/cargo-puya/tests/puya_parity.rs`), filter by contract ID or category with `PUYA_PARITY_FILTER=<substr>`:
   ```bash
-  PUYA_PARITY_FILTER=tictactoe cargo +nightly-2026-12-27 test --offline -p cargo-puya --test puya_parity -- --nocapture
+  PUYA_PARITY_FILTER=tictactoe cargo +nightly-2026-12-27 test -p cargo-puya --test puya_parity -- --nocapture
   ```
-- **Versus Puya `O2` / `algod`:** Run `cargo +nightly-2026-12-27 test --offline -p cargo-puya --test puya_parity` first to compile artifacts, then `ALGOD_URL=https://testnet-api.algonode.cloud python3 tests/puya_parity/compare.py` to regenerate the per-contract markdown report (`BENCHMARKS.md` at the repository root). Use `tests/localnet/verify_teal.sh <teal>` to compile one program (`/v2/teal/compile`, substituting `TMPL_*` placeholders for reference TEAL).
+- **Versus Puya `O2` / `algod`:** Run `cargo +nightly-2026-12-27 test -p cargo-puya --test puya_parity` first to compile artifacts, then `ALGOD_URL=https://testnet-api.algonode.cloud python3 tests/puya_parity/compare.py` to regenerate the per-contract markdown report (`BENCHMARKS.md` at the repository root). Use `tests/localnet/verify_teal.sh <teal>` to compile one program (`/v2/teal/compile`, substituting `TMPL_*` placeholders for reference TEAL).
 - **Cargo fingerprint cache vs. backend edits:** Cargo does not track `librustc_codegen_puya.so`'s mtime in its crate fingerprints. Integration and snapshot tests automatically invalidate `.fingerprint/<crate>-*` and `build/<crate>` (leaving `core` cached); when running `cargo-puya` manually on an example after modifying the backend, touch `src/lib.rs` or clean the contract crate so Cargo actually re-invokes the updated backend.
 - **Workspace separation:** Keep `#![no_std]` target contract crates (e.g. `examples/*`) in `workspace.exclude` with their own `[workspace]` table so host `cargo test` / `clippy` builds only host crates.
 
